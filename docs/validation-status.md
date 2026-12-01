@@ -2,6 +2,16 @@
 
 本文件记录既有开发、构建和真机验证；各节结论以列明的提交、包和验证范围为准。2026-11-23 的本地测试归档已移出仓库，不据此新增真机或可靠性验收结论。内部验证包不能直接作为商店候选包。
 
+## 2026-12-02：备份 v2 与引导节点配置（本地测试，未提交）
+
+范围：工作区改动，未提交、未构建候选包、未真机。只证明以下本地测试通过，不代表节点退出演练或真机备份已验收。
+
+- 备份 v2（[数据自管设计](data-custody-design.md)）：`server/tests/integration/userBackup.test.js` 4 项——断网空节点从备份恢复签名历史；伪造条目、伪造块、错配 core key 被拒；原节点关闭后，未见过原节点的新成员从恢复者复制到完整历史。`scripts/backup-cross-core.test.js`：桌面与移动核心互相恢复。
+- 引导节点（[依赖清单](founder-dependencies.md) R1、R2）：`node.bootstrap` 配置与移动核心 `bootstrap` 参数；`server/tests/integration/swarmBootstrap.test.js` 在修复前失败、修复后通过。
+- 节点退出演练（本地最小版）：`npm run test:exit-drill`。只用本地 `hyperdht/testnet` 引导节点（经 `bootstrap` 配置，不连上游），节点 A 停止并删除数据目录，用户凭备份文件在空节点 B 恢复；从未见过 A 的新成员 C 经 Hyperswarm 发现 B、取得 a1–a3，B、C 双向收发。对照：去掉备份中的 `cores` 后 C 在 15 秒内取不到历史（测试失败），说明历史经重建的 writer core 传播。本机连续重复 `node-exit-drill` 与 `backup-cross-core` 20 次，20 次全部通过。
+- 引导节点进程级检查（Windows 本机，临时数据目录）：用 `POST /api/node/config` 把节点的 `bootstrap` 设为本机单独运行的 `hyperdht` 引导节点 `127.0.0.1:49800`（无效条目被丢弃），重启节点进程；另一个只配置同一引导节点的引擎发布 50 B 文件，节点进程经签名的 `POST /api/download` 在 0 秒内发现种子，下载后记为 holding（`source: downloaded`、`joined: true`、`seedStatus: active`）。未抓包，不能证明进程没有访问上游引导节点；49737 是 HyperDHT 默认端口，与节点自身端口冲突，自建引导须换端口。
+- 未覆盖：真机备份界面、Web 管理台与资料页的浏览器操作（本次 browser-skill 扩展未连接）、跨机器与真实网络、第三方独立部署引导节点。
+
 ## 2026-11-26：墨盒 Android 永久签名候选包与前台接力
 
 - 代码提交 `c3ea090e79cb36fd73a30fb39f48fdbfe7115bd1`，构建时生产代码工作区干净；Windows、Node.js 26.10.0、JDK 17，选择 `MOST_PRODUCT=inkbox` 与 `EXPO_PUBLIC_MOST_PRODUCT=inkbox`，执行 app 的 `npm run build:store`。复用既有永久 App Signing Key，不使用调试或 Play Upload Key，不改变协议或业务代码。
