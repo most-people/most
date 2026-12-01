@@ -71,3 +71,25 @@ it('fails when a round never converges', () => {
   assert.equal(summary.convergenceTimeouts, 1)
   assert.equal(summary.meetsThreshold, false)
 })
+
+it('ignores an unconfirmed send cut off by a crash in the C3 order check', () => {
+  const lost = id(0, 3)
+  const summary = summarize([
+    { type: 'confirm', node: 0, id: a1 },
+    { type: 'send', node: 0, id: lost },
+    { type: 'unconfirmed', node: 0, id: lost },
+    { type: 'confirm', node: 0, id: a2 },
+    { type: 'observe', round: 0, node: 0, ids: [a1, lost, a2] },
+    { type: 'observe', round: 0, node: 1, ids: [a1, lost, a2] },
+    { type: 'converged', round: 0, ms: 50 },
+  ])
+  assert.deepEqual(summary.violations, { C1: 0, C2: 0, C3: 0, C4: 0 })
+  // A confirmed message out of order is still flagged.
+  const swapped = summarize([
+    { type: 'confirm', node: 0, id: a1 },
+    { type: 'confirm', node: 0, id: a2 },
+    { type: 'observe', round: 0, node: 0, ids: [a2, lost, a1] },
+    { type: 'converged', round: 0, ms: 50 },
+  ])
+  assert.equal(swapped.violations.C3, 1)
+})
