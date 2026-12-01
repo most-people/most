@@ -91,6 +91,9 @@ export function summarize(lines) {
       }
       const last = new Map()
       for (const id of event.ids) {
+        // C3 promises send order for confirmed messages only; a send cut off
+        // by a crash (chat-chaos-net.js) may still have been written.
+        if (!confirmedAt.has(id)) continue
         const sender = senderOf.get(id) ?? Number(id.slice(0, 8))
         const order = confirmedAt.get(id) ?? Infinity
         if (order < (last.get(sender) ?? -1)) {

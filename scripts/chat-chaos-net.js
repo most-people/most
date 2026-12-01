@@ -1,0 +1,257 @@
+// Chat invariants C1–C4 over a real (local) network with process crashes.
+// Unlike scripts/chat-chaos.js (in-memory links, graceful stops), every node
+// is its own process (scripts/chat-chaos-worker.mjs) on a local HyperDHT
+// testnet, one node is the mobile core, and faults are kill -9:
+//   kill        a random node is killed (sometimes while a send to it is in
+//               flight, which is then not confirmed), messages continue on
+//               the others, the node restarts on the same data directory;
+//   kill2       two nodes are killed and restarted;
+//   restart     a node stops gracefully and restarts;
+//   none        messages only.
+// After each round every node must hold every confirmed message (timeout
+// 60s). Partitions are not injected here; they stay covered by chat-chaos.js.
+// The JSONL log uses the same events as chat-chaos.js, so
+//   node scripts/chat-chaos.js --summarize <log>
+// recomputes C1–C4 and convergence from it.
+//
+//   node scripts/chat-chaos-net.js --rounds 100 --rng 20261202 --out net.jsonl
+import { fork } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Wallet } from 'ethers'
+import createTestnet from 'hyperdht/testnet.js'
+import { resolveChannelHandle } from '../server/src/core/channelKeysV2.js'
+import { signedMessage } from '../server/tests/helpers/signedMessage.js'
+
+const KINDS = ['desktop', 'desktop', 'desktop', 'mobile']
+const NODES = KINDS.length
+const CHANNEL = 'chaos-net-room'
+const CONVERGE_TIMEOUT = 60000
+const WORKER = fileURLToPath(
+  new URL('./chat-chaos-worker.mjs', import.meta.url)
+)
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+function args() {
+  const out = {}
+  const argv = process.argv.slice(2)
+  for (let i = 0; i < argv.length; i += 2) out[argv[i].slice(2)] = argv[i + 1]
+  return out
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const signers = Array.from({ length: NODES }, () => Wallet.createRandom())
+const messageId = (node, seq) =>
+  `${String(node).padStart(8, '0')}-0000-4000-8000-${String(seq).padStart(12, '0')}`
+
+function startWorker(node, dir, bootstrap) {
+  const child = fork(
+    WORKER,
+    [
+      KINDS[node],
+      path.join(dir, `node-${node}`),
+      JSON.stringify(bootstrap),
+      CHANNEL,
+    ],
+    { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }
+  )
+  let nextId = 0
+  const pending = new Map()
+  const ready = new Promise((resolve, reject) => {
+    child.once('exit', code => reject(new Error(`node ${node} exited ${code}`)))
+    child.on('message', message => {
+      if (message.ready) return resolve()
+      const waiter = pending.get(message.id)
+      if (!waiter) return
+      pending.delete(message.id)
+      if (message.ok) waiter.resolve(message.result)
+      else waiter.reject(new Error(message.error))
+    })
+  })
+  child.on('exit', () => {
+    for (const waiter of pending.values()) {
+      waiter.reject(new Error(`node ${node} exited`))
+    }
+    pending.clear()
+  })
+  const call = (cmd, input = {}) =>
+    new Promise((resolve, reject) => {
+      const id = (nextId += 1)
+      pending.set(id, { resolve, reject })
+      child.send({ id, cmd, ...input })
+    })
+  return { child, ready, call }
+}
+
+async function run(options) {
+  const rounds = Number(options.rounds || 100)
+  const rngSeed = Number(options.rng || Date.now() % 2 ** 31)
+  const rng = mulberry32(rngSeed)
+  const pick = n => Math.floor(rng() * n)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-chat-chaos-net-'))
+  const out = fs.openSync(options.out || 'chat-chaos-net.jsonl', 'a')
+  const t0 = Date.now()
+  const log = event =>
+    fs.writeSync(out, `${JSON.stringify({ t: Date.now() - t0, ...event })}\n`)
+  const testnet = await createTestnet(3)
+  const bootstrap = testnet.bootstrap.map(({ host, port }) => `${host}:${port}`)
+  log({
+    type: 'meta',
+    mode: 'network',
+    kinds: KINDS,
+    nodes: NODES,
+    rounds,
+    rngSeed,
+    commit: options.commit || '',
+    node: process.version,
+    platform: `${os.platform()} ${os.release()} ${os.arch()}`,
+  })
+
+  const channelId = resolveChannelHandle(CHANNEL).channelKey
+  const workers = new Array(NODES).fill(null)
+  const seq = new Array(NODES).fill(0)
+  const sent = []
+  const start = async node => {
+    const worker = startWorker(node, dir, bootstrap)
+    await worker.ready
+    workers[node] = worker
+  }
+  const kill = node => {
+    workers[node].child.kill('SIGKILL')
+    workers[node] = null
+  }
+  const stop = async node => {
+    await workers[node].call('stop').catch(() => {})
+    workers[node] = null
+  }
+  const online = () => workers.flatMap((w, i) => (w ? [i] : []))
+  const newMessage = async node => {
+    const message = {
+      node,
+      id: messageId(node, (seq[node] += 1)),
+      content: rng() < 0.3 ? 'ok' : `m ${node}.${seq[node]}`,
+    }
+    message.signed = await signedMessage(channelId, message.content, {
+      signer: signers[node],
+      id: message.id,
+    })
+    return message
+  }
+  const send = async (round, node, message, retry = false) => {
+    log({ type: 'send', round, node, id: message.id, retry })
+    await workers[node].call('send', { signed: message.signed })
+    log({ type: 'confirm', round, node, id: message.id })
+    if (!retry) sent.push(message)
+  }
+
+  try {
+    for (let node = 0; node < NODES; node += 1) await start(node)
+
+    for (let round = 0; round < rounds; round += 1) {
+      const roll = rng()
+      const fault =
+        roll < 0.45
+          ? 'kill'
+          : roll < 0.6
+            ? 'kill2'
+            : roll < 0.8
+              ? 'restart'
+              : 'none'
+      log({ type: 'fault', round, fault })
+      const victims =
+        fault === 'none'
+          ? []
+          : fault === 'kill2'
+            ? [pick(NODES), pick(NODES)].filter((v, i, a) => a.indexOf(v) === i)
+            : [pick(NODES)]
+      const faultAt = pick(4)
+      const count = 1 + pick(6)
+      for (let i = 0; i < count; i += 1) {
+        if (i === faultAt) {
+          for (const victim of victims) {
+            if (!workers[victim]) continue
+            if (fault === 'restart') {
+              log({ type: 'stop', round, node: victim })
+              await stop(victim)
+              continue
+            }
+            // Sometimes the crash lands while a send is in flight.
+            if (rng() < 0.5) {
+              const message = await newMessage(victim)
+              log({ type: 'send', round, node: victim, id: message.id })
+              workers[victim].call('send', { signed: message.signed }).then(
+                () => {},
+                () => {}
+              )
+              await sleep(pick(20))
+              log({ type: 'unconfirmed', round, node: victim, id: message.id })
+            }
+            log({ type: 'kill', round, node: victim })
+            kill(victim)
+          }
+        }
+        const candidates = online()
+        if (candidates.length === 0) break
+        const node = candidates[pick(candidates.length)]
+        const mine = sent.filter(m => m.node === node)
+        if (mine.length > 0 && rng() < 0.1) {
+          await send(round, node, mine[pick(mine.length)], true)
+        } else {
+          await send(round, node, await newMessage(node))
+        }
+      }
+      for (const victim of victims) {
+        if (!workers[victim]) {
+          await start(victim)
+          log({ type: 'start', round, node: victim })
+        }
+      }
+      log({ type: 'heal', round })
+      const healedAt = Date.now()
+      const want = sent.map(m => m.id)
+      let ms = null
+      while (Date.now() - healedAt < CONVERGE_TIMEOUT) {
+        const all = await Promise.all(online().map(n => workers[n].call('ids')))
+        if (all.every(list => want.every(id => list.includes(id)))) {
+          ms = Date.now() - healedAt
+          break
+        }
+        await sleep(200)
+      }
+      for (const node of online()) {
+        log({
+          type: 'observe',
+          round,
+          node,
+          ids: await workers[node].call('ids'),
+        })
+      }
+      log({ type: 'converged', round, ms })
+    }
+  } finally {
+    for (const node of online()) kill(node)
+    await testnet.destroy()
+    fs.closeSync(out)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+if (path.resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
+  run(args()).catch(error => {
+    console.error(error)
+    process.exitCode = 1
+  })
+}
