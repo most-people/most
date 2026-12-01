@@ -98,8 +98,8 @@ export async function createDesktopSubject({ dataPath, bootstrap }) {
       })
       return messages.map(message => message.content)
     },
-    async download(link) {
-      const result = await engine.downloadFile(link, null, { timeout: 120000 })
+    async download(link, timeout = 120000) {
+      const result = await engine.downloadFile(link, null, { timeout })
       return result?.localAvailable === true
     },
     async publish(name, bytes) {
@@ -141,8 +141,8 @@ export async function createMobileSubject({ storagePath, bootstrap }) {
       const messages = await core.getChannelMessages({ channelName: handle })
       return messages.map(message => message.content)
     },
-    async download(link) {
-      const result = await core.downloadLink({ link, timeout: 120000 })
+    async download(link, timeout = 120000) {
+      const result = await core.downloadLink({ link, timeout })
       return Boolean(result?.holding?.cid)
     },
     async publish(name, bytes) {

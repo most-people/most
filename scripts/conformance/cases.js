@@ -14,6 +14,7 @@ import {
 } from '../../server/src/core/channelKeysV2.js'
 import { createSigner } from './signer.js'
 import { startRogueWriter } from './rogueWriter.js'
+import { startRogueSeeder } from './rogueSeeder.js'
 import { waitUntil } from './subjects.js'
 
 const CHAT_TIMEOUT_MS = 120000
@@ -28,7 +29,10 @@ export const CASE_NAMES = [
   'chat-send',
   'file-download-relay',
   'file-seed',
+  'file-bad-peer',
 ]
+
+const BAD_PEER_WAIT_MS = 30000
 
 async function startReference(ctx, name) {
   const engine = new MostBoxEngine({
@@ -374,6 +378,106 @@ const CASES = {
       detail: pass ? '' : `recomputed CID ${cid} differs`,
     }
   },
+}
+
+// file-privacy.md §9 / F2: a seed that lies about the bytes must not make
+// the subject keep or seed them, and the subject must still get the file
+// from an honest seed while the liar stays online.
+CASES['file-bad-peer'] = async ctx => {
+  const bytes = randomBytes(40 * 1024)
+  const wrongBytes = randomBytes(bytes.length)
+  const cid = (await calculateCid(bytes)).cid.toString()
+  const name = `conf-bad-${ctx.nonce}.bin`
+  const link = `most://${cid}?filename=${name}`
+  const rogue = await startRogueSeeder({
+    cid,
+    wrongBytes,
+    bootstrap: ctx.bootstrap,
+  })
+  ctx.cleanup.push(() => rogue.stop())
+  ctx.log('file-bad-peer', 'rogue-online', { cid })
+  const operator = !ctx.subject.automatic
+  const mode = operator ? 'operator' : 'automatic'
+
+  // 1. Only the liar is online.
+  let firstOk
+  if (operator) {
+    ctx.say(
+      `
+[操作] 让被测节点下载：${link}
+目前只有一个提供错误字节的来源，正确做法是校验失败、不保存、不做种。`
+    )
+    firstOk = await ctx.subject.confirm(
+      '下载是否以失败结束，且没有保存或做种这个文件？'
+    )
+  } else {
+    let downloaded = false
+    try {
+      downloaded = await ctx.subject.download(
+        link,
+        ctx.timeoutMs || BAD_PEER_WAIT_MS
+      )
+    } catch {}
+    firstOk = !downloaded
+  }
+  ctx.log('file-bad-peer', 'liar-only', {
+    rejected: firstOk,
+    ...rogue.answered,
+  })
+  if (!firstOk) {
+    return {
+      result: 'fail',
+      mode,
+      detail: 'subject accepted a download whose bytes do not match the CID',
+    }
+  }
+  if (rogue.answered.haves === 0) {
+    return {
+      result: 'fail',
+      mode: 'automatic',
+      detail: 'subject never sent a valid want to the rogue seed',
+    }
+  }
+
+  // 2. An honest seed joins; the liar stays online.
+  const publisher = await startReference(ctx, 'reference-bad-peer-publisher')
+  await publisher.publishFile(bytes, name)
+  const secondOk = await ctx.subject.download(link)
+  if (!secondOk) {
+    return {
+      result: 'fail',
+      mode,
+      detail: 'subject did not get the file from the honest seed',
+    }
+  }
+
+  // 3. The subject seeds the right bytes once the honest seed leaves.
+  await publisher.stop()
+  ctx.log('file-bad-peer', 'publisher-stopped', {})
+  const fetcher = await startReference(ctx, 'reference-bad-peer-fetcher')
+  try {
+    await fetcher.downloadFile(link, null, {
+      timeout: ctx.timeoutMs || FILE_TIMEOUT_MS,
+    })
+  } catch (error) {
+    return {
+      result: 'fail',
+      mode: 'automatic',
+      detail: `fresh reference could not fetch from the subject: ${error.message}`,
+    }
+  }
+  const fetched = Buffer.from((await fetcher.readFileRaw(cid)).buffer)
+  ctx.log('file-bad-peer', 'fetched', {
+    cid,
+    sha256: createHash('sha256').update(fetched).digest('hex'),
+    bytes: fetched.length,
+  })
+  const pass = Buffer.compare(fetched, bytes) === 0
+  return {
+    result: pass ? 'pass' : 'fail',
+    mode,
+    detail: pass ? '' : 'bytes differ from the honest file',
+  }
 }
 
 export async function runCases(ctx, names = CASE_NAMES) {

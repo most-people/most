@@ -66,6 +66,7 @@ for (const [kind, create] of [
         'chat-send': 'pass',
         'file-download-relay': 'pass',
         'file-seed': 'pass',
+        'file-bad-peer': 'pass',
       })
       const saved = JSON.parse(fs.readFileSync(path.join(out, 'report.json')))
       assert.equal(saved.subject.kind, `${kind}-reference`)
@@ -125,6 +126,7 @@ it(
       'chat-send': 'fail',
       'file-download-relay': 'fail',
       'file-seed': 'fail',
+      'file-bad-peer': 'fail',
     })
   }
 )
