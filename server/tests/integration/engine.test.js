@@ -2592,6 +2592,112 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
+    // F2: a peer whose /<cid> is shorter than the real file.
+    it('rejects truncated bytes from a bad seed', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-truncated-'))
+      const engines = []
+      try {
+        const makeEngine = async name => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+            downloadTimeout: 5000,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+        const good = Buffer.alloc(300 * 1024, 'a')
+        const { cid } = await calculateCid(good).then(result => ({
+          cid: result.cid.toString(),
+        }))
+        await seedOwnDriveWithBytes(
+          path.join(tmpDir, 'bad-peer'),
+          cid,
+          good.subarray(0, 100 * 1024)
+        )
+        const badPeer = await makeEngine('bad-peer')
+        await waitForSeedActive(badPeer, cid)
+        const downloader = await makeEngine('downloader')
+        const link = badPeer.replicateWith(downloader)
+        try {
+          await assert.rejects(
+            downloader.pullByCid({ cid, fileName: 'seed.bin', timeout: 5000 }),
+            { name: 'IntegrityError' }
+          )
+        } finally {
+          link.close()
+        }
+        assert.ok(!downloader.listHoldings().some(h => h.cid === cid))
+        assert.deepStrictEqual(
+          fs
+            .readdirSync(path.join(tmpDir, 'downloader'))
+            .filter(name => name.startsWith('.download-tmp-')),
+          []
+        )
+      } finally {
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // F2: a peer that declares a file larger than maxFileSizeBytes is refused
+    // before any content is transferred, so its cost is bounded.
+    it('refuses a bad seed that declares more than maxFileSizeBytes', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-oversize-'))
+      const engines = []
+      try {
+        const good = Buffer.alloc(32 * 1024, 'a')
+        const { cid } = await calculateCid(good).then(result => ({
+          cid: result.cid.toString(),
+        }))
+        await seedOwnDriveWithBytes(
+          path.join(tmpDir, 'bad-peer'),
+          cid,
+          Buffer.alloc(2 * 1024 * 1024, 'b')
+        )
+        const badPeer = new MostBoxEngine({
+          dataPath: path.join(tmpDir, 'bad-peer'),
+          disableNetwork: true,
+        })
+        await badPeer.start()
+        engines.push(badPeer)
+        await waitForSeedActive(badPeer, cid)
+        const downloader = new MostBoxEngine({
+          dataPath: path.join(tmpDir, 'downloader'),
+          disableNetwork: true,
+          downloadTimeout: 5000,
+          maxFileSize: 64 * 1024,
+        })
+        await downloader.start()
+        engines.push(downloader)
+        let maxLoaded = 0
+        downloader.on('download:progress', event => {
+          maxLoaded = Math.max(maxLoaded, Number(event.loaded) || 0)
+        })
+        const link = badPeer.replicateWith(downloader)
+        try {
+          await assert.rejects(
+            downloader.pullByCid({ cid, fileName: 'seed.bin', timeout: 5000 }),
+            { name: 'FileSizeError' }
+          )
+        } finally {
+          link.close()
+        }
+        assert.strictEqual(maxLoaded, 0)
+        assert.ok(!downloader.listHoldings().some(h => h.cid === cid))
+        assert.deepStrictEqual(
+          fs
+            .readdirSync(path.join(tmpDir, 'downloader'))
+            .filter(name => name.startsWith('.download-tmp-')),
+          []
+        )
+      } finally {
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
     it('downloads correct bytes when an honest and a bad seed are both connected', async () => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-mixed-peers-'))
       const engines = []
