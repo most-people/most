@@ -32,6 +32,7 @@ export function getDefaultNodeConfig() {
     maxFileSizeBytes: MAX_FILE_SIZE,
     remoteInvites: [],
     relayPublicKey: '',
+    bootstrap: [],
     adminAddress: '',
   }
 }
@@ -61,6 +62,7 @@ export function normalizeNodeConfig(raw = {}) {
   const relayPublicKey = normalizeRelayPublicKey(
     rawNode.relayPublicKey ?? defaults.relayPublicKey
   )
+  const bootstrap = normalizeBootstrap(rawNode.bootstrap)
   const host = normalizeHost(rawNode.host, defaults.host)
   const adminAddress = normalizeAddress(rawNode.adminAddress)
   return {
@@ -74,8 +76,26 @@ export function normalizeNodeConfig(raw = {}) {
     maxFileSizeBytes,
     remoteInvites,
     relayPublicKey,
+    bootstrap,
     adminAddress,
   }
+}
+
+// DHT 引导节点，格式同 hyperdht：`host:port` 或 `ip@host:port`。
+// 空数组表示使用上游默认引导节点（server/src/config.js SWARM_BOOTSTRAP）。
+export function normalizeBootstrap(value) {
+  if (!Array.isArray(value)) return []
+  return Array.from(
+    new Set(
+      value
+        .map(item => (typeof item === 'string' ? item.trim() : ''))
+        .filter(item => /^(?:[^\s@:]+@)?[^\s@:]+:\d{1,5}$/.test(item))
+        .filter(item => {
+          const port = Number(item.slice(item.lastIndexOf(':') + 1))
+          return port > 0 && port <= 65535
+        })
+    )
+  )
 }
 
 export function createNodeConfigStore(
@@ -255,6 +275,8 @@ export function createNodeConfigStore(
           patch.relayPublicKey === undefined
             ? current.relayPublicKey
             : patch.relayPublicKey,
+        bootstrap:
+          patch.bootstrap === undefined ? current.bootstrap : patch.bootstrap,
         adminAddress:
           adminAddressOverride === undefined
             ? current.adminAddress
@@ -273,6 +295,7 @@ export function createNodeConfigStore(
         maxFileSizeBytes: next.maxFileSizeBytes,
         remoteInvites: next.remoteInvites,
         relayPublicKey: next.relayPublicKey,
+        bootstrap: next.bootstrap,
         adminAddress: next.adminAddress,
         updatedAt: new Date().toISOString(),
       },

@@ -316,7 +316,7 @@ export class MostBoxEngine extends EventEmitter {
    * @param {number} [options.capacityBytes] - 节点存储容量上限（字节）（默认：100GB）
    * @param {boolean} [options.disableNetwork] - 测试用：跳过真实 Hyperswarm 网络
    * @param {string|Buffer|null} [options.relayThrough] - 可选的 Hyperswarm 数据中继公钥
-   * @param {Array<string|object>} [options.bootstrap] - 测试用：覆盖 DHT bootstrap 节点（如本地测试网）
+   * @param {Array<string|object>} [options.bootstrap] - 覆盖 DHT bootstrap 节点（节点配置 `node.bootstrap` 或本地测试网）
    */
   constructor(options) {
     super()
@@ -738,7 +738,7 @@ export class MostBoxEngine extends EventEmitter {
             : new Hyperswarm(swarmOptions)),
       swarmOptions: {
         maxPeers: 4,
-        bootstrap: SWARM_BOOTSTRAP,
+        bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
         randomPunchInterval: SWARM_RANDOM_PUNCH_INTERVAL,
@@ -7508,7 +7508,9 @@ export class MostBoxEngine extends EventEmitter {
     console.log(`[MostBox] Diagnostic information:`)
     console.log(`[MostBox] - Expected key: ${key}`)
     console.log(`[MostBox] - Peer count: ${peerCount}`)
-    console.log(`[MostBox] - Bootstrap nodes: ${SWARM_BOOTSTRAP.length}`)
+    console.log(
+      `[MostBox] - Bootstrap nodes: ${this.#options.bootstrap.length}`
+    )
     console.log(`[MostBox] - Timeout: ${timeoutMs / 1000}s`)
 
     if (peerCount === 0) {

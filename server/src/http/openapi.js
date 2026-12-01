@@ -265,6 +265,12 @@ const schemas = {
       remoteInviteConfigured: { type: 'boolean' },
       relayConfigured: { type: 'boolean' },
       relayPublicKey: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
+      bootstrap: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'DHT bootstrap nodes from config.json node.bootstrap (`host:port` or `ip@host:port`). Empty means the upstream default.',
+      },
     },
     additionalProperties: true,
   },
@@ -279,6 +285,12 @@ const schemas = {
       maxFileSizeBytes: { type: 'integer', minimum: 0 },
       remoteInvites: { type: 'array', items: { type: 'string' } },
       relayPublicKey: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
+      bootstrap: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'DHT bootstrap nodes (`host:port` or `ip@host:port`); invalid entries are dropped, empty uses the upstream default. Applies after restart.',
+      },
     },
     additionalProperties: false,
   },

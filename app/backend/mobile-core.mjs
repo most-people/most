@@ -569,6 +569,7 @@ export class MobileP2PCore {
   #logs = []
   #createSwarm
   #relayThrough = null
+  #bootstrap = SWARM_BOOTSTRAP
   #p2pPingManager = null
   #p2pPing = null
   #node = {
@@ -585,6 +586,10 @@ export class MobileP2PCore {
     this.#createSwarm =
       options.createSwarm || (swarmOptions => new Hyperswarm(swarmOptions))
     this.#relayThrough = options.relayThrough || null
+    this.#bootstrap =
+      Array.isArray(options.bootstrap) && options.bootstrap.length > 0
+        ? options.bootstrap
+        : SWARM_BOOTSTRAP
     this.#channelPresenceTimeoutMs =
       options.channelPresenceTimeoutMs || CHANNEL_PRESENCE_TIMEOUT_MS
     this.#channelPresenceSweepMs =
@@ -644,7 +649,7 @@ export class MobileP2PCore {
 
     this.#swarm = this.#createSwarm({
       maxPeers: MAX_PEERS,
-      bootstrap: SWARM_BOOTSTRAP,
+      bootstrap: this.#bootstrap,
       firewall: () => false,
       connectionKeepAlive: 5000,
       randomPunchInterval: 20000,
@@ -667,7 +672,7 @@ export class MobileP2PCore {
 
     this.#chatSwarm = this.#createSwarm({
       maxPeers: MAX_PEERS,
-      bootstrap: SWARM_BOOTSTRAP,
+      bootstrap: this.#bootstrap,
       firewall: () => false,
       connectionKeepAlive: 5000,
       randomPunchInterval: 20000,
@@ -690,7 +695,7 @@ export class MobileP2PCore {
       createSwarm: this.#createSwarm,
       swarmOptions: {
         maxPeers: 4,
-        bootstrap: SWARM_BOOTSTRAP,
+        bootstrap: this.#bootstrap,
         firewall: () => false,
         connectionKeepAlive: 5000,
         randomPunchInterval: 20000,

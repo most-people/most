@@ -542,6 +542,43 @@ export const nodeMessages = {
     'zh-TW': '未能修改裝置授權有效期',
     en: 'Could not change the device authorization period',
   },
+  'node.bootstrap.title': {
+    'zh-CN': 'DHT 引导节点（高级）',
+    'zh-TW': 'DHT 引導節點（進階）',
+    en: 'DHT bootstrap nodes (advanced)',
+  },
+  'node.bootstrap.desc': {
+    'zh-CN':
+      '留空使用默认的公共引导节点。群体也可以填写自己运行的引导节点，每行一个，格式为 host:port 或 ip@host:port。重启 App 后生效。',
+    'zh-TW':
+      '留空使用預設的公共引導節點。群體也可以填寫自己運行的引導節點，每行一個，格式為 host:port 或 ip@host:port。重新啟動 App 後生效。',
+    en: 'Leave empty to use the default public bootstrap nodes. A group can also enter bootstrap nodes it runs itself, one per line, as host:port or ip@host:port. Takes effect after the app restarts.',
+  },
+  'node.bootstrap.placeholder': {
+    'zh-CN': 'boot.example.org:49737',
+    'zh-TW': 'boot.example.org:49737',
+    en: 'boot.example.org:49737',
+  },
+  'node.bootstrap.save': {
+    'zh-CN': '保存',
+    'zh-TW': '儲存',
+    en: 'Save',
+  },
+  'node.bootstrap.saved': {
+    'zh-CN': '已保存，重启 App 后生效',
+    'zh-TW': '已儲存，重新啟動 App 後生效',
+    en: 'Saved. Restart the app to apply it.',
+  },
+  'node.bootstrap.invalid': {
+    'zh-CN': '这些条目格式不正确：{entries}',
+    'zh-TW': '這些項目格式不正確：{entries}',
+    en: 'These entries are not valid: {entries}',
+  },
+  'node.bootstrap.failed': {
+    'zh-CN': '未能保存引导节点',
+    'zh-TW': '未能儲存引導節點',
+    en: 'Could not save the bootstrap nodes',
+  },
   'node.account.certExpiring': {
     'zh-CN': '这台设备访问节点的授权将于 {time} 到期，点此重新登录续期。',
     'zh-TW': '這台裝置存取節點的授權將於 {time} 到期，點此重新登入續期。',

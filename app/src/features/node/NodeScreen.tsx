@@ -39,6 +39,7 @@ import {
 import { NodeConnectionPanel } from './NodeConnectionPanel'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 import { ScryptBenchmarkPanel } from '../../devtools/ScryptBenchmarkPanel'
+import { BootstrapSection } from './BootstrapSection'
 
 // Dev builds, or a release build made with EXPO_PUBLIC_SCRYPT_BENCHMARK=1 to
 // measure scrypt at release speed on a phone (docs/protocol/v2/signatures.md §7.2).
@@ -296,6 +297,9 @@ export function NodeScreen({
               {t('node.diagnostics.emptyBody')}
             </Text>
           )
+        ) : null}
+        {diagnosticsOpen && !isRemote && client.getBootstrap ? (
+          <BootstrapSection client={client} />
         ) : null}
         {diagnosticsOpen && SHOW_SCRYPT_BENCHMARK ? (
           <ScryptBenchmarkPanel

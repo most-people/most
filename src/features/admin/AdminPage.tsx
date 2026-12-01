@@ -89,6 +89,7 @@ interface NodeConfig {
   capacityBytes: number
   maxFileSizeBytes: number
   remoteInvites?: string[]
+  bootstrap?: string[]
   remoteInviteCount?: number
   remoteInviteConfigured?: boolean
 }
@@ -639,7 +640,9 @@ export default function AdminPage() {
     maxFileSizeValue: '10',
     maxFileSizeUnit: 'GiB' as StorageLimitUnit,
     remoteInvites: '',
+    bootstrap: '',
   })
+  const [savedBootstrap, setSavedBootstrap] = useState('')
   const isBackendReady = hasBackend === true
 
   function requireBackendReady() {
@@ -891,7 +894,9 @@ export default function AdminPage() {
         maxFileSizeValue: maxFileSize.value,
         maxFileSizeUnit: maxFileSize.unit,
         remoteInvites: (nodeConfig.remoteInvites || []).join('\n'),
+        bootstrap: (nodeConfig.bootstrap || []).join('\n'),
       })
+      setSavedBootstrap((nodeConfig.bootstrap || []).join('\n'))
       setError('')
       return true
     } catch (err) {
@@ -1079,10 +1084,13 @@ export default function AdminPage() {
               configForm.maxFileSizeUnit
             ),
             remoteInvites: parseInviteText(configForm.remoteInvites),
+            bootstrap: parseInviteText(configForm.bootstrap),
           },
         })
         .json()
-      const needsRestart = configForm.dataPath !== (status?.dataPath || '')
+      const needsRestart =
+        configForm.dataPath !== (status?.dataPath || '') ||
+        parseInviteText(configForm.bootstrap).join('\n') !== savedBootstrap
       addToast(
         needsRestart
           ? t('admin.toast.configSavedRestart')
@@ -1512,7 +1520,24 @@ export default function AdminPage() {
                       }
                     />
                   </label>
+                  <label className="admin-field admin-field-wide">
+                    <span>{t('admin.settings.bootstrap')}</span>
+                    <textarea
+                      className="input admin-textarea"
+                      value={configForm.bootstrap}
+                      placeholder={t('admin.settings.bootstrapPlaceholder')}
+                      onChange={event =>
+                        setConfigForm(prev => ({
+                          ...prev,
+                          bootstrap: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
                 </div>
+                <p className="admin-field-hint">
+                  {t('admin.settings.bootstrapHint')}
+                </p>
                 <p className="admin-field-hint">{t('admin.settings.hint')}</p>
                 <button
                   className="btn btn-primary btn-full"

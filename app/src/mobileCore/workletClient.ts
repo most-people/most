@@ -37,6 +37,8 @@ import type {
 type BareWorkletMostBoxCoreOptions = {
   bundle: string | Uint8Array
   storagePath: string
+  /** DHT bootstrap for the built-in node; read once when the core starts. */
+  loadBootstrap?: () => Promise<string[]>
 }
 
 type RpcEvent = {
@@ -286,9 +288,12 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       }
       this.#worklet = worklet
 
+      const bootstrap = this.#options.loadBootstrap
+        ? await this.#options.loadBootstrap().catch(() => [])
+        : []
       await this.#request(
         COMMANDS.NODE_START,
-        { storagePath: this.#options.storagePath },
+        { storagePath: this.#options.storagePath, bootstrap },
         [EVENTS.NODE_READY],
         30000
       )

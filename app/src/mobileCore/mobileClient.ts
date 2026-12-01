@@ -41,8 +41,10 @@ import {
 } from '../remoteNode/identity'
 import { resolveRemoteUrl } from '../remoteNode/protocol'
 import {
+  loadBootstrap,
   loadMobileIdentity,
   loadRemoteNodes,
+  saveBootstrap,
   saveMobileIdentity,
   saveRemoteNodes,
 } from '../remoteNode/storage'
@@ -79,7 +81,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#remoteOnly = options.remoteOnly === true
     this.#remoteEnabled = options.remoteEnabled !== false
     this.#mode = this.#remoteOnly ? 'remote' : 'local'
-    this.#local = new BareWorkletMostBoxCore(options)
+    this.#local = new BareWorkletMostBoxCore({ ...options, loadBootstrap })
     this.#active = this.#local
     this.#snapshot = this.#decorateSnapshot(this.#local.getSnapshot())
     this.#subscribeActive()
@@ -333,6 +335,15 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   runNativeScryptBenchmark() {
     return this.#local.runNativeScryptBenchmark()
+  }
+
+  /** DHT bootstrap of the built-in node; changes apply after an app restart. */
+  getBootstrap() {
+    return loadBootstrap()
+  }
+
+  setBootstrap(bootstrap: string[]) {
+    return saveBootstrap(bootstrap)
   }
 
   cancelP2PPing(input: CancelP2PPingInput = {}) {

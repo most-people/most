@@ -454,6 +454,7 @@ export async function main() {
     relayThrough: nodeConfig.relayPublicKey
       ? Buffer.from(nodeConfig.relayPublicKey, 'hex')
       : null,
+    bootstrap: nodeConfig.bootstrap.length > 0 ? nodeConfig.bootstrap : null,
   })
 
   const wssRef = { current: null }

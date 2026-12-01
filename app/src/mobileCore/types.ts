@@ -361,6 +361,10 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   setAccountSync: (enabled: boolean) => Promise<AccountSyncInfo>
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>
+  /** DHT bootstrap of the built-in node; empty means the upstream default. */
+  getBootstrap?: () => Promise<string[]>
+  /** Saved for the next start of the built-in node. */
+  setBootstrap?: (bootstrap: string[]) => Promise<void>
 }
 
 export type NativeScryptRun = {

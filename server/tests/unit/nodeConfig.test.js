@@ -126,6 +126,57 @@ describe('normalizeNodeConfig', () => {
     )
   })
 
+  it('keeps valid DHT bootstrap entries and defaults to upstream', () => {
+    assert.deepStrictEqual(normalizeNodeConfig({}).bootstrap, [])
+    assert.deepStrictEqual(
+      normalizeNodeConfig({
+        node: {
+          bootstrap: [
+            ' 10.0.0.2@boot.example.org:49737 ',
+            'boot.example.org:49737',
+            'boot.example.org:49737',
+            '127.0.0.1:0',
+            'no-port',
+            'a b:1',
+            'host:70000',
+            42,
+          ],
+        },
+      }).bootstrap,
+      ['10.0.0.2@boot.example.org:49737', 'boot.example.org:49737']
+    )
+    assert.deepStrictEqual(
+      normalizeNodeConfig({ node: { bootstrap: 'host:1' } }).bootstrap,
+      []
+    )
+  })
+
+  it('preserves bootstrap across config patches', () => {
+    const configDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-node-bootstrap-config-')
+    )
+    try {
+      fs.writeFileSync(
+        path.join(configDir, 'config.json'),
+        JSON.stringify({ node: { bootstrap: ['boot.example.org:49737'] } })
+      )
+      const store = createNodeConfigStore(configDir)
+      const result = store.saveNodeConfigPatch({ capacityBytes: 1024 })
+      assert.strictEqual(result.success, true)
+      assert.deepStrictEqual(store.getNodeConfig().bootstrap, [
+        'boot.example.org:49737',
+      ])
+      store.saveNodeConfigPatch({ bootstrap: ['other.example:1', 'bad'] })
+      assert.deepStrictEqual(store.getNodeConfig().bootstrap, [
+        'other.example:1',
+      ])
+      store.saveNodeConfigPatch({ bootstrap: [] })
+      assert.deepStrictEqual(store.getNodeConfig().bootstrap, [])
+    } finally {
+      fs.rmSync(configDir, { recursive: true, force: true })
+    }
+  })
+
   it('claims one administrator and preserves it across config patches', () => {
     const configDir = fs.mkdtempSync(
       path.join(os.tmpdir(), 'most-node-admin-config-')

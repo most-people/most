@@ -74,6 +74,11 @@ export const zhCNAdminMessages = {
   'admin.settings.maxFileSizePlaceholder': '例如 10.2',
   'admin.settings.remoteInvites': '远程访问邀请码',
   'admin.settings.remoteInvitesPlaceholder': '每行一个，或用英文逗号分隔',
+  'admin.settings.bootstrap': 'DHT 引导节点（高级）',
+  'admin.settings.bootstrapPlaceholder':
+    '留空使用默认公共引导节点；每行一个 host:port 或 ip@host:port',
+  'admin.settings.bootstrapHint':
+    'DHT 引导节点决定本节点如何加入 P2P 网络。群体可以填写自己运行的引导节点，不依赖默认公共引导节点；格式不正确的条目会被忽略，保存后重启节点生效。',
   'admin.settings.hint':
     '数据目录变更保存后需要重启 daemon。修改邀请码后新请求立即生效。发布和下载成功后会固定做种；MostBox 不设同时做种数或传输限速。',
   'admin.mcp.title': 'MCP 客户端',
@@ -234,6 +239,11 @@ export const zhTWAdminMessages = {
   'admin.settings.maxFileSizePlaceholder': '例如 10.2',
   'admin.settings.remoteInvites': '遠端訪問邀請碼',
   'admin.settings.remoteInvitesPlaceholder': '每行一個，或用英文逗號分隔',
+  'admin.settings.bootstrap': 'DHT 引導節點（進階）',
+  'admin.settings.bootstrapPlaceholder':
+    '留空使用預設公共引導節點；每行一個 host:port 或 ip@host:port',
+  'admin.settings.bootstrapHint':
+    'DHT 引導節點決定本節點如何加入 P2P 網路。群體可以填寫自己運行的引導節點，不依賴預設公共引導節點；格式不正確的項目會被忽略，儲存後重新啟動節點生效。',
   'admin.settings.hint':
     '資料目錄變更儲存後需要重啟 daemon。修改邀請碼後新請求立即生效。發布和下載成功後會固定做種；MostBox 不設同時做種數或傳輸限速。',
   'admin.mcp.title': 'MCP 用戶端',
@@ -396,6 +406,11 @@ export const enAdminMessages = {
   'admin.settings.remoteInvites': 'Remote access invites',
   'admin.settings.remoteInvitesPlaceholder':
     'One per line, or separate with commas',
+  'admin.settings.bootstrap': 'DHT bootstrap nodes (advanced)',
+  'admin.settings.bootstrapPlaceholder':
+    'Empty uses the default public bootstrap nodes; one host:port or ip@host:port per line',
+  'admin.settings.bootstrapHint':
+    'Bootstrap nodes decide how this node joins the P2P network. A group can enter bootstrap nodes it runs itself instead of the default public ones. Invalid entries are ignored; restart the node after saving.',
   'admin.settings.hint':
     'Restart the daemon after saving a data directory change. Invite changes apply to new requests immediately. Publishing and downloading always seed afterward; MostBox does not set a product-level seed count or transfer throttle.',
   'admin.mcp.title': 'MCP clients',

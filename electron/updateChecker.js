@@ -8,7 +8,10 @@ import { isAllowedExternalHost } from './security.js'
 const DEFAULT_RELEASE_MANIFEST_URL =
   'https://download.most.box/releases/latest.json'
 
-const DEFAULT_RELEASE_DOWNLOAD_HOSTS = ['download.most.box', 'github.com']
+const DEFAULT_RELEASE_DOWNLOAD_HOSTS = ['download.most.box']
+
+// github.com 上只信任本项目 Releases 路径，避免清单指向任意仓库的文件。
+const GITHUB_RELEASE_PATH_PREFIX = '/most-people/most/releases/'
 
 const PLATFORM_BY_PROCESS = {
   darwin: 'macos',
@@ -68,7 +71,9 @@ export function isSafeReleaseDownloadUrl(
   try {
     allowedHosts.add(new URL(manifestUrl).hostname.toLowerCase())
   } catch {}
-  return isAllowedExternalHost(value, allowedHosts)
+  if (isAllowedExternalHost(value, allowedHosts)) return true
+  if (!isAllowedExternalHost(value, new Set(['github.com']))) return false
+  return new URL(value).pathname.startsWith(GITHUB_RELEASE_PATH_PREFIX)
 }
 
 export function formatBytes(size) {

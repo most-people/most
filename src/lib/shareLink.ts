@@ -1,6 +1,15 @@
 import { parseMostLink } from '~server/src/core/mostLink.js'
 
-const MOST_BOX_SHARE_ORIGIN = 'https://most.box'
+const viteEnv = (
+  import.meta as ImportMeta & {
+    readonly env?: Record<string, string | undefined>
+  }
+).env
+
+// 网页分享链接的站点；第三方发行可在构建时用 VITE_CID_SHARE_ORIGIN 换成自己的站点。
+const MOST_BOX_SHARE_ORIGIN = (
+  viteEnv?.VITE_CID_SHARE_ORIGIN || 'https://most.box'
+).replace(/\/+$/, '')
 
 function getShareFileName(fileName?: string) {
   const trimmedFileName = String(fileName || '').trim()

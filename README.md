@@ -467,7 +467,10 @@ macOS `.dmg`、Linux `.AppImage`、Android `.apk`），不再发布 updater / bl
 
 下载页默认读取 `https://download.most.box/releases/latest.json`。部署环境可额外配置
 `VITE_R2_PUBLIC_BASE_URL` 覆盖公开域名，或直接配置
-`VITE_RELEASE_MANIFEST_URL` 指向指定的 `latest.json`。
+`VITE_RELEASE_MANIFEST_URL` 指向指定的 `latest.json`。清单不可用时的回退下载页可用
+`VITE_RELEASE_FALLBACK_URL` 替换（默认本项目 GitHub Releases）；网页分享链接
+`/cid/<cid>` 的站点可用 `VITE_CID_SHARE_ORIGIN` 替换（默认 `https://most.box`）。
+语音打洞的 STUN 服务器可用 `VITE_STUN_URLS`（逗号分隔，默认公共 `stun:stun.l.google.com:19302`）替换。第三方自行发行时用这些变量换成自己的站点，不依赖官方域名。
 
 ## 社区
 

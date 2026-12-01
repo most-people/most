@@ -25,11 +25,12 @@ function send(type, payload = {}, requestId = '') {
   IPC.write(encodeEvent(createEvent(type, payload, requestId)))
 }
 
-function getCore(storagePath = '') {
+function getCore(storagePath = '', bootstrap = []) {
   if (!core) {
     core = new MobileP2PCore({
       storagePath: storagePath || getInitialStoragePath(),
       send: (type, payload) => send(type, payload),
+      bootstrap,
     })
   }
   return core
@@ -47,7 +48,10 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.NODE_START) {
       const storagePath =
         typeof payload.storagePath === 'string' ? payload.storagePath : ''
-      const snapshot = await getCore(storagePath).start()
+      const bootstrap = Array.isArray(payload.bootstrap)
+        ? payload.bootstrap.filter(item => typeof item === 'string')
+        : []
+      const snapshot = await getCore(storagePath, bootstrap).start()
       send(EVENTS.NODE_READY, snapshot, requestId)
       return
     }
