@@ -3,16 +3,25 @@
 // was judged, and why.
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
+import Hyperswarm from 'hyperswarm'
 import { MostBoxEngine } from '../../server/src/index.js'
 import { calculateCid } from '../../server/src/core/cid.js'
 import { parseMostLink } from '../../server/src/core/mostLink.js'
+import {
+  channelTopics,
+  createChannelProof,
+  resolveChannelHandle,
+} from '../../server/src/core/channelKeysV2.js'
 import { createSigner } from './signer.js'
 import { waitUntil } from './subjects.js'
 
 const CHAT_TIMEOUT_MS = 120000
 const FILE_TIMEOUT_MS = 120000
 
+// chat-auth runs first: before the reference chat node starts, every chat
+// connection on the topic comes from the subject.
 export const CASE_NAMES = [
+  'chat-auth',
   'chat-receive',
   'chat-send',
   'file-download-relay',
@@ -39,6 +48,13 @@ function inOrder(list, expected) {
   return true
 }
 
+async function joinSubject(ctx) {
+  if (!ctx.subjectJoined) {
+    await ctx.subject.join(ctx.handle)
+    ctx.subjectJoined = true
+  }
+}
+
 async function chatReference(ctx) {
   if (!ctx.chat) {
     const engine = await startReference(ctx, 'reference-chat')
@@ -47,12 +63,110 @@ async function chatReference(ctx) {
       ownerAddress: signer.address,
     })
     ctx.chat = { engine, signer }
-    await ctx.subject.join(ctx.handle)
+    await joinSubject(ctx)
   }
   return ctx.chat
 }
 
+const AUTH_OBSERVE_MS = 15000
+
+// Connects to the chat topic without the channel key and presents a forged
+// possession proof (chat.md §3). The subject must not send this channel's
+// hello, which is how writer core keys are shared.
+// `validProof` is only for testing the probe itself: with a real proof the
+// subject must send the hello, otherwise a pass would mean nothing.
+export async function probeWithoutKey(ctx, { validProof = false } = {}) {
+  const resolved = resolveChannelHandle(ctx.handle)
+  const topic = channelTopics(resolved.key).chat
+  const topicHex = topic.toString('hex')
+  const swarm = new Hyperswarm({ bootstrap: ctx.bootstrap })
+  const seen = { connections: 0, challenged: 0, hellos: 0 }
+  swarm.on('error', () => {})
+  swarm.on('connection', conn => {
+    seen.connections += 1
+    conn.on('error', () => {})
+    let buffer = ''
+    const send = frame => conn.write(JSON.stringify({ v: 2, ...frame }) + '\n')
+    send({ type: 'session', features: ['sig1'] })
+    send({
+      type: 'channel-challenge',
+      challenge: randomBytes(32).toString('hex'),
+    })
+    send({ type: 'channel-scope', topics: [topicHex] })
+    conn.on('data', chunk => {
+      buffer += chunk.toString('utf8')
+      let index
+      while ((index = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, index).trim()
+        buffer = buffer.slice(index + 1)
+        let frame
+        try {
+          frame = JSON.parse(line)
+        } catch {
+          continue
+        }
+        if (frame?.type === 'channel-challenge') {
+          seen.challenged += 1
+          const proof = validProof
+            ? createChannelProof({
+                key: resolved.key,
+                topic,
+                challenge: Buffer.from(frame.challenge, 'hex'),
+                proverPublicKey: conn.publicKey,
+                verifierPublicKey: conn.remotePublicKey,
+              }).toString('hex')
+            : randomBytes(32).toString('hex')
+          send({
+            type: 'channel-proof',
+            challenge: frame.challenge,
+            proofs: [{ topic: topicHex, proof }],
+          })
+        }
+        if (
+          frame?.type === 'channel-hello' &&
+          Array.isArray(frame.channels) &&
+          frame.channels.some(item => item?.channelId === resolved.channelKey)
+        ) {
+          seen.hellos += 1
+        }
+      }
+    })
+  })
+  try {
+    swarm.join(topic, { client: true, server: true })
+    const observeMs = ctx.authObserveMs || AUTH_OBSERVE_MS
+    const deadline = Date.now() + observeMs
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+  } finally {
+    await swarm.destroy()
+  }
+  return seen
+}
+
 const CASES = {
+  async 'chat-auth'(ctx) {
+    await joinSubject(ctx)
+    const seen = await probeWithoutKey(ctx)
+    ctx.log('chat-auth', 'observed', seen)
+    if (seen.challenged === 0) {
+      return {
+        result: 'fail',
+        mode: 'automatic',
+        detail: 'no channel-challenge from the subject on the chat topic',
+      }
+    }
+    return {
+      result: seen.hellos === 0 ? 'pass' : 'fail',
+      mode: 'automatic',
+      detail:
+        seen.hellos === 0
+          ? ''
+          : 'subject sent the channel hello to a peer with a forged proof',
+    }
+  },
+
   async 'chat-receive'(ctx) {
     const { engine, signer } = await chatReference(ctx)
     const channelId = engine.resolveChannelKey(ctx.handle, {

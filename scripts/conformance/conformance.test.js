@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import createTestnet from 'hyperdht/testnet.js'
 import { runConformance } from './run.js'
+import { probeWithoutKey } from './cases.js'
 import { createDesktopSubject, createMobileSubject } from './subjects.js'
 
 async function setup(t) {
@@ -59,6 +60,7 @@ for (const [kind, create] of [
         say: () => {},
       })
       assert.deepEqual(resultsOf(report), {
+        'chat-auth': 'pass',
         'chat-receive': 'pass',
         'chat-send': 'pass',
         'file-download-relay': 'pass',
@@ -107,10 +109,36 @@ it(
       say: () => {},
     })
     assert.deepEqual(resultsOf(report), {
+      'chat-auth': 'pass',
       'chat-receive': 'pass',
       'chat-send': 'fail',
       'file-download-relay': 'fail',
       'file-seed': 'fail',
     })
+  }
+)
+
+// Control for chat-auth: the same probe with a valid proof must receive the
+// hello, so a pass with a forged proof means the subject withheld it.
+it(
+  'receives the channel hello when the probe presents a valid proof',
+  { timeout: 120000 },
+  async t => {
+    const env = await setup(t)
+    const subject = env.track(
+      await createMobileSubject({
+        storagePath: path.join(env.directory, 'subject'),
+        bootstrap: env.bootstrap,
+      })
+    )
+    const handle = 'conformance-auth-control'
+    await subject.join(handle)
+    const ctx = { handle, bootstrap: env.bootstrap, authObserveMs: 8000 }
+    const valid = await probeWithoutKey(ctx, { validProof: true })
+    assert.ok(valid.challenged > 0, 'probe reached the subject')
+    assert.ok(valid.hellos > 0, 'valid proof yields the hello')
+    const forged = await probeWithoutKey(ctx)
+    assert.ok(forged.challenged > 0)
+    assert.equal(forged.hellos, 0)
   }
 )

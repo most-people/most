@@ -114,5 +114,5 @@ npm run conformance -- --bootstrap <host:port> [--out <dir>] [--case <名字>]
 | G13–G15、G17 | HTTP 访问模式、频道字段命名、下载接口、WS 字段 | [客户端接口](native-chat-protocol.md) 补写                                                                                        |
 | G16          | 节点配置位置与 `bootstrap`                     | README 常见问题补写                                                                                                               |
 
-- 2026-12-02 一致性工具第一版：`chat-receive`、`chat-send`、`file-download-relay`、`file-seed`；`chat-reject`、`chat-auth`、`file-bad-peer` 需要参考节点的测试专用开关，未做。
+- 2026-12-02 一致性工具第一版：`chat-auth`、`chat-receive`、`chat-send`、`file-download-relay`、`file-seed`。`chat-auth` 不需要测试开关：工具直接以原始连接出示伪造证明，并用有效证明作对照（有效证明必须收到 hello）。`chat-reject`、`file-bad-peer` 需要参考节点的测试专用开关，未做。
 - 下一步：按设计稿第 5 节第 4 步，由净室代理只凭 [使用说明](conformance.md) 跑通工具；第 5 步公开征集外部实现者。
