@@ -4,23 +4,24 @@
 
 ## 现行 v2
 
-| 文件                                             | 内容                                      | 规范                                          |
-| ------------------------------------------------ | ----------------------------------------- | --------------------------------------------- |
-| [v2/envelope.json](v2/envelope.json)             | 域标签、H/MAC/KDF                         | [原语](../v2/envelope.md) §3                  |
-| [v2/frames.json](v2/frames.json)                 | 帧版本与未知内容处理                      | [信封](../v2/envelope.md) §4–5                |
-| [v2/session.json](v2/session.json)               | 能力声明与交集                            | [信封](../v2/envelope.md) §4.2；sig1 始终必选 |
-| [v2/file.json](v2/file.json)                     | 文件 topic、want 证明、drive 名和通道载荷 | [文件访问](../v2/file-privacy.md)             |
-| [v2/channel.json](v2/channel.json)               | 加入值、频道派生、证明、writer key        | [频道密钥](../v2/channel-keys.md)             |
-| [v2/writer-core.json](v2/writer-core.json)       | writer 公钥 → core key → discoveryKey     | [频道密钥](../v2/channel-keys.md) §6.1        |
-| [v2/canonical-json.json](v2/canonical-json.json) | 规范化 JSON 的正反例                      | [用户签名](../v2/signatures.md) §3            |
-| [v2/device-cert.json](v2/device-cert.json)       | 设备证书及账号绑定                        | [用户签名](../v2/signatures.md) §5            |
-| [v2/signatures.json](v2/signatures.json)         | 签名正文、篡改和身份不匹配                | [用户签名](../v2/signatures.md) §4            |
-| [v2/chat-identity.json](v2/chat-identity.json)   | scrypt 身份与同步密钥/topic               | [用户签名](../v2/signatures.md) §7            |
-| [v2/presence.json](v2/presence.json)             | 已签名在线状态                            | [聊天](../v2/chat.md) §7                      |
-| [v2/voice.json](v2/voice.json)                   | 已签名语音与定向路由                      | [语音](../v2/voice.md)                        |
-| [v2/p2p-ping.json](v2/p2p-ping.json)             | 现行 Ping topic 和 version: 3 帧          | [连接](../v2/connection.md) §4                |
+| 文件                                               | 内容                                      | 规范                                          |
+| -------------------------------------------------- | ----------------------------------------- | --------------------------------------------- |
+| [v2/envelope.json](v2/envelope.json)               | 域标签、H/MAC/KDF                         | [原语](../v2/envelope.md) §3                  |
+| [v2/frames.json](v2/frames.json)                   | 帧版本与未知内容处理                      | [信封](../v2/envelope.md) §4–5                |
+| [v2/session.json](v2/session.json)                 | 能力声明与交集                            | [信封](../v2/envelope.md) §4.2；sig1 始终必选 |
+| [v2/file.json](v2/file.json)                       | 文件 topic、want 证明、drive 名和通道载荷 | [文件访问](../v2/file-privacy.md)             |
+| [v2/channel.json](v2/channel.json)                 | 加入值、频道派生、证明、writer key        | [频道密钥](../v2/channel-keys.md)             |
+| [v2/writer-core.json](v2/writer-core.json)         | writer 公钥 → core key → discoveryKey     | [频道密钥](../v2/channel-keys.md) §6.1        |
+| [v2/canonical-json.json](v2/canonical-json.json)   | 规范化 JSON 的正反例                      | [用户签名](../v2/signatures.md) §3            |
+| [v2/device-cert.json](v2/device-cert.json)         | 设备证书及账号绑定                        | [用户签名](../v2/signatures.md) §5            |
+| [v2/signatures.json](v2/signatures.json)           | 签名正文、篡改和身份不匹配                | [用户签名](../v2/signatures.md) §4            |
+| [v2/chat-identity.json](v2/chat-identity.json)     | scrypt 身份与同步密钥/topic               | [用户签名](../v2/signatures.md) §7            |
+| [v2/account-address.json](v2/account-address.json) | chatSeed → BIP39 助记词 → 账号地址        | [用户签名](../v2/signatures.md) §7.2          |
+| [v2/presence.json](v2/presence.json)               | 已签名在线状态                            | [聊天](../v2/chat.md) §7                      |
+| [v2/voice.json](v2/voice.json)                     | 已签名语音与定向路由                      | [语音](../v2/voice.md)                        |
+| [v2/p2p-ping.json](v2/p2p-ping.json)               | 现行 Ping topic 和 version: 3 帧          | [连接](../v2/connection.md) §4                |
 
-writer-core.json 由 `node scripts/protocol-vectors/v2_writer_core.mjs docs/protocol/vectors/v2/writer-core.json` 只用上游 hypercore 生成，输入取自 channel.json。v2 派生和签名向量由不依赖生产核心的 Python 脚本生成：`python scripts/protocol-vectors/v2_<名字>.py docs/protocol/vectors/v2/<名字>.json`，使用标准库，Ed25519 使用通过 RFC 8032 自检的参考算法；并非每个夹具都有同名生成脚本，实际以 `scripts/protocol-vectors/` 为准。修改后统一运行格式化及相应两端回归。独立生成向量不等于第三方节点互通验收。
+account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs docs/protocol/vectors/v2/account-address.json` 只用上游 ethers 生成，输入取自 chat-identity.json。writer-core.json 由 `node scripts/protocol-vectors/v2_writer_core.mjs docs/protocol/vectors/v2/writer-core.json` 只用上游 hypercore 生成，输入取自 channel.json。v2 派生和签名向量由不依赖生产核心的 Python 脚本生成：`python scripts/protocol-vectors/v2_<名字>.py docs/protocol/vectors/v2/<名字>.json`，使用标准库，Ed25519 使用通过 RFC 8032 自检的参考算法；并非每个夹具都有同名生成脚本，实际以 `scripts/protocol-vectors/` 为准。修改后统一运行格式化及相应两端回归。独立生成向量不等于第三方节点互通验收。
 
 ## 基础工具与历史夹具
 

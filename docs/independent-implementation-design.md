@@ -110,7 +110,7 @@ npm run conformance -- --bootstrap <host:port> [--out <dir>] [--case <名字>]
 | G8           | `id` 格式与 core 中其他 kind                   | [签名](protocol/v2/signatures.md) §4.2、§4.4 写明                                                                                 |
 | G9           | 设备 key 合法性、base64url 填充、EIP-55        | [签名](protocol/v2/signatures.md) §5 写明                                                                                         |
 | G10          | `legacyChannels` 向量易误读                    | [向量索引](protocol/vectors/README.md) 说明                                                                                       |
-| G11          | 身份向量只到 chatSeed，没有地址                | 未处理：账号派生不在最小范围，待补                                                                                                |
+| G11          | 身份向量只到 chatSeed，没有地址                | 新增 `vectors/v2/account-address.json`（上游 ethers），两端派生的地址与之一致                                                     |
 | G13–G15、G17 | HTTP 访问模式、频道字段命名、下载接口、WS 字段 | [客户端接口](native-chat-protocol.md) 补写                                                                                        |
 | G16          | 节点配置位置与 `bootstrap`                     | README 常见问题补写                                                                                                               |
 

@@ -44,6 +44,16 @@ const GOLDEN_OPTIONS = {
   deriveChatSeed: fixedSeed,
 }
 
+const addressVectors = JSON.parse(
+  fs.readFileSync(
+    new URL(
+      '../../../docs/protocol/vectors/v2/account-address.json',
+      import.meta.url
+    ),
+    'utf8'
+  )
+) as { cases: { chatSeed: string; address: string }[] }
+
 describe('mobile remote identity', () => {
   it('uses the v2 chat seed vectors and never stores the seed', async () => {
     const identity = await createMobileIdentity(
@@ -107,6 +117,16 @@ describe('mobile remote identity', () => {
     assert.equal(timestamp, String(GOLDEN_OPTIONS.now))
     assert.ok(signature)
     assert.equal(await buildMobileAuthHeader(null, 'GET', '/'), '')
+  })
+
+  it('derives the vector account address from each chat seed', async () => {
+    assert.ok(addressVectors.cases.length > 0)
+    for (const vector of addressVectors.cases) {
+      const identity = await createMobileIdentity('vector', 'password', {
+        deriveChatSeed: async () => vector.chatSeed,
+      })
+      assert.equal(identity.address, vector.address)
+    }
   })
 
   it('returns the chat seed only for the signed-in identity', async () => {
