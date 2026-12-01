@@ -332,9 +332,9 @@ export function registerNodeRoutes(
     }
   })
 
-  app.get('/api/user/export', c => {
+  app.get('/api/user/export', async c => {
     try {
-      return c.json(engine.exportUserData(c.get('userAddress')))
+      return c.json(await engine.exportUserBackup(c.get('userAddress')))
     } catch (err) {
       return errorJson(c, err)
     }
@@ -343,9 +343,7 @@ export function registerNodeRoutes(
   app.post('/api/user/import', async c => {
     try {
       const body = await c.req.json()
-      const result = await engine.importUserData(c.get('userAddress'), body, {
-        overwriteProfile: true,
-      })
+      const result = await engine.importUserBackup(c.get('userAddress'), body)
       appendNodeLog({
         event: 'node:user-data:imported',
         message: 'User account backup imported',

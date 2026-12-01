@@ -579,6 +579,62 @@ export const nodeMessages = {
     'zh-TW': '未能儲存引導節點',
     en: 'Could not save the bootstrap nodes',
   },
+  'node.backup.title': {
+    'zh-CN': '备份与恢复',
+    'zh-TW': '備份與恢復',
+    en: 'Backup and restore',
+  },
+  'node.backup.desc': {
+    'zh-CN':
+      '备份当前节点上的频道和聊天记录，文件只保留链接、不含内容。备份用你的身份加密，恢复时需要同一用户名和密码；与网页版的备份文件通用。',
+    'zh-TW':
+      '備份目前節點上的頻道和聊天記錄，檔案只保留連結、不含內容。備份以你的身分加密，恢復時需要同一使用者名稱和密碼；與網頁版的備份檔案通用。',
+    en: 'Back up the channels and chat history on the current node. Files keep only their links, not their contents. The backup is encrypted with your identity and needs the same username and password to restore. Web backups work here too.',
+  },
+  'node.backup.export': {
+    'zh-CN': '导出备份',
+    'zh-TW': '匯出備份',
+    en: 'Export backup',
+  },
+  'node.backup.import': {
+    'zh-CN': '从备份恢复',
+    'zh-TW': '從備份恢復',
+    en: 'Restore from backup',
+  },
+  'node.backup.exported': {
+    'zh-CN':
+      '已导出：{channels} 个频道、{entries} 条聊天记录、{files} 个文件链接（不含文件内容）',
+    'zh-TW':
+      '已匯出：{channels} 個頻道、{entries} 條聊天記錄、{files} 個檔案連結（不含檔案內容）',
+    en: 'Exported {channels} channels, {entries} chat records and {files} file links (no file contents)',
+  },
+  'node.backup.imported': {
+    'zh-CN':
+      '已恢复：{verified} 条聊天记录校验通过，{rejected} 条校验失败未导入，{unrestored} 条未能在本机还原',
+    'zh-TW':
+      '已恢復：{verified} 條聊天記錄校驗通過，{rejected} 條校驗失敗未匯入，{unrestored} 條未能在本機還原',
+    en: 'Restored: {verified} chat records verified, {rejected} failed verification and were skipped, {unrestored} could not be placed on this device',
+  },
+  'node.backup.wrongPassword': {
+    'zh-CN': '密码不正确',
+    'zh-TW': '密碼不正確',
+    en: 'Incorrect password',
+  },
+  'node.backup.decryptFailed': {
+    'zh-CN': '无法解密这个文件：它不是当前身份的备份',
+    'zh-TW': '無法解密這個檔案：它不是目前身分的備份',
+    en: 'Cannot decrypt this file: it is not a backup for this identity',
+  },
+  'node.backup.shareUnavailable': {
+    'zh-CN': '此设备无法分享文件',
+    'zh-TW': '此裝置無法分享檔案',
+    en: 'File sharing is not available on this device',
+  },
+  'node.backup.failed': {
+    'zh-CN': '备份操作失败',
+    'zh-TW': '備份操作失敗',
+    en: 'Backup failed',
+  },
   'node.account.certExpiring': {
     'zh-CN': '这台设备访问节点的授权将于 {time} 到期，点此重新登录续期。',
     'zh-TW': '這台裝置存取節點的授權將於 {time} 到期，點此重新登入續期。',

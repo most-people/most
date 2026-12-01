@@ -2501,7 +2501,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
 
       assert.strictEqual(res.status, 200)
       assert.strictEqual(data.type, 'mostbox.account-backup')
-      assert.strictEqual(data.schemaVersion, 1)
+      assert.strictEqual(data.schemaVersion, 2)
       assert.strictEqual(data.ownerAddress, TEST_IDENTITY.address.toLowerCase())
       assert.ok(data.files.some(file => file.cid === published.cid))
       assert.ok(
@@ -2518,7 +2518,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       const updatedAt = Date.now() + 10_000
       const payload = {
         type: 'mostbox.account-backup',
-        schemaVersion: 1,
+        schemaVersion: 2,
         ownerAddress: TEST_IDENTITY.address,
         exportedAt: new Date(updatedAt).toISOString(),
         profile: {
@@ -2583,7 +2583,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: 'mostbox.account-backup',
-          schemaVersion: 1,
+          schemaVersion: 2,
           ownerAddress: TEST_IDENTITY.address,
           exportedAt: new Date(backupUpdatedAt).toISOString(),
           notes: [],
@@ -2615,7 +2615,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: 'mostbox.account-backup',
-          schemaVersion: 1,
+          schemaVersion: 2,
           ownerAddress: SECOND_IDENTITY.address,
           exportedAt: new Date().toISOString(),
           notes: [],

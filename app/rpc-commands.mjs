@@ -27,6 +27,8 @@ export const COMMANDS = Object.freeze({
   LOG_LIST: 'log.list',
   DEV_SCRYPT_BENCHMARK: 'dev.scrypt.benchmark',
   IDENTITY_DERIVE: 'identity.derive',
+  BACKUP_EXPORT: 'backup.export',
+  BACKUP_IMPORT: 'backup.import',
 })
 
 export const EVENTS = Object.freeze({
@@ -50,6 +52,8 @@ export const EVENTS = Object.freeze({
   CHANNEL_UPDATED: 'channel.updated',
   CHANNEL_STATUS: 'channel.status',
   CHANNEL_PRESENCE: 'channel.presence',
+  BACKUP_EXPORTED: 'backup.exported',
+  BACKUP_IMPORTED: 'backup.imported',
   ERROR: 'error',
   SNAPSHOT: 'snapshot',
 })

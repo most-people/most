@@ -7,6 +7,10 @@ import { importer } from 'ipfs-unixfs-importer'
 import { CID } from 'multiformats/cid'
 import { snapshotLocalChannelArchive } from '../../server/src/core/localChannelArchive.js'
 import {
+  exportCoreProofs,
+  importCoreProofs,
+} from '../../server/src/core/coreProofBackup.js'
+import {
   CHANNEL_MESSAGE_LIMIT,
   CHANNEL_PRESENCE_HEARTBEAT_MS,
   CHANNEL_PRESENCE_TIMEOUT_MS,
@@ -934,6 +938,206 @@ export class MobileP2PCore {
       snapshot: this.getSnapshot(),
     })
     return this.#toMobileChannel(channel)
+  }
+
+  /**
+   * 备份 v2（docs/data-custody-design.md §4.3），与桌面节点同一格式：
+   * 频道清单、本机可读的签名条目，以及各 writer core 的块证明。
+   * 移动内置节点只有一个使用者，`ownerAddress` 由界面传入当前身份。
+   */
+  async exportBackup(input = {}) {
+    this.#ensureReady()
+    const ownerAddress = String(input.ownerAddress || '').toLowerCase()
+    if (!/^0x[0-9a-f]{40}$/.test(ownerAddress)) {
+      throw new Error('Valid ownerAddress is required')
+    }
+    const channels = []
+    const messages = {}
+    const cores = {}
+    let entryCount = 0
+    for (const channel of this.#channels) {
+      channels.push({
+        channelId: channel.channelId,
+        channelKey: channel.channelKey,
+        type: channel.type,
+        createdAt: channel.createdAt,
+        lastMessageAt: channel.lastMessageAt || '',
+        writerCoreKeys: uniqueStrings(channel.writerCoreKeys || []),
+        remark: channel.remark || '',
+        pinned: channel.pinned === true,
+        updatedAt: Date.now(),
+      })
+      const entries = []
+      const coreRecords = []
+      const seen = new Set()
+      const coresMap = this.#channelCores.get(channel.channelKey)
+      for (const core of coresMap ? coresMap.values() : []) {
+        for (let i = 0; i < core.length; i++) {
+          let entry
+          try {
+            entry = await core.get(i, { wait: false })
+          } catch {
+            break
+          }
+          if (entry === null) break
+          if (!this.#readBackupEntry(entry, channel.channelKey)) continue
+          if (seen.has(entry.sig)) continue
+          seen.add(entry.sig)
+          entries.push(entry)
+        }
+        const exported = await exportCoreProofs(core)
+        if (exported) coreRecords.push(exported)
+      }
+      if (entries.length > 0) {
+        messages[channel.channelKey] = entries
+        entryCount += entries.length
+      }
+      if (coreRecords.length > 0) cores[channel.channelKey] = coreRecords
+    }
+    return {
+      type: 'mostbox.account-backup',
+      schemaVersion: 2,
+      ownerAddress,
+      exportedAt: new Date().toISOString(),
+      profile: null,
+      files: [],
+      channels,
+      messages,
+      cores,
+      summary: {
+        channels: channels.length,
+        entries: entryCount,
+        files: 0,
+        fileBytesIncluded: false,
+      },
+    }
+  }
+
+  /**
+   * 导入备份 v2：加入备份中的频道，按块证明重建 writer core，再逐条验签。
+   * 移动核心不保存脱离 core 的恢复条目；验签通过但不在任何 core 中的条目
+   * 计入 entriesUnrestored，如实告知。
+   */
+  async importBackup(input = {}) {
+    this.#ensureReady()
+    const backup = input.backup
+    if (
+      !backup ||
+      typeof backup !== 'object' ||
+      backup.type !== 'mostbox.account-backup' ||
+      Number(backup.schemaVersion) !== 2
+    ) {
+      throw new Error('Invalid account backup data')
+    }
+    const ownerAddress = String(input.ownerAddress || '').toLowerCase()
+    if (String(backup.ownerAddress || '').toLowerCase() !== ownerAddress) {
+      throw new Error('Backup owner does not match current identity')
+    }
+    const result = {
+      channelsAdded: 0,
+      channelsUpdated: 0,
+      entriesVerified: 0,
+      entriesUnrestored: 0,
+      entriesRejected: 0,
+      coreBlocksRestored: 0,
+      coreBlocksRejected: 0,
+    }
+    for (const record of Array.isArray(backup.channels)
+      ? backup.channels
+      : []) {
+      const resolved = resolveChannelHandle(record?.channelId)
+      if (!resolved) continue
+      const existed = this.#channels.some(
+        channel => channel.channelKey === resolved.channelKey
+      )
+      await this.createChannel({ name: record.channelId, type: record.type })
+      const channel = this.#resolveChannel(resolved.channelKey)
+      if (existed) {
+        result.channelsUpdated += 1
+        continue
+      }
+      result.channelsAdded += 1
+      channel.remark = normalizeChannelRemark(record.remark)
+      channel.pinned = record.pinned === true
+      this.#saveChannels()
+    }
+
+    const cores =
+      backup.cores && typeof backup.cores === 'object' ? backup.cores : {}
+    for (const [channelKey, records] of Object.entries(cores)) {
+      const channel = this.#channels.find(
+        item => item.channelKey === channelKey
+      )
+      for (const record of Array.isArray(records) ? records : []) {
+        const count = Array.isArray(record?.proofs) ? record.proofs.length : 0
+        const key = String(record?.key || '')
+        if (!channel || !HEX_64_REGEX.test(key)) {
+          result.coreBlocksRejected += count
+          continue
+        }
+        await this.#mergeChannelWriterCoreKeys(channel, [key])
+        const core = this.#channelCores.get(channelKey)?.get(key)
+        if (!core) {
+          result.coreBlocksRejected += count
+          continue
+        }
+        const applied = await importCoreProofs(core, record)
+        result.coreBlocksRestored += applied.applied
+        result.coreBlocksRejected += applied.rejected
+      }
+    }
+
+    const messages =
+      backup.messages && typeof backup.messages === 'object'
+        ? backup.messages
+        : {}
+    for (const [channelKey, entries] of Object.entries(messages)) {
+      const list = Array.isArray(entries) ? entries : []
+      const channel = this.#channels.find(
+        item => item.channelKey === channelKey
+      )
+      if (!channel) {
+        result.entriesRejected += list.length
+        continue
+      }
+      const present = await this.#localEntrySignatures(channel)
+      for (const entry of list) {
+        if (!this.#readBackupEntry(entry, channelKey)) {
+          result.entriesRejected += 1
+          continue
+        }
+        result.entriesVerified += 1
+        if (!present.has(entry.sig)) result.entriesUnrestored += 1
+      }
+    }
+    this.#channelMessageCache.clear()
+    this.#emitSnapshot()
+    return result
+  }
+
+  #readBackupEntry(entry, channelKey) {
+    return (
+      readSignedMessageEntry(entry, channelKey) ||
+      readSignedProfileEntry(entry, channelKey)
+    )
+  }
+
+  async #localEntrySignatures(channel) {
+    const signatures = new Set()
+    const coresMap = this.#channelCores.get(channel.channelKey)
+    for (const core of coresMap ? coresMap.values() : []) {
+      for (let i = 0; i < core.length; i++) {
+        let entry
+        try {
+          entry = await core.get(i, { wait: false })
+        } catch {
+          break
+        }
+        if (entry === null) break
+        if (typeof entry?.sig === 'string') signatures.add(entry.sig)
+      }
+    }
+    return signatures
   }
 
   async getChannelMessages(input = {}) {

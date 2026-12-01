@@ -340,6 +340,12 @@ export type MostBoxMobileCore = {
   sendChannelMessage?: (
     input: SendChannelMessageInput
   ) => Promise<MobileChannelMessage>
+  /** Backup v2 of the active core (built-in node or remote node). */
+  exportBackup?: (ownerAddress: string) => Promise<MobileAccountBackup>
+  importBackup?: (
+    ownerAddress: string,
+    backup: MobileAccountBackup
+  ) => Promise<MobileBackupImportResult>
 }
 
 export type MostBoxMobileClient = MostBoxMobileCore & {
@@ -365,6 +371,42 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   getBootstrap?: () => Promise<string[]>
   /** Saved for the next start of the built-in node. */
   setBootstrap?: (bootstrap: string[]) => Promise<void>
+  /** Encrypted backup file content (`mp://1`), compatible with the web client. */
+  exportEncryptedBackup?: (
+    password: string
+  ) => Promise<{ content: string; summary: MobileAccountBackup['summary'] }>
+  importEncryptedBackup?: (
+    password: string,
+    content: string
+  ) => Promise<MobileBackupImportResult>
+}
+
+/** Backup v2, same JSON as the desktop node (docs/data-custody-design.md §4.3). */
+export type MobileAccountBackup = {
+  type: 'mostbox.account-backup'
+  schemaVersion: 2
+  ownerAddress: string
+  exportedAt: string
+  channels: unknown[]
+  messages: Record<string, unknown[]>
+  cores: Record<string, unknown[]>
+  summary: {
+    channels: number
+    entries: number
+    files: number
+    fileBytesIncluded: boolean
+  }
+  [field: string]: unknown
+}
+
+export type MobileBackupImportResult = {
+  channelsAdded: number
+  channelsUpdated: number
+  entriesVerified: number
+  entriesUnrestored: number
+  entriesRejected: number
+  coreBlocksRestored: number
+  coreBlocksRejected: number
 }
 
 export type NativeScryptRun = {

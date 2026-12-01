@@ -9,7 +9,7 @@ import { mostEncode, mostWallet } from '../../src/utils/mostWallet.js'
 function createPayload(ownerAddress, legacy = false) {
   return {
     type: 'mostbox.account-backup',
-    schemaVersion: 1,
+    schemaVersion: 2,
     ownerAddress,
     exportedAt: new Date(0).toISOString(),
     ...(legacy
@@ -49,12 +49,25 @@ describe('accountBackup', () => {
     assert.equal(decrypted.profile.displayName, 'Alice')
   })
 
+  it('rejects schema v1 backups', () => {
+    const wallet = mostWallet('alice', 'secret')
+    const encrypted = mostEncode(
+      JSON.stringify({ ...createPayload(wallet.address), schemaVersion: 1 }),
+      wallet.danger
+    )
+
+    assert.throws(
+      () => decryptAccountBackup(encrypted, wallet.danger),
+      /无效的账号备份格式/
+    )
+  })
+
   it('rejects old note-only backup payloads', () => {
     const wallet = mostWallet('alice', 'secret')
     const encrypted = mostEncode(
       JSON.stringify({
         type: 'mostbox.account-backup',
-        schemaVersion: 1,
+        schemaVersion: 2,
         notes: [],
       }),
       wallet.danger

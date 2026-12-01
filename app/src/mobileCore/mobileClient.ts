@@ -22,6 +22,8 @@ import type {
   RemoteNodeConfig,
   ShareFolderInput,
   StartP2PPingInput,
+  MobileAccountBackup,
+  MobileBackupImportResult,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
@@ -35,6 +37,7 @@ import {
 } from '../remoteNode/connectionHistory'
 import {
   createMobileIdentity,
+  deriveVerifiedChatSeed,
   deviceCertRenewAt,
   reissueMobileDeviceCert,
   readDeviceCertExpiry,
@@ -49,6 +52,7 @@ import {
   saveRemoteNodes,
 } from '../remoteNode/storage'
 import { hasActiveTransfers, startPreferredOrLocal } from './nodeSelection'
+import { decryptBackupText, encryptBackupText } from '../backup/backupCrypto'
 
 const LOCAL_DAEMON_CONFIG: RemoteNodeConfig = {
   url: 'http://localhost:1976',
@@ -344,6 +348,44 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   setBootstrap(bootstrap: string[]) {
     return saveBootstrap(bootstrap)
+  }
+
+  async #backupSeed(password: string) {
+    const identity = this.#identity
+    if (!identity) throw new Error('Not signed in')
+    const seed = await deriveVerifiedChatSeed(identity, password, (u, p) =>
+      this.#local.deriveChatSeed(u, p)
+    )
+    return { identity, seed }
+  }
+
+  /** Backup of the active node, encrypted like the web client's file. */
+  async exportEncryptedBackup(password: string) {
+    const { identity, seed } = await this.#backupSeed(password)
+    if (!this.#active.exportBackup) throw new Error('Backup is not supported')
+    const backup = await this.#active.exportBackup(identity.address)
+    return {
+      content: encryptBackupText(JSON.stringify(backup), seed),
+      summary: backup.summary,
+    }
+  }
+
+  async importEncryptedBackup(
+    password: string,
+    content: string
+  ): Promise<MobileBackupImportResult> {
+    const { identity, seed } = await this.#backupSeed(password)
+    if (!this.#active.importBackup) throw new Error('Backup is not supported')
+    const text = decryptBackupText(content, seed)
+    if (text === null) {
+      const error = new Error('Cannot decrypt this backup') as Error & {
+        code?: string
+      }
+      error.code = 'BACKUP_DECRYPT_FAILED'
+      throw error
+    }
+    const backup = JSON.parse(text) as MobileAccountBackup
+    return this.#active.importBackup(identity.address, backup)
   }
 
   cancelP2PPing(input: CancelP2PPingInput = {}) {

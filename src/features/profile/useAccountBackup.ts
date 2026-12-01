@@ -21,6 +21,11 @@ type RestorePayloadOptions = {
   confirm?: boolean
   requestConfirm?: RestoreConfirmRequest
 }
+type AccountBackupImportResult = {
+  entriesVerified?: number
+  entriesRestored?: number
+  entriesRejected?: number
+}
 type ImportLocalBackupOptions = {
   requestConfirm?: RestoreConfirmRequest
 }
@@ -43,6 +48,8 @@ interface AccountBackupPayload {
   files?: unknown[]
   trashFiles?: unknown[]
   channels?: unknown[]
+  messages?: Record<string, unknown[]>
+  summary?: { channels?: number; entries?: number; files?: number }
   notes?: unknown[]
   noteVault?: unknown
 }
@@ -175,7 +182,7 @@ export function useAccountBackup() {
     const payload: AccountBackupPayload = {
       ...metadata,
       type: 'mostbox.account-backup',
-      schemaVersion: 1,
+      schemaVersion: 2,
       ownerAddress: currentWallet.address.toLowerCase(),
       exportedAt: new Date().toISOString(),
       profile,
@@ -221,10 +228,11 @@ export function useAccountBackup() {
         }
       }
 
-      await api
-        .post<{ success: boolean }>('/api/user/import', {
-          json: migratedPayload,
-        })
+      const response = await api
+        .post<{ success: boolean; result?: AccountBackupImportResult }>(
+          '/api/user/import',
+          { json: migratedPayload }
+        )
         .json()
       const restoredPreferences = normalizeBackupPreferences(
         migratedPayload.preferences
@@ -242,7 +250,7 @@ export function useAccountBackup() {
           applyProfileToIdentity(currentIdentity, restoredProfile)
         )
       }
-      return true
+      return response.result || {}
     },
     [
       addToast,
@@ -272,7 +280,14 @@ export function useAccountBackup() {
       link.download = `${currentWallet.address.slice(-4)}-most-account-${new Date().toISOString().slice(0, 10)}.txt`
       link.click()
       URL.revokeObjectURL(url)
-      addToast(t('profile.backup.toast.exportedLocal'), 'success')
+      addToast(
+        t('profile.backup.toast.exportedLocal', {
+          channels: payload.channels?.length || 0,
+          entries: payload.summary?.entries || 0,
+          files: payload.files?.length || 0,
+        }),
+        'success'
+      )
     } catch (err: unknown) {
       addToast(
         getErrorMessage(err, t('profile.backup.error.exportFailed')),
@@ -309,7 +324,13 @@ export function useAccountBackup() {
               requestConfirm: options.requestConfirm,
             })
             if (restored) {
-              addToast(t('profile.backup.toast.restoredLocal'), 'success')
+              addToast(
+                t('profile.backup.toast.restoredLocal', {
+                  restored: restored.entriesVerified || 0,
+                  rejected: restored.entriesRejected || 0,
+                }),
+                restored.entriesRejected ? 'info' : 'success'
+              )
             }
           } catch (err: unknown) {
             addToast(

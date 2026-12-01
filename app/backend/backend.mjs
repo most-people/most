@@ -231,6 +231,22 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.BACKUP_EXPORT) {
+      const backup = await getCore().exportBackup(payload)
+      send(EVENTS.BACKUP_EXPORTED, { backup }, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.BACKUP_IMPORT) {
+      const result = await getCore().importBackup(payload)
+      send(
+        EVENTS.BACKUP_IMPORTED,
+        { result, snapshot: getCore().getSnapshot() },
+        requestId
+      )
+      return
+    }
+
     if (command.type === COMMANDS.CHANNEL_REMARK_SET) {
       const channel = await getCore().setChannelRemark(payload)
       send(

@@ -32,6 +32,8 @@ import type {
   StartP2PPingInput,
   CancelP2PPingInput,
   NativeScryptRun,
+  MobileAccountBackup,
+  MobileBackupImportResult,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
@@ -364,6 +366,36 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       throw new Error('P2P core did not derive a chat identity')
     }
     return String(result.chatSeed)
+  }
+
+  /** Backup v2 (docs/data-custody-design.md §4.3), same format as desktop. */
+  async exportBackup(ownerAddress: string): Promise<MobileAccountBackup> {
+    await this.#ensureStarted()
+    const result = (await this.#request(
+      COMMANDS.BACKUP_EXPORT,
+      { ownerAddress },
+      [EVENTS.BACKUP_EXPORTED],
+      120000
+    )) as { backup?: MobileAccountBackup }
+    if (!result?.backup || result.backup.schemaVersion !== 2) {
+      throw new Error('P2P core did not export a backup')
+    }
+    return result.backup
+  }
+
+  async importBackup(
+    ownerAddress: string,
+    backup: MobileAccountBackup
+  ): Promise<MobileBackupImportResult> {
+    await this.#ensureStarted()
+    const result = (await this.#request(
+      COMMANDS.BACKUP_IMPORT,
+      { ownerAddress, backup },
+      [EVENTS.BACKUP_IMPORTED],
+      300000
+    )) as { result?: MobileBackupImportResult }
+    if (!result?.result) throw new Error('P2P core did not import the backup')
+    return result.result
   }
 
   /** Dev only: native scrypt timing in the Bare backend. */

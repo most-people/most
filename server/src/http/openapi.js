@@ -694,12 +694,27 @@ const schemas = {
     required: ['type', 'schemaVersion', 'ownerAddress'],
     properties: {
       type: { type: 'string', const: 'mostbox.account-backup' },
-      schemaVersion: { type: 'integer', minimum: 1 },
+      schemaVersion: { type: 'integer', const: 2 },
       ownerAddress: { type: 'string' },
       exportedAt: { type: 'string', format: 'date-time' },
       profile: ref('UserProfile'),
       files: { type: 'array', items: ref('PublishedFile') },
       channels: { type: 'array', items: ref('Channel') },
+      messages: {
+        type: 'object',
+        description:
+          'Signed channel entries keyed by internal channel key. Import verifies every signature and stores accepted entries as node-local restored history.',
+        additionalProperties: { type: 'array', items: { type: 'object' } },
+      },
+      summary: {
+        type: 'object',
+        properties: {
+          channels: { type: 'integer', minimum: 0 },
+          entries: { type: 'integer', minimum: 0 },
+          files: { type: 'integer', minimum: 0 },
+          fileBytesIncluded: { type: 'boolean' },
+        },
+      },
       preferences: { type: 'object', additionalProperties: true },
     },
     additionalProperties: true,
@@ -1621,8 +1636,9 @@ export function createOpenApiSpec({
         get: operation({
           tag: 'Users',
           operationId: 'exportUserData',
-          summary: 'Export authenticated account metadata',
-          description: 'File content and secrets are not included.',
+          summary: 'Export authenticated account backup (schema v2)',
+          description:
+            'Account metadata plus the signed channel entries this node can read. File content and secrets are not included.',
           security: signedSecurity,
           responses: responses(
             {
@@ -1639,9 +1655,9 @@ export function createOpenApiSpec({
         post: operation({
           tag: 'Users',
           operationId: 'importUserData',
-          summary: 'Import authenticated account metadata',
+          summary: 'Import authenticated account backup (schema v2)',
           description:
-            'Profile metadata in the supplied backup can overwrite the current profile.',
+            'Profile metadata in the supplied backup can overwrite the current profile. Signed channel entries are verified one by one; invalid entries are counted in entriesRejected and not stored. Schema v1 is rejected.',
           sideEffect: 'dangerous',
           confirmation: true,
           security: signedSecurity,

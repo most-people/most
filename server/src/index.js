@@ -97,6 +97,7 @@ import {
   signedProfileError,
 } from './core/channelSignedEntry.js'
 import { canonicalJson } from './core/canonicalJson.js'
+import { exportCoreProofs, importCoreProofs } from './core/coreProofBackup.js'
 import {
   createSignedPresenceFrame,
   readSignedPresenceFrame,
@@ -181,6 +182,11 @@ import {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
+// 备份 v2：在账号资料、文件清单、频道清单之外加入频道签名条目（docs/data-custody-design.md）。
+const USER_BACKUP_TYPE = 'mostbox.account-backup'
+const USER_BACKUP_SCHEMA_VERSION = 2
+// 恢复的签名条目不属于任何本机 writer core，用固定占位 key 参与排序与分页游标。
+const RESTORED_HISTORY_CORE_KEY = 'f'.repeat(64)
 // channel-keys.md §5: writer core keys accepted per channel from one hello.
 const MAX_HELLO_WRITER_CORE_KEYS = 256
 const PUBLISH_WRITE_STALL_TIMEOUT = 15 * 1000
@@ -3120,6 +3126,152 @@ export class MostBoxEngine extends EventEmitter {
     return result
   }
 
+  /**
+   * 备份 v2：账号元数据加上本人所在频道里本机可读的全部签名条目。
+   * 文件字节不在其中；加密由客户端完成。
+   */
+  async exportUserBackup(ownerAddressInput) {
+    const backup = this.exportUserData(ownerAddressInput)
+    const messages = {}
+    const cores = {}
+    let messageCount = 0
+    for (const record of backup.channels) {
+      const channel = this.#channels.find(
+        item => item.channelKey === record.channelKey
+      )
+      if (!channel) continue
+      const entries = await this.#collectChannelSignedEntries(channel)
+      if (entries.length > 0) {
+        messages[channel.channelKey] = entries
+        messageCount += entries.length
+      }
+      const coreRecords = []
+      const coresMap = this.#channelCores.get(channel.channelKey)
+      for (const core of coresMap ? coresMap.values() : []) {
+        const exported = await exportCoreProofs(core)
+        if (exported) coreRecords.push(exported)
+      }
+      if (coreRecords.length > 0) cores[channel.channelKey] = coreRecords
+    }
+    return {
+      ...backup,
+      schemaVersion: USER_BACKUP_SCHEMA_VERSION,
+      messages,
+      cores,
+      summary: {
+        channels: backup.channels.length,
+        entries: messageCount,
+        files: backup.files.length,
+        fileBytesIncluded: false,
+      },
+    }
+  }
+
+  /**
+   * 导入备份 v2：先合并账号元数据；再按块证明重建原 writer core（设计稿 §4.5 乙，
+   * 恢复后可再复制给其他成员）；最后逐条验签 `messages`，不在任何 core 中的
+   * 通过条目存入本机恢复文件（§4.5 甲，只供本机读取）。
+   */
+  async importUserBackup(ownerAddressInput, backupInput = {}) {
+    this.#ensureInitialized()
+    const ownerAddress = normalizeOwnerAddress(ownerAddressInput)
+    if (!ownerAddress) {
+      throw new ValidationError('valid owner address is required')
+    }
+    if (
+      !backupInput ||
+      typeof backupInput !== 'object' ||
+      backupInput.type !== USER_BACKUP_TYPE ||
+      Number(backupInput.schemaVersion) !== USER_BACKUP_SCHEMA_VERSION
+    ) {
+      throw new ValidationError('invalid account backup data')
+    }
+    const result = await this.importUserData(
+      ownerAddress,
+      { ...backupInput, schemaVersion: 1 },
+      { overwriteProfile: true }
+    )
+    result.entriesVerified = 0
+    result.entriesRestored = 0
+    result.entriesRejected = 0
+    result.coreBlocksRestored = 0
+    result.coreBlocksRejected = 0
+
+    // 方案乙：按原 writer core 重建副本，恢复后可再复制给其他成员。
+    const cores =
+      backupInput.cores && typeof backupInput.cores === 'object'
+        ? backupInput.cores
+        : {}
+    for (const [channelKey, records] of Object.entries(cores)) {
+      const list = Array.isArray(records) ? records : []
+      const channel = this.#channels.find(
+        item =>
+          item.channelKey === channelKey &&
+          this.#channelHasMember(item, ownerAddress)
+      )
+      for (const record of list) {
+        const count = Array.isArray(record?.proofs) ? record.proofs.length : 0
+        const key = String(record?.key || '')
+        if (!channel || !HEX_64_REGEX.test(key)) {
+          result.coreBlocksRejected += count
+          continue
+        }
+        await this.#mergeChannelWriterCoreKeys(channel, [key])
+        const core = this.#channelCores.get(channelKey)?.get(key)
+        if (!core) {
+          result.coreBlocksRejected += count
+          continue
+        }
+        const applied = await importCoreProofs(core, record)
+        result.coreBlocksRestored += applied.applied
+        result.coreBlocksRejected += applied.rejected
+      }
+    }
+
+    const messages =
+      backupInput.messages && typeof backupInput.messages === 'object'
+        ? backupInput.messages
+        : {}
+    for (const [channelKey, entries] of Object.entries(messages)) {
+      const list = Array.isArray(entries) ? entries : []
+      const channel = this.#channels.find(
+        item =>
+          item.channelKey === channelKey &&
+          this.#channelHasMember(item, ownerAddress)
+      )
+      if (!channel) {
+        result.entriesRejected += list.length
+        continue
+      }
+      const restored = await this.#readRestoredEntries(channel)
+      // 已在 writer core（含刚按证明重建的）或恢复文件里的条目不再重复保存。
+      const seen = new Set(
+        (await this.#collectChannelSignedEntries(channel)).map(
+          entry => entry.sig
+        )
+      )
+      const accepted = []
+      for (const entry of list) {
+        if (!readSignedEntry(entry, channel.channelKey)) {
+          result.entriesRejected += 1
+          continue
+        }
+        result.entriesVerified += 1
+        if (seen.has(entry.sig)) continue
+        seen.add(entry.sig)
+        accepted.push(entry)
+      }
+      if (accepted.length === 0) continue
+      writeMetadataFile(
+        this.#restoredHistoryPath(channel),
+        JSON.stringify(restored.concat(accepted))
+      )
+      result.entriesRestored += accepted.length
+      this.emit('user:metadata:updated', { ownerAddress, scope: 'channels' })
+    }
+    return result
+  }
+
   async cacheFile(cid, options = {}) {
     this.#ensureInitialized()
     const ownerAddress = normalizeOwnerAddress(options.ownerAddress)
@@ -4203,6 +4355,55 @@ export class MostBoxEngine extends EventEmitter {
     return signed.concat(archive).sort(compareChannelHistoryEntries)
   }
 
+  #restoredHistoryPath(channel) {
+    return path.join(
+      this.#options.dataPath,
+      `restored-history-${channel.channelKey}.json`
+    )
+  }
+
+  async #readRestoredEntries(channel) {
+    let raw
+    try {
+      raw = await fs.promises.readFile(
+        this.#restoredHistoryPath(channel),
+        'utf8'
+      )
+    } catch (error) {
+      if (error.code === 'ENOENT') return []
+      throw error
+    }
+    const entries = JSON.parse(raw)
+    return Array.isArray(entries) ? entries : []
+  }
+
+  // 本机 writer core 中可读的签名条目，加上已恢复的条目；按签名去重。
+  async #collectChannelSignedEntries(channel) {
+    const entries = []
+    const seen = new Set()
+    const add = entry => {
+      if (!readSignedEntry(entry, channel.channelKey)) return
+      if (seen.has(entry.sig)) return
+      seen.add(entry.sig)
+      entries.push(entry)
+    }
+    const coresMap = this.#channelCores.get(channel.channelKey)
+    for (const core of coresMap ? coresMap.values() : []) {
+      for (let i = 0; i < core.length; i++) {
+        let entry
+        try {
+          entry = await core.get(i, { wait: false })
+        } catch {
+          break
+        }
+        if (entry === null) break
+        add(entry)
+      }
+    }
+    for (const entry of await this.#readRestoredEntries(channel)) add(entry)
+    return entries
+  }
+
   #archivePath(channel) {
     return path.join(
       this.#options.dataPath,
@@ -4238,6 +4439,18 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
     }
+
+    const restored = await this.#readRestoredEntries(channel)
+    restored.forEach((entry, index) => {
+      const message = this.#decodeChannelEntry(entry, channel.channelKey)
+      if (message) {
+        allMessages.push({
+          ...message,
+          _coreKey: RESTORED_HISTORY_CORE_KEY,
+          _index: index,
+        })
+      }
+    })
 
     // Sort first so a duplicate keeps its earliest copy (§4.5).
     allMessages.sort(compareChannelHistoryEntries)

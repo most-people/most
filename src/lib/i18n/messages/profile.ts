@@ -10,7 +10,7 @@ export const zhCNProfileMessages = {
   'profile.section.avatar': '头像',
   'profile.section.backup': '账号备份',
   'profile.section.backup.desc':
-    '手动备份或恢复加密账号数据，包括显示名称、头像、标签、偏好设置、文件目录和频道偏好。',
+    '手动备份或恢复加密账号数据，包括显示名称、头像、标签、偏好设置、文件目录、频道和本节点可读的聊天记录；不包括文件内容，文件只保留链接。恢复需要同一用户名和密码。',
   'profile.section.sync': '账号同步',
   'profile.section.sync.desc':
     '在不同设备上登录同一账号，名称、频道和文件列表会自动保持一致。文件本身不会同步，要用时再下载。',
@@ -41,8 +41,10 @@ export const zhCNProfileMessages = {
   'profile.backup.confirm.importTitle': '确认导入备份',
   'profile.backup.confirm.restore':
     '导入备份会合并账号元数据、文件目录和频道偏好，继续吗？',
-  'profile.backup.toast.exportedLocal': '账号备份已导出',
-  'profile.backup.toast.restoredLocal': '已导入账号备份',
+  'profile.backup.toast.exportedLocal':
+    '账号备份已导出：{channels} 个频道、{entries} 条聊天记录、{files} 个文件链接（不含文件内容）',
+  'profile.backup.toast.restoredLocal':
+    '已导入账号备份：{restored} 条聊天记录校验通过，{rejected} 条校验失败未导入',
   'profile.backup.toast.cancelRestore': '已取消恢复',
   'profile.backup.error.backendRequired': '请先连接 MostBox 后端',
   'profile.backup.error.loginRequired': '请先登录',
@@ -77,7 +79,7 @@ export const zhTWProfileMessages = {
   'profile.section.avatar': '頭像',
   'profile.section.backup': '帳號備份',
   'profile.section.backup.desc':
-    '手動備份或恢復加密帳號資料，包括顯示名稱、頭像、標籤、偏好設定、檔案目錄和頻道偏好。',
+    '手動備份或恢復加密帳號資料，包括顯示名稱、頭像、標籤、偏好設定、檔案目錄、頻道和本節點可讀的聊天記錄；不包括檔案內容，檔案只保留連結。恢復需要同一使用者名稱和密碼。',
   'profile.section.sync': '帳號同步',
   'profile.section.sync.desc':
     '在不同裝置上登入同一帳號，名稱、頻道和檔案列表會自動保持一致。檔案本身不會同步，要用時再下載。',
@@ -108,8 +110,10 @@ export const zhTWProfileMessages = {
   'profile.backup.confirm.importTitle': '確認匯入備份',
   'profile.backup.confirm.restore':
     '匯入備份會合併帳號元資料與頻道偏好，繼續嗎？',
-  'profile.backup.toast.exportedLocal': '帳號備份已匯出',
-  'profile.backup.toast.restoredLocal': '已匯入帳號備份',
+  'profile.backup.toast.exportedLocal':
+    '帳號備份已匯出：{channels} 個頻道、{entries} 條聊天記錄、{files} 個檔案連結（不含檔案內容）',
+  'profile.backup.toast.restoredLocal':
+    '已匯入帳號備份：{restored} 條聊天記錄校驗通過，{rejected} 條校驗失敗未匯入',
   'profile.backup.toast.cancelRestore': '已取消恢復',
   'profile.backup.error.backendRequired': '請先連接 MostBox 後端',
   'profile.backup.error.loginRequired': '請先登入',
@@ -145,7 +149,7 @@ export const enProfileMessages = {
   'profile.section.avatar': 'Avatar',
   'profile.section.backup': 'Account backup',
   'profile.section.backup.desc':
-    'Manually back up or restore encrypted account data, including display name, avatar, tags, preferences, file directories, and channel preferences.',
+    'Manually back up or restore encrypted account data, including display name, avatar, tags, preferences, file directories, channels, and the chat history this node can read. File contents are not included; files keep only their links. Restoring requires the same username and password.',
   'profile.section.sync': 'Account sync',
   'profile.section.sync.desc':
     'Sign in with the same account on any device and your name, channels and file list stay the same. Files themselves are not synced; download them when you need them.',
@@ -176,8 +180,10 @@ export const enProfileMessages = {
   'profile.backup.confirm.importTitle': 'Confirm backup import',
   'profile.backup.confirm.restore':
     'Importing a backup will merge account metadata, file directories, and channel preferences. Continue?',
-  'profile.backup.toast.exportedLocal': 'Account backup exported',
-  'profile.backup.toast.restoredLocal': 'Account backup imported',
+  'profile.backup.toast.exportedLocal':
+    'Account backup exported: {channels} channels, {entries} chat records, {files} file links (file contents not included)',
+  'profile.backup.toast.restoredLocal':
+    'Account backup imported: {restored} chat records verified, {rejected} failed verification and were skipped',
   'profile.backup.toast.cancelRestore': 'Restore cancelled',
   'profile.backup.error.backendRequired':
     'Connect to the MostBox backend first',

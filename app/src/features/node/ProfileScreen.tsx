@@ -11,6 +11,7 @@ import { IconButton, MostButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
 import { DeviceCertTtlSection } from './DeviceCertTtlSection'
+import { BackupSection } from './BackupSection'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
 
 type ProfileScreenProps = {
@@ -80,6 +81,11 @@ export function ProfileScreen({
           {client && deviceCert ? (
             <View style={styles.card}>
               <DeviceCertTtlSection client={client} cert={deviceCert} />
+            </View>
+          ) : null}
+          {client && deviceCert && address ? (
+            <View style={styles.card}>
+              <BackupSection client={client} address={address} />
             </View>
           ) : null}
           {PRODUCT_PROFILE.features.remoteNode ? (

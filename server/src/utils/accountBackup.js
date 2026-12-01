@@ -1,7 +1,7 @@
 import { mostDecode, mostEncode } from './mostWallet.js'
 
 export const ACCOUNT_BACKUP_TYPE = 'mostbox.account-backup'
-export const ACCOUNT_BACKUP_SCHEMA_VERSION = 1
+export const ACCOUNT_BACKUP_SCHEMA_VERSION = 2
 
 export function validateAccountBackupPayload(input) {
   if (!input || typeof input !== 'object') {

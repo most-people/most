@@ -24,6 +24,8 @@ import type {
   ShareFolderInput,
   ShareFolderResult,
   StartP2PPingInput,
+  MobileAccountBackup,
+  MobileBackupImportResult,
 } from '../mobileCore/types'
 import {
   buildAuthenticatedWebSocketUrl,
@@ -578,6 +580,47 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
 
   async unregisterAccountSync() {
     await this.#requestJson('DELETE', '/api/user/sync')
+  }
+
+  /** Backup v2 from the remote node; the node uses the signed-in identity. */
+  async exportBackup(): Promise<MobileAccountBackup> {
+    await this.#ensureAuthenticated()
+    const backup = (await this.#requestJson(
+      'GET',
+      '/api/user/export'
+    )) as MobileAccountBackup
+    if (backup?.schemaVersion !== 2) {
+      throw createRemoteError(
+        'Remote node backup format is not supported',
+        'BACKUP_UNSUPPORTED'
+      )
+    }
+    return backup
+  }
+
+  async importBackup(
+    _ownerAddress: string,
+    backup: MobileAccountBackup
+  ): Promise<MobileBackupImportResult> {
+    await this.#ensureAuthenticated()
+    const response = asRecord(
+      await this.#requestJson(
+        'POST',
+        '/api/user/import',
+        backup as unknown as Record<string, unknown>
+      )
+    )
+    const result = asRecord(response.result)
+    return {
+      channelsAdded: readNumber(result, 'channelsAdded'),
+      channelsUpdated: readNumber(result, 'channelsUpdated'),
+      entriesVerified: readNumber(result, 'entriesVerified'),
+      // The node keeps verified entries it cannot place in a core.
+      entriesUnrestored: 0,
+      entriesRejected: readNumber(result, 'entriesRejected'),
+      coreBlocksRestored: readNumber(result, 'coreBlocksRestored'),
+      coreBlocksRejected: readNumber(result, 'coreBlocksRejected'),
+    }
   }
 
   async #requestJson(
