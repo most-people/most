@@ -11,7 +11,9 @@
 
 ```bash
 # 工具在本机 127.0.0.1:49800 起一个引导节点；把你的节点的引导节点配置成它
-npm run conformance -- --local-bootstrap --name "<你的实现名称和版本>"   --info source=<源码地址> --info commit=<提交号> --info libs="<上游库及版本>"   --out ./my-report
+npm run conformance -- --local-bootstrap --name "<你的实现名称和版本>" \
+  --info source=<源码地址> --info commit=<提交号> --info libs="<上游库及版本>" \
+  --out ./my-report
 
 # 或使用双方都能访问的其他引导节点
 npm run conformance -- --bootstrap <host:port> --out ./my-report
@@ -40,7 +42,7 @@ npm run conformance -- --local-bootstrap --case chat-send
 | `file-seed`           | 发布任意文件并粘贴链接                                 | 参考节点下载，重算 CID 与链接一致                                                                                                                                    |
 | `file-bad-peer`       | 先下载给定链接（只有坏来源，应失败），再按提示重新下载 | 工具扮演一个回答 want、但给出与 CID 不符字节的做种者：你的节点必须向它发出有效 want 并拒收；诚实种子上线后能下载；诚实种子退出后，全新参考节点从你的节点取得正确字节 |
 
-`chat-auth` 最先运行，此时参考聊天节点尚未启动，频道 topic 上的连接只来自你的节点；工具必须先收到你的节点发来的 `channel-challenge`，否则判失败。`chat-reject` 用到的 writer core 由工具直接用上游 Hypercore 写入，不经过参考节点的写入校验。`file-bad-peer` 的第一段在只有坏来源时等待你的节点结束下载（自动判定最多 30 秒），你的节点应以校验失败告终而不是一直等待。
+`chat-auth` 最先运行，此时参考聊天节点尚未启动，频道 topic 上的连接只来自你的节点；工具必须先收到你的节点发来的 `channel-challenge`，否则判失败。`chat-reject` 用到的 writer core 由工具直接用上游 Hypercore 写入，不经过参考节点的写入校验。`file-bad-peer` 分三段：① 只有坏来源在线，你的节点应以校验失败告终（不保存、不做种），而不是一直等待；由你回答 `y` / `n`，同时工具要求坏来源确实收到了你的节点的有效 want（事件 `liar-only` 中 `haves > 0`），否则判失败。② 诚实种子上线、坏来源仍在线，用同一个节点（同一数据目录）重新下载同一链接。③ 工具停掉诚实种子（坏来源继续在线），全新参考节点下载：它会拒收坏来源的字节，正确字节只能来自你的节点。使用参考核心自测时，第 ① 段改为自动判定，等待最多 30 秒。
 
 ## 报告
 

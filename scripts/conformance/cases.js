@@ -442,6 +442,12 @@ CASES['file-bad-peer'] = async ctx => {
   // 2. An honest seed joins; the liar stays online.
   const publisher = await startReference(ctx, 'reference-bad-peer-publisher')
   await publisher.publishFile(bytes, name)
+  ctx.log('file-bad-peer', 'honest-online', { liarOnline: true })
+  if (operator) {
+    ctx.say(
+      '[说明] 诚实种子已上线，坏来源仍在线。请用同一个节点（同一数据目录）重新下载同一链接；确认后工具会停掉诚实种子，坏来源继续在线，再从你的节点下载。'
+    )
+  }
   const secondOk = await ctx.subject.download(link)
   if (!secondOk) {
     return {
@@ -453,7 +459,12 @@ CASES['file-bad-peer'] = async ctx => {
 
   // 3. The subject seeds the right bytes once the honest seed leaves.
   await publisher.stop()
-  ctx.log('file-bad-peer', 'publisher-stopped', {})
+  // The liar stays online, so the fresh reference can reach only the liar
+  // (whose bytes it rejects) and the subject.
+  ctx.log('file-bad-peer', 'publisher-stopped', {
+    liarOnline: true,
+    ...rogue.answered,
+  })
   const fetcher = await startReference(ctx, 'reference-bad-peer-fetcher')
   try {
     await fetcher.downloadFile(link, null, {
@@ -469,6 +480,7 @@ CASES['file-bad-peer'] = async ctx => {
   const fetched = Buffer.from((await fetcher.readFileRaw(cid)).buffer)
   ctx.log('file-bad-peer', 'fetched', {
     cid,
+    recomputedCid: (await calculateCid(fetched)).cid.toString(),
     sha256: createHash('sha256').update(fetched).digest('hex'),
     bytes: fetched.length,
   })

@@ -19,7 +19,7 @@
 
 **一致性工具**（[使用说明](conformance.md)）：`npm run test:conformance` 以桌面引擎、移动核心分别作为被测节点，4 个用例全部通过；故意不发消息、不做种、给错 CID 的被测节点，对应用例全部判为失败。命令行入口 `npm run conformance -- --local-bootstrap --subject desktop` 实际运行生成报告。
 
-**净室节点跑工具**：同一个净室代理只凭 [使用说明](conformance.md)，用脚本驱动工具测它自己的节点（工具提交 `45b7193`，当时只有 4 个用例），`report.json` 中 `chat-receive`（操作者确认）、`chat-send`、`file-download-relay`、`file-seed` 全部为 pass，工具退出码 0；它的节点日志显示中继下载确由新参考节点从它取得。它提出的说明与报告改进（做种时长、超时、提示换行、参考版本、可复核证据）已在随后的版本中补上。之后新增的 `chat-auth`、`chat-reject` 尚未对净室节点运行。
+**净室节点跑工具**：同一个净室代理只凭 [使用说明](conformance.md)，用脚本驱动工具测它自己的节点（工具提交 `45b7193`，当时只有 4 个用例），`report.json` 中 `chat-receive`（操作者确认）、`chat-send`、`file-download-relay`、`file-seed` 全部为 pass，工具退出码 0；它的节点日志显示中继下载确由新参考节点从它取得。它提出的说明与报告改进（做种时长、超时、提示换行、参考版本、可复核证据）已在随后的版本中补上。随后以全部 7 个用例重跑（工具提交 `adc22e6`）：`chat-auth`、`chat-send`、`file-download-relay`、`file-seed` 自动判定 pass，`chat-reject`、`chat-receive`、`file-bad-peer` 操作者确认 pass；`chat-auth` 事件 `connections 1, challenged 1, hellos 0`，`file-bad-peer` 坏来源收到 8 次有效 want 并应答。为通过，净室节点按规范补了两处：writer core 中非 message/profile 条目一律忽略（[签名](protocol/v2/signatures.md) §4.4），下载截止时间到期以完整性错误或无来源结束（[文件传输](protocol/v2/file-transfer.md) §6）。它指出的 `file-bad-peer` 判定说明与证据缺口已在其后修正。
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
