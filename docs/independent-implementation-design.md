@@ -115,4 +115,6 @@ npm run conformance -- --bootstrap <host:port> [--out <dir>] [--case <名字>]
 | G16          | 节点配置位置与 `bootstrap`                     | README 常见问题补写                                                                                                               |
 
 - 2026-12-02 一致性工具第一版：`chat-auth`、`chat-receive`、`chat-send`、`file-download-relay`、`file-seed`。`chat-auth` 不需要测试开关：工具直接以原始连接出示伪造证明，并用有效证明作对照（有效证明必须收到 hello）。`chat-reject`、`file-bad-peer` 需要参考节点的测试专用开关，未做。
-- 下一步：按设计稿第 5 节第 4 步，由净室代理只凭 [使用说明](conformance.md) 跑通工具；第 5 步公开征集外部实现者。
+- 2026-12-02 新增 `chat-reject`：工具以频道成员身份用上游 Hypercore 写一条合法和一条签名后被改的条目；“坏节点”自测确认会判失败。报告增加参考版本、`--info` 自报信息与可复核证据。
+- 2026-12-02 第 5 节第 4 步完成：净室代理只凭使用说明跑通工具（4 个用例），见[验证状态](validation-status.md)。
+- 下一步：`file-bad-peer`；第 5 步公开征集外部实现者（需负责人决定渠道与说明）。

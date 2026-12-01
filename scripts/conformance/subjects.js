@@ -29,27 +29,29 @@ export function createOperatorSubject({
     automatic: false,
     async join(handle) {
       say(`\n[操作] 让被测节点加入公开频道：${handle}`)
-      await rl.question('完成后按回车 ')
+      await rl.question('完成后按回车\n')
     },
     async sendMessages(handle, texts) {
       say(`\n[操作] 在被测节点的频道 ${handle} 中按顺序发送以下消息：`)
       for (const text of texts) say(`  ${text}`)
-      await rl.question('全部发送后按回车 ')
+      await rl.question('全部发送后按回车\n')
     },
     async readMessages() {
       return null
     },
     async confirm(question) {
-      const answer = await rl.question(`${question} [y/n] `)
+      const answer = await rl.question(`${question} [y/n]\n`)
       return /^y(es)?$/i.test(answer.trim())
     },
     async download(link) {
       say(`\n[操作] 让被测节点下载并保持做种：${link}`)
-      return this.confirm('被测节点已下载完成、校验通过并在做种？')
+      return this.confirm(
+        '被测节点已下载完成、校验通过并在做种？回答后请继续做种，工具接着会停掉发布者，再从你的节点下载（最长 120 秒）'
+      )
     },
     async publish(name) {
       say(`\n[操作] 在被测节点发布任意一个文件（建议命名 ${name}）`)
-      return (await rl.question('粘贴被测节点给出的 most:// 链接：')).trim()
+      return (await rl.question('粘贴被测节点给出的 most:// 链接：\n')).trim()
     },
     async stop() {
       rl.close()

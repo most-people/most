@@ -61,6 +61,7 @@ for (const [kind, create] of [
       })
       assert.deepEqual(resultsOf(report), {
         'chat-auth': 'pass',
+        'chat-reject': 'pass',
         'chat-receive': 'pass',
         'chat-send': 'pass',
         'file-download-relay': 'pass',
@@ -89,6 +90,15 @@ it(
     const broken = {
       ...real,
       kind: 'broken',
+      // Shows the forged entry too, like a node that skips verification.
+      async readMessages(handle) {
+        const shown = await real.readMessages(handle)
+        return shown.concat(
+          shown
+            .filter(text => text.startsWith('conf-valid-'))
+            .map(text => text.replace('conf-valid-', 'conf-forged-'))
+        )
+      },
       // Claims success without sending anything.
       async sendMessages() {},
       // Claims a download it never made, so nothing is seeded.
@@ -110,6 +120,7 @@ it(
     })
     assert.deepEqual(resultsOf(report), {
       'chat-auth': 'pass',
+      'chat-reject': 'fail',
       'chat-receive': 'pass',
       'chat-send': 'fail',
       'file-download-relay': 'fail',

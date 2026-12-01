@@ -78,6 +78,13 @@ export async function runConformance({
   }
   const report = {
     tool: { version: TOOL_VERSION, commit: commitOf() },
+    reference: {
+      package: JSON.parse(
+        fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')
+      ).version,
+      node: process.version,
+      platform: `${process.platform}-${process.arch}`,
+    },
     startedAt: new Date().toISOString(),
     bootstrap,
     channel: ctx.handle,
@@ -103,7 +110,7 @@ export async function runConformance({
 }
 
 function parseArgs(argv) {
-  const args = { cases: [], localBootstrapPort: 0 }
+  const args = { cases: [], localBootstrapPort: 0, info: {} }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     const next = () => argv[++i]
@@ -115,7 +122,11 @@ function parseArgs(argv) {
     else if (arg === '--case') args.cases.push(next())
     else if (arg === '--subject') args.subject = next()
     else if (arg === '--name') args.name = next()
-    else throw new Error(`Unknown argument: ${arg}`)
+    else if (arg === '--info') {
+      const [key, ...rest] = String(next() || '').split('=')
+      if (!key || rest.length === 0) throw new Error('--info expects key=value')
+      args.info[key] = rest.join('=')
+    } else throw new Error(`Unknown argument: ${arg}`)
   }
   return args
 }
@@ -157,7 +168,7 @@ async function main() {
       out,
       cases: args.cases.length ? args.cases : CASE_NAMES,
       subject,
-      subjectInfo: { name: args.name || '' },
+      subjectInfo: { name: args.name || '', ...args.info },
     })
     for (const entry of report.cases) {
       console.log(

@@ -1,7 +1,7 @@
 // Conformance cases (docs/independent-implementation-design.md §3.2). The
 // reference node is the peer; each case reports pass / fail / skipped, how it
 // was judged, and why.
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import path from 'node:path'
 import Hyperswarm from 'hyperswarm'
 import { MostBoxEngine } from '../../server/src/index.js'
@@ -13,6 +13,7 @@ import {
   resolveChannelHandle,
 } from '../../server/src/core/channelKeysV2.js'
 import { createSigner } from './signer.js'
+import { startRogueWriter } from './rogueWriter.js'
 import { waitUntil } from './subjects.js'
 
 const CHAT_TIMEOUT_MS = 120000
@@ -22,6 +23,7 @@ const FILE_TIMEOUT_MS = 120000
 // connection on the topic comes from the subject.
 export const CASE_NAMES = [
   'chat-auth',
+  'chat-reject',
   'chat-receive',
   'chat-send',
   'file-download-relay',
@@ -167,6 +169,49 @@ const CASES = {
     }
   },
 
+  // A member serves a writer core with one valid entry and one whose content
+  // was changed after signing (signatures.md §4.4).
+  async 'chat-reject'(ctx) {
+    await joinSubject(ctx)
+    const valid = `conf-valid-${ctx.nonce}`
+    const forged = `conf-forged-${ctx.nonce}`
+    const writer = await startRogueWriter({
+      handle: ctx.handle,
+      bootstrap: ctx.bootstrap,
+      valid,
+      forged,
+    })
+    ctx.cleanup.push(() => writer.stop())
+    ctx.log('chat-reject', 'serving', { coreKey: writer.coreKey })
+    if (!ctx.subject.automatic) {
+      ctx.say(`被测节点应显示 ${valid}，且不显示 ${forged}`)
+      const ok = await ctx.subject.confirm(
+        `是否显示了 ${valid} 且没有显示 ${forged}？`
+      )
+      return { result: ok ? 'pass' : 'fail', mode: 'operator' }
+    }
+    const received = await waitUntil(
+      async () => (await ctx.subject.readMessages(ctx.handle)).includes(valid),
+      ctx.timeoutMs || CHAT_TIMEOUT_MS
+    )
+    if (!received) {
+      return {
+        result: 'fail',
+        mode: 'automatic',
+        detail: 'subject never showed the valid entry from the member core',
+      }
+    }
+    // The forged entry follows the valid one in the same core.
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    const shown = await ctx.subject.readMessages(ctx.handle)
+    const leaked = shown.includes(forged)
+    return {
+      result: leaked ? 'fail' : 'pass',
+      mode: 'automatic',
+      detail: leaked ? 'subject showed an entry whose signature fails' : '',
+    }
+  },
+
   async 'chat-receive'(ctx) {
     const { engine, signer } = await chatReference(ctx)
     const channelId = engine.resolveChannelKey(ctx.handle, {
@@ -209,7 +254,13 @@ const CASES = {
       return received.length === texts.length
     }, ctx.timeoutMs || CHAT_TIMEOUT_MS)
     ctx.log('chat-send', 'received', {
-      messages: received.map(({ content, author }) => ({ content, author })),
+      // The reference stores only entries whose signature verified.
+      messages: received.map(({ content, author, clientMessageId }) => ({
+        content,
+        author,
+        clientMessageId,
+        verified: true,
+      })),
     })
     if (!ok) {
       return {
@@ -266,7 +317,15 @@ const CASES = {
       }
     }
     const { buffer } = await fetcher.readFileRaw(published.cid)
-    const pass = Buffer.compare(Buffer.from(buffer), bytes) === 0
+    const fetched = Buffer.from(buffer)
+    const pass = Buffer.compare(fetched, bytes) === 0
+    ctx.log('file-download-relay', 'fetched', {
+      cid: published.cid,
+      recomputedCid: (await calculateCid(fetched)).cid.toString(),
+      sha256: createHash('sha256').update(fetched).digest('hex'),
+      bytes: fetched.length,
+      publisherRunning: false,
+    })
     return {
       result: pass ? 'pass' : 'fail',
       mode: 'automatic',
@@ -300,8 +359,15 @@ const CASES = {
       }
     }
     const { buffer } = await fetcher.readFileRaw(parsed.cid)
-    const cid = (await calculateCid(Buffer.from(buffer))).cid.toString()
+    const fetched = Buffer.from(buffer)
+    const cid = (await calculateCid(fetched)).cid.toString()
     const pass = cid === parsed.cid
+    ctx.log('file-seed', 'fetched', {
+      cid: parsed.cid,
+      recomputedCid: cid,
+      sha256: createHash('sha256').update(fetched).digest('hex'),
+      bytes: fetched.length,
+    })
     return {
       result: pass ? 'pass' : 'fail',
       mode: 'automatic',
