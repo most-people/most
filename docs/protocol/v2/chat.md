@@ -54,6 +54,13 @@
 
 4. 收到 proof 时，challenge 必须等于本端挑战；只验证相关且本机持有的聊天 topic。通过后记录本连接授权，并立即发该频道 hello 和本机已有的已签名在线状态。
 
+时序说明（与参考实现一致，2026-12-02 补充）：
+
+- “与该连接相关的 topic”指：Hyperswarm 为这条连接报告的相遇 topic（通常只有经查找主动发起连接的一端非空，被连接的一端为空），加上对方 scope 中声明过的 topic；两者都只取本机持有的聊天 topic。
+- 第 2 步的 scope 只列出 Hyperswarm 报告的、本机持有的相遇 topic；没有可列的 topic 时不发 scope。被连接的一端因此可能完全不发 scope，只在收到对方 scope 后，对其中本机也持有的 topic 出示证明。
+- 第 3 步的证明在已知对方 challenge 后发出；先收到 scope、后收到 challenge 时，scope 中的 topic 先记下，收到 challenge 后再一并出示。之后新出现的相关 topic 只补发尚未证明过的项。
+- 第 4 步中的 hello 由**验证方**发出：本端验证了对方对某 topic 的证明后，才向对方发送该频道的 hello 与在线状态。双方各自验证、各自发送，因此一条连接上双向的 hello 通常各发一次。
+
 只接受 `chatTopic`，没有候选 topic。挑战或证明格式错误、challenge 不匹配、proof 列表无效或超过 256 项时忽略证明帧；第二个不同的 challenge 忽略。scope 的 `topics` 非数组或超过 256 项会抛出处理错误；当前两端外层逐帧捕获并记录，丢弃该帧而继续连接；合法 scope 中无效、重复或本机未知的 topic 忽略。授权不会扩展到同节点的另一条连接。
 
 ### 3.2 计算
@@ -87,6 +94,8 @@ proof = hex(MAC(proofKey, "channel/proof",
 ```
 
 只发送已授权的频道，没有授权就不发；不携带加入值或旧 `channelKey`、`type` 字段。`writerCoreKeys` 包含本机已知 key，每频道最多接收 256 个，每项须为 64 位十六进制。按频道拆分为不超过 128 KiB 的帧；单频道项过大则报错，不发送超限帧。
+
+字段细节（2026-12-02 补充）：`createdAt` 是发送方本机加入该频道的时间，不是频道创建时间；`lastMessageAt` 在没有消息时为空字符串 `""`；两者只作提示，接收方不得依赖。`memberAddresses` 是发送方所知的成员地址，接收方规范化为小写并去重，不设上限、不验证；`authorName` 只作显示提示，不校验。同一连接上可能多次收到 hello（授权、新 key、资料变化都会重发），接收方按幂等合并处理。`peerId` 只用于识别对端和诊断，复制历史不依赖它：双方经频道复制 topic 在文件 swarm 相遇即可（§5.2）。
 
 接收方忽略空或自身 peerId、未授权或本机未持有的频道。新的 writer key 加入本地记录并只读打开。两端学到新 key 后重发 hello，帮助多跳相识；连接建立、新 topic、新授权、writer 或成员资料变化也会触发发送。hello 只是元数据提示，`memberAddresses` 与 peerId 不证明用户身份。
 

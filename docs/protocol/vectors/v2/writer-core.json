@@ -1,0 +1,47 @@
+{
+  "description": "Writer core keys (v2/channel-keys.md §6.1): coreKey is the Hypercore manifest hash of {version: 1, signers: [{publicKey}]} with upstream defaults (hash blake2b, quorum 1, signature ed25519, default hypercore namespace, no prologue); discoveryKey is Hypercore.discoveryKey(coreKey). Computed with upstream hypercore 11.39.6; writer public keys from v2/channel.json.",
+  "cases": [
+    {
+      "channelId": "350e18d69b99f57108b071e289d9bb6313da26742956182e5c7f7226c6df2142",
+      "generation": 0,
+      "writerPublicKey": "567edfdb741483a222eb0c57047b6bf06a3a43d785ef7a083e3f1a1be3556a55",
+      "coreKey": "5dc4a36702e6ec4b213adb8148e05461bdadea5d5d8a2148ad97abc272c8b9e5",
+      "discoveryKey": "8bff322140d82ff58846c840dfdf1040b3ee9a2fcd3bb6d86c96c9ddbb05a38f"
+    },
+    {
+      "channelId": "350e18d69b99f57108b071e289d9bb6313da26742956182e5c7f7226c6df2142",
+      "generation": 1,
+      "writerPublicKey": "7f43eefb610721a6b94c2e9ebcf789867d2f26667f670c2c854b869711bfd6f1",
+      "coreKey": "980ae8b13225d765f0bb0f3916ac1609413d9281223333a916844ea009dfd866",
+      "discoveryKey": "465dfd275b84f01d0558c30ebe367bef3941430f3c266efe9f526bb0fc8ba2de"
+    },
+    {
+      "channelId": "12ca71f34a378fa1837cd82a178669492557c8c54d030137e5f04edaecc52552",
+      "generation": 0,
+      "writerPublicKey": "7ba11d30c228af482649dd616c7902c6c38dd2213469888d5f560fd239aea7f2",
+      "coreKey": "6bfecd00189723fbb5047c6b135799496deeb5849a5c14632adba7caf00f0556",
+      "discoveryKey": "c0755ec69c70553d085152af12c52467cb3d97f6a49530e5368b19c900e523fe"
+    },
+    {
+      "channelId": "12ca71f34a378fa1837cd82a178669492557c8c54d030137e5f04edaecc52552",
+      "generation": 1,
+      "writerPublicKey": "dac9941c5e90ef68488113621815b45d78a900fea4c927222a4effe1b91b4d32",
+      "coreKey": "8e81b3e6b0bcdcfe4ae4448cca2c3a64e5681be6cad6acbf993e96b299172d7e",
+      "discoveryKey": "74303ba0d7098b3613fefcc6c0627e83204260ed61cbbe5919873084f0357fa7"
+    },
+    {
+      "channelId": "f3114f1e751fc6a2b0c33d2f1acf43680c903a447bfcad87b1fdf67e561abee1",
+      "generation": 0,
+      "writerPublicKey": "994c3cc877321e5efc4174447e8a712121712e6cbd29976b59e43d4a63252fef",
+      "coreKey": "958f4bbe6cb35f209a9d6d12406e8a252c696a85b9db689b4076d6a2fcaf43e3",
+      "discoveryKey": "2cbcd506cc49b189a9bc7dfb20116f4e78a34326f83b61904960e2d53edff462"
+    },
+    {
+      "channelId": "f3114f1e751fc6a2b0c33d2f1acf43680c903a447bfcad87b1fdf67e561abee1",
+      "generation": 1,
+      "writerPublicKey": "fdc405a9cfdd629ddd6439f034b71cdc616c40702b36973867764fad454b73b7",
+      "coreKey": "2ee8d9371e9750e86fe21403948c4265a9a1dfeec24bcf03312324499ad12612",
+      "discoveryKey": "b7c2d00b12060ddb9f46b331f0cf9193f7b96a2511beb176e6ea39e319a57d7a"
+    }
+  ]
+}

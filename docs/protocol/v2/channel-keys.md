@@ -98,6 +98,7 @@ core    = namespace.get({ keyPair, manifestVersion: 1, valueEncoding: "json" })
 - `nodeSecret`：桌面为 `node-identity.json` 的 32 字节节点种子，移动为数据目录的随机 32 字节 `node-secret`，持久保存且不上线。
 - `generation` 是从 0 开始的 uint32；本地 writer 损坏或不可写时加一换代，旧 key 保留供读取。它记在本地频道记录中，恢复需保存同一节点密钥和换代记录。
 - 必须显式指定 `manifestVersion: 1`。Hypercore key 由 manifest 计算，**不等于** `keyPair.publicKey`；hello 交换的是 core key。重开时不得把设备公钥或 writer 公钥当成 core key。
+- core key 是上游 Hypercore 的 manifest 哈希：manifest 为 `{version: 1, hash: "blake2b", allowPatch: false, quorum: 1, signers: [{signature: "ed25519", namespace: <Hypercore 默认 namespace>, publicKey: writer 公钥}], prologue: null}`，即 Hypercore 11 `Hypercore.key({version: 1, signers: [{publicKey}]})`；discoveryKey 为 `Hypercore.discoveryKey(coreKey)`。manifest 的字节编码与哈希定义见上游 hypercore `lib/verifier.js`（`manifestHash`）和 `lib/messages.js`。向量见 [writer-core.json](../vectors/v2/writer-core.json)。
 - 参考实现 Corestore 的固定主密钥继续使用原值，但 writer 私钥依赖本节点的私密 seed，不依赖公开主密钥的保密性。具体 API 不是第三方实现的强制要求，单写者和线上 core 格式才是互通边界。
 
 ### 6.2 预留的加密派生

@@ -33,6 +33,25 @@ signs each request with that device key.
 The MostBox username/password derivation is a client convention, not a server
 requirement; any secp256k1 identity can issue device certificates.
 
+### Access modes
+
+The node classifies each request before checking credentials:
+
+| Mode       | When                                                                                                 | Invite                    | Account APIs below | Node administration                        |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------- | ------------------ | ------------------------------------------ |
+| `loopback` | the socket peer is a loopback address and `Host` is a local name, without a foreign browser `Origin` | not required              | signature required | allowed without a signature                |
+| `lan`      | a private-network peer when the node trusts the private network                                      | not required              | signature required | only the claimed administrator's signature |
+| `remote`   | everything else                                                                                      | required on every request | signature required | refused (`REMOTE_ADMIN_FORBIDDEN`)         |
+
+Account APIs are `/api/channels*`, `/api/files*` (except the public
+`GET /api/files/:cid/download`), `/api/publish`, `/api/download*`,
+`/api/user/*`, `/api/p2p/pull`, folder and collection APIs. Without a valid
+signature they return 401 `LOGIN_REQUIRED`. `GET /api/node/status` and
+`GET /api/remote/capabilities` need no signature (remote requests still need
+the invite). Node administration covers `/api/node/config`, `/api/node/policy`
+(remote clients may read it with a signature), `/api/node/logs`,
+`/api/admin/*` and `/api/config*`.
+
 Keep device keys and node invites out of logs and URLs other than the
 authenticated WebSocket URL required below. The account seed should not be
 persisted on the device. Signing identities are independent of any financial
@@ -42,7 +61,11 @@ account or transaction wallet.
 
 1. Check `GET /api/remote/capabilities` with the remote credentials.
 2. Call `POST /api/channels` with `{name, type, displayName, avatar?}` to create
-   or join a channel. Store the returned canonical `channelKey`.
+   or join a channel. `name` is the join value (handle). `type` is a free-form
+   display label stored with the membership (clients use `public`, `group` or
+   `personal`); whether a channel is private or public follows from the handle
+   ([channel keys](protocol/v2/channel-keys.md) §3.1). Store the returned
+   canonical `channelKey`.
 3. Subscribe to the channel over WebSocket and wait for `channel:subscribed`.
 4. Load `GET /api/channels/:name/history?limit=50` and merge incoming live
    messages while the request is in progress.
@@ -50,6 +73,14 @@ account or transaction wallet.
 Creation and joins through `POST /api/channels` are serialized per normalized
 channel id within one node, so simultaneous first-time members share one
 channel and all memberships persist.
+
+Channel objects in responses use these names, which differ from the P2P
+specification: `channelId` and `name` are the **handle** as entered, while
+`channelKey` and `key` are the 64-hex public channel ID that the P2P protocol
+calls `channelId`. They also carry `kind` (`private`, `public` or `legacy`),
+`public`, `coreKey`/`localWriterCoreKey` (this node's writer core key),
+`writerCoreKeys`, `peerCount`, `createdAt` (when this node joined),
+`lastMessageAt` (`""` before any message), `remark`, `pinned` and `folded`.
 
 The history response is:
 
@@ -67,6 +98,11 @@ that read. Cursors are opaque, channel-bound, exclusive positions ordered by
 message timestamp, writer core key, and entry index. New messages do not shift
 an existing page boundary. Invalid or cross-channel cursors return HTTP 400.
 The legacy `/messages?limit=...&offset=...` endpoint still returns an array.
+
+History messages are projections: they do not include `sig`, `device` or
+`cert`, so an HTTP client trusts the node's verification. To verify entries
+yourself, read the signed entries from `GET /api/user/export` or run a P2P
+node.
 
 P2P entries can arrive after a history page was read. Clients must merge live
 events and refresh the newest page after reconnecting; a cursor is not a
@@ -111,7 +147,7 @@ not log the full URL.
 ```json
 {"event":"channel:subscribe","data":{"channel":"example-room"}}
 {"event":"channel:subscribed","data":{"channel":"example-room","channelKey":"<64-hex public channel ID>"}}
-{"event":"channel:message","data":{"channel":"<64-hex public channel ID>","message":{}}}
+{"event":"channel:message","data":{"channel":"<64-hex public channel ID>","channelKey":"<64-hex public channel ID>","channelId":"<handle>","message":{}}}
 {"event":"channel:unsubscribe","data":{"channel":"example-room"}}
 ```
 
@@ -150,8 +186,16 @@ WebRTC clients handle only `transport: "webrtc1"`.
 3. Use the returned `cid`, `fileName` and `link` in the signed body attachment.
    Set `body.content` to exactly the attachment link before signing.
 4. Download from `GET /api/files/:cid/download` with remote request headers.
-   This endpoint supports byte ranges. If the node has no local copy, use
-   `/api/download/check` and `/api/download` before retrying the file request.
+   This endpoint supports byte ranges. If the node has no local copy:
+   - `POST /api/download/check` with `{link, timeout?}` reports whether a seed
+     was found: `{success, available, size, ...}`. `size` is what the seed
+     declared; the bytes are verified only after download.
+   - `POST /api/download` with `{link, background?}` starts a download and
+     returns `{success: true, taskId}` immediately. Follow it with
+     `GET /api/download/tasks` (this account's running tasks; a finished task
+     disappears) or the `download:*` WebSocket events. A completed and
+     CID-verified file appears in `GET /api/files` and the node's holdings.
+     Then retry the file request.
 
 An attachment contains `kind`, `cid`, `fileName`, `link`, and optional
 `mimeType`/`size`. An image can use `kind: "image"`; any file, including video,

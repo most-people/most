@@ -26,6 +26,8 @@
 - 移动：`app/backend/mobile-core.mjs:279-340`，importer `17.0.1`
 - 外部对照：`scripts/cid-oracle.js`（`npm run test:cid-oracle`，与 kubo 0.43.1 比对 0B 到 10GiB 共 13 个样本）
 
+**大文件**：UnixFS 中的文件大小是 uint64。`ipfs-unixfs-importer` 依赖的 protons-runtime 7.x / 8.x 按有符号 32 位处理高低半字，文件 ≥ 2 GiB 时写出错误字节，CID 随之错误；参考安装用补丁改为无符号（[连接](connection.md) §1.1），结果与 kubo 一致（含 2、4、10 GiB 样本）。独立实现必须得到与 kubo 相同的 CID，可用 kubo 或 `npm run test:cid-oracle` 的样本核对。
+
 升级 importer 时，库默认值可能变化（17.1.1 已新增 `unixfs-v1-2025` 配置，默认 1MiB 分块、1024 子节点，当前代码未启用）。规范以上表为准，不以库默认值为准。
 
 ### 1.2 黄金样本

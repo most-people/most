@@ -14,13 +14,22 @@
 | 连接管理   | Hyperswarm                                                         | 4.17.2   | 4.17.0   | https://github.com/holepunchto/hyperswarm               |
 | 通道复用   | Protomux                                                           | 3.10.1   | 3.11.0   | https://github.com/holepunchto/protomux                 |
 | 消息编码   | compact-encoding                                                   | 2.19.2   | 3.2.0    | https://github.com/holepunchto/compact-encoding         |
-| 复制       | Hypercore（Protomux 协议 `hypercore/alpha`，按 discoveryKey 配对） | 11.37.2  | 11.33.2  | https://github.com/holepunchto/hypercore                |
+| 复制       | Hypercore（Protomux 协议 `hypercore/alpha`，按 discoveryKey 配对） | 11.39.6  | 11.39.6  | https://github.com/holepunchto/hypercore                |
 | 存储与命名 | Corestore                                                          | 7.13.0   | 7.12.0   | https://github.com/holepunchto/corestore                |
 | 文件系统   | Hyperdrive                                                         | 13.3.4   | 13.3.3   | https://github.com/holepunchto/hyperdrive               |
 
-版本取自 `node_modules/<包>/package.json` 与 `app/node_modules/<包>/package.json`（2026-11-18）。两端版本不同；桌面引擎 ↔ 移动核心的双向下载由 `npm run test:cross-core`（Node 宿主、本地 DHT testnet）覆盖，见 [验证状态](../../validation-status.md)。本仓库用到的 compact-encoding 编码（`fixed32`、`fixed64`）在 2.x 与 3.x 中都是不带长度前缀的原始字节。
+版本取自 `node_modules/<包>/package.json` 与 `app/node_modules/<包>/package.json`（2026-12-02）。两端版本不同；桌面引擎 ↔ 移动核心的双向下载由 `npm run test:cross-core`（Node 宿主、本地 DHT testnet）覆盖，见 [验证状态](../../validation-status.md)。本仓库用到的 compact-encoding 编码（`fixed32`、`fixed64`）在 2.x 与 3.x 中都是不带长度前缀的原始字节。
 
 连接建立后，`conn.remotePublicKey` 是对端在该 swarm 中的 32 字节 ed25519 公钥，由 Noise 握手认证。频道持有证明（`chat.md`）把双方的这个公钥绑进 HMAC。
+
+### 1.1 参考安装对上游库的补丁
+
+参考实现在 `npm install` 的 postinstall 阶段给两个上游库打补丁（`scripts/patch-hyperswarm-runtime.mjs`、`scripts/patch-unixfs-runtime.mjs`）。独立实现须知道它们的影响：
+
+| 补丁                                                                      | 作用                                                               | 对互通的影响                                                                                                                      |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Hyperswarm 4.17.0 / 4.17.2 发现重试                                       | 修正 peer 在重新发现时被重置、丢弃队列后无法重新入队的本地状态问题 | 不改变线上字节；未打补丁时只是连接重试更差                                                                                        |
+| protons-runtime 7.x / 8.x 的 uint64 编码（`ipfs-unixfs-importer` 的依赖） | 把 `LongBits` 的高低 32 位按无符号处理                             | **影响 ≥ 2 GiB 文件的 CID**：未打补丁时 UnixFS 中的文件大小被写错，CID 与 kubo 和参考实现不一致。见 [标识符](identifiers.md) §1.1 |
 
 Hyperswarm 4.x 中 `conn` 本身就是加密双工流，直接读写，不调用 `conn.openStream()`。
 

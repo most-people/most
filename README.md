@@ -301,6 +301,12 @@ mostbox.example.com {
 
 默认不使用中继。桌面/daemon 可在节点配置的 `relayPublicKey` 中填写自己运行或信任的盲中继公钥（中继程序见 `scripts/blind-relay.js`）：只在本机 NAT 随机分配端口或打洞失败时转发双方的加密连接（之后若打洞成功会改为直连），中继看不到文件和消息内容，但能看到双方 IP、公钥、连接时间和流量。移动端暂不支持配置中继。详见[隐私政策](PRIVACY.md)。
 
+### 节点配置在哪里？能不能不用默认的引导节点？
+
+桌面/daemon 的节点配置是 `~/.most-box/config.json`（Windows 为 `%USERPROFILE%\.most-box\config.json`），默认数据目录是 `~/most-data`，可在 Web 管理台「设置」中修改。`node` 下的常用字段：`host`、`capacityBytes`、`maxFileSizeBytes`、`remoteInvites`、`relayPublicKey`，以及 `bootstrap`。
+
+`bootstrap` 是 DHT 引导节点列表（`host:port` 或 `ip@host:port`），留空使用上游公共引导节点。群体可以自己运行引导节点（例如上游 `hyperdht` 的 `DHT.bootstrapper(port, host)`，不要用 49737 端口），再让成员节点填写它，修改后重启生效。手机在「节点 → 诊断」中设置。
+
 ### 如何分享文件给其他人？
 
 1. 打开 MostBox 桌面客户端，或运行 `npx most-box@latest` 后打开本机 Web 界面

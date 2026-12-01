@@ -95,3 +95,24 @@ npm run conformance -- --bootstrap <host:port> [--out <dir>] [--case <名字>]
 第 2 节必选范围、第 3 节工具形态、第 4 节净室探测方式均同意；顺序为先净室探测补规范，再做一致性工具。
 
 净室探测的规则：代理只读 `docs/` 下的公开文档与 `docs/protocol/vectors/`；可以把参考节点 `server/index.js` 当黑盒程序运行，只通过 [客户端接口](native-chat-protocol.md) 和 P2P 网络与之交互；不读取 `server/`、`app/`、`src/`、`scripts/`、`electron/` 源码与测试。
+
+## 7. 实施进度
+
+- 2026-12-02 净室探测完成，结果与限制见[验证状态](validation-status.md)。缺口处理：
+
+| 缺口         | 内容                                           | 处理                                                                                                                              |
+| ------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| G1           | 参考安装给 hyperswarm、protons-runtime 打补丁  | [连接](protocol/v2/connection.md) §1.1 写明两个补丁及影响；≥ 2 GiB CID 要求写入[标识符](protocol/v2/identifiers.md) §1.1          |
+| G2           | 上游版本表过时                                 | 更新到 2026-12-02                                                                                                                 |
+| G3           | writer core key 没有字节定义与向量             | [频道密钥](protocol/v2/channel-keys.md) §6.1 写明 manifest 取值；新增 `vectors/v2/writer-core.json`，两端实际打开的 core 与之一致 |
+| G4、G5       | 相关 topic、scope、证明与 hello 的时序含糊     | [聊天](protocol/v2/chat.md) §3.1 补时序说明                                                                                       |
+| G6、G7、G12  | hello 字段语义、上限、重复与 peerId 用途       | [聊天](protocol/v2/chat.md) §4 补字段细节                                                                                         |
+| G8           | `id` 格式与 core 中其他 kind                   | [签名](protocol/v2/signatures.md) §4.2、§4.4 写明                                                                                 |
+| G9           | 设备 key 合法性、base64url 填充、EIP-55        | [签名](protocol/v2/signatures.md) §5 写明                                                                                         |
+| G10          | `legacyChannels` 向量易误读                    | [向量索引](protocol/vectors/README.md) 说明                                                                                       |
+| G11          | 身份向量只到 chatSeed，没有地址                | 未处理：账号派生不在最小范围，待补                                                                                                |
+| G13–G15、G17 | HTTP 访问模式、频道字段命名、下载接口、WS 字段 | [客户端接口](native-chat-protocol.md) 补写                                                                                        |
+| G16          | 节点配置位置与 `bootstrap`                     | README 常见问题补写                                                                                                               |
+
+- 2026-12-02 一致性工具第一版：`chat-receive`、`chat-send`、`file-download-relay`、`file-seed`；`chat-reject`、`chat-auth`、`file-bad-peer` 需要参考节点的测试专用开关，未做。
+- 下一步：按设计稿第 5 节第 4 步，由净室代理只凭 [使用说明](conformance.md) 跑通工具；第 5 步公开征集外部实现者。
