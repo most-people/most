@@ -379,6 +379,13 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
     password: string,
     content: string
   ) => Promise<MobileBackupImportResult>
+  /** Remote-mode snapshot saved on the device, if any. */
+  getBackupSnapshot?: () => Promise<{
+    savedAt: number
+    nodeUrl: string
+    summary: MobileAccountBackup['summary']
+  } | null>
+  restoreBackupSnapshot?: () => Promise<MobileBackupImportResult>
 }
 
 /** Backup v2, same JSON as the desktop node (docs/data-custody-design.md §4.3). */

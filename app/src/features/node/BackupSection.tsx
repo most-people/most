@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
 import * as FileSystem from 'expo-file-system/legacy'
@@ -13,7 +13,11 @@ type BackupSectionProps = {
   address: string
 }
 
-type BackupAction = 'export' | 'import' | null
+type BackupAction = 'export' | 'import' | 'snapshot' | null
+
+type SnapshotInfo = Awaited<
+  ReturnType<NonNullable<MostBoxMobileClient['getBackupSnapshot']>>
+>
 
 /**
  * Encrypted backup of channels and chat history (docs/data-custody-design.md).
@@ -21,9 +25,20 @@ type BackupAction = 'export' | 'import' | null
  * needs the same username and password.
  */
 export function BackupSection({ client, address }: BackupSectionProps) {
-  const { t } = useI18n()
+  const { t, formatDateTime } = useI18n()
   const theme = useMostBoxTheme()
   const [password, setPassword] = useState('')
+  const [snapshot, setSnapshot] = useState<SnapshotInfo>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void client.getBackupSnapshot?.().then(info => {
+      if (!cancelled) setSnapshot(info)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [client])
   const [action, setAction] = useState<BackupAction>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -81,14 +96,27 @@ export function BackupSection({ client, address }: BackupSectionProps) {
     )
   }
 
+  const restoreSnapshot = async () => {
+    if (!client.restoreBackupSnapshot) throw new Error(t('node.backup.failed'))
+    const result = await client.restoreBackupSnapshot()
+    setMessage(
+      t('node.backup.imported', {
+        verified: result.entriesVerified,
+        rejected: result.entriesRejected,
+        unrestored: result.entriesUnrestored,
+      })
+    )
+  }
+
   const run = async (next: Exclude<BackupAction, null>) => {
-    if (action || !password) return
+    if (action || (next !== 'snapshot' && !password)) return
     setAction(next)
     setMessage('')
     setError('')
     try {
       if (next === 'export') await exportBackup()
-      else await importBackup()
+      else if (next === 'import') await importBackup()
+      else await restoreSnapshot()
     } catch (nextError) {
       setError(errorText(nextError))
     } finally {
@@ -132,6 +160,25 @@ export function BackupSection({ client, address }: BackupSectionProps) {
       >
         {t('node.backup.import')}
       </MostButton>
+      {snapshot ? (
+        <>
+          <Text style={[styles.note, { color: theme.colors.textSecondary }]}>
+            {t('node.backup.snapshotInfo', {
+              time: formatDateTime(snapshot.savedAt),
+              node: snapshot.nodeUrl,
+              channels: snapshot.summary.channels,
+              entries: snapshot.summary.entries,
+            })}
+          </Text>
+          <MostButton
+            disabled={Boolean(action)}
+            icon={busyIcon('snapshot')}
+            onPress={() => void run('snapshot')}
+          >
+            {t('node.backup.restoreSnapshot')}
+          </MostButton>
+        </>
+      ) : null}
       {message ? (
         <Text style={[styles.note, { color: theme.colors.textSecondary }]}>
           {message}

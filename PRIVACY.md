@@ -91,7 +91,11 @@ download host and its infrastructure providers.
 
 Account backups are encrypted and exported to a file selected by the user. The
 application does not upload account backups or avatar images to a MostBox
-service. Custom avatar URLs are fetched from the host selected by the user, so
+service. While the mobile app is connected to a remote node, it periodically
+saves a copy of that node's backup for the signed-in account (channels and the
+chat history the node can read) in the app's private storage on the device, so
+the user can restore it on another node. This on-device copy is not encrypted
+and is not sent anywhere else. Custom avatar URLs are fetched from the host selected by the user, so
 that host receives the ordinary information associated with an HTTPS request.
 Private wallet or recovery material remains local. Users should review the
 source and keep independent backups of important data.

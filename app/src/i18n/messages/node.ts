@@ -615,6 +615,18 @@ export const nodeMessages = {
       '已恢復：{verified} 條聊天記錄校驗通過，{rejected} 條校驗失敗未匯入，{unrestored} 條未能在本機還原',
     en: 'Restored: {verified} chat records verified, {rejected} failed verification and were skipped, {unrestored} could not be placed on this device',
   },
+  'node.backup.snapshotInfo': {
+    'zh-CN':
+      '连接远程节点时，App 会定期在本机保存备份快照（未加密，仅存于 App 私有目录）。最近一次：{time}，来自 {node}，{channels} 个频道、{entries} 条聊天记录。',
+    'zh-TW':
+      '連接遠端節點時，App 會定期在本機保存備份快照（未加密，僅存於 App 私有目錄）。最近一次：{time}，來自 {node}，{channels} 個頻道、{entries} 條聊天記錄。',
+    en: 'While connected to a remote node, the app regularly keeps a backup snapshot on this device (not encrypted, stored only in app-private storage). Latest: {time} from {node}, {channels} channels and {entries} chat records.',
+  },
+  'node.backup.restoreSnapshot': {
+    'zh-CN': '用本机快照恢复到当前节点',
+    'zh-TW': '用本機快照恢復到目前節點',
+    en: 'Restore the device snapshot to the current node',
+  },
   'node.backup.wrongPassword': {
     'zh-CN': '密码不正确',
     'zh-TW': '密碼不正確',

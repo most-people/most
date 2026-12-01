@@ -53,6 +53,14 @@ import {
 } from '../remoteNode/storage'
 import { hasActiveTransfers, startPreferredOrLocal } from './nodeSelection'
 import { decryptBackupText, encryptBackupText } from '../backup/backupCrypto'
+import { isSnapshotDue } from '../backup/backupSnapshot'
+import {
+  loadBackupSnapshot,
+  saveBackupSnapshot,
+} from '../backup/backupSnapshotStorage'
+
+// How often to check whether the remote-mode snapshot is due.
+const SNAPSHOT_CHECK_MS = 30 * 60 * 1000
 
 const LOCAL_DAEMON_CONFIG: RemoteNodeConfig = {
   url: 'http://localhost:1976',
@@ -80,6 +88,8 @@ export class MobileNodeClient implements MostBoxMobileClient {
   #remoteEnabled: boolean
   #started = false
   #fallbackFrom = ''
+  #snapshotTimer: ReturnType<typeof setInterval> | null = null
+  #snapshotRunning = false
 
   constructor(options: MobileNodeClientOptions) {
     this.#remoteOnly = options.remoteOnly === true
@@ -128,10 +138,16 @@ export class MobileNodeClient implements MostBoxMobileClient {
     })
     this.#fallbackFrom = selection.fallbackFrom
     await this.#activate(selection.node, selection.mode, selection.config)
+    this.#snapshotTimer = setInterval(
+      () => void this.#saveRemoteSnapshotIfDue(),
+      SNAPSHOT_CHECK_MS
+    )
   }
 
   async stop() {
     this.#started = false
+    if (this.#snapshotTimer) clearInterval(this.#snapshotTimer)
+    this.#snapshotTimer = null
     await this.#active.stop()
   }
 
@@ -509,6 +525,57 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#snapshot = this.#decorateSnapshot(next.getSnapshot())
     this.#emit()
     void this.#registerAccountSyncIfAllowed()
+    void this.#saveRemoteSnapshotIfDue()
+  }
+
+  /**
+   * Remote mode keeps a backup v2 snapshot on the device, so the user still
+   * holds their groups and history if the remote node disappears
+   * (docs/data-custody-design.md §4.2). Failures are retried on the next check.
+   */
+  async #saveRemoteSnapshotIfDue() {
+    const identity = this.#identity
+    const active = this.#active
+    if (this.#snapshotRunning || this.#mode !== 'remote' || !identity) return
+    if (!active.exportBackup) return
+    this.#snapshotRunning = true
+    try {
+      const existing = await loadBackupSnapshot(identity.address)
+      if (!isSnapshotDue(existing?.savedAt, Date.now())) return
+      const backup = await active.exportBackup(identity.address)
+      await saveBackupSnapshot({
+        savedAt: Date.now(),
+        nodeUrl: this.#remoteConfig?.url || '',
+        backup,
+      })
+    } catch {
+      // Next check retries; the previous snapshot stays in place.
+    } finally {
+      this.#snapshotRunning = false
+    }
+  }
+
+  async getBackupSnapshot() {
+    const identity = this.#identity
+    if (!identity) return null
+    const snapshot = await loadBackupSnapshot(identity.address)
+    return snapshot
+      ? {
+          savedAt: snapshot.savedAt,
+          nodeUrl: snapshot.nodeUrl,
+          summary: snapshot.backup.summary,
+        }
+      : null
+  }
+
+  /** Restores the on-device snapshot into the active node. */
+  async restoreBackupSnapshot(): Promise<MobileBackupImportResult> {
+    const identity = this.#identity
+    if (!identity) throw new Error('Not signed in')
+    if (!this.#active.importBackup) throw new Error('Backup is not supported')
+    const snapshot = await loadBackupSnapshot(identity.address)
+    if (!snapshot) throw new Error('No backup snapshot on this device')
+    return this.#active.importBackup(identity.address, snapshot.backup)
   }
 
   #subscribeActive() {
