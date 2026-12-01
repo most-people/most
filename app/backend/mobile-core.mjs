@@ -103,6 +103,8 @@ const DOWNLOAD_POLL_INTERVAL_MAX = 2000
 const DRIVE_UPDATE_INTERVAL = 2000
 // Re-run the DHT lookup for a topic this often while a download has no source.
 const TOPIC_LOOKUP_INTERVAL = 5000
+// docs/protocol/v2/discovery.md §4; same as server/src/config.js.
+const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 const PROGRESS_THROTTLE = 500
 const HOLDINGS_FILE = 'node-holdings.json'
 const TRANSFERS_FILE = 'transfers.json'
@@ -553,6 +555,7 @@ export class MobileP2PCore {
   #channelDiscoveries = new Map()
   #channelChatDiscoveries = new Map()
   #channelPeers = new Map()
+  #channelRefreshTimers = new Set()
   #channelStreams = new Map()
   #channelMessageCache = new Map()
   #channelMessageQueues = new Map()
@@ -755,6 +758,8 @@ export class MobileP2PCore {
   }
 
   async stop() {
+    for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
+    this.#channelRefreshTimers.clear()
     this.#node = { ...this.#node, status: 'stopping' }
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
@@ -1952,7 +1957,35 @@ export class MobileP2PCore {
         () => this.#emitSnapshot(),
         () => {}
       )
+      this.#scheduleChannelJoinRefresh(channel.channelKey)
     }
+  }
+
+  // Re-lookup a newly joined channel a few times while it has no channel
+  // connection, then stop (docs/protocol/v2/discovery.md §4).
+  #scheduleChannelJoinRefresh(channelKey) {
+    let step = 0
+    const next = () => {
+      const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
+      if (delay === undefined) return
+      const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
+      const timer = setTimeout(() => {
+        this.#channelRefreshTimers.delete(timer)
+        const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
+        if (!chatDiscovery) return
+        if ((this.#channelPeers.get(channelKey)?.size || 0) > 0) return
+        for (const discovery of [
+          this.#channelDiscoveries.get(channelKey),
+          chatDiscovery,
+        ]) {
+          Promise.resolve(discovery?.refresh?.()).catch(() => {})
+        }
+        next()
+      }, delay - previous)
+      timer.unref?.()
+      this.#channelRefreshTimers.add(timer)
+    }
+    next()
   }
 
   #resolveChannel(channelKeyInput) {

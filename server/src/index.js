@@ -173,6 +173,7 @@ import {
   DOWNLOAD_POLL_INTERVAL_MAX,
   DRIVE_UPDATE_INTERVAL,
   TOPIC_LOOKUP_INTERVAL,
+  CHANNEL_JOIN_REFRESH_DELAYS,
   HOLDING_REJOIN_BATCH_SIZE,
   HOLDING_REJOIN_BATCH_DELAY,
   PROGRESS_THROTTLE,
@@ -297,6 +298,7 @@ export class MostBoxEngine extends EventEmitter {
   #channelCoresOpening = new Set()
   #channelDiscoveries = new Map()
   #channelChatDiscoveries = new Map()
+  #channelRefreshTimers = new Set()
   #channelTopicMap = null
   #channelTopicMapVersion = 0
   #channelPeers = new Map()
@@ -850,6 +852,8 @@ export class MostBoxEngine extends EventEmitter {
    * 停止引擎并清理资源
    */
   async stop() {
+    for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
+    this.#channelRefreshTimers.clear()
     if (
       !this.#initialized &&
       !this.#store &&
@@ -4868,7 +4872,35 @@ export class MostBoxEngine extends EventEmitter {
       )
       this.#channelChatDiscoveries.set(channel.channelKey, chatDiscovery)
       this.#invalidateChannelTopicMap()
+      this.#scheduleChannelJoinRefresh(channel.channelKey)
     }
+  }
+
+  // docs/protocol/v2/discovery.md §4: re-lookup a newly joined channel a few
+  // times while it has no channel connection, then stop.
+  #scheduleChannelJoinRefresh(channelKey) {
+    let step = 0
+    const next = () => {
+      const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
+      if (delay === undefined) return
+      const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
+      const timer = setTimeout(() => {
+        this.#channelRefreshTimers.delete(timer)
+        const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
+        if (!chatDiscovery) return
+        if ((this.#channelPeers.get(channelKey)?.size || 0) > 0) return
+        for (const discovery of [
+          this.#channelDiscoveries.get(channelKey),
+          chatDiscovery,
+        ]) {
+          Promise.resolve(discovery?.refresh?.()).catch(() => {})
+        }
+        next()
+      }, delay - previous)
+      timer.unref?.()
+      this.#channelRefreshTimers.add(timer)
+    }
+    next()
   }
 
   #formatChannelForResponse(channel, ownerAddress = '') {

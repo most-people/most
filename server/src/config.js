@@ -28,6 +28,9 @@ export const DOWNLOAD_POLL_INTERVAL_MAX = 2000
 export const DRIVE_UPDATE_INTERVAL = 2000
 // Re-run the DHT lookup for a topic this often while a download has no source.
 export const TOPIC_LOOKUP_INTERVAL = 5000
+// 刚加入频道且没有任何频道连接时的重新查找时刻（ms，相对加入时刻）。双方几乎同时
+// 加入时，各自的查找可能早于对方公告落地；没有重试就要等 Hyperswarm 默认的十分钟。
+export const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 
 // 启动时恢复做种 topic 的后台批处理
 export const HOLDING_REJOIN_BATCH_SIZE = 16

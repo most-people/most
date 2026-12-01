@@ -351,3 +351,51 @@ it(
     }
   }
 )
+
+// A mobile core that is already running joins a channel right after a desktop
+// node created it. Without the post-join re-lookups (discovery.md §4) neither
+// side found the other for Hyperswarm's ten-minute re-lookup interval.
+it(
+  'connects a running mobile core to a desktop channel joined moments earlier',
+  { timeout: 90000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-join-race-'))
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+    const ownerWallet = Wallet.createRandom()
+    const owner = ownerWallet.address.toLowerCase()
+
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+
+    await desktop.createChannel('join-race-room', 'public', {
+      ownerAddress: owner,
+    })
+    await mobile.createChannel({ name: 'join-race-room' })
+    await sendTestMessage(desktop, 'join-race-room', 'race-hello', {
+      signer: ownerWallet,
+      ownerAddress: owner,
+    })
+    await waitForMessage(
+      () => mobile.getChannelMessages({ channelName: 'join-race-room' }),
+      'race-hello',
+      30000
+    )
+  }
+)
