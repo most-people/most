@@ -11,6 +11,7 @@
 | 数据自管、备份恢复与换节点（设计稿） | [数据自管设计](data-custody-design.md)                         |
 | 客户端范围、发行版本和下一步         | [开发与发行路线](roadmap.md)                                   |
 | 现行 v2 协议、测试向量与独立实现入口 | [协议规范](protocol/README.md)                                 |
+| 最小独立实现与一致性测试（设计稿）   | [独立实现设计](independent-implementation-design.md)           |
 | 独立实现、退出演练和维护交接验收     | [公共协议独立性验收](acceptance.md#公共协议独立性验收)         |
 | 开发命令、部署和发版                 | [项目 README](../README.md)、[移动端 README](../app/README.md) |
 | 聊天、文件和三节点接力回归           | [验收指南](acceptance.md)                                      |
