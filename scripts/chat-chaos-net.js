@@ -8,8 +8,8 @@
 //   kill2       two nodes are killed and restarted;
 //   restart     a node stops gracefully and restarts;
 //   none        messages only.
-// After each round every node must hold every confirmed message (timeout
-// 60s). Partitions are not injected here; they stay covered by chat-chaos.js.
+// After each round every online node must hold the same set, including
+// every confirmed message (timeout 60s). Partitions are not injected here; they stay covered by chat-chaos.js.
 // The JSONL log uses the same events as chat-chaos.js, so
 //   node scripts/chat-chaos.js --summarize <log>
 // recomputes C1–C4 and convergence from it.
@@ -225,7 +225,14 @@ async function run(options) {
       let ms = null
       while (Date.now() - healedAt < CONVERGE_TIMEOUT) {
         const all = await Promise.all(online().map(n => workers[n].call('ids')))
-        if (all.every(list => want.every(id => list.includes(id)))) {
+        // C4: every online node holds the same set, which includes every
+        // confirmed message. A send cut off by a crash may have been written
+        // and must then reach every node too.
+        const sets = all.map(list => [...list].sort().join(','))
+        if (
+          all.every(list => want.every(id => list.includes(id))) &&
+          new Set(sets).size === 1
+        ) {
           ms = Date.now() - healedAt
           break
         }
