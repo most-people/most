@@ -196,6 +196,15 @@
         your IP address and request times.
       </p>
       <p>
+        While the app is connected to a remote node, it periodically saves a
+        copy of that node's account backup for the signed-in account (channels
+        and the chat history the node can read) in the app's private storage on
+        your device, so you can restore it on another node if this one goes
+        away. This on-device copy is not encrypted and is not sent anywhere
+        else; clearing the app data removes it. Backups you export yourself are
+        encrypted.
+      </p>
+      <p>
         MostBox supports both HTTP and HTTPS remote node addresses, with
         corresponding WebSocket connections. HTTP connections are not encrypted
         in transit. Use a trusted node with HTTPS where available; MostBox does
