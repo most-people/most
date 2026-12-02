@@ -7,6 +7,10 @@ import { importer } from 'ipfs-unixfs-importer'
 import { CID } from 'multiformats/cid'
 import { snapshotLocalChannelArchive } from '../../server/src/core/localChannelArchive.js'
 import {
+  countConnectionPaths,
+  logConnectionPath,
+} from '../../server/src/core/connectionPath.js'
+import {
   exportCoreProofs,
   importCoreProofs,
 } from '../../server/src/core/coreProofBackup.js'
@@ -609,6 +613,7 @@ export class MobileP2PCore {
       node: {
         ...this.#node,
         peerCount: this.#peerCount(),
+        connectionPaths: this.#connectionPaths(),
         networkOnline: this.#swarm?.dht?.online !== false,
       },
       holdings: this.#holdings.map(holding => this.#toMobileHolding(holding)),
@@ -666,6 +671,7 @@ export class MobileP2PCore {
 
     this.#swarm.on('connection', conn => {
       conn.on('error', () => {})
+      this.#trackConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
       this.#emitNetworkStatus()
@@ -689,6 +695,7 @@ export class MobileP2PCore {
 
     this.#chatSwarm.on('connection', (conn, info) => {
       conn.on('error', () => {})
+      this.#trackConnectionPath(conn, 'Chat')
       this.#handleChannelConnection(conn, info).catch(() => {})
       this.#emitNetworkStatus()
     })
@@ -3676,6 +3683,21 @@ export class MobileP2PCore {
     } catch {
       return 'android'
     }
+  }
+
+  #trackConnectionPath(conn, label) {
+    logConnectionPath(conn, label, line =>
+      this.#log('info', line.replace('[MostBox] ', ''))
+    )
+    conn.on('most-path', () => this.#emitNetworkStatus())
+  }
+
+  // Counts by path (docs/connection-path-design.md).
+  #connectionPaths() {
+    return countConnectionPaths([
+      ...(this.#swarm?.connections || []),
+      ...(this.#chatSwarm?.connections || []),
+    ])
   }
 
   #peerCount() {

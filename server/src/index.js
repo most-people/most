@@ -65,6 +65,10 @@ import {
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { P2PPingManager } from './core/p2pPing.js'
 import {
+  countConnectionPaths,
+  logConnectionPath,
+} from './core/connectionPath.js'
+import {
   normalizeChannelDisplayName,
   normalizeChannelAvatar,
   normalizeChannelId,
@@ -720,6 +724,7 @@ export class MostBoxEngine extends EventEmitter {
         }
       })
 
+      logConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
       this.emit('connection', conn)
@@ -779,6 +784,7 @@ export class MostBoxEngine extends EventEmitter {
         }
       })
 
+      logConnectionPath(conn, 'Chat')
       this.#handleChannelConnection(conn, info).catch(() => {})
     })
 
@@ -951,6 +957,8 @@ export class MostBoxEngine extends EventEmitter {
 
   /**
    * 获取当前网络状态
+   * paths counts connections by path (open, lan, holepunch, direct, relay,
+   * unknown) as recorded by scripts/patch-hyperdht-runtime.mjs.
    * @returns {{ peers: number, status: string }}
    */
   getNetworkStatus() {
@@ -964,6 +972,10 @@ export class MostBoxEngine extends EventEmitter {
       chatPeers: chatConnections,
       online: this.#swarm.dht?.online !== false,
       relayConfigured: Boolean(this.#options.relayThrough),
+      paths: countConnectionPaths([
+        ...this.#swarm.connections,
+        ...this.#chatSwarm.connections,
+      ]),
       status: total > 0 ? 'connected' : 'waiting',
     }
   }

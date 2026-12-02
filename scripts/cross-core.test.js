@@ -105,6 +105,14 @@ it(
     })
     assert.ok(missed > 0)
     assert.deepEqual(fs.readFileSync(download.savedPath), content)
+    // The HyperDHT path patch labels the mobile core's connections too.
+    const { node } = mobile.getSnapshot()
+    assert.ok(node.peerCount > 0)
+    assert.equal(
+      Object.values(node.connectionPaths).reduce((a, b) => a + b, 0),
+      node.peerCount
+    )
+    assert.equal(node.connectionPaths.unknown, 0)
   }
 )
 

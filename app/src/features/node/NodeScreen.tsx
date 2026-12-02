@@ -40,6 +40,7 @@ import { NodeConnectionPanel } from './NodeConnectionPanel'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 import { ScryptBenchmarkPanel } from '../../devtools/ScryptBenchmarkPanel'
 import { BootstrapSection } from './BootstrapSection'
+import { connectionPathEntries } from './connectionPathModel'
 
 // Dev builds, or a release build made with EXPO_PUBLIC_SCRYPT_BENCHMARK=1 to
 // measure scrypt at release speed on a phone (docs/protocol/v2/signatures.md §7.2).
@@ -145,6 +146,7 @@ export function NodeScreen({
   const scrollRef = useRef<ScrollView>(null)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const recentLogs = snapshot.logs.slice(0, 6)
+  const pathEntries = connectionPathEntries(snapshot.node.connectionPaths)
   const isRemote = snapshot.node.mode === 'remote'
 
   useEffect(() => {
@@ -263,6 +265,20 @@ export function NodeScreen({
             <ChevronDown size={18} color={theme.colors.textSecondary} />
           )}
         </Pressable>
+        {diagnosticsOpen && pathEntries.length ? (
+          <Text maxFontSizeMultiplier={2} style={styles.emptyText}>
+            {t('node.diagnostics.paths', {
+              summary: pathEntries
+                .map(entry =>
+                  t('node.path.count', {
+                    label: t(entry.key),
+                    count: entry.count,
+                  })
+                )
+                .join(' · '),
+            })}
+          </Text>
+        ) : null}
         {diagnosticsOpen ? (
           recentLogs.length ? (
             <View style={styles.logList}>

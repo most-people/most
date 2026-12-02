@@ -334,6 +334,46 @@ export const nodeMessages = {
     'zh-TW': '日誌為空',
     en: 'No log entries',
   },
+  'node.diagnostics.paths': {
+    'zh-CN': '连接路径：{summary}',
+    'zh-TW': '連線路徑：{summary}',
+    en: 'Connection paths: {summary}',
+  },
+  'node.path.count': {
+    'zh-CN': '{label} {count}',
+    'zh-TW': '{label} {count}',
+    en: '{label} {count}',
+  },
+  'node.path.open': {
+    'zh-CN': '公网直连',
+    'zh-TW': '公網直連',
+    en: 'Public direct',
+  },
+  'node.path.lan': {
+    'zh-CN': '局域网',
+    'zh-TW': '區域網路',
+    en: 'LAN',
+  },
+  'node.path.holepunch': {
+    'zh-CN': '打洞',
+    'zh-TW': '打洞',
+    en: 'Hole punched',
+  },
+  'node.path.direct': {
+    'zh-CN': '对方直连',
+    'zh-TW': '對方直連',
+    en: 'Direct from peer',
+  },
+  'node.path.relay': {
+    'zh-CN': '中继',
+    'zh-TW': '中繼',
+    en: 'Relay',
+  },
+  'node.path.unknown': {
+    'zh-CN': '未知',
+    'zh-TW': '未知',
+    en: 'Unknown',
+  },
   'node.diagnostics.emptyBody': {
     'zh-CN': '核心状态变化和传输事件会记录在这里。',
     'zh-TW': '核心狀態變化和傳輸事件會記錄在這裡。',

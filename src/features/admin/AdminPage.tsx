@@ -116,6 +116,18 @@ interface NodeHolding {
   totalServedBytes?: number
 }
 
+// docs/connection-path-design.md; counts come from network.paths.
+const CONNECTION_PATHS = [
+  ['open', 'admin.path.open'],
+  ['lan', 'admin.path.lan'],
+  ['holepunch', 'admin.path.holepunch'],
+  ['direct', 'admin.path.direct'],
+  ['relay', 'admin.path.relay'],
+  ['unknown', 'admin.path.unknown'],
+] as const satisfies ReadonlyArray<readonly [string, MessageKey]>
+
+type ConnectionPath = (typeof CONNECTION_PATHS)[number][0]
+
 interface NodeStatus {
   status: string
   version: string
@@ -151,6 +163,7 @@ interface NodeStatus {
     peers: number
     appPeers: number
     chatPeers: number
+    paths?: Partial<Record<ConnectionPath, number>>
     status: string
   }
   holdings: NodeHolding[]
@@ -655,6 +668,14 @@ export default function AdminPage() {
     )
     return false
   }
+
+  const pathSummary = useMemo(() => {
+    const paths = status?.network.paths
+    if (!paths) return ''
+    return CONNECTION_PATHS.filter(([path]) => (paths[path] || 0) > 0)
+      .map(([path, key]) => `${t(key)} ${paths[path]}`)
+      .join(' · ')
+  }, [status, t])
 
   const capacityPercent = useMemo(() => {
     if (!status || status.capacity.configuredBytes <= 0) return 0
@@ -1361,6 +1382,11 @@ export default function AdminPage() {
                         })
                       : '-'}
                   </strong>
+                  {pathSummary ? (
+                    <span className="admin-metric-detail">
+                      {t('admin.metric.paths', { summary: pathSummary })}
+                    </span>
+                  ) : null}
                 </div>
               </div>
               <div className="admin-metric ui-glass-surface">

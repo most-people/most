@@ -13,7 +13,7 @@ it('counts only runs with a seed online for the whole download', () => {
       { t: 5, type: 'seed-down', seed: 1 },
       { t: 10, type: 'download-start' },
       { t: 30, type: 'status', status: 'downloading' },
-      { t: 50, type: 'done', ok: true },
+      { t: 50, type: 'done', ok: true, paths: { lan: 1, relay: 1 } },
     ]),
     // The only seed goes down mid-download: excluded.
     ...run(1, [
@@ -26,7 +26,7 @@ it('counts only runs with a seed online for the whole download', () => {
     ...run(2, [
       { t: 10, type: 'download-start' },
       { t: 20, type: 'seed-up', seed: 0 },
-      { t: 70, type: 'done', ok: true },
+      { t: 70, type: 'done', ok: true, paths: { relay: 5 } },
     ]),
     // Qualifies, fails.
     ...run(3, [
@@ -45,4 +45,6 @@ it('counts only runs with a seed online for the whole download', () => {
   assert.equal(row.discoveryP95, 20)
   assert.equal(row.completionP95, 40)
   assert.equal(row.meetsThreshold, false)
+  // Only qualifying successful runs count towards the path totals.
+  assert.deepEqual(row.pathsAtDone, { lan: 1, relay: 1 })
 })

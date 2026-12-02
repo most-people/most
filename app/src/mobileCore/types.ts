@@ -186,9 +186,14 @@ export type MobileChannelPresence = {
   sessionId?: string
 }
 
+export type ConnectionPath =
+  'open' | 'lan' | 'holepunch' | 'direct' | 'relay' | 'unknown'
+
 export type NodeState = {
   status: NodeRuntimeStatus
   peerCount: number
+  /** 本机连接按路径计数（docs/connection-path-design.md）；远程节点模式缺省 */
+  connectionPaths?: Record<ConnectionPath, number>
   /** HyperDHT 是否能连上 P2P 网络；未知时缺省 */
   networkOnline?: boolean
   storagePath: string

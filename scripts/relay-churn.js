@@ -82,6 +82,7 @@ async function inProcessNode(options) {
     seedStatus: async cid =>
       engine.listHoldings().find(h => h.cid === cid)?.seedStatus || null,
     sha256: async cid => sha256((await engine.readFileRaw(cid)).buffer),
+    paths: async () => engine.getNetworkStatus().paths,
     stop: () => engine.stop(),
   }
 }
@@ -141,6 +142,7 @@ async function namespaceNode(slot, options) {
     download: (link, timeout) => worker.call('download', { link, timeout }),
     seedStatus: cid => worker.call('seedStatus', { cid }),
     sha256: cid => worker.call('sha256', { cid }),
+    paths: async () => (await worker.call('network')).paths,
     stop: async () => {
       await worker.call('stop').catch(() => {})
       if (worker.child.exitCode === null) worker.child.kill('SIGKILL')
@@ -232,6 +234,10 @@ async function runOnce(context) {
         k,
         type: 'done',
         ok: (await downloader.sha256(cid)) === sha256(content),
+        // The downloader's connections by path when the download finished
+        // (scripts/patch-hyperdht-runtime.mjs); the engine does not say
+        // which connection served the bytes.
+        paths: await downloader.paths().catch(() => null),
       })
     } catch (err) {
       log({
@@ -302,6 +308,7 @@ export function summarize(lines) {
         errors: {},
         d: [],
         c: [],
+        paths: {},
       })
     }
     const stats = byK.get(k)
@@ -311,6 +318,9 @@ export function summarize(lines) {
     if (down.size > 0) stats.withSeedDown += 1
     if (done.ok) {
       stats.ok += 1
+      for (const [path, n] of Object.entries(done.paths || {})) {
+        stats.paths[path] = (stats.paths[path] || 0) + n
+      }
       if (found) stats.d.push(found.t - startT)
       stats.c.push(done.t - startT)
     } else {
@@ -333,6 +343,7 @@ export function summarize(lines) {
         errors: {},
         d: [],
         c: [],
+        paths: {},
       })
     }
   }
@@ -352,6 +363,9 @@ export function summarize(lines) {
         ok: s.ok,
         failures,
         errors: s.errors,
+        // Downloader connections by path at completion, summed over
+        // successful runs; absent in logs from before path recording.
+        pathsAtDone: s.paths,
         discoveryP50: percentile(s.d, 0.5),
         discoveryP95,
         completionP50: percentile(s.c, 0.5),

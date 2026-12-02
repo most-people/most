@@ -384,7 +384,18 @@ const schemas = {
       policy: ref('NodePolicy'),
       capacity: { type: 'object', additionalProperties: true },
       storage: { type: 'object', additionalProperties: true },
-      network: { type: 'object', additionalProperties: true },
+      network: {
+        type: 'object',
+        properties: {
+          paths: {
+            type: 'object',
+            description:
+              'Live connections by path as this node sees them: open, lan, holepunch, direct, relay, unknown (docs/connection-path-design.md).',
+            additionalProperties: { type: 'integer', minimum: 0 },
+          },
+        },
+        additionalProperties: true,
+      },
       holdings: { type: 'array', items: ref('NodeHolding') },
     },
   },

@@ -921,3 +921,8 @@
     grid-column: 1 / -1;
   }
 }
+
+.admin-metric .admin-metric-detail {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}

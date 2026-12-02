@@ -1,6 +1,6 @@
-# 连接路径逐连接记录（设计稿）
+# 连接路径逐连接记录
 
-状态：设计稿，2026-12-02，未实现。负责人决定先写设计稿（2026-12-02）。对应 AGENTS.md「证据要求」中的连接路径（直连 / 打洞 / 中继）与「用户可见状态」中的连接路径，以及[验证状态](validation-status.md)里 F5 和中继两行的缺口“未逐连接记录路径”。
+状态：2026-12-02 负责人接受方案 B，已实现第一版，进度见第 8 节。对应 AGENTS.md「证据要求」中的连接路径（直连 / 打洞 / 中继）与「用户可见状态」中的连接路径，以及[验证状态](validation-status.md)里 F5 和中继两行的缺口“未逐连接记录路径”。
 
 ## 1. 问题
 
@@ -31,15 +31,18 @@
 
 ## 3. 路径取值
 
-| 值          | 含义                                                     | HyperDHT 中的判定点（客户端 / 服务端）                                                              |
-| ----------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `open`      | 对方可直接访问，未打洞                                   | `connect.js` 中 `payload.firewall === OPEN` 分支（`stats.punches.open++` 处）；`server.js` 同名分支 |
-| `lan`       | 双方公网地址相同，改用局域网地址直连                     | `connect.js` 中 `c.lan && relayed && clientAddress.host === serverAddress.host` 分支                |
-| `holepunch` | 打洞成功后直连                                           | `Holepuncher` 的 `onconnect`（`stats.punches.consistent/random++` 处）                              |
-| `relay`     | 经盲中继转发，尚未打洞成功                               | `relayPaired` 为真且 `rawStream` 已连接、`puncher` 未连接                                           |
-| `unknown`   | 以上都未命中（如上游新增路径），如实记录，不归入任何一类 | ——                                                                                                  |
+| 值          | 含义                                                                                   | HyperDHT 中的判定点（客户端 / 服务端）                                                              |
+| ----------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `open`      | 对方可直接访问，未打洞                                                                 | `connect.js` 中 `payload.firewall === OPEN` 分支（`stats.punches.open++` 处）；`server.js` 同名分支 |
+| `lan`       | 双方公网地址相同，改用局域网地址直连                                                   | `connect.js` 中 `c.lan && relayed && clientAddress.host === serverAddress.host` 分支                |
+| `holepunch` | 打洞成功后直连                                                                         | `Holepuncher` 的 `onconnect`（`stats.punches.consistent/random++` 处）                              |
+| `direct`    | 对方的直连数据先到达本端（本端未主动拨号、本端打洞器未连上）；对方是否打洞本端无从得知 | 加密流尚未连接时 `rawStream` 防火墙钩子收到对方数据，且没有其他判定点先命中                         |
+| `relay`     | 经盲中继转发，尚未打洞成功                                                             | `relayPaired` 为真且 `rawStream` 已连接、`puncher` 未连接                                           |
+| `unknown`   | 以上都未命中（如上游新增路径），如实记录，不归入任何一类                               | ——                                                                                                  |
 
 `relay → holepunch` 记为一次切换（时间、前后值），连接的最终路径与“曾经中继”分开统计。
+
+每一端只记录自己看到的路径，同一条连接两端的值可能不同（例如一端打洞器先连上记 `holepunch`，另一端收到对方数据记 `direct`）。报告时两端分别统计。
 
 ## 4. 方案比较
 
@@ -101,5 +104,22 @@ stream.emit('most-path', { path: 'holepunch', from: 'relay' })
 
 ## 7. 待决定
 
-- 是否接受对 `hyperdht` 再加一个运行时补丁（方案 B）。不接受时，只能先上方案 A 的粗分类（`relay` / `lan` / “直连或打洞”），F5 的打洞与直连仍无法区分。
+- 方案 B 已由负责人接受（2026-12-02）。
 - 是否以项目名义向上游提交方案 C 的 PR。
+
+## 8. 实施进度
+
+2026-12-02 已实现（分支 `feat/data-custody`）：
+
+- `scripts/patch-hyperdht-runtime.mjs`：postinstall 给桌面 `hyperdht@6.29.6` 与移动 `hyperdht@6.32.0` 打补丁，未知版本或源码不符时安装失败；只赋值 `mostPath` 并发 `most-path` 事件。客户端在 `onsocket` 开头标注，保证 Hyperswarm 发出 `connection` 时已有路径。测试：`server/tests/unit/hyperdhtPatch.test.js`。
+- `server/src/core/connectionPath.js`（桌面与移动共用）：计数与日志（公钥前 8 位、路径、切换）。`/api/node/status` 与 `GET /api/network-status` 返回 `network.paths`；Web 管理台连接卡片、App「节点 → 诊断」显示各路径数量。连接列表逐条展示尚未做。
+- `scripts/relay-churn.js`：每次下载完成记录下载方连接的路径计数（`done.paths`），汇总输出 `pathsAtDone`。引擎不报告字节来自哪条连接，所以是“完成时的连接路径”，不是“供数连接的路径”。
+- Dockerfile 补齐 postinstall 需要的全部补丁脚本（原先缺 hyperswarm 补丁脚本，`npm ci` 会失败），由 `docker-packaging.test.js` 检查。
+
+本机验证（Windows，loopback testnet）：
+
+- 补丁前后同一实验的连接行为一致（对照了未打补丁的源码）。
+- 两个引擎发布与下载：两端连接都记为 `lan`，计数之和等于连接数，`unknown` 为 0（`server/tests/integration/connectionPath.test.js`）。`relay-churn` 6 次下载全部为 `lan`。
+- 关闭本地地址并配置中继时，服务端记为 `relay`，客户端因本机打洞器先连上记为 `holepunch`，两端不一致，符合“各端各记”的定义；本机无法造出真正需要中继的 NAT。
+
+未做：netns 各条件（Linux root）与真实网络的路径分布；方案 A 交叉校验；上游 PR（待决定）。
