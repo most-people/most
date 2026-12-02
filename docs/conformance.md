@@ -51,7 +51,7 @@ npm run conformance -- --local-bootstrap --case chat-send
 - `report.json`：工具版本与提交号、参考节点版本与运行环境、引导节点、频道名、你用 `--name` / `--info` 填写的信息，以及每个用例的结果（`pass` / `fail`）、判定方式（`automatic` / `operator`）、失败原因和耗时。
 - `events.jsonl`：原始事件日志，每行一条。自动判定的证据也记在这里：`chat-send` 收到的每条消息的作者与 id（参考节点只保存验签通过的条目）；文件用例下载到的字节数、SHA-256 与重算的 CID；`file-download-relay` 在参考发布者停止后才下载（`publisher-stopped` 事件早于 `fetched`）。工具无法从参考节点得知数据来自哪个连接。
 
-提交互通结果时，请附上这两个文件和你的运行环境（源码地址、提交号与上游库建议用 `--info` 写进报告）；遇到规范说不清的地方请一并列出，见[协议规范](protocol/README.md#独立实现入口)。
+提交互通结果时（GitHub「互通报告」Issue 模板，背景见[征集独立实现者](call-for-implementers.md)），请附上这两个文件和你的运行环境（源码地址、提交号与上游库建议用 `--info` 写进报告）；遇到规范说不清的地方请一并列出，见[协议规范](protocol/README.md#独立实现入口)。
 
 ## 工具自身的测试
 

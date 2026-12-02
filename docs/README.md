@@ -9,6 +9,7 @@
 | 群规则、全量文字同步、分页与附件清理 | [群聊模型](chat-model.md)                                      |
 | 创始人与官方服务依赖清单             | [依赖清单](founder-dependencies.md)                            |
 | 更新清单签名与发版签名步骤           | [更新清单签名](release-signing.md)                             |
+| 征集独立实现者（对外说明）           | [征集独立实现者](call-for-implementers.md)                     |
 | 数据自管、备份恢复与换节点（设计稿） | [数据自管设计](data-custody-design.md)                         |
 | 客户端范围、发行版本和下一步         | [开发与发行路线](roadmap.md)                                   |
 | 现行 v2 协议、测试向量与独立实现入口 | [协议规范](protocol/README.md)                                 |

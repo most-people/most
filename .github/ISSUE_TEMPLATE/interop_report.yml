@@ -1,0 +1,52 @@
+name: 互通报告 / Interop report
+
+description: 独立实现运行一致性测试工具后提交结果与规范缺口
+
+title: '[互通] '
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        说明见 docs/call-for-implementers.md 与 docs/conformance.md。请把工具生成的 report.json 和 events.jsonl 拖入下方附件。
+        See docs/call-for-implementers.md and docs/conformance.md. Attach report.json and events.jsonl below.
+
+  - type: input
+    id: target
+    attributes:
+      label: 目标规范提交 / Target spec commit
+      placeholder: 例如 / e.g. 3fb006d
+    validations:
+      required: true
+
+  - type: textarea
+    id: implementation
+    attributes:
+      label: 实现信息 / Implementation
+      description: 源码地址、提交号、语言、上游库及版本、许可证 / source URL, commit, language, upstream libraries with versions, license
+    validations:
+      required: true
+
+  - type: textarea
+    id: results
+    attributes:
+      label: 结果与附件 / Results and attachments
+      description: 各用例 pass / fail，并附 report.json、events.jsonl / per-case result plus report.json and events.jsonl
+    validations:
+      required: true
+
+  - type: textarea
+    id: gaps
+    attributes:
+      label: 规范缺口 / Spec gaps
+      description: 每条写明缺什么、你的理解和依据（规范段落或向量）/ for each: what is missing, how you read it, and the text or vector you relied on
+
+  - type: dropdown
+    id: independence
+    attributes:
+      label: 是否参与过本仓库开发 / Did you work on this repository?
+      options:
+        - 否 / No
+        - 是 / Yes
+    validations:
+      required: true
