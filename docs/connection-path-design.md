@@ -105,7 +105,8 @@ stream.emit('most-path', { path: 'holepunch', from: 'relay' })
 ## 7. 待决定
 
 - 方案 B 已由负责人接受（2026-12-02）。
-- 是否以项目名义向上游提交方案 C 的 PR。
+- 方案 C：负责人同意向上游提 PR（2026-12-02），已提交 [holepunchto/hyperdht#334](https://github.com/holepunchto/hyperdht/pull/334)，基于上游 main（6.37.0），实现上游 issue #303 提议的 `socket.relayed`（`{ publicKey, adopted }` 或 `null`，直连流量确认后清空），并新增 `socket.directPath`（`open` / `lan` / `holepunch` / `inbound`）。每个 `onsocket` 调用点直接传入路径；上游已把 LAN 捷径与打洞改成并行竞速，本仓库补丁那种“先设标记再调用”的做法在上游会记错。上游测试 120/120 通过。
+- 合入并发布后：两端升级到该版本，`connectionPath()` 改为读 `relayed` / `directPath`（`inbound` 对应本仓库的 `direct`），删除 `scripts/patch-hyperdht-runtime.mjs`。未合入前继续使用方案 B。
 
 ## 8. 实施进度
 
@@ -122,4 +123,4 @@ stream.emit('most-path', { path: 'holepunch', from: 'relay' })
 - 两个引擎发布与下载：两端连接都记为 `lan`，计数之和等于连接数，`unknown` 为 0（`server/tests/integration/connectionPath.test.js`）。`relay-churn` 6 次下载全部为 `lan`。
 - 关闭本地地址并配置中继时，服务端记为 `relay`，客户端因本机打洞器先连上记为 `holepunch`，两端不一致，符合“各端各记”的定义；本机无法造出真正需要中继的 NAT。
 
-未做：netns 各条件（Linux root）与真实网络的路径分布；方案 A 交叉校验；上游 PR（待决定）。
+未做：netns 各条件（Linux root）与真实网络的路径分布；方案 A 交叉校验。上游 PR 见第 7 节，等待上游评审。
