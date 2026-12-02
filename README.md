@@ -114,19 +114,19 @@ npm run server
 
 ### 浏览器来源白名单
 
-daemon 默认允许 `https://most.box`、`https://pre.most.box`，以及 `localhost` 和 `127.0.0.1` 的 HTTP 开发来源（端口 `2020`、`2021`）和 daemon 自身端口的本地来源；与请求 Host 完全匹配的同源页面也可访问。其他部署域名可在启动 daemon 时通过 `MOSTBOX_ALLOWED_ORIGINS` 追加，保留默认来源，多个来源用英文逗号分隔。每项填写完整的来源（协议、域名和可选端口），不带路径，不使用通配符。
+daemon 默认只允许 `localhost` 和 `127.0.0.1` 的 HTTP 开发来源（端口 `2020`、`2021`）和 daemon 自身端口的本地来源；与请求 Host 完全匹配的同源页面也可访问。官方站点 `https://most.box`、`https://pre.most.box` 不在默认值中：需要用这些网页（或其他部署域名）访问节点时，在启动 daemon 时通过 `MOSTBOX_ALLOWED_ORIGINS` 追加，保留本地默认来源，多个来源用英文逗号分隔。每项填写完整的来源（协议、域名和可选端口），不带路径，不使用通配符。
 
 PowerShell：
 
 ```powershell
-$env:MOSTBOX_ALLOWED_ORIGINS = 'https://web.example.com,https://admin.example.com'
+$env:MOSTBOX_ALLOWED_ORIGINS = 'https://most.box,https://web.example.com'
 npm run server
 ```
 
 Linux / macOS：
 
 ```bash
-MOSTBOX_ALLOWED_ORIGINS='https://web.example.com,https://admin.example.com' npm run server
+MOSTBOX_ALLOWED_ORIGINS='https://most.box,https://web.example.com' npm run server
 ```
 
 该配置同时用于 HTTP 和 WebSocket 的来源检查，修改后需要重启 daemon。生产部署请在服务进程或容器的环境变量中设置；来源白名单不替代远程访问所需的邀请码和请求签名。

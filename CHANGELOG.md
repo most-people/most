@@ -4,7 +4,16 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking for nodes used from the official web pages:** the daemon no longer trusts `https://most.box` and `https://pre.most.box` by default. A node that serves those pages (including a desktop daemon opened from them) must list them in `MOSTBOX_ALLOWED_ORIGINS`, for example `MOSTBOX_ALLOWED_ORIGINS=https://most.box`. Only local origins stay in the default list, so a domain that changes hands is not trusted by existing nodes.
+- Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
+- The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
+- The report email comes from the product profile.
+
 ### Fixed
+
+- A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.
 
 - Keep failed P2P discovery candidates in backoff and prioritize first connection attempts over unproven retries, preventing stale DHT records from starving an available seed. Apply the same guarded dependency patch to desktop and mobile builds, and clear discarded queue state when the swarm resumes.
 

@@ -234,9 +234,9 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.ok(/^[0-9a-f]+$/i.test(data.id))
     })
 
-    it('allows private network preflight from MostBox web apps', async () => {
-      for (const origin of ['https://most.box', 'https://pre.most.box']) {
-        const res = await fetchWithoutAuth(`${baseUrl}/api/node-id`, {
+    it('allows private network preflight only from configured web apps', async () => {
+      const preflight = origin =>
+        fetchWithoutAuth(`${baseUrl}/api/node-id`, {
           method: 'OPTIONS',
           headers: {
             Origin: origin,
@@ -244,20 +244,22 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
             'Access-Control-Request-Private-Network': 'true',
           },
         })
-
-        assert.strictEqual(res.status, 204)
-        assert.strictEqual(
-          res.headers.get('access-control-allow-origin'),
-          origin
-        )
-        assert.strictEqual(
-          res.headers.get('access-control-allow-private-network'),
-          'true'
-        )
+      // Official sites are not trusted by default (founder-dependencies R3).
+      for (const origin of ['https://most.box', 'https://pre.most.box']) {
+        const res = await preflight(origin)
+        assert.strictEqual(res.headers.get('access-control-allow-origin'), null)
       }
+      const origin = 'http://localhost:2020'
+      const res = await preflight(origin)
+      assert.strictEqual(res.status, 204)
+      assert.strictEqual(res.headers.get('access-control-allow-origin'), origin)
+      assert.strictEqual(
+        res.headers.get('access-control-allow-private-network'),
+        'true'
+      )
     })
 
-    it('extends HTTP and WebSocket origins from the environment without replacing defaults', async () => {
+    it('extends HTTP and WebSocket origins from the environment without replacing local defaults', async () => {
       const previousOrigins = process.env.MOSTBOX_ALLOWED_ORIGINS
       try {
         process.env.MOSTBOX_ALLOWED_ORIGINS = 'https://support.example.com'
@@ -268,8 +270,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           remoteInvites: ['origin-test-invite'],
         })
         for (const origin of [
-          'https://most.box',
-          'https://pre.most.box',
+          'http://localhost:2020',
           'https://support.example.com',
         ]) {
           const res = await app.request('/api/remote/capabilities', {
@@ -618,60 +619,41 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.ok(acceptedData.id)
     })
 
-    it('allows most.box to use a localhost daemon without a remote invite', async () => {
+    it('does not let most.box use a localhost daemon unless configured', async () => {
       const { success } = configStore.saveNodeConfigPatch({
         remoteInvites: ['saved-invite'],
       })
       assert.strictEqual(success, true)
 
-      const { app } = createApp(engine, {
+      const request = app =>
+        app.request(
+          '/api/node-id',
+          {
+            headers: {
+              host: 'localhost:1976',
+              origin: 'https://most.box',
+            },
+          },
+          LOCAL_REQUEST_CONTEXT
+        )
+      const { app: defaults } = createApp(engine, {
         port: TEST_PORT + 13,
         host: '127.0.0.1',
         configStore,
         nodeLogger,
       })
+      const rejected = await request(defaults)
+      assert.notStrictEqual(rejected.status, 200)
 
-      const res = await app.request(
-        '/api/node-id',
-        {
-          headers: {
-            host: 'localhost:1976',
-            origin: 'https://most.box',
-          },
-        },
-        LOCAL_REQUEST_CONTEXT
-      )
-      const data = await res.json()
-
-      assert.strictEqual(res.status, 200)
-      assert.ok(data.id)
-    })
-
-    it('allows pre.most.box to use a localhost daemon without a remote invite', async () => {
-      const { success } = configStore.saveNodeConfigPatch({
-        remoteInvites: ['saved-invite'],
-      })
-      assert.strictEqual(success, true)
-
-      const { app } = createApp(engine, {
+      const { app: configured } = createApp(engine, {
         port: TEST_PORT + 14,
         host: '127.0.0.1',
         configStore,
         nodeLogger,
+        allowedOrigins: 'https://most.box',
       })
-
-      const res = await app.request(
-        '/api/node-id',
-        {
-          headers: {
-            host: 'localhost:1976',
-            origin: 'https://pre.most.box',
-          },
-        },
-        LOCAL_REQUEST_CONTEXT
-      )
+      const res = await request(configured)
       const data = await res.json()
-
       assert.strictEqual(res.status, 200)
       assert.ok(data.id)
     })

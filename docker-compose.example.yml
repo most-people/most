@@ -6,5 +6,8 @@ services:
     restart: unless-stopped
     environment:
       HOME: /data
+      # Web pages on other origins (including https://most.box) may reach
+      # this node only when listed here, comma-separated.
+      # MOSTBOX_ALLOWED_ORIGINS: https://most.box
     volumes:
       - /vol1/docker/mostbox/home:/data

@@ -55,8 +55,8 @@ P2P 核心（`server/src`、`app/backend`）**没有**依赖创始人运营的�
   - **R4 部分已改**：`github.com` 下载地址只接受 `/most-people/most/releases/` 路径。清单签名未做。
   - **R5、R6 已改**：构建变量 `VITE_CID_SHARE_ORIGIN`（网页分享链接站点）、`VITE_RELEASE_FALLBACK_URL`（回退下载页），默认值不变，说明见 README CI/CD 小节。
   - **R10 已改**：构建变量 `VITE_STUN_URLS`（逗号分隔），默认仍为公共 STUN；仍无 TURN 中继兜底。
-  - **R8 未改**：举报邮箱移入 product profile 需同时确定墨盒版的取值，属于合规事务，留待负责人决定。
-  - **R3 暂缓**：现有客户入口使用 `most.box` 网页连接客户自建节点，依赖默认白名单。移除默认值前须与客户约定节点配置 `MOSTBOX_ALLOWED_ORIGINS` 并同步升级。
+  - **R8 已改**：举报邮箱移入 `app/product-profiles.json` 的 `reportEmail`；MostBox 仍为 `dev@most.box`，墨盒为 `most-people@qq.com`（负责人 2026-12-02 指定）。接手发行者在自己的 profile 中替换。
+  - **R3 已改，只进 `pre`**（负责人 2026-12-02 决定）：默认白名单只保留本机来源，`most.box`、`pre.most.box` 须由节点经 `MOSTBOX_ALLOWED_ORIGINS` 显式配置。现有客户入口用 `most.box`（生产）和 `pre.most.box`（测试）网页连接客户自建节点：客户测试节点升级到含此改动的版本时须同时配置 `MOSTBOX_ALLOWED_ORIGINS=https://pre.most.box`；`pre` 合入 `main` 前须与客户约定生产节点配置 `https://most.box` 并同步升级，否则客户入口会断。CHANGELOG 已标注为不兼容变更。
 
 ## 四、建议实施顺序
 
