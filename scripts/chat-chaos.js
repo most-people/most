@@ -70,8 +70,15 @@ export function summarize(lines) {
   let rounds = 0
   let timeouts = 0
   let c5 = null
+  // chat-chaos-net.js checks that each partition really isolated the groups.
+  let partitionLeaks = 0
+  let isolationChecks = 0
   const byRound = new Map()
   for (const event of lines) {
+    if (event.type === 'isolation') {
+      isolationChecks += 1
+      partitionLeaks += event.leaks
+    }
     if (event.type === 'confirm' && !confirmedAt.has(event.id)) {
       confirmedAt.set(event.id, confirmedAt.size)
       senderOf.set(event.id, event.node)
@@ -128,8 +135,11 @@ export function summarize(lines) {
     convergenceP50: percentile(convergence, 0.5),
     convergenceP95,
     c5,
+    isolationChecks,
+    partitionLeaks,
     meetsThreshold:
       rounds >= THRESHOLDS.minRounds &&
+      partitionLeaks === 0 &&
       Object.values(counts).every(n => n === 0) &&
       convergenceP95 !== null &&
       convergenceP95 <= THRESHOLDS.convergenceP95,

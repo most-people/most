@@ -93,3 +93,25 @@ it('ignores an unconfirmed send cut off by a crash in the C3 order check', () =>
   ])
   assert.equal(swapped.violations.C3, 1)
 })
+
+it('fails when a partition leaked across groups (chat-chaos-net.js)', () => {
+  // 100 clean rounds would pass; one leaking partition must not.
+  const rounds = Array.from({ length: 100 }, (_, round) => [
+    { type: 'observe', round, node: 0, ids: [a1] },
+    { type: 'converged', round, ms: 10 },
+  ])
+  const base = [{ type: 'confirm', node: 0, id: a1 }, ...rounds.flat()]
+  const clean = summarize([
+    ...base,
+    { type: 'isolation', round: 3, checked: 2, leaks: 0 },
+  ])
+  assert.equal(clean.isolationChecks, 1)
+  assert.equal(clean.partitionLeaks, 0)
+  assert.equal(clean.meetsThreshold, true)
+  const leaked = summarize([
+    ...base,
+    { type: 'isolation', round: 3, checked: 2, leaks: 1 },
+  ])
+  assert.equal(leaked.partitionLeaks, 1)
+  assert.equal(leaked.meetsThreshold, false)
+})

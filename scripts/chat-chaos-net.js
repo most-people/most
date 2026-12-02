@@ -7,9 +7,12 @@
 //               the others, the node restarts on the same data directory;
 //   kill2       two nodes are killed and restarted;
 //   restart     a node stops gracefully and restarts;
+//   partition   the nodes split in two groups whose connections are refused
+//               and closed (chat-chaos-worker.mjs), the DHT stays reachable;
+//   partition+kill  both, the victim restarting inside the partition;
 //   none        messages only.
-// After each round every online node must hold the same set, including
-// every confirmed message (timeout 60s). Partitions are not injected here; they stay covered by chat-chaos.js.
+// After each round the partition heals, then every online node must hold the
+// same set, including every confirmed message (timeout 60s).
 // The JSONL log uses the same events as chat-chaos.js, so
 //   node scripts/chat-chaos.js --summarize <log>
 // recomputes C1–C4 and convergence from it.
@@ -124,10 +127,38 @@ async function run(options) {
   const workers = new Array(NODES).fill(null)
   const seq = new Array(NODES).fill(0)
   const sent = []
+  // Group of each node while partitioned, else null.
+  let groupOf = null
+  const keysOf = async node => {
+    // Swarm servers start listening shortly after the worker is ready.
+    const deadline = Date.now() + 10000
+    let keys = await workers[node].call('keys')
+    while (keys.length < 2 && Date.now() < deadline) {
+      await sleep(100)
+      keys = await workers[node].call('keys')
+    }
+    return keys
+  }
+  const applyPartition = async () => {
+    const nodes = online()
+    const keys = await Promise.all(nodes.map(keysOf))
+    await Promise.all(
+      nodes.map(node =>
+        workers[node].call('block', {
+          keys: groupOf
+            ? nodes.flatMap((other, j) =>
+                groupOf(other) === groupOf(node) ? [] : keys[j]
+              )
+            : [],
+        })
+      )
+    )
+  }
   const start = async node => {
     const worker = startWorker(node, dir, bootstrap)
     await worker.ready
     workers[node] = worker
+    if (groupOf) await applyPartition()
   }
   const kill = node => {
     workers[node].child.kill('SIGKILL')
@@ -154,7 +185,7 @@ async function run(options) {
     log({ type: 'send', round, node, id: message.id, retry })
     await workers[node].call('send', { signed: message.signed })
     log({ type: 'confirm', round, node, id: message.id })
-    if (!retry) sent.push(message)
+    if (!retry) sent.push({ ...message, round })
   }
 
   try {
@@ -163,16 +194,27 @@ async function run(options) {
     for (let round = 0; round < rounds; round += 1) {
       const roll = rng()
       const fault =
-        roll < 0.45
+        roll < 0.3
           ? 'kill'
-          : roll < 0.6
+          : roll < 0.4
             ? 'kill2'
-            : roll < 0.8
+            : roll < 0.55
               ? 'restart'
-              : 'none'
+              : roll < 0.75
+                ? 'partition'
+                : roll < 0.85
+                  ? 'partition+kill'
+                  : 'none'
       log({ type: 'fault', round, fault })
+      if (fault.startsWith('partition')) {
+        // A random split with both sides non-empty.
+        const mask = 1 + pick(2 ** NODES - 2)
+        groupOf = node => (mask >> node) & 1
+        await applyPartition()
+        log({ type: 'partition', round, mask })
+      }
       const victims =
-        fault === 'none'
+        fault === 'none' || fault === 'partition'
           ? []
           : fault === 'kill2'
             ? [pick(NODES), pick(NODES)].filter((v, i, a) => a.indexOf(v) === i)
@@ -218,6 +260,25 @@ async function run(options) {
           await start(victim)
           log({ type: 'start', round, node: victim })
         }
+      }
+      if (groupOf) {
+        // Oracle for the fault itself: before healing, no message confirmed
+        // this round on one side may be held by a node on the other side.
+        await sleep(1000)
+        const sentBy = new Map(
+          sent.filter(m => m.round === round).map(m => [m.id, m.node])
+        )
+        let leaks = 0
+        for (const node of online()) {
+          for (const id of await workers[node].call('ids')) {
+            if (sentBy.has(id) && groupOf(sentBy.get(id)) !== groupOf(node)) {
+              leaks += 1
+            }
+          }
+        }
+        log({ type: 'isolation', round, checked: sentBy.size, leaks })
+        groupOf = null
+        await applyPartition()
       }
       log({ type: 'heal', round })
       const healedAt = Date.now()
