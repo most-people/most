@@ -19,6 +19,8 @@
     "electron/deepLink.js",
     "electron/main.js",
     "electron/preload.cjs",
+    "electron/releaseKeys.js",
+    "electron/releaseSignature.js",
     "electron/security.js",
     "electron/updateChecker.js",
     "server/src",

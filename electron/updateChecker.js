@@ -3,6 +3,8 @@ import {
   isReleaseManifest,
   resolveReleaseAssetDownload,
 } from '../server/src/core/releaseManifest.js'
+import { RELEASE_PUBLIC_KEYS } from './releaseKeys.js'
+import { verifyManifestSignature } from './releaseSignature.js'
 import { isAllowedExternalHost } from './security.js'
 
 const DEFAULT_RELEASE_MANIFEST_URL =
@@ -21,6 +23,27 @@ const PLATFORM_BY_PROCESS = {
 
 export function getReleaseManifestUrl(env = process.env) {
   return env.MOSTBOX_RELEASE_MANIFEST_URL || DEFAULT_RELEASE_MANIFEST_URL
+}
+
+// The detached signature sits next to the manifest (docs/release-signing.md).
+export function getReleaseSignatureUrl(manifestUrl) {
+  return `${manifestUrl}.sig`
+}
+
+// Parses the manifest only when its exact bytes carry a valid signature.
+export function parseSignedManifest(
+  manifestBytes,
+  signature,
+  publicKeys = RELEASE_PUBLIC_KEYS
+) {
+  if (!verifyManifestSignature(manifestBytes, signature, publicKeys)) {
+    return null
+  }
+  try {
+    return JSON.parse(Buffer.from(manifestBytes).toString('utf8'))
+  } catch {
+    return null
+  }
 }
 
 export function getCurrentPlatform(processPlatform = process.platform) {

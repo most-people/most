@@ -10,6 +10,7 @@ All notable changes to MostBox are documented in this file.
 - Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
 - The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
 - The report email comes from the product profile.
+- The desktop app accepts a release manifest only with a valid Ed25519 signature (`latest.json.sig`) from a key listed in `electron/releaseKeys.js`; the release signer signs offline and CI only uploads the signature.
 
 ### Fixed
 

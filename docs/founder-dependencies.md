@@ -52,7 +52,8 @@ P2P 核心（`server/src`、`app/backend`）**没有**依赖创始人运营的�
 
 - 2026-12-02（未提交、未发版）：
   - **R1、R2 已改**：节点配置 `config.json` 的 `node.bootstrap`（字符串数组，`host:port` 或 `ip@host:port`，空即上游默认；也可在 Web 管理台「设置」或 `POST /api/node/config` 修改，重启生效）；P2P ping swarm 改用同一配置；移动核心接受 `bootstrap` 参数；App「节点 → 诊断」新增“DHT 引导节点（高级）”设置，保存后重启生效（未真机验证）。测试：`server/tests/unit/nodeConfig.test.js`、`server/tests/integration/swarmBootstrap.test.js`（修复前失败）、`app/backend/mobile-core.test.mjs`。
-  - **R4 部分已改**：`github.com` 下载地址只接受 `/most-people/most/releases/` 路径。清单签名未做。
+  - **R4 部分已改**：`github.com` 下载地址只接受 `/most-people/most/releases/` 路径。
+  - **R4 清单签名已改**（私钥由负责人离线保管，2026-12-02 决定）：桌面版只采用带有效 Ed25519 分离签名（`latest.json.sig`）的清单；签名由负责人本机生成，CI 只验签并上传。公钥尚未生成，`electron/releaseKeys.js` 为空期间桌面版不提示更新；下一次发版前须生成密钥并填入公钥。步骤见[更新清单签名](release-signing.md)。
   - **R5、R6 已改**：构建变量 `VITE_CID_SHARE_ORIGIN`（网页分享链接站点）、`VITE_RELEASE_FALLBACK_URL`（回退下载页），默认值不变，说明见 README CI/CD 小节。
   - **R10 已改**：构建变量 `VITE_STUN_URLS`（逗号分隔），默认仍为公共 STUN；仍无 TURN 中继兜底。
   - **R8 已改**：举报邮箱移入 `app/product-profiles.json` 的 `reportEmail`；MostBox 仍为 `dev@most.box`，墨盒为 `most-people@qq.com`（负责人 2026-12-02 指定）。接手发行者在自己的 profile 中替换。
