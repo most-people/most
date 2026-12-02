@@ -23,6 +23,7 @@ export type ProductProfile = {
     terms: string
     support: string
   }
+  reportEmail: string
   features: ProductFeatures
 }
 

@@ -11,6 +11,7 @@
       "terms": "https://most.box/terms/",
       "support": "https://most.box/support/"
     },
+    "reportEmail": "dev@most.box",
     "features": {
       "chat": true,
       "voice": true,
@@ -32,6 +33,7 @@
       "terms": "https://most-people.com/mohe/terms/",
       "support": "https://most-people.com/mohe/support/"
     },
+    "reportEmail": "most-people@qq.com",
     "features": {
       "chat": false,
       "voice": false,
