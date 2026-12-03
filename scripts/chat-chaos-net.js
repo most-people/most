@@ -13,6 +13,10 @@
 //   none        messages only.
 // After each round the partition heals, then every online node must hold the
 // same set, including every confirmed message (timeout 60s).
+// C5 runs at the end, once with a desktop node and once with the mobile core
+// left alone: every node is killed, a helper sends one message and is killed,
+// then only the lone node starts and reports what it can read; the helper
+// then returns and the time until the lone node sees that message is logged.
 // The JSONL log uses the same events as chat-chaos.js, so
 //   node scripts/chat-chaos.js --summarize <log>
 // recomputes C1–C4 and convergence from it.
@@ -188,6 +192,67 @@ async function run(options) {
     if (!retry) sent.push({ ...message, round })
   }
 
+  const ids = node => workers[node].call('ids')
+  // Wait until every online node holds the same set, including every
+  // confirmed message (C4). A send cut off by a crash may have been written
+  // and must then reach every node too. Returns ms, or null on timeout.
+  const converge = async () => {
+    const startedAt = Date.now()
+    const want = sent.map(m => m.id)
+    while (Date.now() - startedAt < CONVERGE_TIMEOUT) {
+      const all = await Promise.all(online().map(ids))
+      const sets = all.map(list => [...list].sort().join(','))
+      if (
+        all.every(list => want.every(id => list.includes(id))) &&
+        new Set(sets).size === 1
+      ) {
+        return Date.now() - startedAt
+      }
+      await sleep(200)
+    }
+    return null
+  }
+  // C5: what `alone` can read when every other member is offline.
+  const c5 = async (round, alone, helper) => {
+    const before = await ids(alone)
+    for (const node of online()) kill(node)
+    await start(helper)
+    const unseen = await newMessage(helper)
+    await send(round, helper, unseen)
+    kill(helper)
+    await start(alone)
+    const readable = await ids(alone)
+    await start(helper)
+    const reconnectedAt = Date.now()
+    let after = await ids(alone)
+    while (!after.includes(unseen.id) && Date.now() - reconnectedAt < 60000) {
+      await sleep(200)
+      after = await ids(alone)
+    }
+    log({
+      type: 'c5',
+      round,
+      node: alone,
+      kind: KINDS[alone],
+      beforeIsolation: before.length,
+      readableAlone: readable.length,
+      allPriorReadable: before.every(id => readable.includes(id)),
+      sentWhileOfflineVisibleAlone: readable.includes(unseen.id),
+      visibleAfterReconnectMs: after.includes(unseen.id)
+        ? Date.now() - reconnectedAt
+        : null,
+    })
+    for (let node = 0; node < NODES; node += 1) {
+      if (!workers[node]) await start(node)
+    }
+    log({ type: 'heal', round })
+    const ms = await converge()
+    for (const node of online()) {
+      log({ type: 'observe', round, node, ids: await ids(node) })
+    }
+    log({ type: 'converged', round, ms, c5: true })
+  }
+
   try {
     for (let node = 0; node < NODES; node += 1) await start(node)
 
@@ -281,24 +346,7 @@ async function run(options) {
         await applyPartition()
       }
       log({ type: 'heal', round })
-      const healedAt = Date.now()
-      const want = sent.map(m => m.id)
-      let ms = null
-      while (Date.now() - healedAt < CONVERGE_TIMEOUT) {
-        const all = await Promise.all(online().map(n => workers[n].call('ids')))
-        // C4: every online node holds the same set, which includes every
-        // confirmed message. A send cut off by a crash may have been written
-        // and must then reach every node too.
-        const sets = all.map(list => [...list].sort().join(','))
-        if (
-          all.every(list => want.every(id => list.includes(id))) &&
-          new Set(sets).size === 1
-        ) {
-          ms = Date.now() - healedAt
-          break
-        }
-        await sleep(200)
-      }
+      const ms = await converge()
       for (const node of online()) {
         log({
           type: 'observe',
@@ -309,6 +357,9 @@ async function run(options) {
       }
       log({ type: 'converged', round, ms })
     }
+    const mobile = KINDS.indexOf('mobile')
+    await c5(rounds, 0, mobile === 1 ? 2 : 1)
+    await c5(rounds + 1, mobile, 0)
   } finally {
     for (const node of online()) kill(node)
     await testnet.destroy()

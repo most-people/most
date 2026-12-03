@@ -70,6 +70,7 @@ export function summarize(lines) {
   let rounds = 0
   let timeouts = 0
   let c5 = null
+  const c5Runs = []
   // chat-chaos-net.js checks that each partition really isolated the groups.
   let partitionLeaks = 0
   let isolationChecks = 0
@@ -109,12 +110,16 @@ export function summarize(lines) {
         last.set(sender, order)
       }
     }
-    if (event.type === 'converged') {
+    // C5 re-convergence is checked for C4 but is not a fault round.
+    if (event.type === 'converged' && !event.c5) {
       rounds += 1
       if (event.ms === null) timeouts += 1
       else convergence.push(event.ms)
     }
-    if (event.type === 'c5') c5 = event
+    if (event.type === 'c5') {
+      c5 = event
+      c5Runs.push(event)
+    }
   }
   for (const [round, observed] of byRound) {
     const sets = observed.map(o => [...o.ids].sort().join(','))
@@ -135,6 +140,7 @@ export function summarize(lines) {
     convergenceP50: percentile(convergence, 0.5),
     convergenceP95,
     c5,
+    c5Runs,
     isolationChecks,
     partitionLeaks,
     meetsThreshold:
