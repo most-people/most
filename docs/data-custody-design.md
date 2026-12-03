@@ -74,7 +74,8 @@ payload = {type: "mostbox.account-backup", schemaVersion: 2, ownerAddress, expor
 - `cores` 是参考实现的可复制形式（§4.5 乙）：每个 writer core 的 key、manifest 和本机连续持有的每块证明，均为 Hypercore `core.manifest` / `core.proof()` 的对象结构，二进制字段写成 `{"hex": ...}`（`server/src/core/coreProofBackup.js`）。第一块证明带从 0 到导出时长度的签名 `upgrade`，其余块只带 Merkle 路径，须按顺序应用。导入方按原 core key 打开、逐块 `applyProof`，由 Hypercore 校验 manifest 与签名。升级 hypercore 须重跑 `server/tests/integration/userBackup.test.js`。
 
 - 消息按 writer core 中的原始签名条目导出（含资料条目），按 `sig` 去重，不导出 UI 投影；已恢复的条目也会再次导出。
-- 文件字节**默认不包含**（已实现部分全部不含）；不包含的文件只保留清单与 `most://` 链接，恢复后显示“未在本机保存”，沿用附件按需规则。勾选导出文件字节与大文件容器格式（zip 或目录）【待定】，跳过须计数。
+- 文件字节**默认不包含**；不包含的文件只保留清单与 `most://` 链接，恢复后显示“未在本机保存”，沿用附件按需规则。
+- 含文件字节时用**目录格式**（2026-12-03 负责人决定）：所选文件夹下建 `<地址后 4 位>-most-account-<日期>/`，其中 `account.txt` 为加密的备份 v2（与单文件备份相同），`files/<cid>` 为文件原始字节，**不加密**（界面提示）。只收单个文件 CID，集合不单独导出。本机读不到内容的文件跳过并计数，计数写入 `summary`（`fileBytesIncluded`、`filesIncluded`、`filesSkipped`、`fileBytes`），`account.txt` 最后写入。恢复时先导入 `account.txt`，再逐个上传 `files/<cid>` 到 `POST /api/user/import/files/{cid}`：节点只接受本人文件清单里已有的 CID，重算 CID 一致才写入 `/<cid>`、记 holding、join topic（文件清单记录不变），不一致返回 422 且不留记录。
 - 导出与恢复结果在界面提示中写明数量：频道数、聊天记录数、文件链接数（不含文件内容）；恢复数与校验失败数。
 - v1 备份不再生成，也不再接受导入（2026-12-02 决定）。账号同步内部仍复用 v1 形状的元数据合并，不对外开放。
 
@@ -133,4 +134,5 @@ payload = {type: "mostbox.account-backup", schemaVersion: 2, ownerAddress, expor
 - 2026-12-02 阶段 2 首版（未提交，未真机验证）：移动核心 `exportBackup` / `importBackup`（RPC `backup.export` / `backup.import`），格式与桌面相同；移动核心不保存脱离 core 的恢复条目，验签通过但无法放进 core 的条目计入 `entriesUnrestored`。资料页新增“备份与恢复”：输入密码后导出加密文件并分享、或选择文件恢复；内置节点与远程节点模式都可用（远程模式调用节点 `/api/user/export`、`/api/user/import`）。备份文件与网页端同为 `mp://1`，可互相恢复。测试：`scripts/backup-cross-core.test.js`（桌面备份 → 手机核心恢复 → 手机发言后备份 → 另一桌面恢复，消息完整）、`app/src/backup/backupCrypto.test.ts`（与网页加密互读）、`identity.test.ts`（错误密码拒绝）。
 - 2026-12-02 阶段 3 本地最小版：`scripts/node-exit-drill.test.js`（`npm run test:exit-drill`），见[验证状态](validation-status.md)。不替代验收指南要求的跨设备演练。
 - 2026-12-02 §4.2 按决定改为远程模式本机快照（未提交，未真机验证）：连接远程节点时每 6 小时（启动与切换节点时也检查）从节点拉取备份 v2，存于 App 私有目录 `mostbox-backup-snapshot.json`，只接受当前身份；未加密（生成时没有密码），`PRIVACY.md` 已写明。「备份与恢复」显示最近快照并可“用本机快照恢复到当前节点”。测试：`app/src/backup/backupSnapshot.test.ts`（到期与身份校验）。
-- 未完成：真机验证备份界面；文件字节勾选导出；移动远程模式本机全量文字副本（§4.2）；节点退出演练（阶段 3）；备份体积：2026-12-02 改为只有每个 core 的第一块带签名 upgrade 后，实测每条消息约 2.7 KiB（100 条 275 KiB、400 条 1.1 MiB，此前约 3.9 KiB）；剩余主要是块内容与 `messages` 重复及十六进制编码，1 万条约 27 MiB，进一步压缩需改格式。
+- 2026-12-03 文件字节目录备份（未提交）：节点 `restoreUserFile` 与 `POST /api/user/import/files/{cid}`；网页与桌面（Chromium 的目录选择器）资料页新增“备份到文件夹（含文件内容）”“从文件夹恢复”，不支持的浏览器显示说明。测试：`server/tests/integration/userBackup.test.js`（不在清单拒收、篡改字节拒收且无 holding、正确字节恢复后可读并做种、重复恢复为已有）、`server/tests/integration/api.test.js`（422、未签名 401、恢复成功）。移动端未做。
+- 未完成：真机验证备份界面；浏览器中实际选择文件夹导出与恢复（目录选择器为系统对话框，未做手动验证）；移动端文件字节备份；移动远程模式本机全量文字副本（§4.2）；节点退出演练（阶段 3）；备份体积：2026-12-02 改为只有每个 core 的第一块带签名 upgrade 后，实测每条消息约 2.7 KiB（100 条 275 KiB、400 条 1.1 MiB，此前约 3.9 KiB）；剩余主要是块内容与 `messages` 重复及十六进制编码，1 万条约 27 MiB，进一步压缩需改格式。
