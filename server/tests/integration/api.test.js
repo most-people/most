@@ -684,11 +684,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 54)
+      assert.strictEqual(documentedOperations.length, 55)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        54
+        55
       )
       assert.ok(
         documentedOperations.every(
@@ -2589,6 +2589,67 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         default: 'Keep this legacy-safe tag',
       })
       assert.strictEqual(profile.updatedAt, backupUpdatedAt)
+    })
+
+    it('restores backup file bytes by CID and rejects mismatched bytes', async () => {
+      const uid = Date.now()
+      const text = `backup directory file ${uid}`
+      const { cid } = await calculateCid(Buffer.from(text))
+      const cidString = cid.toString()
+      const importRes = await fetchAs(
+        TEST_IDENTITY,
+        `${baseUrl}/api/user/import`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'mostbox.account-backup',
+            schemaVersion: 2,
+            ownerAddress: TEST_IDENTITY.address,
+            exportedAt: new Date().toISOString(),
+            files: [
+              {
+                cid: cidString,
+                fileName: `restored-${uid}.txt`,
+                size: text.length,
+                publishedAt: new Date().toISOString(),
+              },
+            ],
+            channels: [],
+          }),
+        }
+      )
+      assert.strictEqual(importRes.status, 200)
+
+      const upload = content => {
+        const form = new FormData()
+        form.append('file', new Blob([content]), cidString)
+        return fetchAs(
+          TEST_IDENTITY,
+          `${baseUrl}/api/user/import/files/${cidString}`,
+          { method: 'POST', body: form }
+        )
+      }
+      const forged = await upload(`${text}!`)
+      assert.strictEqual(forged.status, 422)
+      assert.strictEqual((await forged.json()).code, 'INTEGRITY_ERROR')
+      assert.ok(!engine.listHoldings().some(item => item.cid === cidString))
+
+      const unsigned = await fetchWithoutAuth(
+        `${baseUrl}/api/user/import/files/${cidString}`,
+        { method: 'POST', body: new FormData() }
+      )
+      assert.strictEqual(unsigned.status, 401)
+
+      const res = await upload(text)
+      const data = await res.json()
+      assert.strictEqual(res.status, 200)
+      assert.strictEqual(data.restored, true)
+      assert.ok(engine.listHoldings().some(item => item.cid === cidString))
+      const file = engine
+        .listPublishedFiles({ ownerAddress: TEST_IDENTITY.address })
+        .find(item => item.cid === cidString)
+      assert.strictEqual(file.fileName, `restored-${uid}.txt`)
     })
 
     it('rejects account metadata imports for another owner', async () => {

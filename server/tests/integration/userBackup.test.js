@@ -177,3 +177,80 @@ it('rejects v1 backups and entries for channels the owner is not in', async t =>
   assert.equal(result.entriesRejected, 1)
   assert.equal(result.coreBlocksRejected, 1)
 })
+
+it('restores file bytes from a backup directory only when the CID matches', async t => {
+  const start = await engines(t)
+  const source = await start('node-a')
+  const bytes = Buffer.from('backup file bytes\n'.repeat(1000))
+  const published = await source.publishFile(bytes, 'notes/report.txt', {
+    ownerAddress: alice,
+  })
+  const backup = await source.exportUserBackup(alice)
+  await source.stop()
+  assert.equal(backup.files.length, 1)
+
+  const target = await start('node-b')
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-backup-file-'))
+  t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }))
+  const write = (name, content) => {
+    const filePath = path.join(tempDir, name)
+    fs.writeFileSync(filePath, content)
+    return filePath
+  }
+
+  // Not in the account file list yet: rejected.
+  await assert.rejects(
+    target.restoreUserFile(alice, published.cid, write('early', bytes)),
+    { name: 'ValidationError' }
+  )
+  await target.importUserBackup(alice, backup)
+  const listed = await target.listPublishedFilesWithAvailability({
+    ownerAddress: alice,
+  })
+  assert.equal(listed.length, 1)
+  assert.notEqual(listed[0].localAvailable, true)
+
+  // Wrong bytes: rejected, nothing recorded.
+  const forged = Buffer.from(bytes)
+  forged[10] ^= 1
+  await assert.rejects(
+    target.restoreUserFile(alice, published.cid, write('forged', forged)),
+    { name: 'IntegrityError' }
+  )
+  assert.equal(
+    target.listHoldings().some(item => item.cid === published.cid),
+    false
+  )
+
+  const restored = await target.restoreUserFile(
+    alice,
+    published.cid,
+    write('good', bytes)
+  )
+  assert.deepEqual(restored, {
+    cid: published.cid,
+    restored: true,
+    alreadyPresent: false,
+  })
+  assert.equal(
+    target.listHoldings().some(item => item.cid === published.cid),
+    true
+  )
+  const after = await target.listPublishedFilesWithAvailability({
+    ownerAddress: alice,
+  })
+  assert.equal(after.length, 1)
+  assert.equal(after[0].fileName, 'notes/report.txt')
+  assert.equal(after[0].localAvailable, true)
+  const content = await target.readFileContent(published.cid, 0, bytes.length, {
+    ownerAddress: alice,
+  })
+  assert.equal(content.content, bytes.toString('utf8'))
+
+  const again = await target.restoreUserFile(
+    alice,
+    published.cid,
+    write('again', bytes)
+  )
+  assert.equal(again.alreadyPresent, true)
+})

@@ -1,10 +1,19 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import { api } from '~server/src/utils/api'
 import {
   decryptAccountBackup,
   encryptAccountBackup,
 } from '~server/src/utils/accountBackup.js'
 import { useAppStore } from '~/stores/useAppStore'
+import {
+  listBackupFiles,
+  pickBackupDirectory,
+  readBackupAccountText,
+  readBackupFile,
+  supportsBackupDirectory,
+  writeBackupDirectory,
+} from '~/features/profile/backupDirectory'
+import { formatBytes } from '~/lib/format'
 import { useUserStore, type UserIdentity } from '~/stores/userStore'
 import { isLocale, useI18n, type Locale } from '~/lib/i18n'
 import { normalizeLocalizedTag, type LocalizedTag } from '~/lib/localizedTag'
@@ -29,6 +38,41 @@ type AccountBackupImportResult = {
 type ImportLocalBackupOptions = {
   requestConfirm?: RestoreConfirmRequest
 }
+type FileRestoreCounts = {
+  restored: number
+  present: number
+  rejected: number
+  missing: number
+  failed: number
+}
+
+const subscribeNever = () => () => {}
+
+function backupBaseName(address: string) {
+  return `${address.slice(-4)}-most-account-${new Date().toISOString().slice(0, 10)}`
+}
+
+async function fetchBackupFile(cid: string) {
+  const res = await api.get(`/api/files/${cid}/download`, {
+    timeout: false,
+    throwHttpErrors: false,
+  })
+  return res.ok ? res.body : null
+}
+
+async function uploadBackupFile(cid: string, file: File) {
+  const formData = new FormData()
+  formData.append('file', file, cid)
+  const res = await api.post(`/api/user/import/files/${cid}`, {
+    body: formData,
+    timeout: false,
+    throwHttpErrors: false,
+  })
+  if (res.status === 422) return 'rejected'
+  if (!res.ok) return 'failed'
+  const data = (await res.json()) as { alreadyPresent?: boolean }
+  return data.alreadyPresent ? 'present' : 'restored'
+}
 
 interface AccountBackupPayload {
   type: 'mostbox.account-backup'
@@ -49,7 +93,15 @@ interface AccountBackupPayload {
   trashFiles?: unknown[]
   channels?: unknown[]
   messages?: Record<string, unknown[]>
-  summary?: { channels?: number; entries?: number; files?: number }
+  summary?: {
+    channels?: number
+    entries?: number
+    files?: number
+    fileBytesIncluded?: boolean
+    filesIncluded?: number
+    filesSkipped?: number
+    fileBytes?: number
+  }
   notes?: unknown[]
   noteVault?: unknown
 }
@@ -145,6 +197,11 @@ export function useAccountBackup() {
   const openLoginModal = useUserStore(s => s.openLoginModal)
   const setUserIdentity = useUserStore(s => s.setUserIdentity)
   const [action, setAction] = useState<AccountBackupAction>(null)
+  const directorySupported = useSyncExternalStore(
+    subscribeNever,
+    supportsBackupDirectory,
+    () => false
+  )
   const requireWallet = useCallback(() => {
     const currentWallet = useUserStore.getState().wallet
     if (currentWallet) return currentWallet
@@ -277,7 +334,7 @@ export function useAccountBackup() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${currentWallet.address.slice(-4)}-most-account-${new Date().toISOString().slice(0, 10)}.txt`
+      link.download = `${backupBaseName(currentWallet.address)}.txt`
       link.click()
       URL.revokeObjectURL(url)
       addToast(
@@ -297,6 +354,135 @@ export function useAccountBackup() {
       setAction(null)
     }
   }, [addToast, buildPayload, requireBackend, requireWallet, t])
+
+  const exportDirectoryBackup = useCallback(async () => {
+    const currentWallet = requireWallet()
+    if (!currentWallet || !requireBackend()) return
+    const seed = await useUserStore.getState().unlockSeed()
+    if (!seed) return
+    const parent = await pickBackupDirectory('readwrite').catch(
+      (err: unknown) => {
+        addToast(
+          getErrorMessage(err, t('profile.backup.error.exportFailed')),
+          'error'
+        )
+        return null
+      }
+    )
+    if (!parent) return
+    setAction('export')
+    try {
+      const payload = await buildPayload()
+      const written = await writeBackupDirectory(
+        parent,
+        backupBaseName(currentWallet.address),
+        listBackupFiles(payload.files),
+        fetchBackupFile,
+        result =>
+          encryptAccountBackup(
+            {
+              ...payload,
+              summary: {
+                ...payload.summary,
+                fileBytesIncluded: result.included > 0,
+                filesIncluded: result.included,
+                filesSkipped: result.skipped,
+                fileBytes: result.bytes,
+              },
+            },
+            seed
+          )
+      )
+      addToast(
+        t('profile.backup.toast.exportedDirectory', {
+          channels: payload.channels?.length || 0,
+          entries: payload.summary?.entries || 0,
+          included: written.included,
+          size: formatBytes(written.bytes),
+          skipped: written.skipped,
+        }),
+        written.skipped ? 'info' : 'success'
+      )
+    } catch (err: unknown) {
+      addToast(
+        getErrorMessage(err, t('profile.backup.error.exportFailed')),
+        'error'
+      )
+    } finally {
+      setAction(null)
+    }
+  }, [addToast, buildPayload, requireBackend, requireWallet, t])
+
+  const importDirectoryBackup = useCallback(
+    async (options: ImportLocalBackupOptions = {}) => {
+      const currentWallet = requireWallet()
+      if (!currentWallet || !requireBackend()) return
+      const root = await pickBackupDirectory('read').catch((err: unknown) => {
+        addToast(
+          getErrorMessage(err, t('profile.backup.error.importFailed')),
+          'error'
+        )
+        return null
+      })
+      if (!root) return
+      const seed = await useUserStore.getState().unlockSeed()
+      if (!seed) return
+      setAction('import')
+      try {
+        const payload = decryptAccountBackup(
+          await readBackupAccountText(root),
+          seed
+        ) as AccountBackupPayload
+        const restored = await restorePayload(payload, {
+          requestConfirm: options.requestConfirm,
+        })
+        if (!restored) return
+        // 先导入清单，节点才接受这些 CID 的字节。
+        const counts: FileRestoreCounts = {
+          restored: 0,
+          present: 0,
+          rejected: 0,
+          missing: 0,
+          failed: 0,
+        }
+        for (const { cid } of listBackupFiles(payload.files)) {
+          const file = await readBackupFile(root, cid)
+          if (!file) {
+            counts.missing += 1
+            continue
+          }
+          const outcome = await uploadBackupFile(cid, file).catch(
+            () => 'failed' as const
+          )
+          counts[outcome] += 1
+        }
+        addToast(
+          t('profile.backup.toast.restoredLocal', {
+            restored: restored.entriesVerified || 0,
+            rejected: restored.entriesRejected || 0,
+          }),
+          restored.entriesRejected ? 'info' : 'success'
+        )
+        addToast(
+          t('profile.backup.toast.restoredFiles', {
+            restored: counts.restored,
+            present: counts.present,
+            rejected: counts.rejected + counts.failed,
+            missing: counts.missing,
+          }),
+          counts.rejected || counts.failed ? 'error' : 'success'
+        )
+      } catch (err: unknown) {
+        addToast(
+          getErrorMessage(err, t('profile.backup.error.importFailed')),
+          'error'
+        )
+      } finally {
+        setAction(null)
+      }
+    },
+    [addToast, requireBackend, requireWallet, restorePayload, t]
+  )
 
   const importLocalBackup = useCallback(
     (options: ImportLocalBackupOptions = {}) => {
@@ -353,6 +539,9 @@ export function useAccountBackup() {
     busy: action !== null,
     exportLocalBackup,
     importLocalBackup,
+    exportDirectoryBackup,
+    importDirectoryBackup,
+    directorySupported,
     hasBackend,
   }
 }

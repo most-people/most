@@ -5,6 +5,8 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  FolderDown,
+  FolderUp,
   Loader,
   LogOut,
   Upload,
@@ -218,6 +220,12 @@ export default function ProfilePage() {
 
   function handleImportLocalBackup() {
     accountBackup.importLocalBackup({
+      requestConfirm: requestImportBackupConfirm,
+    })
+  }
+
+  function handleImportDirectoryBackup() {
+    void accountBackup.importDirectoryBackup({
       requestConfirm: requestImportBackupConfirm,
     })
   }
@@ -511,6 +519,11 @@ export default function ProfilePage() {
                     {t('profile.backup.needsNode')}
                   </p>
                 )}
+                <p className="profile-row-note">
+                  {accountBackup.directorySupported
+                    ? t('profile.backup.directoryNote')
+                    : t('profile.backup.directoryUnsupported')}
+                </p>
               </div>
               <div className="profile-row-control">
                 <button
@@ -543,6 +556,28 @@ export default function ProfilePage() {
                     ? t('profile.backup.status.importing')
                     : t('profile.backup.action.importLocal')}
                 </button>
+                {accountBackup.directorySupported && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={backupDisabled}
+                      onClick={() => void accountBackup.exportDirectoryBackup()}
+                    >
+                      <FolderDown size={15} />
+                      {t('profile.backup.action.exportDirectory')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={backupDisabled}
+                      onClick={handleImportDirectoryBackup}
+                    >
+                      <FolderUp size={15} />
+                      {t('profile.backup.action.importDirectory')}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </ProfileCollapsible>

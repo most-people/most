@@ -36,6 +36,16 @@ export const zhCNProfileMessages = {
   'profile.action.openWallet': '打开 Web3 钱包',
   'profile.backup.action.exportLocal': '备份到本地',
   'profile.backup.action.importLocal': '从本地恢复',
+  'profile.backup.action.exportDirectory': '备份到文件夹（含文件内容）',
+  'profile.backup.action.importDirectory': '从文件夹恢复',
+  'profile.backup.directoryNote':
+    '文件夹备份中的聊天记录已加密，文件内容是原样保存、不加密的，请妥善保管。',
+  'profile.backup.directoryUnsupported':
+    '当前浏览器不支持文件夹备份；需要连同文件内容备份时，请使用桌面版或 Chrome、Edge。',
+  'profile.backup.toast.exportedDirectory':
+    '已备份到文件夹：{channels} 个频道、{entries} 条聊天记录、{included} 个文件内容（{size}）；{skipped} 个文件本机没有内容，未包含',
+  'profile.backup.toast.restoredFiles':
+    '文件内容：{restored} 个已恢复并开始做种，{present} 个本机已有，{rejected} 个校验失败或上传出错未保存，{missing} 个备份中没有',
   'profile.backup.status.exporting': '正在导出',
   'profile.backup.status.importing': '正在导入',
   'profile.backup.confirm.importTitle': '确认导入备份',
@@ -105,6 +115,16 @@ export const zhTWProfileMessages = {
   'profile.action.openWallet': '開啟 Web3 錢包',
   'profile.backup.action.exportLocal': '備份到本機',
   'profile.backup.action.importLocal': '從本機恢復',
+  'profile.backup.action.exportDirectory': '備份到資料夾（含檔案內容）',
+  'profile.backup.action.importDirectory': '從資料夾恢復',
+  'profile.backup.directoryNote':
+    '資料夾備份中的聊天記錄已加密，檔案內容是原樣儲存、不加密的，請妥善保管。',
+  'profile.backup.directoryUnsupported':
+    '目前瀏覽器不支援資料夾備份；需要連同檔案內容備份時，請使用桌面版或 Chrome、Edge。',
+  'profile.backup.toast.exportedDirectory':
+    '已備份到資料夾：{channels} 個頻道、{entries} 則聊天記錄、{included} 個檔案內容（{size}）；{skipped} 個檔案本機沒有內容，未包含',
+  'profile.backup.toast.restoredFiles':
+    '檔案內容：{restored} 個已恢復並開始做種，{present} 個本機已有，{rejected} 個校驗失敗或上傳出錯未儲存，{missing} 個備份中沒有',
   'profile.backup.status.exporting': '正在匯出',
   'profile.backup.status.importing': '正在匯入',
   'profile.backup.confirm.importTitle': '確認匯入備份',
@@ -175,6 +195,17 @@ export const enProfileMessages = {
   'profile.action.openWallet': 'Open Web3 wallet',
   'profile.backup.action.exportLocal': 'Back up locally',
   'profile.backup.action.importLocal': 'Restore from local',
+  'profile.backup.action.exportDirectory':
+    'Back up to folder (with file content)',
+  'profile.backup.action.importDirectory': 'Restore from folder',
+  'profile.backup.directoryNote':
+    'In a folder backup the chat records are encrypted; file content is stored as is, without encryption. Keep the folder safe.',
+  'profile.backup.directoryUnsupported':
+    'This browser cannot back up to a folder. To include file content, use the desktop app, Chrome or Edge.',
+  'profile.backup.toast.exportedDirectory':
+    'Backed up to folder: {channels} channels, {entries} chat records, {included} files with content ({size}); {skipped} files have no content on this node and were left out',
+  'profile.backup.toast.restoredFiles':
+    'File content: {restored} restored and seeding, {present} already here, {rejected} failed verification or upload and were not saved, {missing} not in the backup',
   'profile.backup.status.exporting': 'Exporting',
   'profile.backup.status.importing': 'Importing',
   'profile.backup.confirm.importTitle': 'Confirm backup import',

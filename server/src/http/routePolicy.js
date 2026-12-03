@@ -28,6 +28,7 @@ export function requiresUserAuth(path) {
     path === '/api/user/sync' ||
     path === '/api/user/export' ||
     path === '/api/user/import' ||
+    path.startsWith('/api/user/import/') ||
     path === '/api/move' ||
     path === '/api/folder/rename' ||
     path === '/api/folder/share' ||

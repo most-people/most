@@ -46,6 +46,7 @@ function responses(success, errorStatuses = [400, 401, 403, 500]) {
         404: 'Requested resource was not found',
         409: 'Request conflicts with current state',
         413: 'Payload exceeds the configured limit',
+        422: 'Content does not match its CID',
         500: 'Daemon operation failed',
       }[status] || 'Request failed'
     )
@@ -1688,6 +1689,49 @@ export function createOpenApiSpec({
               }),
             },
             [400, 401, 403, 409, 500]
+          ),
+        }),
+      },
+      '/api/user/import/files/{cid}': {
+        post: operation({
+          tag: 'Users',
+          operationId: 'importUserFile',
+          summary: 'Restore one file from a backup directory by CID',
+          description:
+            'The CID must already be in the account file list (import the backup first). The node recomputes the UnixFS CID v1 of the upload; only a match is stored at /<cid>, recorded as a holding and seeded. A mismatch is rejected and nothing is kept.',
+          sideEffect: 'write',
+          security: signedSecurity,
+          parameters: [cidParameter],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['file'],
+                  properties: { file: { type: 'string', format: 'binary' } },
+                },
+                example: { file: '<binary>' },
+              },
+            },
+          },
+          responses: responses(
+            {
+              200: jsonResponse('File restore result', {
+                allOf: [
+                  successSchema,
+                  {
+                    type: 'object',
+                    properties: {
+                      cid: { type: 'string' },
+                      restored: { type: 'boolean' },
+                      alreadyPresent: { type: 'boolean' },
+                    },
+                  },
+                ],
+              }),
+            },
+            [400, 401, 403, 413, 422, 500]
           ),
         }),
       },

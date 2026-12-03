@@ -3288,6 +3288,43 @@ export class MostBoxEngine extends EventEmitter {
     return result
   }
 
+  /**
+   * 从备份目录恢复一个文件的字节（设计稿 §4.3、§4.4 第 4 步）。只接受本人文件
+   * 清单里已有的 CID；重算 CID 与之一致才写入 `/<cid>`、记 holding 并 join
+   * topic，不一致则拒收、不留任何记录。文件清单记录保持不变。
+   */
+  async restoreUserFile(ownerAddressInput, cidInput, filePath) {
+    this.#ensureInitialized()
+    const ownerAddress = normalizeOwnerAddress(ownerAddressInput)
+    if (!ownerAddress) {
+      throw new ValidationError('valid owner address is required')
+    }
+    const cid = String(cidInput || '')
+    const record = this.#getPublishedBucket(ownerAddress).find(
+      item => item.cid === cid && (item.kind || 'file') === 'file'
+    )
+    if (!record) {
+      throw new ValidationError('file is not in the restored file list')
+    }
+    const { cid: actualCid } = await calculateCid(filePath)
+    if (actualCid.toString() !== cid) {
+      throw new IntegrityError(
+        `File content CID mismatch. Expected ${cid}, got ${actualCid.toString()}.`
+      )
+    }
+    const existing = await this.#getLocalCidContent(cid, {
+      ownerAddress,
+      public: true,
+      allowHoldingFallback: true,
+    })
+    if (existing) return { cid, restored: false, alreadyPresent: true }
+    await this.publishFile(filePath, record.fileName, {
+      ownerAddress,
+      addToLibrary: false,
+    })
+    return { cid, restored: true, alreadyPresent: false }
+  }
+
   async cacheFile(cid, options = {}) {
     this.#ensureInitialized()
     const ownerAddress = normalizeOwnerAddress(options.ownerAddress)
