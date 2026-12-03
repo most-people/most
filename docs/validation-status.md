@@ -52,7 +52,8 @@
 
 - `server/tests/integration/userBackup.test.js` 新增 1 项：CID 不在本人文件清单时拒收；改 1 bit 的字节返回完整性错误且不记 holding；正确字节恢复后清单记录与文件名不变、本机可读、记 holding；再次恢复报告“本机已有”。全文件 5 项通过。
 - `server/tests/integration/api.test.js` 新增 1 项（HTTP，签名请求）：错误字节 422、未签名 401、正确字节 200 并记 holding。全文件 141 项通过；`npm run test:protocol` 13 项、OpenAPI 单元测试 10 项、前端冒烟 34 项通过；`typecheck`、`typecheck:strict-router`、相关目录 lint 通过。
-- 未覆盖：浏览器中实际选择文件夹导出与恢复（目录选择器是系统对话框，未手动验证）、Firefox/Safari（不支持，界面显示说明）、移动端、大文件耗时、导出中途中断后的残留目录。
+- 移动端（同日）：`app/backend/mobile-core.test.mjs` 新增 1 项（本机持有的文件进入备份 `files`；`expectedCid` 不符时拒收且不新增 holding；相符时恢复），`app/src/backup/backupFiles.test.ts` 3 项；`npm --prefix app test` 171 + 128 项、`npm --prefix app run typecheck` 通过。`scripts/backup-cross-core.test.js` 增加：手机发布的文件经手机备份进入桌面文件清单，按 CID 恢复字节后本机可读。`npm run test:exit-drill` 通过。
+- 未覆盖：浏览器与真机上实际选择文件夹导出与恢复（目录选择器是系统对话框，未手动验证；Android SAF、iOS 安全作用域目录的复制未在设备上跑过）、Firefox/Safari（不支持，界面显示说明）、大文件耗时与磁盘峰值、导出中途中断后的残留目录。
 
 ## 2026-12-02：备份 v2 与引导节点配置（本地测试，未提交）
 
