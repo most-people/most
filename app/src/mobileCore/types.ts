@@ -1,3 +1,9 @@
+import type {
+  BackupDirectorySource,
+  BackupDirectoryTarget,
+  BackupFilesExport,
+  BackupFilesRestore,
+} from '../backup/backupFiles'
 export type NodeRuntimeStatus =
   'idle' | 'starting' | 'ready' | 'stopping' | 'error'
 
@@ -236,6 +242,8 @@ export type PublishFileInput = {
   mimeType?: string
   contentBytes?: Uint8Array
   webFile?: Blob
+  /** Restoring from a backup: reject before storing unless the CID matches. */
+  expectedCid?: string
 }
 
 export type DownloadLinkInput = {
@@ -351,6 +359,12 @@ export type MostBoxMobileCore = {
     ownerAddress: string,
     backup: MobileAccountBackup
   ) => Promise<MobileBackupImportResult>
+  /** Stores backup bytes only when they hash to `cid`, then seeds them. */
+  restoreBackupFile?: (input: {
+    cid: string
+    fileName: string
+    uri: string
+  }) => Promise<'restored' | 'present'>
 }
 
 export type MostBoxMobileClient = MostBoxMobileCore & {
@@ -391,6 +405,20 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
     summary: MobileAccountBackup['summary']
   } | null>
   restoreBackupSnapshot?: () => Promise<MobileBackupImportResult>
+  exportBackupDirectory?: (
+    password: string,
+    target: BackupDirectoryTarget
+  ) => Promise<{
+    summary: MobileAccountBackup['summary']
+    files: BackupFilesExport
+  }>
+  importBackupDirectory?: (
+    password: string,
+    source: BackupDirectorySource
+  ) => Promise<{
+    result: MobileBackupImportResult
+    files: BackupFilesRestore
+  }>
 }
 
 /** Backup v2, same JSON as the desktop node (docs/data-custody-design.md §4.3). */

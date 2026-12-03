@@ -55,6 +55,13 @@ import { hasActiveTransfers, startPreferredOrLocal } from './nodeSelection'
 import { decryptBackupText, encryptBackupText } from '../backup/backupCrypto'
 import { isSnapshotDue } from '../backup/backupSnapshot'
 import {
+  exportBackupFiles,
+  listBackupFiles,
+  restoreBackupFiles,
+  type BackupDirectorySource,
+  type BackupDirectoryTarget,
+} from '../backup/backupFiles'
+import {
   loadBackupSnapshot,
   saveBackupSnapshot,
 } from '../backup/backupSnapshotStorage'
@@ -386,10 +393,64 @@ export class MobileNodeClient implements MostBoxMobileClient {
     }
   }
 
+  /**
+   * Backup folder with file bytes (docs/data-custody-design.md §4.3). Files
+   * this node cannot read are skipped and counted; account.txt goes last so
+   * its summary carries the real counts.
+   */
+  async exportBackupDirectory(password: string, target: BackupDirectoryTarget) {
+    const { identity, seed } = await this.#backupSeed(password)
+    if (!this.#active.exportBackup) throw new Error('Backup is not supported')
+    const backup = await this.#active.exportBackup(identity.address)
+    const files = await exportBackupFiles(
+      listBackupFiles(backup.files),
+      async file => {
+        const exported = await this.#active.exportHolding({
+          cid: file.cid,
+          fileName: file.fileName,
+        })
+        const uri = exported.filePath.startsWith('file://')
+          ? exported.filePath
+          : `file://${exported.filePath}`
+        return { uri, size: exported.size }
+      },
+      target
+    )
+    const summary = {
+      ...backup.summary,
+      fileBytesIncluded: files.included > 0,
+      filesIncluded: files.included,
+      filesSkipped: files.skipped,
+      fileBytes: files.bytes,
+    }
+    await target.writeAccount(
+      encryptBackupText(JSON.stringify({ ...backup, summary }), seed)
+    )
+    return { summary: backup.summary, files }
+  }
+
+  /** Restores account.txt, then each files/<cid> through a CID check. */
+  async importBackupDirectory(password: string, source: BackupDirectorySource) {
+    const content = await source.readAccount()
+    const { backup, result } = await this.#importEncrypted(password, content)
+    const restoreFile = this.#active.restoreBackupFile?.bind(this.#active)
+    if (!restoreFile) throw new Error('Backup is not supported')
+    const files = await restoreBackupFiles(
+      listBackupFiles(backup.files),
+      source,
+      (file, uri) => restoreFile({ ...file, uri })
+    )
+    return { result, files }
+  }
+
   async importEncryptedBackup(
     password: string,
     content: string
   ): Promise<MobileBackupImportResult> {
+    return (await this.#importEncrypted(password, content)).result
+  }
+
+  async #importEncrypted(password: string, content: string) {
     const { identity, seed } = await this.#backupSeed(password)
     if (!this.#active.importBackup) throw new Error('Backup is not supported')
     const text = decryptBackupText(content, seed)
@@ -401,7 +462,8 @@ export class MobileNodeClient implements MostBoxMobileClient {
       throw error
     }
     const backup = JSON.parse(text) as MobileAccountBackup
-    return this.#active.importBackup(identity.address, backup)
+    const result = await this.#active.importBackup(identity.address, backup)
+    return { backup, result }
   }
 
   cancelP2PPing(input: CancelP2PPingInput = {}) {

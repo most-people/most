@@ -92,6 +92,13 @@ it(
       await signedInput(mobile, { channelName: 'cross-backup', content: 'm1' })
     )
     assert.deepEqual(await mobileContents(), ['d1', 'd2', 'm1'])
+    const fileBytes = Buffer.from('file published on the phone')
+    const filePath = path.join(directory, 'phone-file.txt')
+    fs.writeFileSync(filePath, fileBytes)
+    const { holding } = await mobile.publishFile({
+      filePath,
+      name: 'phone-file.txt',
+    })
     const mobileBackup = JSON.parse(
       JSON.stringify(await mobile.exportBackup({ ownerAddress: alice }))
     )
@@ -108,5 +115,21 @@ it(
       'd2',
       'm1',
     ])
+
+    // The phone's held files become the desktop file list; bytes restore by CID.
+    assert.equal(mobileBackup.summary.files, 1)
+    assert.equal(restored.filesAdded, 1)
+    const restoredFile = await target.restoreUserFile(
+      alice,
+      holding.cid,
+      filePath
+    )
+    assert.equal(restoredFile.restored, true)
+    const [listed] = await target.listPublishedFilesWithAvailability({
+      ownerAddress: alice,
+    })
+    assert.equal(listed.cid, holding.cid)
+    assert.equal(listed.fileName, 'phone-file.txt')
+    assert.equal(listed.localAvailable, true)
   }
 )

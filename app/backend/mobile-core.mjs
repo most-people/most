@@ -1006,20 +1006,28 @@ export class MobileP2PCore {
       }
       if (coreRecords.length > 0) cores[channel.channelKey] = coreRecords
     }
+    // 移动核心没有文件库，本机持有的文件就是用户的文件清单（桌面可直接合并）。
+    const files = this.#holdings.map(holding => ({
+      cid: holding.cid,
+      fileName: holding.fileName,
+      size: holding.size,
+      source: holding.source,
+      publishedAt: holding.createdAt,
+    }))
     return {
       type: 'mostbox.account-backup',
       schemaVersion: 2,
       ownerAddress,
       exportedAt: new Date().toISOString(),
       profile: null,
-      files: [],
+      files,
       channels,
       messages,
       cores,
       summary: {
         channels: channels.length,
         entries: entryCount,
-        files: 0,
+        files: files.length,
         fileBytesIncluded: false,
       },
     }
@@ -1403,6 +1411,14 @@ export class MobileP2PCore {
         })
       })
       const cid = result.cid
+      // 从备份恢复时调用方给出 CID：不一致就在写入前拒绝，不留任何记录。
+      if (input.expectedCid && cid !== input.expectedCid) {
+        const error = new Error(
+          `File content CID mismatch. Expected ${input.expectedCid}, got ${cid}.`
+        )
+        error.code = 'INTEGRITY_ERROR'
+        throw error
+      }
       const size = result.size || Number(input.size) || 0
       const { driveName } = this.#getCidInfo(cid)
       const driveKey = `/${cid}`

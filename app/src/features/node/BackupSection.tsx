@@ -4,6 +4,11 @@ import * as DocumentPicker from 'expo-document-picker'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
 import { useI18n } from '../../i18n'
+import {
+  pickBackupDirectorySource,
+  pickBackupDirectoryTarget,
+} from '../../backup/backupDirectoryStorage'
+import { formatAttachmentSize } from '../chat/attachmentModel'
 import { MostButton, MostTextInput } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
@@ -13,7 +18,8 @@ type BackupSectionProps = {
   address: string
 }
 
-type BackupAction = 'export' | 'import' | 'snapshot' | null
+type BackupAction =
+  'export' | 'import' | 'exportFolder' | 'importFolder' | 'snapshot' | null
 
 type SnapshotInfo = Awaited<
   ReturnType<NonNullable<MostBoxMobileClient['getBackupSnapshot']>>
@@ -96,6 +102,54 @@ export function BackupSection({ client, address }: BackupSectionProps) {
     )
   }
 
+  const exportFolder = async () => {
+    if (!client.exportBackupDirectory) throw new Error(t('node.backup.failed'))
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+    const target = await pickBackupDirectoryTarget(
+      `${address.slice(-4)}-most-account-${stamp}`
+    )
+    if (!target) return
+    const { summary, files } = await client.exportBackupDirectory(
+      password,
+      target
+    )
+    setPassword('')
+    setMessage(
+      t('node.backup.exportedFolder', {
+        channels: summary.channels,
+        entries: summary.entries,
+        included: files.included,
+        size: formatAttachmentSize(files.bytes),
+        skipped: files.skipped,
+      })
+    )
+  }
+
+  const importFolder = async () => {
+    if (!client.importBackupDirectory) throw new Error(t('node.backup.failed'))
+    const picked = await pickBackupDirectorySource()
+    if (!picked) return
+    try {
+      const { result, files } = await client.importBackupDirectory(
+        password,
+        picked.source
+      )
+      setPassword('')
+      setMessage(
+        [
+          t('node.backup.imported', {
+            verified: result.entriesVerified,
+            rejected: result.entriesRejected,
+            unrestored: result.entriesUnrestored,
+          }),
+          t('node.backup.importedFiles', { ...files }),
+        ].join('\n')
+      )
+    } finally {
+      picked.cleanup()
+    }
+  }
+
   const restoreSnapshot = async () => {
     if (!client.restoreBackupSnapshot) throw new Error(t('node.backup.failed'))
     const result = await client.restoreBackupSnapshot()
@@ -116,6 +170,8 @@ export function BackupSection({ client, address }: BackupSectionProps) {
     try {
       if (next === 'export') await exportBackup()
       else if (next === 'import') await importBackup()
+      else if (next === 'exportFolder') await exportFolder()
+      else if (next === 'importFolder') await importFolder()
       else await restoreSnapshot()
     } catch (nextError) {
       setError(errorText(nextError))
@@ -159,6 +215,23 @@ export function BackupSection({ client, address }: BackupSectionProps) {
         onPress={() => void run('import')}
       >
         {t('node.backup.import')}
+      </MostButton>
+      <Text style={[styles.note, { color: theme.colors.textSecondary }]}>
+        {t('node.backup.folderNote')}
+      </Text>
+      <MostButton
+        disabled={Boolean(action) || !password}
+        icon={busyIcon('exportFolder')}
+        onPress={() => void run('exportFolder')}
+      >
+        {t('node.backup.exportFolder')}
+      </MostButton>
+      <MostButton
+        disabled={Boolean(action) || !password}
+        icon={busyIcon('importFolder')}
+        onPress={() => void run('importFolder')}
+      >
+        {t('node.backup.importFolder')}
       </MostButton>
       {snapshot ? (
         <>

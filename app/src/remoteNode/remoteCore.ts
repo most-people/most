@@ -598,6 +598,54 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     return backup
   }
 
+  /** Uploads backup bytes; the node keeps them only if they hash to `cid`. */
+  async restoreBackupFile(input: {
+    cid: string
+    fileName: string
+    uri: string
+  }): Promise<'restored' | 'present'> {
+    await this.#ensureAuthenticated()
+    const path = `/api/user/import/files/${encodeURIComponent(input.cid)}`
+    const headers = await buildRemoteHeaders({
+      baseUrl: this.#config.url,
+      invite: this.#config.invite,
+      identity: this.#identity,
+      method: 'POST',
+      path,
+    })
+    const upload = await FileSystem.uploadAsync(
+      buildRemoteApiUrl(this.#config.url, path),
+      input.uri,
+      {
+        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+        fieldName: 'file',
+        mimeType: 'application/octet-stream',
+        headers,
+      }
+    )
+    if (upload.status === 422) {
+      throw createRemoteError(
+        `File content CID mismatch for ${input.cid}`,
+        'INTEGRITY_ERROR'
+      )
+    }
+    if (upload.status < 200 || upload.status >= 300) {
+      throw createRemoteError(
+        'Remote node file restore failed',
+        `HTTP_${upload.status}`
+      )
+    }
+    let payload: unknown = {}
+    try {
+      payload = upload.body ? JSON.parse(upload.body) : {}
+    } catch {
+      payload = {}
+    }
+    await this.#refreshFiles()
+    this.#emit()
+    return asRecord(payload).alreadyPresent === true ? 'present' : 'restored'
+  }
+
   async importBackup(
     _ownerAddress: string,
     backup: MobileAccountBackup

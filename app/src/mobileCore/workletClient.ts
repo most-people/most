@@ -432,6 +432,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       contentBase64: input.contentBytes
         ? b4a.toString(input.contentBytes, 'base64')
         : undefined,
+      expectedCid: input.expectedCid,
     }
 
     const result = await this.#request(
@@ -441,6 +442,25 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       900000
     )
     return extractTransfer(result)
+  }
+
+  async restoreBackupFile(input: {
+    cid: string
+    fileName: string
+    uri: string
+  }): Promise<'restored' | 'present'> {
+    // Always let the core verify and write: it also repairs a holding whose
+    // local content went missing, which must not count as already present.
+    const present = this.getSnapshot().holdings.some(
+      item => item.cid === input.cid && item.localAvailable === true
+    )
+    await this.publishFile({
+      uri: input.uri,
+      name: input.fileName,
+      size: 0,
+      expectedCid: input.cid,
+    })
+    return present ? 'present' : 'restored'
   }
 
   async shareFolder(_input: ShareFolderInput): Promise<ShareFolderResult> {

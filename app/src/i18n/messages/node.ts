@@ -655,6 +655,37 @@ export const nodeMessages = {
       '已恢復：{verified} 條聊天記錄校驗通過，{rejected} 條校驗失敗未匯入，{unrestored} 條未能在本機還原',
     en: 'Restored: {verified} chat records verified, {rejected} failed verification and were skipped, {unrestored} could not be placed on this device',
   },
+  'node.backup.exportFolder': {
+    'zh-CN': '备份到文件夹（含文件内容）',
+    'zh-TW': '備份到資料夾（含檔案內容）',
+    en: 'Back up to folder (with file content)',
+  },
+  'node.backup.importFolder': {
+    'zh-CN': '从文件夹恢复',
+    'zh-TW': '從資料夾恢復',
+    en: 'Restore from folder',
+  },
+  'node.backup.folderNote': {
+    'zh-CN':
+      '文件夹备份中的聊天记录已加密，文件内容原样保存、不加密，请妥善保管。恢复时文件逐个按 CID 校验，通过的会在当前节点开始做种。',
+    'zh-TW':
+      '資料夾備份中的聊天記錄已加密，檔案內容原樣保存、不加密，請妥善保管。恢復時檔案逐一按 CID 校驗，通過的會在目前節點開始做種。',
+    en: 'In a folder backup the chat records are encrypted; file content is stored as is, without encryption. Keep the folder safe. On restore each file is checked against its CID and the ones that pass start seeding on the current node.',
+  },
+  'node.backup.exportedFolder': {
+    'zh-CN':
+      '已备份到文件夹：{channels} 个频道、{entries} 条聊天记录、{included} 个文件内容（{size}）；{skipped} 个文件本机没有内容，未包含',
+    'zh-TW':
+      '已備份到資料夾：{channels} 個頻道、{entries} 條聊天記錄、{included} 個檔案內容（{size}）；{skipped} 個檔案本機沒有內容，未包含',
+    en: 'Backed up to folder: {channels} channels, {entries} chat records, {included} files with content ({size}); {skipped} files have no content here and were left out',
+  },
+  'node.backup.importedFiles': {
+    'zh-CN':
+      '文件内容：{restored} 个已恢复并开始做种，{present} 个本机已有，{rejected} 个校验失败或出错未保存，{missing} 个备份中没有',
+    'zh-TW':
+      '檔案內容：{restored} 個已恢復並開始做種，{present} 個本機已有，{rejected} 個校驗失敗或出錯未保存，{missing} 個備份中沒有',
+    en: 'File content: {restored} restored and seeding, {present} already here, {rejected} failed verification or errored and were not saved, {missing} not in the backup',
+  },
   'node.backup.snapshotInfo': {
     'zh-CN':
       '连接远程节点时，App 会定期在本机保存备份快照（未加密，仅存于 App 私有目录）。最近一次：{time}，来自 {node}，{channels} 个频道、{entries} 条聊天记录。',
