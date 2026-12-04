@@ -14,6 +14,11 @@ export const coreMessages = {
     'zh-TW': '版本 {version}',
     en: 'Version {version}',
   },
+  'me.aboutFiling': {
+    'zh-CN': 'APP 备案号 {number}',
+    'zh-TW': 'APP 備案號 {number}',
+    en: 'APP filing number {number}',
+  },
   'me.aboutChat': {
     'zh-CN': '去中心化聊天与文件传输',
     'zh-TW': '去中心化聊天與檔案傳輸',

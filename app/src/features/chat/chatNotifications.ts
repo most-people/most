@@ -1,18 +1,10 @@
-import { AppState, Platform } from 'react-native'
-import * as Notifications from 'expo-notifications'
+import { Platform } from 'react-native'
+import type { NotificationResponse } from 'expo-notifications'
 import * as FileSystem from 'expo-file-system/legacy'
+import { getNotificationsModule } from '../../notifications/expoNotifications'
 
 const CHANNEL_ID = 'mostbox-chat-messages'
 const notificationIds = new Set<string>()
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: AppState.currentState !== 'active',
-    shouldShowList: AppState.currentState !== 'active',
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
-})
 
 function preferenceUri() {
   if (!FileSystem.documentDirectory)
@@ -44,6 +36,8 @@ export async function saveChatNotificationPreference(enabled: boolean) {
 }
 
 export async function hasChatNotificationPermission() {
+  const Notifications = getNotificationsModule()
+  if (!Notifications) return false
   const permission = await Notifications.getPermissionsAsync()
   return (
     permission.granted ||
@@ -52,6 +46,8 @@ export async function hasChatNotificationPermission() {
 }
 
 export async function requestChatNotificationPermission(name: string) {
+  const Notifications = getNotificationsModule()
+  if (!Notifications) return false
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name,
@@ -78,6 +74,8 @@ export async function showChatNotification(input: {
   body: string
   shouldPresent: () => boolean
 }) {
+  const Notifications = getNotificationsModule()
+  if (!Notifications) return
   const identifier = `mostbox-chat:${encodeURIComponent(input.scope)}:${encodeURIComponent(input.channel)}`
   // Replacing one notification per conversation keeps bursts from filling the tray.
   await Notifications.dismissNotificationAsync(identifier)
@@ -104,6 +102,8 @@ export async function showChatNotification(input: {
 }
 
 export async function dismissChatNotifications() {
+  const Notifications = getNotificationsModule()
+  if (!Notifications) return
   const presented = await Notifications.getPresentedNotificationsAsync()
   const ids = new Set([
     ...notificationIds,
@@ -118,7 +118,9 @@ export async function dismissChatNotifications() {
 }
 
 export function watchChatNotificationOpens(onOpen: (data: unknown) => void) {
-  const handle = (response: Notifications.NotificationResponse) => {
+  const Notifications = getNotificationsModule()
+  if (!Notifications) return () => {}
+  const handle = (response: NotificationResponse) => {
     onOpen(response.notification.request.content.data)
     void Notifications.clearLastNotificationResponseAsync().catch(() => {})
   }

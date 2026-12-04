@@ -78,6 +78,16 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 - 引导节点进程级检查（Windows 本机，临时数据目录）：用 `POST /api/node/config` 把节点的 `bootstrap` 设为本机单独运行的 `hyperdht` 引导节点 `127.0.0.1:49800`（无效条目被丢弃），重启节点进程；另一个只配置同一引导节点的引擎发布 50 B 文件，节点进程经签名的 `POST /api/download` 在 0 秒内发现种子，下载后记为 holding（`source: downloaded`、`joined: true`、`seedStatus: active`）。未抓包，不能证明进程没有访问上游引导节点；49737 是 HyperDHT 默认端口，与节点自身端口冲突，自建引导须换端口。
 - 未覆盖：真机备份界面、Web 管理台与资料页的浏览器操作（本次 browser-skill 扩展未连接）、跨机器与真实网络、第三方独立部署引导节点。
 
+## 2026-12-04：墨盒 Android 送审候选包（移除通知依赖、展示备案号）
+
+- 选择 `MOST_PRODUCT=inkbox`、`EXPO_PUBLIC_MOST_PRODUCT=inkbox`、`MOST_ANDROID_VERSION_CODE=805`，Windows、Node.js 22、JDK 17 执行 app 的 `npm run build:release`，复用既有永久 App Signing Key。
+- 产物 `app/dist/inkbox-android-0.8.4-805-release.apk`，67,983,882 bytes，SHA-256 `597ad41049e0719c3e0a9271b652824a307167d269cb03a50dd8134552bcd633`；包名 `most.people`，显示名「墨盒」，版本 `0.8.4 / 805`。apksigner 验证通过，签名证书 SHA-256 与 804 候选、Google Play 永久密钥一致（`476989ca…306233`）。
+- `inkbox` 构建通过 `app/scripts/autolinking-exclude.mjs` 在构建期间向 `package.json` 写入 `expo.autolinking.exclude: ["expo-notifications"]`，构建结束还原原文件；原生模块与 Firebase 传递依赖不再进入 Gradle 依赖图。JS 侧通知调用改为 `src/notifications/expoNotifications.ts` 运行时解析，模块缺席时退化为空实现。
+- `aapt dump badging` 权限由 21 项降为 4 项：`INTERNET`、`ACCESS_NETWORK_STATE`、`WAKE_LOCK`、`most.people.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；厂商角标权限、安装来源权限与 `POST_NOTIFICATIONS` 均不再声明。清单不再含 Firebase、DataTransport 与 `expo.modules.notifications` 组件。
+- `apkanalyzer dex packages --defined-only`：805 共 266,937 行，`com.google.firebase` 0 行、`com.google.android.datatransport` 0 行、`expo.modules.notifications` 0 行；804 对照为 299,909 行、4,354 / 2,283 行。`installreferrer` 库仍有 94 行 Java 类，但权限已移除且应用无调用。
+- 关于页新增 APP 备案号展示，来自 `product-profiles.json` 的 `inkbox.appFilingNumber`，`most` 不显示；点击跳转 `https://beian.miit.gov.cn/`。类型检查通过，移动端测试 171 + 128 项通过。
+- 未在真机安装本轮包：构建机未连接设备。安装、冷启动、关于页展示、深链与传输接力仍需同包实测；本轮不宣称商店验收或大陆合规通过。
+
 ## 2026-11-26：墨盒 Android 永久签名候选包与前台接力
 
 - 代码提交 `c3ea090e79cb36fd73a30fb39f48fdbfe7115bd1`，构建时生产代码工作区干净；Windows、Node.js 26.10.0、JDK 17，选择 `MOST_PRODUCT=inkbox` 与 `EXPO_PUBLIC_MOST_PRODUCT=inkbox`，执行 app 的 `npm run build:store`。复用既有永久 App Signing Key，不使用调试或 Play Upload Key，不改变协议或业务代码。

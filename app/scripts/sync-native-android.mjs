@@ -357,6 +357,8 @@ export function resolveAndroidManifestPolicy(
         ...(androidConfig.blockedPermissions || []),
         'android.permission.CAMERA',
         'android.permission.POST_NOTIFICATIONS',
+        // Play Install Referrer 附带，墨盒不使用安装来源统计。
+        'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
       ]),
     ]
   }

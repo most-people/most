@@ -24,6 +24,8 @@ export type ProductProfile = {
     support: string
   }
   reportEmail: string
+  /** 中国大陆 APP 备案号，仅备案通过的发行版填写。 */
+  appFilingNumber?: string
   features: ProductFeatures
 }
 

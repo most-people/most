@@ -1,6 +1,8 @@
 import {
+  Linking,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -59,6 +61,22 @@ export function AboutMostBox({
               PRODUCT_PROFILE.features.chat ? 'me.aboutChat' : 'me.aboutFiles'
             )}
           </Text>
+          {PRODUCT_PROFILE.appFilingNumber ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => {
+                void Linking.openURL('https://beian.miit.gov.cn/').catch(
+                  () => {}
+                )
+              }}
+            >
+              <Text style={styles.filing}>
+                {t('me.aboutFiling', {
+                  number: PRODUCT_PROFILE.appFilingNumber,
+                })}
+              </Text>
+            </Pressable>
+          ) : null}
           <Text style={styles.boundary}>{t('me.aboutAvailability')}</Text>
           {Platform.OS !== 'web' ? (
             <Text style={styles.boundary}>{t('me.aboutMobileBackground')}</Text>
@@ -102,6 +120,12 @@ function createStyles(colors: ReturnType<typeof useMostBoxTheme>['colors']) {
     },
     version: { color: colors.textSecondary, fontSize: 14 },
     description: { color: colors.text, fontSize: 18, lineHeight: 27 },
+    filing: {
+      color: colors.accent,
+      fontSize: 13,
+      lineHeight: 20,
+      textDecorationLine: 'underline',
+    },
     boundary: { color: colors.textSecondary, fontSize: 14, lineHeight: 22 },
     actions: { gap: 12, marginTop: 12 },
   })

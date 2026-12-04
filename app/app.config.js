@@ -53,7 +53,10 @@ export default {
           : []),
         ...(!profile.features.chat ? ['android.permission.CAMERA'] : []),
         ...(!profile.features.chat
-          ? ['android.permission.POST_NOTIFICATIONS']
+          ? [
+              'android.permission.POST_NOTIFICATIONS',
+              'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+            ]
           : []),
       ],
     },
