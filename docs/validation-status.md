@@ -86,8 +86,9 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 - `aapt dump badging` 权限由 21 项降为 4 项：`INTERNET`、`ACCESS_NETWORK_STATE`、`WAKE_LOCK`、`most.people.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；厂商角标权限、安装来源权限与 `POST_NOTIFICATIONS` 均不再声明。清单不再含 Firebase、DataTransport 与 `expo.modules.notifications` 组件。
 - `apkanalyzer dex packages --defined-only`：805 共 266,937 行，`com.google.firebase` 0 行、`com.google.android.datatransport` 0 行、`expo.modules.notifications` 0 行；804 对照为 299,909 行、4,354 / 2,283 行。`installreferrer` 库仍有 94 行 Java 类，但权限已移除且应用无调用。
 - 关于页新增 APP 备案号展示，来自 `product-profiles.json` 的 `inkbox.appFilingNumber`，`most` 不显示；点击跳转 `https://beian.miit.gov.cn/`。同时把写死的 “MostBox” 文案改为按产品档案取显示名：「我」页为「墨盒 用户」「关于 墨盒」，无远程节点时显示「本地身份 · 点击查看详情」。类型检查通过，移动端测试 171 + 128 项通过。
-- M2007J3SC / Android 12（API 31）安装 `-r` 升级 804→805 通过，`firstInstallTime` 未变（数据保留），冷启动 `most.people/.MainActivity` 正常，logcat 无 FATAL 与缺失原生模块。文件库保留 804 时期做种文件 `mostbox-android-p2p-036d8179.txt`（144 B），详情页 CID `bafkreihyrvykisjxmtjnx2cyue33mstohpxxwoanesdy76k2uoztoz4cqq`、Topic `9409b0ad…780b0bf`，显示「Topic 已加入 / 0 个节点」。界面文案已核对为「墨盒 用户」「本地身份 · 点击查看详情」。
-- 未在真机重跑 `most://` 深链下载与跨节点接力：本轮只验证安装、冷启动、既有做种数据与文案。商店验收、大陆合规均未通过，也未提交审核。
+- 最终候选包（第三次构建，SHA-256 `1602d61e…ce8af6a`，67,984,142 bytes）已覆盖安装到 M2007J3SC / Android 12（API 31），`firstInstallTime` 仍为 `2026-11-26 14:02:10`（数据保留），冷启动 `most.people/.MainActivity` 正常。文件库保留 804 时期做种文件 `mostbox-android-p2p-036d8179.txt`（144 B），详情页 CID `bafkreihyrvykisjxmtjnx2cyue33mstohpxxwoanesdy76k2uoztoz4cqq`、Topic `9409b0ad…780b0bf`，显示「Topic 已加入 / 0 个节点」。
+- 界面核对：「我」页为「墨盒 用户」「本地身份 · 点击查看详情」「关于 墨盒」；关于页显示「墨盒 / 版本 0.8.4 / 点对点文件分享 / APP 备案号 粤ICP备2020105439号-5A」，占位符 `{name}` 不再出现。按 1080×1920 采集 4 张商店截图（文件列表、文件详情、我、关于），存于私有仓库 `store-assets/xiaomi/assets-805/`。
+- 未在真机重跑 `most://` 深链下载与跨节点接力：本轮只验证安装、冷启动、既有做种数据、界面文案与截图。商店验收、大陆合规均未通过，也未提交审核。
 
 ## 2026-11-26：墨盒 Android 永久签名候选包与前台接力
 
