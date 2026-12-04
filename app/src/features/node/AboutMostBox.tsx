@@ -49,7 +49,9 @@ export function AboutMostBox({
           >
             <ArrowLeft size={22} color={theme.colors.text} />
           </IconButton>
-          <Text style={styles.headerTitle}>{t('me.about')}</Text>
+          <Text style={styles.headerTitle}>
+            {t('me.about', { name: PRODUCT_PROFILE.displayName })}
+          </Text>
         </View>
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.name}>{PRODUCT_PROFILE.displayName}</Text>

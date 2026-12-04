@@ -291,14 +291,19 @@ export const coreMessages = {
     en: 'No matching contacts or channels',
   },
   'me.defaultName': {
-    'zh-CN': 'MostBox 用户',
-    'zh-TW': 'MostBox 使用者',
-    en: 'MostBox user',
+    'zh-CN': '{name} 用户',
+    'zh-TW': '{name} 使用者',
+    en: '{name} user',
   },
   'me.localIdentity': {
     'zh-CN': '未登录 · 点击登录节点',
     'zh-TW': '未登入 · 點擊登入節點',
     en: 'Not signed in · Tap to sign in to the node',
+  },
+  'me.localIdentityOnly': {
+    'zh-CN': '本地身份 · 点击查看详情',
+    'zh-TW': '本機身分 · 點擊查看詳情',
+    en: 'Local identity · Tap for details',
   },
   'me.filesTitle': {
     'zh-CN': '文件库',
@@ -316,9 +321,9 @@ export const coreMessages = {
     en: 'Node and seeding',
   },
   'me.about': {
-    'zh-CN': '关于 MostBox',
-    'zh-TW': '關於 MostBox',
-    en: 'About MostBox',
+    'zh-CN': '关于 {name}',
+    'zh-TW': '關於 {name}',
+    en: 'About {name}',
   },
   'chat.openHint': {
     'zh-CN': '点击进入聊天',

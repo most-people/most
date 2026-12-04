@@ -65,7 +65,8 @@ export function ProfileScreen({
             </View>
             <Text style={styles.label}>{t('node.account.username')}</Text>
             <Text selectable style={styles.value}>
-              {username || t('me.defaultName')}
+              {username ||
+                t('me.defaultName', { name: PRODUCT_PROFILE.displayName })}
             </Text>
             <Text style={styles.label}>{t('me.address')}</Text>
             <Text selectable style={styles.address}>
