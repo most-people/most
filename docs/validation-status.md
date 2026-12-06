@@ -59,6 +59,15 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-07：安卓构建只装 app 依赖时的共享代码（本地模拟）
+
+CI 的“Android Tests”与发版的 `build-android` 只执行 `npm ci --prefix app`，不装根依赖。2026-12-02 起移动核心经 `server/src/core/connectionPath.js` 导入了 `b4a`，它从仓库根目录解析，不会找 `app/node_modules`；`app/src/backup/backupCrypto.test.ts` 直接导入网页端 `mostWallet.js`（依赖 `ethers`）。两者都只在本机有根依赖时能过。
+
+- 模拟：临时 worktree 中只提供 `app/node_modules`、根目录无 `node_modules`。修复前 `npm test --prefix app` 有 3 个测试文件失败（2 个因 `b4a`，1 个因 `ethers`），`bundle:android` 以 `Cannot find module 'b4a'` 失败，即下次打 tag 时安卓构建会失败；修复后 173 + 132 项通过，打包成功。
+- 修复：`connectionPath.js` 不再导入任何包（十六进制前缀用内置代码，输出不变）；`backupCrypto.test.ts` 改为固定向量（网页端生成的密文），反方向向量放到 `server/tests/unit/mostWallet.test.js`，两端互读仍有覆盖。
+- 新增 `app/scripts/shared-imports.test.mjs`：从 `app/backend` 出发追踪相对导入，`app/` 之外被用到的文件只能导入 `node:` 内置模块与相对路径；修复前失败、修复后通过。
+- 本机 `npm ci --prefix app` 因 npm 配置禁止锁文件中的远程 tarball 地址（`EALLOWREMOTE`）未能全新安装，模拟改用链接现有的 `app/node_modules`；GitHub Actions 上的实际运行未验证。
+
 ## 2026-12-07：F2 极慢与中途沉默的种子（本地）
 
 [去中心化计划](decentralization-plan.md) 4.3。修复前，下载循环只在来源送出错误字节（CID 不符）时换来源；来源停滞（10 秒无新数据）时整个下载直接失败，即使已连上正常种子。桌面引擎另有一处既有缺陷：换来源时覆盖了上一来源的容量预留而未释放，每跳过一个坏种子，节点可用容量就少一个文件大小，直到重启。

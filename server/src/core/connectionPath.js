@@ -1,8 +1,8 @@
 // Per-connection path recorded by the HyperDHT runtime patch
 // (scripts/patch-hyperdht-runtime.mjs, docs/connection-path-design.md).
 // Each end records its own view, so the two ends of one connection may differ.
-// Shared by the desktop engine and the mobile core.
-import b4a from 'b4a'
+// Shared by the desktop engine and the mobile core. The mobile build installs
+// only app/node_modules, so this file imports no packages.
 
 export const CONNECTION_PATHS = ['open', 'lan', 'holepunch', 'direct', 'relay']
 
@@ -22,7 +22,9 @@ export function countConnectionPaths(connections) {
 // (relay → holepunch). Only the remote key prefix is logged, never addresses.
 export function logConnectionPath(conn, label, log = console.log) {
   const peer = conn.remotePublicKey
-    ? b4a.toString(conn.remotePublicKey, 'hex').slice(0, 8)
+    ? Array.from(conn.remotePublicKey.subarray(0, 4), byte =>
+        byte.toString(16).padStart(2, '0')
+      ).join('')
     : '?'
   log(`[MostBox] ${label} peer ${peer} connected via ${connectionPath(conn)}`)
   conn.on('most-path', ({ path, from }) => {
