@@ -31,6 +31,9 @@ export const zhCNChatMessages = {
   'chat.voice.you': '我',
   'chat.voice.connected': '已连接',
   'chat.voice.connecting': '连接中',
+  'chat.voice.failed': '无法直连',
+  'chat.voice.failedHint':
+    '有成员无法直连：双方网络都不支持打洞时，语音无法接通（语音没有中继兜底）。可换到同一局域网或其他网络后重新加入。',
   'chat.voice.memberMuted': '已静音',
   'chat.voice.memberSpeaking': '麦克风开启',
   'chat.voice.bannerActive': '{count} 人正在通话',
@@ -150,6 +153,9 @@ export const zhTWChatMessages = {
   'chat.voice.you': '我',
   'chat.voice.connected': '已連線',
   'chat.voice.connecting': '連線中',
+  'chat.voice.failed': '無法直連',
+  'chat.voice.failedHint':
+    '有成員無法直連：雙方網路都不支援打洞時，語音無法接通（語音沒有中繼備援）。可換到同一區域網路或其他網路後重新加入。',
   'chat.voice.memberMuted': '已靜音',
   'chat.voice.memberSpeaking': '麥克風開啟',
   'chat.voice.bannerActive': '{count} 人正在通話',
@@ -269,6 +275,9 @@ export const enChatMessages = {
   'chat.voice.you': 'You',
   'chat.voice.connected': 'Connected',
   'chat.voice.connecting': 'Connecting',
+  'chat.voice.failed': 'No direct connection',
+  'chat.voice.failedHint':
+    'Some members cannot connect directly. When neither network allows hole punching, voice cannot connect (voice has no relay). Try the same local network or another network, then rejoin.',
   'chat.voice.memberMuted': 'Muted',
   'chat.voice.memberSpeaking': 'Mic on',
   'chat.voice.bannerActive': '{count} in voice',

@@ -521,6 +521,10 @@
   font-size: 12px;
 }
 
+.chat-voice-member-status.failed {
+  color: var(--danger);
+}
+
 .chat-voice-member-card audio {
   display: none;
 }

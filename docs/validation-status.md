@@ -59,6 +59,13 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-06：语音打洞失败提示（本地检查）
+
+[去中心化计划](decentralization-plan.md) 3.5：WebRTC `connectionState` 为 `failed` 的成员卡片此前仍显示“连接中”，现显示“无法直连”，面板顶部提示双方网络都不支持打洞时语音无法接通、语音没有中继兜底，可换网络后重新加入。STUN 已可经 `VITE_STUN_URLS` 配置（此前完成）。
+
+- `npm run typecheck`、`npm run typecheck:strict-router`、相关文件 lint、`npm run test:frontend`（112 项）通过。
+- 未覆盖：浏览器中实际制造 ICE 失败并查看界面（需要两个参与者处于不能打洞的网络）；`failed` 也可能由打洞以外的 ICE 失败引起，提示按打洞失败描述。
+
 ## 2026-12-06：盲中继会话与流量上限（本地测试）
 
 [去中心化计划](decentralization-plan.md) 3.2：`scripts/blind-relay.js` 增加并发会话（默认 256）、单个对端公钥会话（默认 16）和每会话转发字节（默认 10 GiB，与默认 `maxFileSizeBytes` 相同）上限，超出的新会话在到达时断开，超出流量的会话由中继关闭；统计行新增 `rejectedTotal`、`rejectedPerPeer`、`closedBytes`。
