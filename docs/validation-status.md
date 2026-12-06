@@ -59,6 +59,16 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-07：移动核心崩溃一致性（F3，本地 DHT testnet）
+
+[去中心化计划](decentralization-plan.md) 4.3：`npm run test:crash:mobile`（`scripts/mobile-crash-consistency.test.js`）对齐桌面 `test:crash`。子进程中的移动核心（`app/backend/mobile-core.mjs`，Node 宿主）执行发布或下载，在第 k 个持久化点 `SIGKILL`；持久化点为数据目录内的 rename、Hyperdrive 条目写入前后，以及 `transfers.json` 中传输状态变化（同一状态的进度写入取决于时序，合并为一个点）。父进程在同一目录重启核心，由全新桌面引擎经本地 DHT 下载每个声称可用的 CID 并重算校验；再重复该操作，要求恢复做种且可被下载。每轮内容不同，避免被杀进程留下的失效公告干扰发现。Windows 11 x64，Node v26.13.0。
+
+- 发布 6 点、下载 11 点。不变量：声称做种或本机可用的 CID 都能被新节点下载并校验；重启后没有仍为“进行中”的传输；下载目录中除未持有 CID 的 `<cid>.part` 续传缓存外，不留无记录的文件。
+- 修复前：17 点均满足前两条；下载在保存为正式文件后、写入持有记录前崩溃（3 点）时，`downloads/` 留下无任何记录指向的完整文件，重试同一链接会另存为新文件名，每次泄漏一个文件大小。
+- 修复：内置节点启动时删除 `downloads/` 中无持有记录指向的文件，以及已持有 CID 的 `.part`（`holding-records.mjs` `getStrayDownloadPaths`）。修复后 17/17 通过，崩溃后只剩未持有 CID 的续传缓存。原始输出：`docs/evidence/2026-12-07-mobile-crash-before-fix.tap`（修复前，残留见各点诊断）、`docs/evidence/2026-12-07-mobile-crash-after-fix.tap`。
+- `npm --prefix app test` 173 + 131 项通过（新增 `holding-records.test.mjs` 2 项）。
+- 未覆盖：Bare 运行时与真机（系统回收 App 不等于 `SIGKILL`，未落盘的写入也未模拟）；从本机文件路径发布（只测了内存内容发布）；导出（`exportHolding`）的崩溃点；从未重试的下载留下的 `.part` 会一直保留，属于续传设计，未设上限。
+
 ## 2026-12-07：移动端内置节点的中继配置（本地）
 
 [去中心化计划](decentralization-plan.md) 3.4：App「节点 → 诊断」新增“盲中继（高级）”，填写 64 位十六进制公钥（规则同桌面 `normalizeRelayPublicKey`），保存到本机状态文件，内置节点下次启动时作为 `relayThrough` 传给数据、聊天与 Ping 的 swarm；默认空，不内置任何中继。新增产品功能开关 `relay`：MostBox 开、墨盒关（大陆商店版待 3.7 合规评估，墨盒候选包行为不变）。

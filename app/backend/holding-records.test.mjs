@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import {
   getInternalHoldingCleanupPaths,
+  getStrayDownloadPaths,
   isPathInsideDirectory,
   removeHoldingRecord,
 } from './holding-records.mjs'
@@ -126,5 +127,43 @@ describe('mobile holding deletion records', () => {
     assert.equal(afterRedownload[0].cid, VALID_CID)
     assert.equal(afterRedownload[0].driveName, 'drive-topic-a')
     assert.equal(afterRedownload[0].topic, 'topic-a')
+  })
+})
+
+describe('mobile stray downloads', () => {
+  it('removes unreferenced files and held resume caches, keeps the rest', () => {
+    const downloadPath = '/data/mostbox-core/downloads'
+    const otherCid = VALID_CID.replace(/e$/, 'a')
+    const holdings = [
+      {
+        cid: VALID_CID,
+        localPath: path.posix.join(downloadPath, 'kept.txt'),
+      },
+    ]
+    assert.deepEqual(
+      getStrayDownloadPaths(
+        [
+          'kept.txt',
+          'kept (1).txt',
+          `${VALID_CID}.part`,
+          `${otherCid}.part`,
+          'export.bin.part',
+        ],
+        holdings,
+        downloadPath,
+        path.posix
+      ),
+      [
+        path.posix.join(downloadPath, 'kept (1).txt'),
+        path.posix.join(downloadPath, `${VALID_CID}.part`),
+        path.posix.join(downloadPath, 'export.bin.part'),
+      ]
+    )
+  })
+
+  it('keeps nothing extra when there are no holdings', () => {
+    assert.deepEqual(getStrayDownloadPaths(['a.txt'], [], '/d', path.posix), [
+      '/d/a.txt',
+    ])
   })
 })

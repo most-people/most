@@ -1,0 +1,468 @@
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-A1wQyn\probe-0
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeiekzhkevtmyi2ujvwyejcsdtdi6suzv63mltlp7hui5if5lvgduby (taskId: dl_1796573683314_fzxt7w)
+[MostBox] Parsed CID: bafybeiekzhkevtmyi2ujvwyejcsdtdi6suzv63mltlp7hui5if5lvgduby
+[MostBox] Creating new drive: cid-drive-4c533da868153c0bd7ca2bfaa5d2ece18696a01adc20991c34846df94a4b9e4b
+[MostBox] Waiting for a seed drive with /bafybeiekzhkevtmyi2ujvwyejcsdtdi6suzv63mltlp7hui5if5lvgduby (timeout: 30s)...
+[MostBox] File peer f4165624 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeiekzhkevtmyi2ujvwyejcsdtdi6suzv63mltlp7hui5if5lvgduby after 0s
+[MostBox] Found expected entry /bafybeiekzhkevtmyi2ujvwyejcsdtdi6suzv63mltlp7hui5if5lvgduby, starting download...
+[MostBox] Found expected entry /bafybeiekzhkevtmyi2ujvwyejcsdtdi6suzv63mltlp7hui5if5lvgduby locally
+▶ mobile core crash during publish
+  ✔ #0 before transfers:running//Calculating UnixFS CID (905.2955ms)
+  ℹ {"crashedAt":"transfers:running//Calculating UnixFS CID","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-a5lV7l\probe-1
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeidhop45igdutk7zbonrqs5hkd4be4pen56pn37xraxrg77gdht3ne (taskId: dl_1796573684249_boja55)
+[MostBox] Parsed CID: bafybeidhop45igdutk7zbonrqs5hkd4be4pen56pn37xraxrg77gdht3ne
+[MostBox] Creating new drive: cid-drive-d12cf32ba08fda43f9e55bf9776d724af75618e4c7f22f63f09abb189abb670a
+[MostBox] Waiting for a seed drive with /bafybeidhop45igdutk7zbonrqs5hkd4be4pen56pn37xraxrg77gdht3ne (timeout: 30s)...
+[MostBox] File peer f59ca945 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeidhop45igdutk7zbonrqs5hkd4be4pen56pn37xraxrg77gdht3ne after 0s
+[MostBox] Found expected entry /bafybeidhop45igdutk7zbonrqs5hkd4be4pen56pn37xraxrg77gdht3ne, starting download...
+[MostBox] Found expected entry /bafybeidhop45igdutk7zbonrqs5hkd4be4pen56pn37xraxrg77gdht3ne locally
+  ✔ #1 before transfers:running//Writing file into Hyperdrive (909.3114ms)
+  ℹ {"crashedAt":"transfers:running//Writing file into Hyperdrive","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-mpK0qY\probe-2
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeifh5tj4hkq7dldqm54wkq622fldub3p23jo2llj7tojkjohhpngtq (taskId: dl_1796573685134_nl0oky)
+[MostBox] Parsed CID: bafybeifh5tj4hkq7dldqm54wkq622fldub3p23jo2llj7tojkjohhpngtq
+[MostBox] Creating new drive: cid-drive-02f7e2985c0453ecb0005faaebcbe5abe26a2bffb43aa5747b4dd475e58559dc
+[MostBox] Waiting for a seed drive with /bafybeifh5tj4hkq7dldqm54wkq622fldub3p23jo2llj7tojkjohhpngtq (timeout: 30s)...
+[MostBox] File peer 084b2633 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeifh5tj4hkq7dldqm54wkq622fldub3p23jo2llj7tojkjohhpngtq after 0s
+[MostBox] Found expected entry /bafybeifh5tj4hkq7dldqm54wkq622fldub3p23jo2llj7tojkjohhpngtq, starting download...
+[MostBox] Found expected entry /bafybeifh5tj4hkq7dldqm54wkq622fldub3p23jo2llj7tojkjohhpngtq locally
+  ✔ #2 before drive-entry:before (881.876ms)
+  ℹ {"crashedAt":"drive-entry:before","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-aMNoOe\probe-3
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeicesyqyyvvv4kujiz66jafpsgtucockrz2ivxcpnjrpthemopfqc4 (taskId: dl_1796573686072_a72vrb)
+[MostBox] Parsed CID: bafybeicesyqyyvvv4kujiz66jafpsgtucockrz2ivxcpnjrpthemopfqc4
+[MostBox] Creating new drive: cid-drive-366e0bacb4da71e2b10d940f017c699bfdbdb07df01481e2e227f76194f140c7
+[MostBox] Waiting for a seed drive with /bafybeicesyqyyvvv4kujiz66jafpsgtucockrz2ivxcpnjrpthemopfqc4 (timeout: 30s)...
+[MostBox] File peer 52d7f9c5 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeicesyqyyvvv4kujiz66jafpsgtucockrz2ivxcpnjrpthemopfqc4 after 0s
+[MostBox] Found expected entry /bafybeicesyqyyvvv4kujiz66jafpsgtucockrz2ivxcpnjrpthemopfqc4, starting download...
+[MostBox] Found expected entry /bafybeicesyqyyvvv4kujiz66jafpsgtucockrz2ivxcpnjrpthemopfqc4 locally
+  ✔ #3 before drive-entry:after (941.9811ms)
+  ℹ {"crashedAt":"drive-entry:after","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-Es4bqs\probe-4
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeif6wc5picwo2p222dcjex2yxtxodpqcwdapl3l4yfzkmokco7osmm (taskId: dl_1796573686991_kof8pu)
+[MostBox] Parsed CID: bafybeif6wc5picwo2p222dcjex2yxtxodpqcwdapl3l4yfzkmokco7osmm
+[MostBox] Creating new drive: cid-drive-cd3a776e7ad59866c9414d421a54db409c53a0c40b10d726fb19d81f465ad730
+[MostBox] Waiting for a seed drive with /bafybeif6wc5picwo2p222dcjex2yxtxodpqcwdapl3l4yfzkmokco7osmm (timeout: 30s)...
+[MostBox] File peer a56c7080 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeif6wc5picwo2p222dcjex2yxtxodpqcwdapl3l4yfzkmokco7osmm after 0s
+[MostBox] Found expected entry /bafybeif6wc5picwo2p222dcjex2yxtxodpqcwdapl3l4yfzkmokco7osmm, starting download...
+[MostBox] Found expected entry /bafybeif6wc5picwo2p222dcjex2yxtxodpqcwdapl3l4yfzkmokco7osmm locally
+  ✔ #4 before rename:node-holdings.json (921.1216ms)
+  ℹ {"crashedAt":"rename:node-holdings.json","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-2zrREX\probe-5
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeia5r4ibpb3q7pdsqjt47as4yjgjwprguf363me5sk5fsu4q6mwwqu (taskId: dl_1796573687929_8geoo4)
+[MostBox] Parsed CID: bafybeia5r4ibpb3q7pdsqjt47as4yjgjwprguf363me5sk5fsu4q6mwwqu
+[MostBox] Creating new drive: cid-drive-86b90d6171c1b7349187dac7ef3ed6140cc84e33abfc16fbc6a9c2a96fa07b0b
+[MostBox] Waiting for a seed drive with /bafybeia5r4ibpb3q7pdsqjt47as4yjgjwprguf363me5sk5fsu4q6mwwqu (timeout: 30s)...
+[MostBox] File peer 42ab713f connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeia5r4ibpb3q7pdsqjt47as4yjgjwprguf363me5sk5fsu4q6mwwqu after 0s
+[MostBox] Found expected entry /bafybeia5r4ibpb3q7pdsqjt47as4yjgjwprguf363me5sk5fsu4q6mwwqu, starting download...
+[MostBox] Found expected entry /bafybeia5r4ibpb3q7pdsqjt47as4yjgjwprguf363me5sk5fsu4q6mwwqu locally
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-2zrREX\probe-6
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeic7p22ie5rvaxawfvywjafpfti5lm5njd7zbjirfc6teyajbg6ksi (taskId: dl_1796573688054_jfik19)
+[MostBox] Parsed CID: bafybeic7p22ie5rvaxawfvywjafpfti5lm5njd7zbjirfc6teyajbg6ksi
+[MostBox] Creating new drive: cid-drive-a859adbfb6c6f160b3a369e487ea6412fa5d9f6e1ab09df8d0bdf5dbe79e35ab
+[MostBox] Waiting for a seed drive with /bafybeic7p22ie5rvaxawfvywjafpfti5lm5njd7zbjirfc6teyajbg6ksi (timeout: 30s)...
+[MostBox] File peer 42ab713f connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeic7p22ie5rvaxawfvywjafpfti5lm5njd7zbjirfc6teyajbg6ksi after 0s
+[MostBox] Found expected entry /bafybeic7p22ie5rvaxawfvywjafpfti5lm5njd7zbjirfc6teyajbg6ksi, starting download...
+[MostBox] Found expected entry /bafybeic7p22ie5rvaxawfvywjafpfti5lm5njd7zbjirfc6teyajbg6ksi locally
+  ✔ #5 before transfers:completed//Published and seeding (1064.4163ms)
+  ℹ {"crashedAt":"transfers:completed//Published and seeding","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+✔ mobile core crash during publish (5625.1716ms)
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-tLk1cW\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 39770b7c connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-tLk1cW\probe-7
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeigug4d7rmubs7ev6v52kts4ts5qaflp3h6fe2splbn6ergivyhnsu (taskId: dl_1796573689884_wq2tsr)
+[MostBox] Parsed CID: bafybeigug4d7rmubs7ev6v52kts4ts5qaflp3h6fe2splbn6ergivyhnsu
+[MostBox] Creating new drive: cid-drive-3ae0215dbbda921b3ba37f8f08a275e1a72483f4c6758e6212a788a64e053f0a
+[MostBox] Waiting for a seed drive with /bafybeigug4d7rmubs7ev6v52kts4ts5qaflp3h6fe2splbn6ergivyhnsu (timeout: 30s)...
+[MostBox] File peer 39770b7c connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeigug4d7rmubs7ev6v52kts4ts5qaflp3h6fe2splbn6ergivyhnsu after 0s
+[MostBox] Found expected entry /bafybeigug4d7rmubs7ev6v52kts4ts5qaflp3h6fe2splbn6ergivyhnsu, starting download...
+[MostBox] Found expected entry /bafybeigug4d7rmubs7ev6v52kts4ts5qaflp3h6fe2splbn6ergivyhnsu locally
+▶ mobile core crash during download
+  ✔ #0 before transfers:running//Connecting (1845.7546ms)
+  ℹ {"crashedAt":"transfers:running//Connecting","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-AmHwSq\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 9564c4b4 connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-AmHwSq\probe-8
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeihp4uzccmqrivqlvwj3njtq22oidpzn5ctrozh4glevgbnnrull7u (taskId: dl_1796573691809_ghpff3)
+[MostBox] Parsed CID: bafybeihp4uzccmqrivqlvwj3njtq22oidpzn5ctrozh4glevgbnnrull7u
+[MostBox] Creating new drive: cid-drive-5ef2b65e35a647be2c8f3c9e77732b70d1da8cc5986e45ab38ca70418119d455
+[MostBox] Waiting for a seed drive with /bafybeihp4uzccmqrivqlvwj3njtq22oidpzn5ctrozh4glevgbnnrull7u (timeout: 30s)...
+[MostBox] File peer 9564c4b4 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeihp4uzccmqrivqlvwj3njtq22oidpzn5ctrozh4glevgbnnrull7u after 0s
+[MostBox] Found expected entry /bafybeihp4uzccmqrivqlvwj3njtq22oidpzn5ctrozh4glevgbnnrull7u, starting download...
+[MostBox] Found expected entry /bafybeihp4uzccmqrivqlvwj3njtq22oidpzn5ctrozh4glevgbnnrull7u locally
+  ✔ #1 before transfers:running//Finding peers (1920.6103ms)
+  ℹ {"crashedAt":"transfers:running//Finding peers","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-8knchM\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 2ae0da3e connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-8knchM\probe-9
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeienclqkwj7uwkc2ntomosaidulwiqqwzc62rcaizfy6d7jtgw54rq (taskId: dl_1796573693665_ery5hc)
+[MostBox] Parsed CID: bafybeienclqkwj7uwkc2ntomosaidulwiqqwzc62rcaizfy6d7jtgw54rq
+[MostBox] Creating new drive: cid-drive-fdbaff25d567fa03f1819c949e6df6804375fa7870975a4e595cf5a3c6166033
+[MostBox] Waiting for a seed drive with /bafybeienclqkwj7uwkc2ntomosaidulwiqqwzc62rcaizfy6d7jtgw54rq (timeout: 30s)...
+[MostBox] File peer 2ae0da3e connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeienclqkwj7uwkc2ntomosaidulwiqqwzc62rcaizfy6d7jtgw54rq after 0s
+[MostBox] Found expected entry /bafybeienclqkwj7uwkc2ntomosaidulwiqqwzc62rcaizfy6d7jtgw54rq, starting download...
+[MostBox] Found expected entry /bafybeienclqkwj7uwkc2ntomosaidulwiqqwzc62rcaizfy6d7jtgw54rq locally
+  ✔ #2 before transfers:running//Finding peers (30s) (1863.1922ms)
+  ℹ {"crashedAt":"transfers:running//Finding peers (30s)","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-1gkt4M\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 9cd2a6b9 connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-1gkt4M\probe-10
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeiffmn2ywcjkxttzlrdtqpio2nsszeepdf44mthbzpamqznq6jhmpm (taskId: dl_1796573695539_qw374m)
+[MostBox] Parsed CID: bafybeiffmn2ywcjkxttzlrdtqpio2nsszeepdf44mthbzpamqznq6jhmpm
+[MostBox] Creating new drive: cid-drive-6729ed7b1d15385249e1afec4bfe525de44c4b7c6e109aa34e999162c0b45b6f
+[MostBox] Waiting for a seed drive with /bafybeiffmn2ywcjkxttzlrdtqpio2nsszeepdf44mthbzpamqznq6jhmpm (timeout: 30s)...
+[MostBox] File peer 9cd2a6b9 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeiffmn2ywcjkxttzlrdtqpio2nsszeepdf44mthbzpamqznq6jhmpm after 0s
+[MostBox] Found expected entry /bafybeiffmn2ywcjkxttzlrdtqpio2nsszeepdf44mthbzpamqznq6jhmpm, starting download...
+[MostBox] Found expected entry /bafybeiffmn2ywcjkxttzlrdtqpio2nsszeepdf44mthbzpamqznq6jhmpm locally
+  ✔ #3 before transfers:running//Syncing metadata (0s) (1847.6853ms)
+  ℹ {"crashedAt":"transfers:running//Syncing metadata (0s)","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-4Xe1fi\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 094fd009 connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-4Xe1fi\probe-11
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeig6x4dhuq42qsdaequjtif75xij4bfz6glniv7ewjpk3f7c4yphna (taskId: dl_1796573698142_flgzug)
+[MostBox] Parsed CID: bafybeig6x4dhuq42qsdaequjtif75xij4bfz6glniv7ewjpk3f7c4yphna
+[MostBox] Creating new drive: cid-drive-ca896c112757eccd80658928f433d1c19a5e539528d1768fdc6a86996c854a0d
+[MostBox] Waiting for a seed drive with /bafybeig6x4dhuq42qsdaequjtif75xij4bfz6glniv7ewjpk3f7c4yphna (timeout: 30s)...
+[MostBox] File peer 094fd009 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeig6x4dhuq42qsdaequjtif75xij4bfz6glniv7ewjpk3f7c4yphna after 0s
+[MostBox] Found expected entry /bafybeig6x4dhuq42qsdaequjtif75xij4bfz6glniv7ewjpk3f7c4yphna, starting download...
+[MostBox] Found expected entry /bafybeig6x4dhuq42qsdaequjtif75xij4bfz6glniv7ewjpk3f7c4yphna locally
+  ✔ #4 before transfers:running/downloading/Downloading file (2607.1761ms)
+  ℹ {"crashedAt":"transfers:running/downloading/Downloading file","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-wsVi5E\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 44f1771b connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-wsVi5E\probe-12
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeihngpizcdswpda35d6q7zovdhwzf6hepkbggyxvlbdtjc2dgqntde (taskId: dl_1796573700695_smhojt)
+[MostBox] Parsed CID: bafybeihngpizcdswpda35d6q7zovdhwzf6hepkbggyxvlbdtjc2dgqntde
+[MostBox] Creating new drive: cid-drive-2a141c14d1b2aa38df333734afa2248bba3d05f283b35e31f4829e6af131da06
+[MostBox] Waiting for a seed drive with /bafybeihngpizcdswpda35d6q7zovdhwzf6hepkbggyxvlbdtjc2dgqntde (timeout: 30s)...
+[MostBox] File peer 44f1771b connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeihngpizcdswpda35d6q7zovdhwzf6hepkbggyxvlbdtjc2dgqntde after 0s
+[MostBox] Found expected entry /bafybeihngpizcdswpda35d6q7zovdhwzf6hepkbggyxvlbdtjc2dgqntde, starting download...
+[MostBox] Found expected entry /bafybeihngpizcdswpda35d6q7zovdhwzf6hepkbggyxvlbdtjc2dgqntde locally
+  ✔ #5 before transfers:running/verifying/Verifying CID (2565.1459ms)
+  ℹ {"crashedAt":"transfers:running/verifying/Verifying CID","violations":[],"strayAfterCrash":["bafybeiejzj4kefs6fbmrkwydalmlynxwzhzat5z7b63ogqbc7vbhlbi6wi.part"],"strayAfterRecovery":["bafybeiejzj4kefs6fbmrkwydalmlynxwzhzat5z7b63ogqbc7vbhlbi6wi.part"]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-QraA8K\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 385aa215 connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-QraA8K\probe-13
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeihgp3c3vmhdok47575z6t4peqw42h5pknfgaysw4jzxpxly4hmmyi (taskId: dl_1796573703292_5fe0h5)
+[MostBox] Parsed CID: bafybeihgp3c3vmhdok47575z6t4peqw42h5pknfgaysw4jzxpxly4hmmyi
+[MostBox] Creating new drive: cid-drive-e72f0369a227919ac4a381bc7074cba7e3a1ff9852aa80360fcf3832af6ddac5
+[MostBox] Waiting for a seed drive with /bafybeihgp3c3vmhdok47575z6t4peqw42h5pknfgaysw4jzxpxly4hmmyi (timeout: 30s)...
+[MostBox] File peer 385aa215 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeihgp3c3vmhdok47575z6t4peqw42h5pknfgaysw4jzxpxly4hmmyi after 0s
+[MostBox] Found expected entry /bafybeihgp3c3vmhdok47575z6t4peqw42h5pknfgaysw4jzxpxly4hmmyi, starting download...
+[MostBox] Found expected entry /bafybeihgp3c3vmhdok47575z6t4peqw42h5pknfgaysw4jzxpxly4hmmyi locally
+  ✔ #6 before rename:crash.bin (2571.6871ms)
+  ℹ {"crashedAt":"rename:crash.bin","violations":[],"strayAfterCrash":["bafybeicbttj5msxzsprv23g6x2q77lttb3qmdwxogyetxtg7pv6bq5b634.part"],"strayAfterRecovery":["bafybeicbttj5msxzsprv23g6x2q77lttb3qmdwxogyetxtg7pv6bq5b634.part"]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-77Q6gS\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 3dc1a4df connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-77Q6gS\probe-14
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeigwcvgc32eheoumvmkpvzwaacqp66aruqex2wfm36rxbwj5uw2fsi (taskId: dl_1796573705871_mhb4ok)
+[MostBox] Parsed CID: bafybeigwcvgc32eheoumvmkpvzwaacqp66aruqex2wfm36rxbwj5uw2fsi
+[MostBox] Creating new drive: cid-drive-c63f214fed0faa459e7e8bc7c4c4a7ccc0fd0bd0aa1b63745375f4f08dd40ca6
+[MostBox] Waiting for a seed drive with /bafybeigwcvgc32eheoumvmkpvzwaacqp66aruqex2wfm36rxbwj5uw2fsi (timeout: 30s)...
+[MostBox] File peer 3dc1a4df connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeigwcvgc32eheoumvmkpvzwaacqp66aruqex2wfm36rxbwj5uw2fsi after 0s
+[MostBox] Found expected entry /bafybeigwcvgc32eheoumvmkpvzwaacqp66aruqex2wfm36rxbwj5uw2fsi, starting download...
+[MostBox] Found expected entry /bafybeigwcvgc32eheoumvmkpvzwaacqp66aruqex2wfm36rxbwj5uw2fsi locally
+  ✔ #7 before drive-entry:before (2579.0163ms)
+  ℹ {"crashedAt":"drive-entry:before","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-piuv4T\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 3b646d81 connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-piuv4T\probe-15
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeig5yfcnqlnh3qcgozdwfsco3lkl3gkfh6kwnyugyusoulq3phbdvm (taskId: dl_1796573708444_dfx909)
+[MostBox] Parsed CID: bafybeig5yfcnqlnh3qcgozdwfsco3lkl3gkfh6kwnyugyusoulq3phbdvm
+[MostBox] Creating new drive: cid-drive-6cf552f6aa3fcd5dc36b4fc12ce2249b20e5b60bd77668b06a2e6afc5b693c6d
+[MostBox] Waiting for a seed drive with /bafybeig5yfcnqlnh3qcgozdwfsco3lkl3gkfh6kwnyugyusoulq3phbdvm (timeout: 30s)...
+[MostBox] File peer 3b646d81 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeig5yfcnqlnh3qcgozdwfsco3lkl3gkfh6kwnyugyusoulq3phbdvm after 0s
+[MostBox] Found expected entry /bafybeig5yfcnqlnh3qcgozdwfsco3lkl3gkfh6kwnyugyusoulq3phbdvm, starting download...
+[MostBox] Found expected entry /bafybeig5yfcnqlnh3qcgozdwfsco3lkl3gkfh6kwnyugyusoulq3phbdvm locally
+  ✔ #8 before drive-entry:after (2595.8476ms)
+  ℹ {"crashedAt":"drive-entry:after","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-pxqwzf\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer d66b80a0 connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-pxqwzf\probe-16
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeierlvg66hffehjf3ot2spuht6pttstb5dovniw6tvy2j6gpcbaksi (taskId: dl_1796573711085_0a9gc1)
+[MostBox] Parsed CID: bafybeierlvg66hffehjf3ot2spuht6pttstb5dovniw6tvy2j6gpcbaksi
+[MostBox] Creating new drive: cid-drive-c6b603255e3223b898027746b6919364783dfde1ff035f0ef9f282ea25931a1c
+[MostBox] Waiting for a seed drive with /bafybeierlvg66hffehjf3ot2spuht6pttstb5dovniw6tvy2j6gpcbaksi (timeout: 30s)...
+[MostBox] File peer d66b80a0 connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeierlvg66hffehjf3ot2spuht6pttstb5dovniw6tvy2j6gpcbaksi after 0s
+[MostBox] Found expected entry /bafybeierlvg66hffehjf3ot2spuht6pttstb5dovniw6tvy2j6gpcbaksi, starting download...
+[MostBox] Found expected entry /bafybeierlvg66hffehjf3ot2spuht6pttstb5dovniw6tvy2j6gpcbaksi locally
+  ✔ #9 before rename:node-holdings.json (2680.6419ms)
+  ℹ {"crashedAt":"rename:node-holdings.json","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-MhNoOf\probe-17
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeib7f4qjb7byu5m2q6hun2vctdvismyomkmdg62pidsx6uvkce45ge (taskId: dl_1796573712990_up8y7f)
+[MostBox] Parsed CID: bafybeib7f4qjb7byu5m2q6hun2vctdvismyomkmdg62pidsx6uvkce45ge
+[MostBox] Creating new drive: cid-drive-5ca7e08b192fa3f6ba0eb7630b02d4fcfc88c312d114b01db330e4cc5271edc7
+[MostBox] Waiting for a seed drive with /bafybeib7f4qjb7byu5m2q6hun2vctdvismyomkmdg62pidsx6uvkce45ge (timeout: 30s)...
+[MostBox] File peer 646391bf connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeib7f4qjb7byu5m2q6hun2vctdvismyomkmdg62pidsx6uvkce45ge after 0s
+[MostBox] Found expected entry /bafybeib7f4qjb7byu5m2q6hun2vctdvismyomkmdg62pidsx6uvkce45ge, starting download...
+[MostBox] Found expected entry /bafybeib7f4qjb7byu5m2q6hun2vctdvismyomkmdg62pidsx6uvkce45ge locally
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-MhNoOf\seed-again
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] File peer 646391bf connected via lan
+[MostBox] Initializing engine...
+[MostBox] Storage path: <home>\AppData\Local\Temp\most-mcrash-MhNoOf\probe-18
+[MostBox] Corestore ready
+[MostBox] Initializing Hyperswarm...
+[MostBox] Loaded 0 published files
+[MostBox] Loaded 0 node holdings
+[MostBox] Loaded 0 channels
+[MostBox] Engine initialized successfully
+[MostBox] Starting download for link: most://bafybeid4vmso7sekwb35acklg4vid7bi6blisxn6rrb55kgbq7zyvtplha (taskId: dl_1796573713967_zfomfq)
+[MostBox] Parsed CID: bafybeid4vmso7sekwb35acklg4vid7bi6blisxn6rrb55kgbq7zyvtplha
+[MostBox] Creating new drive: cid-drive-4cb4dc7bd842c3f30921be13e71a6dc17b239ddac74b861f02cd254e2fd11692
+[MostBox] Waiting for a seed drive with /bafybeid4vmso7sekwb35acklg4vid7bi6blisxn6rrb55kgbq7zyvtplha (timeout: 30s)...
+[MostBox] File peer 646391bf connected via lan
+[MostBox] Peer count changed: 0 -> 1 (elapsed: 0s)
+[MostBox] Found /bafybeid4vmso7sekwb35acklg4vid7bi6blisxn6rrb55kgbq7zyvtplha after 0s
+[MostBox] Found expected entry /bafybeid4vmso7sekwb35acklg4vid7bi6blisxn6rrb55kgbq7zyvtplha, starting download...
+[MostBox] Found expected entry /bafybeid4vmso7sekwb35acklg4vid7bi6blisxn6rrb55kgbq7zyvtplha locally
+  ✔ #10 before transfers:completed/completed/Downloaded (2851.4031ms)
+  ℹ {"crashedAt":"transfers:completed/completed/Downloaded","violations":[],"strayAfterCrash":[],"strayAfterRecovery":[]}
+✔ mobile core crash during download (25929.0161ms)
+ℹ tests 17
+ℹ suites 2
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36690.1207

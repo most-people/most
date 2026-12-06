@@ -49,6 +49,7 @@
     "conformance": "node scripts/conformance/run.js",
     "test:cid-oracle": "node scripts/cid-oracle.js",
     "test:crash": "node --test scripts/crash-consistency.test.js",
+    "test:crash:mobile": "node --test scripts/mobile-crash-consistency.test.js",
     "stats:relay-churn": "node scripts/relay-churn.js",
     "stats:chat-chaos": "node scripts/chat-chaos.js",
     "stats:chat-chaos-net": "node scripts/chat-chaos-net.js",

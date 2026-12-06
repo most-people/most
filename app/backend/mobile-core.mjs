@@ -79,6 +79,7 @@ import {
 } from './cid-drive-exchange.mjs'
 import {
   getInternalHoldingCleanupPaths,
+  getStrayDownloadPaths,
   removeHoldingRecord,
 } from './holding-records.mjs'
 
@@ -728,6 +729,7 @@ export class MobileP2PCore {
     this.#cidDriveSecret = loadOrCreateNodeSecret(this.#storagePath)
     this.#transfers = this.#loadTransfers()
     this.#holdings = this.#loadHoldings()
+    this.#removeStrayDownloads()
     for (const holding of this.#holdings) {
       this.#seedStates.set(holding.cid, {
         status: 'queued',
@@ -3653,6 +3655,29 @@ export class MobileP2PCore {
     } catch (err) {
       this.#log('warn', `Failed to load transfers: ${err.message}`)
       return []
+    }
+  }
+
+  // F3: a crash after a download is saved but before its holding is written
+  // leaves a file nothing points at; drop it while the core owns the folder.
+  #removeStrayDownloads() {
+    let names = []
+    try {
+      names = fs.readdirSync(this.#downloadPath)
+    } catch {
+      return
+    }
+    for (const strayPath of getStrayDownloadPaths(
+      names,
+      this.#holdings,
+      this.#downloadPath,
+      path
+    )) {
+      safeRm(strayPath)
+      this.#log(
+        'info',
+        `Removed unrecorded download ${path.basename(strayPath)}`
+      )
     }
   }
 
