@@ -11,6 +11,7 @@ let handlerInstalled = false
 export function getNotificationsModule(): NotificationsApi | null {
   if (api === undefined) {
     try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional native module, absent in the Inkbox build
       api = require('expo-notifications') as NotificationsApi
     } catch {
       api = null

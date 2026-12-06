@@ -39,7 +39,7 @@ body:
     id: gaps
     attributes:
       label: 规范缺口 / Spec gaps
-      description: 每条写明缺什么、你的理解和依据（规范段落或向量）/ for each: what is missing, how you read it, and the text or vector you relied on
+      description: '每条写明缺什么、你的理解和依据（规范段落或向量）/ for each: what is missing, how you read it, and the text or vector you relied on'
 
   - type: dropdown
     id: independence
