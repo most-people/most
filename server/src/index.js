@@ -1714,6 +1714,8 @@ export class MostBoxEngine extends EventEmitter {
       const driveKey = '/' + cidString
       const discoveryDeadline = Date.now() + downloadTimeout
       const triedKeys = new Set()
+      // The last source that served wrong bytes or stalled; reported if no
+      // other source turns up before the discovery deadline.
       let sourceMismatch = null
       findSource: for (;;) {
         const source = await this.#waitForRemoteCidDrive(
@@ -1814,6 +1816,8 @@ export class MostBoxEngine extends EventEmitter {
             const existingHolding = this.#holdings.find(
               item => item.cid === cidString
             )
+            // A previous source of this task may still hold a reservation.
+            taskState.releaseCapacity?.()
             taskState.releaseCapacity = this.#reserveCapacity(
               existingHolding ? 0 : totalBytes,
               [
@@ -1849,7 +1853,7 @@ export class MostBoxEngine extends EventEmitter {
               let loadedBytes = 0
               let lastProgressUpdate = 0
 
-              await new Promise((resolve, reject) => {
+              const transferError = await new Promise((resolve, reject) => {
                 let settled = false
                 let readTimer = null
 
@@ -1881,11 +1885,11 @@ export class MostBoxEngine extends EventEmitter {
                   clearReadTimer()
                   if (streamReadTimeout > 0) {
                     readTimer = setTimeout(() => {
-                      fail(
-                        new Error(
-                          `Download stalled: no data received for ${streamReadTimeout / 1000}s`
-                        )
+                      const stalled = new Error(
+                        `Download stalled: no data received for ${streamReadTimeout / 1000}s`
                       )
+                      stalled.code = 'SOURCE_STALLED'
+                      fail(stalled)
                     }, streamReadTimeout)
                   }
                 }
@@ -1929,7 +1933,20 @@ export class MostBoxEngine extends EventEmitter {
                     fail(new Error('Download cancelled'))
                   }
                 })
-              })
+              }).then(
+                () => null,
+                err => err
+              )
+              // A seed that stops sending is skipped like one that serves
+              // wrong bytes; the download goes on with another seed.
+              if (transferError?.code === 'SOURCE_STALLED') {
+                sourceMismatch = transferError
+                console.warn(
+                  `[MostBox] Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cidString}; trying another seed`
+                )
+                continue findSource
+              }
+              if (transferError) throw transferError
 
               if (taskState.aborted) throw new Error('Download cancelled')
 

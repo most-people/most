@@ -491,11 +491,11 @@ async function pipeDriveToFile(stream, targetPath, options = {}) {
       clearReadTimer()
       if (timeout > 0) {
         readTimer = setTimeout(() => {
-          fail(
-            new Error(
-              `Download stalled: no data received for ${timeout / 1000}s`
-            )
+          const stalled = new Error(
+            `Download stalled: no data received for ${timeout / 1000}s`
           )
+          stalled.code = 'SOURCE_STALLED'
+          fail(stalled)
         }, timeout)
       }
     }
@@ -1583,7 +1583,7 @@ export class MobileP2PCore {
             start: resumeBytes,
           })
           let loaded = 0
-          await pipeDriveToFile(readStream, tempPath, {
+          const transferError = await pipeDriveToFile(readStream, tempPath, {
             timeout: STREAM_READ_TIMEOUT,
             append: resumeBytes > 0,
             onProgress: nextLoaded => {
@@ -1599,7 +1599,21 @@ export class MobileP2PCore {
                 })
               }
             },
-          })
+          }).then(
+            () => null,
+            err => err
+          )
+          // A seed that stops sending is skipped like one that serves wrong
+          // bytes; the bytes received so far stay in the resume cache.
+          if (transferError?.code === 'SOURCE_STALLED') {
+            sourceMismatch = transferError
+            this.#log(
+              'warn',
+              `Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cid.slice(0, 16)}; trying another seed`
+            )
+            continue
+          }
+          if (transferError) throw transferError
 
           this.#assertDownloadActive(requestId)
 

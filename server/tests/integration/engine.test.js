@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { Readable, Writable } from 'node:stream'
+import { PassThrough, Readable, Writable } from 'node:stream'
 import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
@@ -2748,6 +2748,140 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
           }
         }
       } finally {
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // F2: a seed that sends too slowly is skipped like one with wrong bytes.
+    it('skips a stalled seed and downloads from another seed', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-slow-peer-'))
+      const engines = []
+      const links = []
+      const replicate = Corestore.prototype.replicate
+      let throttleNext = false
+      // Throttles what the next non-initiator store sends after its first
+      // 16 KiB (handshake and metadata): 512 bytes per second, so a 64 KiB
+      // block takes longer than the stall timeout.
+      Corestore.prototype.replicate = function (isInitiator, ...rest) {
+        const stream = replicate.call(this, isInitiator, ...rest)
+        if (isInitiator || !throttleNext) return stream
+        throttleNext = false
+        const pipe = stream.pipe.bind(stream)
+        stream.pipe = dest => {
+          const slow = new PassThrough({ highWaterMark: 512 })
+          const reader = Readable.from(
+            (async function* () {
+              let sent = 0
+              for await (const chunk of pipe(new PassThrough())) {
+                for (let i = 0; i < chunk.length; i += 512) {
+                  yield chunk.subarray(i, i + 512)
+                  sent += Math.min(512, chunk.length - i)
+                  if (sent > 16 * 1024) {
+                    await new Promise(resolve => setTimeout(resolve, 1000))
+                  }
+                }
+              }
+            })()
+          )
+          reader.on('error', () => {})
+          reader.pipe(slow)
+          return slow.pipe(dest)
+        }
+        return stream
+      }
+
+      try {
+        const makeEngine = async name => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const good = Buffer.alloc(256 * 1024).map((_, i) => i % 251)
+        const slowSeed = await makeEngine('slow-seed')
+        const { cid, link } = await slowSeed.publishFile(good, 'seed.bin')
+        const seeder = await makeEngine('seeder')
+        await seeder.publishFile(good, 'seed.bin')
+        const downloader = await makeEngine('downloader')
+
+        throttleNext = true
+        links.push(downloader.replicateWith(slowSeed))
+        const download = downloader.downloadFile(link, null, {
+          timeout: 15000,
+          streamReadTimeout: 1500,
+        })
+        // The honest seed connects only once the slow one is being read.
+        await new Promise(resolve => {
+          const onStatus = event => {
+            if (event.status !== 'downloading') return
+            downloader.off('download:status', onStatus)
+            resolve()
+          }
+          downloader.on('download:status', onStatus)
+        })
+        links.push(downloader.replicateWith(seeder))
+
+        const result = await download
+        assert.strictEqual(result.cid, cid)
+        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assert.ok(downloader.listHoldings().some(h => h.cid === cid))
+      } finally {
+        Corestore.prototype.replicate = replicate
+        for (const link of links) link.close()
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // Skipping a source must release the capacity reserved for it, or every
+    // bad seed shrinks the node's capacity by one file until restart.
+    it('releases the capacity reserved for a skipped seed', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-skip-cap-'))
+      const engines = []
+      const links = []
+      const good = Buffer.alloc(256 * 1024, 'a')
+
+      try {
+        const makeEngine = async (name, options = {}) => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+            downloadTimeout: 5000,
+            ...options,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const seeder = await makeEngine('seeder')
+        const { cid } = await seeder.publishFile(good, 'seed.bin')
+        await seedOwnDriveWithBytes(
+          path.join(tmpDir, 'bad-peer'),
+          cid,
+          Buffer.alloc(good.length, 'b')
+        )
+        const badPeer = await makeEngine('bad-peer')
+        await waitForSeedActive(badPeer, cid)
+        // Room for one copy of the file, not two.
+        const downloader = await makeEngine('downloader', {
+          capacityBytes: Math.floor(good.length * 1.5),
+        })
+
+        // The bad seed is found first; the honest one connects afterwards.
+        links.push(badPeer.replicateWith(downloader))
+        const download = downloader.pullByCid({ cid, fileName: 'seed.bin' })
+        await new Promise(resolve => setTimeout(resolve, 300))
+        links.push(seeder.replicateWith(downloader))
+        await download
+        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+      } finally {
+        for (const link of links) link.close()
         await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }

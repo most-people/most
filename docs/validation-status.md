@@ -59,6 +59,16 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-07：F2 极慢与中途沉默的种子（本地）
+
+[去中心化计划](decentralization-plan.md) 4.3。修复前，下载循环只在来源送出错误字节（CID 不符）时换来源；来源停滞（10 秒无新数据）时整个下载直接失败，即使已连上正常种子。桌面引擎另有一处既有缺陷：换来源时覆盖了上一来源的容量预留而未释放，每跳过一个坏种子，节点可用容量就少一个文件大小，直到重启。
+
+- 修复：桌面与移动核心都把停滞的来源与 CID 不符的来源同样跳过，在原有发现期限内改用其他种子；移动端保留已收字节作续传缓存，最终仍重算 CID（不一致时从 0 重下）。桌面换来源前先释放上一来源的预留。测试用的离线 swarm 桩补上 `refresh`。
+- `server/tests/integration/engine.test.js` 新增 2 项（内存复制）：种子在握手与元数据后限速到 512 B/s、`streamReadTimeout` 1.5 秒，下载者已从它读取后再接入正常种子，修复前以“Download stalled”失败，修复后完成并校验；下载者容量设为 1.5 倍文件大小，先遇到错误字节的种子，修复前第二个来源因容量不足（`StorageCapacityError`）失败，修复后完成。
+- `scripts/cross-core.test.js` 新增 1 项（本地 DHT testnet）：桌面种子在移动核心开始接收 64 MiB 文件后退出，另一个桌面种子随后上线；修复前移动核心以“Download stalled”失败，修复后续传完成、CID 校验通过并做种。
+- 回归：根 `npm test` 801 项、`test:protocol` 13 项、`test:cross-core` 6 项、`npm --prefix app test` 173 + 131 项通过。
+- 未覆盖：真实网络下的代价（单个慢种子最多耗掉剩余的发现期限与停滞超时）；仍以 10 秒无数据为准，持续以略快于此的速度发送的种子不会被跳过（不设最低速率，属于多源与限速策略，未定）。
+
 ## 2026-12-07：移动核心崩溃一致性（F3，本地 DHT testnet）
 
 [去中心化计划](decentralization-plan.md) 4.3：`npm run test:crash:mobile`（`scripts/mobile-crash-consistency.test.js`）对齐桌面 `test:crash`。子进程中的移动核心（`app/backend/mobile-core.mjs`，Node 宿主）执行发布或下载，在第 k 个持久化点 `SIGKILL`；持久化点为数据目录内的 rename、Hyperdrive 条目写入前后，以及 `transfers.json` 中传输状态变化（同一状态的进度写入取决于时序，合并为一个点）。父进程在同一目录重启核心，由全新桌面引擎经本地 DHT 下载每个声称可用的 CID 并重算校验；再重复该操作，要求恢复做种且可被下载。每轮内容不同，避免被杀进程留下的失效公告干扰发现。Windows 11 x64，Node v26.13.0。

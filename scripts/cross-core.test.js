@@ -407,3 +407,77 @@ it(
     )
   }
 )
+
+// F2: a seed that goes silent mid-transfer (its process stops) is skipped
+// after the stall timeout; the mobile core continues from its resume cache
+// with another seed and still verifies the CID.
+it(
+  'mobile core moves on from a seed that goes silent mid-download',
+  { timeout: 180000 },
+  async () => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-stall-')
+    )
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+
+    try {
+      const content = Buffer.alloc(64 * 1024 * 1024).map((_, i) => i % 251)
+      const silent = new MostBoxEngine({
+        dataPath: path.join(directory, 'silent'),
+        bootstrap,
+      })
+      await silent.start()
+      nodes.push(silent)
+      const { cid, link } = await silent.publishFile(content, 'big.bin')
+
+      const mobile = new MobileP2PCore({
+        storagePath: path.join(directory, 'mobile'),
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      await mobile.start()
+      nodes.push(mobile)
+
+      const download = mobile.downloadLink({ link, timeout: 90000 })
+      // Stop the first seed as soon as bytes have started to arrive.
+      let receivedBeforeStop = 0
+      for (;;) {
+        const transfer = mobile
+          .getSnapshot()
+          .transfers.find(item => item.cid === cid)
+        if (transfer?.status !== 'running') break
+        if (transfer.phase === 'downloading' && transfer.completedBytes > 0) {
+          receivedBeforeStop = transfer.completedBytes
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 5))
+      }
+      assert.ok(receivedBeforeStop > 0, 'download finished before the stop')
+      assert.ok(receivedBeforeStop < content.length)
+      await silent.stop()
+
+      const honest = new MostBoxEngine({
+        dataPath: path.join(directory, 'honest'),
+        bootstrap,
+      })
+      await honest.start()
+      nodes.push(honest)
+      await honest.publishFile(content, 'big.bin')
+
+      const result = await download
+      assert.equal(result.holding.cid, cid)
+      assert.equal(result.holding.status, 'active')
+      assert.ok(fs.readFileSync(result.savedPath).equals(content))
+      assert.ok(
+        mobile
+          .getSnapshot()
+          .logs.some(log => /stalled .*trying another seed/.test(log.message))
+      )
+    } finally {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  }
+)
