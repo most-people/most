@@ -158,7 +158,7 @@
 
 5.1 Web3 工具箱移出主仓库。账号密钥派生和设备证书依赖 secp256k1 相关代码，移出时不得影响身份与认证；先列出依赖关系再动手。
 
-5.2 抽出共享协议模块：只搬两端都有的纯函数（CID 与 topic、`most://` 解析、协议消息编解码、频道帧），一次一个模块，不改行为，不拆 `server/src/index.js` 的引擎类。
+5.2 抽出共享协议模块：只搬两端都有的纯函数（CID 与 topic、`most://` 解析、协议消息编解码、频道帧），一次一个模块，不改行为，不拆 `server/src/index.js` 的引擎类。2026-12-07 核实的约束：安卓构建只装 `app/node_modules`，共享文件不能导入任何包（`app/scripts/shared-imports.test.mjs`）；`protomux`、`hyperswarm` 这类按实例识别的包若打进两份还会破坏同一连接。现有两端副本中，`cidDriveExchange`、`channelKeysV2`、`p2pPing` 依赖这类包，需先把纯函数部分与包依赖拆开才能共享。
 
 5.3 统一 `ipfs-unixfs-importer` 版本。先查明移动端停在 17.0.1 的原因；不能统一就把原因写进 `AGENTS.md`。2026-12-06 已统一为 17.1.1：原因是 2026-10-10 的依赖升级（`a74dd78`）只改了根包，没有技术障碍；`ipfs-unixfs` 两端同固定为 13.1.2。
 

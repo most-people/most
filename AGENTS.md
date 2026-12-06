@@ -215,6 +215,7 @@ npm run build
 - i18n 文案按域放在 `src/lib/i18n/messages/*.ts`，由 `src/lib/i18n/messages.ts` 聚合导出；业务代码通过稳定 `MessageKey` 使用文案，不直接拼中文 UI 文案。
 - 错误类在 `server/src/utils/errors.js`；P2P 网络噪声错误可静默处理。
 - 测试使用 `node:test` 和 `node:assert`，测试文件命名 `*.test.js`。
+- 移动核心引用的 `app/` 之外的文件只能导入 `node:` 内置模块和相对路径（安卓 CI 只装 `app/node_modules`），由 `app/scripts/shared-imports.test.mjs` 检查。
 
 ## 前端样式
 
