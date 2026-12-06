@@ -22,7 +22,16 @@
 // recomputes C1–C4 and convergence from it.
 //
 //   node scripts/chat-chaos-net.js --rounds 100 --rng 20261202 --out net.jsonl
-import { fork } from 'node:child_process'
+//
+// Across machines: --placement gives each node's host (local or
+// ssh://user@host; the mobile core needs app/node_modules, so keep it local),
+// --remote-dir and --remote-node locate the repository and Node there, and
+// --bootstrap host:port[,host:port] replaces the local testnet. A remote node
+// is killed by asking it to SIGKILL itself.
+//
+//   node scripts/chat-chaos-net.js --placement local,ssh://root@a,ssh://root@b,local //     --bootstrap 203.0.113.1:49800 --remote-dir /opt/most --rounds 100 --out net.jsonl
+import { fork, spawn } from 'node:child_process'
+import readline from 'node:readline'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -64,22 +73,48 @@ const signers = Array.from({ length: NODES }, () => Wallet.createRandom())
 const messageId = (node, seq) =>
   `${String(node).padStart(8, '0')}-0000-4000-8000-${String(seq).padStart(12, '0')}`
 
-function startWorker(node, dir, bootstrap) {
-  const child = fork(
-    WORKER,
-    [
-      KINDS[node],
-      path.join(dir, `node-${node}`),
-      JSON.stringify(bootstrap),
-      CHANNEL,
-    ],
-    { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }
-  )
+function startWorker(node, dir, bootstrap, where = 'local', remote = {}) {
+  const argv = [KINDS[node], '', JSON.stringify(bootstrap), CHANNEL]
+  let child
+  let sendMessage
+  const onMessage = handler => {
+    if (where === 'local') {
+      child.on('message', handler)
+      return
+    }
+    readline
+      .createInterface({ input: child.stdout })
+      .on('line', line => handler(JSON.parse(line)))
+  }
+  if (where === 'local') {
+    argv[1] = path.join(dir, `node-${node}`)
+    child = fork(WORKER, argv, { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
+    sendMessage = message => child.send(message)
+  } else {
+    argv[1] = `${remote.dataRoot}/node-${node}`
+    const quote = value => `'${String(value).replaceAll("'", `'"'"'`)}'`
+    child = spawn(
+      'ssh',
+      [
+        '-o',
+        'BatchMode=yes',
+        where.replace(/^ssh:\/\//, ''),
+        [
+          remote.node,
+          `${remote.dir}/scripts/chat-chaos-worker.mjs`,
+          ...argv.map(quote),
+        ].join(' '),
+      ],
+      { stdio: ['pipe', 'pipe', 'ignore'] }
+    )
+    child.stdin.on('error', () => {})
+    sendMessage = message => child.stdin.write(`${JSON.stringify(message)}\n`)
+  }
   let nextId = 0
   const pending = new Map()
   const ready = new Promise((resolve, reject) => {
     child.once('exit', code => reject(new Error(`node ${node} exited ${code}`)))
-    child.on('message', message => {
+    onMessage(message => {
       if (message.ready) return resolve()
       const waiter = pending.get(message.id)
       if (!waiter) return
@@ -88,6 +123,7 @@ function startWorker(node, dir, bootstrap) {
       else waiter.reject(new Error(message.error))
     })
   })
+  const exited = new Promise(resolve => child.once('exit', resolve))
   child.on('exit', () => {
     for (const waiter of pending.values()) {
       waiter.reject(new Error(`node ${node} exited`))
@@ -98,9 +134,15 @@ function startWorker(node, dir, bootstrap) {
     new Promise((resolve, reject) => {
       const id = (nextId += 1)
       pending.set(id, { resolve, reject })
-      child.send({ id, cmd, ...input })
+      sendMessage({ id, cmd, ...input })
     })
-  return { child, ready, call }
+  // kill -9: a local child directly, a remote one by asking it to SIGKILL
+  // itself (killing the ssh client would leave it running).
+  const kill = () => {
+    if (where === 'local') child.kill('SIGKILL')
+    else sendMessage({ cmd: 'crash' })
+  }
+  return { child, ready, call, kill, exited }
 }
 
 async function run(options) {
@@ -113,13 +155,28 @@ async function run(options) {
   const t0 = Date.now()
   const log = event =>
     fs.writeSync(out, `${JSON.stringify({ t: Date.now() - t0, ...event })}\n`)
-  const testnet = await createTestnet(3)
-  const bootstrap = testnet.bootstrap.map(({ host, port }) => `${host}:${port}`)
+  const placement = options.placement
+    ? options.placement.split(',')
+    : new Array(NODES).fill('local')
+  if (placement.length !== NODES) {
+    throw new Error(`--placement needs ${NODES} entries`)
+  }
+  const remote = {
+    dir: options['remote-dir'] || '/opt/most',
+    node: options['remote-node'] || 'node',
+    dataRoot: `/tmp/most-chat-net-${Date.now()}`,
+  }
+  const testnet = options.bootstrap ? null : await createTestnet(3)
+  const bootstrap = options.bootstrap
+    ? options.bootstrap.split(',')
+    : testnet.bootstrap.map(({ host, port }) => `${host}:${port}`)
   log({
     type: 'meta',
     mode: 'network',
     kinds: KINDS,
     nodes: NODES,
+    placement: placement.map(where => (where === 'local' ? 'local' : 'remote')),
+    bootstrap: options.bootstrap ? 'configured' : 'local testnet',
     rounds,
     rngSeed,
     commit: options.commit || '',
@@ -158,18 +215,23 @@ async function run(options) {
       )
     )
   }
+  // A killed remote node may still hold its storage lock for a moment.
+  const previous = new Array(NODES).fill(null)
   const start = async node => {
-    const worker = startWorker(node, dir, bootstrap)
+    if (previous[node]) await previous[node].exited
+    const worker = startWorker(node, dir, bootstrap, placement[node], remote)
     await worker.ready
     workers[node] = worker
     if (groupOf) await applyPartition()
   }
   const kill = node => {
-    workers[node].child.kill('SIGKILL')
+    workers[node].kill()
+    previous[node] = workers[node]
     workers[node] = null
   }
   const stop = async node => {
     await workers[node].call('stop').catch(() => {})
+    previous[node] = workers[node]
     workers[node] = null
   }
   const online = () => workers.flatMap((w, i) => (w ? [i] : []))
@@ -362,7 +424,8 @@ async function run(options) {
     await c5(rounds + 1, mobile, 0)
   } finally {
     for (const node of online()) kill(node)
-    await testnet.destroy()
+    await Promise.all(previous.map(worker => worker?.exited))
+    await testnet?.destroy()
     fs.closeSync(out)
     fs.rmSync(dir, { recursive: true, force: true })
   }

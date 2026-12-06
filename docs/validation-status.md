@@ -59,6 +59,15 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-07：跨机器聊天混沌（C1–C5，真实网络、自建引导）
+
+`scripts/chat-chaos-net.js` 新增 `--placement`、`--bootstrap`：4 个聊天节点分布在三台机器上，本机桌面节点、公网服务器桌面节点、家庭局域网 NAS 桌面节点、本机移动核心（远端未装 `app/node_modules`，移动核心留在本机），只用自建引导（`scripts/dht-bootstrap.js`）。远端节点的 kill -9 由节点进程自己发 `SIGKILL`（杀掉本地 ssh 客户端不会杀死远端进程），重启前等旧进程退出。工具代码 `7b80658` 之上的未提交改动，节点代码为 `pre` `3f68a78`；同一时段 NAS 在跑 netns 测试，负载较高。
+
+- 120 轮（随机种子 20261207）：kill 43、kill2 13、partition 21、partition+kill 12、restart 12、none 19；服务器节点被 kill 8 次，NAS 节点 13 次。357 条消息，**C1–C4 零违例**，收敛无超时，P50 1759 ms、**P95 17060 ms**（门槛 30 s）。
+- C5：单独重启的节点能读到隔离前的全部消息（桌面 364/364、移动 365/365），读不到离线期间别人新发的消息；对端回来后，桌面 32.5 s、移动 55.9 s 才看到那条消息（本机 testnet 上为 0.3 s）。真实 DHT 上重新发现对端明显更慢，移动端接近界面的 60 s 提示时限，原因未单独排查。
+- 日志：`docs/evidence/2026-12-07-chat-chaos-cross-host.jsonl.gz`（只记 local / remote，不含主机名），`node scripts/chat-chaos.js --summarize <解压后的文件>` 重算。
+- 未覆盖：移动核心在远端或真机、两个 NAT 后节点跨运营商打洞、蜂窝、经中继。
+
 ## 2026-12-07：真实网络 F5 接力与自建引导节点
 
 `pre` `3f68a78`。三台机器：本机 Windows 11（家庭宽带 NAT 后）、家庭局域网 NAS（Debian 12，与本机同一局域网）、公有云轻量服务器（Ubuntu 24.04，公网 IPv4）。每轮发布者发布新的 256 KiB 随机文件，接力种子下载并重算 CID 后做种，发布者退出，再由全新空目录节点下载并比对 SHA-256；每个节点每轮都是空数据目录。工具 `scripts/real-network-relay.js`（新增，经 SSH 驱动 `relay-worker.js`），汇总 `node scripts/relay-churn.js --summarize <log>`。

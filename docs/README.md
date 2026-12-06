@@ -8,6 +8,7 @@
 | 早期不承担历史兼容的版本策略         | [早期协议兼容策略](decentralization-plan.md#早期协议兼容策略)  |
 | 群规则、全量文字同步、分页与附件清理 | [群聊模型](chat-model.md)                                      |
 | 创始人与官方服务依赖清单             | [依赖清单](founder-dependencies.md)                            |
+| 自建 DHT 引导节点与盲中继（运营者）  | [自建引导节点与中继](self-hosting.md)                          |
 | 更新清单签名与发版签名步骤           | [更新清单签名](release-signing.md)                             |
 | 征集独立实现者（对外说明）           | [征集独立实现者](call-for-implementers.md)                     |
 | 连接路径逐连接记录（设计稿）         | [连接路径](connection-path-design.md)                          |

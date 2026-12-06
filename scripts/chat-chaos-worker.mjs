@@ -2,12 +2,26 @@
 // parent can kill -9 it. argv: <desktop|mobile> <dataPath> <bootstrap JSON>
 // <channel>. Commands arrive over IPC: {id, cmd: 'send', signed},
 // {id, cmd: 'ids'}, {id, cmd: 'keys'} and {id, cmd: 'block', keys};
-// replies are {id, ok, result | error}.
+// replies are {id, ok, result | error}. Without an IPC channel (started over
+// SSH on another host) the same messages are JSON lines on stdin and stdout,
+// engine logs go to stderr, and {cmd: 'crash'} makes the process SIGKILL
+// itself. A desktop node does not load the mobile core, so a host only needs
+// the root dependencies.
 import { createRequire } from 'node:module'
+import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import b4a from 'b4a'
 import { MostBoxEngine } from '../server/src/index.js'
-import { MobileP2PCore } from '../app/backend/mobile-core.mjs'
+
+const [kind, dataPath, bootstrapJson, channel] = process.argv.slice(2)
+const stdio = typeof process.send !== 'function'
+if (stdio) {
+  const toStderr = (...items) => process.stderr.write(`${items.join(' ')}\n`)
+  console.log = console.warn = console.info = toStderr
+}
+const reply = stdio
+  ? message => process.stdout.write(`${JSON.stringify(message)}\n`)
+  : message => process.send(message)
 
 // Partitions: the parent tells each node which remote swarm keys are on the
 // other side. Connections to or from those keys are refused and open ones are
@@ -23,10 +37,10 @@ function track(socket) {
   socket.once('close', () => sockets.delete(socket))
   if (blocked.has(keyOf(socket.remotePublicKey))) socket.destroy()
 }
-for (const from of [
-  import.meta.url,
-  new URL('../app/backend/mobile-core.mjs', import.meta.url).href,
-]) {
+const mobileCoreUrl = new URL('../app/backend/mobile-core.mjs', import.meta.url)
+for (const from of kind === 'mobile'
+  ? [import.meta.url, mobileCoreUrl.href]
+  : [import.meta.url]) {
   const require = createRequire(fileURLToPath(from))
   const dhtRequire = createRequire(
     createRequire(require.resolve('hyperswarm')).resolve('hyperdht')
@@ -54,12 +68,12 @@ for (const from of [
   }
 }
 
-const [kind, dataPath, bootstrapJson, channel] = process.argv.slice(2)
 const bootstrap = JSON.parse(bootstrapJson)
 const HISTORY_LIMIT = 100000
 
 let node
 if (kind === 'mobile') {
+  const { MobileP2PCore } = await import(mobileCoreUrl.href)
   node = new MobileP2PCore({ storagePath: dataPath, bootstrap })
   await node.start()
   await node.createChannel({ name: channel, type: 'public' })
@@ -104,13 +118,21 @@ const handlers = {
   },
 }
 
-process.on('message', async ({ id, cmd, ...input }) => {
+async function handle({ id, cmd, ...input }) {
+  if (cmd === 'crash') process.kill(process.pid, 'SIGKILL')
   try {
     const result = await handlers[cmd](input)
-    process.send({ id, ok: true, result })
+    reply({ id, ok: true, result })
     if (cmd === 'stop') process.exit(0)
   } catch (error) {
-    process.send({ id, ok: false, error: error.message })
+    reply({ id, ok: false, error: error.message })
   }
-})
-process.send({ ready: true })
+}
+if (stdio) {
+  readline
+    .createInterface({ input: process.stdin })
+    .on('line', line => handle(JSON.parse(line)))
+} else {
+  process.on('message', handle)
+}
+reply({ ready: true })

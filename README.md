@@ -305,7 +305,7 @@ mostbox.example.com {
 
 桌面/daemon 的节点配置是 `~/.most-box/config.json`（Windows 为 `%USERPROFILE%\.most-box\config.json`），默认数据目录是 `~/most-data`，可在 Web 管理台「设置」中修改。`node` 下的常用字段：`host`、`capacityBytes`、`maxFileSizeBytes`、`remoteInvites`、`relayPublicKey`，以及 `bootstrap`。
 
-`bootstrap` 是 DHT 引导节点列表（`host:port` 或 `ip@host:port`），留空使用上游公共引导节点。群体可以在一台有公网 IPv4 的主机上运行 `node scripts/dht-bootstrap.js --host <公网IP>`（默认引导端口 49800，另起 8 个常驻 DHT 节点于 49790–49797，这些 UDP 端口都要放行入站），再让成员节点填写 `<公网IP>:49800`，修改后重启生效。只运行一个 `DHT.bootstrapper` 不够：与上游隔离的 DHT 里公网节点太少，NAT 后的节点无法得知自己的地址，也找不到彼此。手机在「节点 → 诊断」中设置。
+`bootstrap` 是 DHT 引导节点列表（`host:port` 或 `ip@host:port`），留空使用上游公共引导节点。群体可以在一台有公网 IPv4 的主机上运行 `node scripts/dht-bootstrap.js --host <公网IP>`（默认引导端口 49800，另起 8 个常驻 DHT 节点于 49790–49797，这些 UDP 端口都要放行入站），再让成员节点填写 `<公网IP>:49800`，修改后重启生效。只运行一个 `DHT.bootstrapper` 不够：与上游隔离的 DHT 里公网节点太少，NAT 后的节点无法得知自己的地址，也找不到彼此。完整步骤见[自建引导节点与中继](docs/self-hosting.md)。手机在「节点 → 诊断」中设置。
 
 ### 如何分享文件给其他人？
 
