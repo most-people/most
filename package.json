@@ -44,6 +44,7 @@
     "test:large-files": "node --test scripts/large-files.test.js",
     "test:cross-core": "node --test scripts/cross-core.test.js scripts/backup-cross-core.test.js",
     "test:exit-drill": "node --test scripts/node-exit-drill.test.js",
+    "test:relay": "node --test scripts/blind-relay.test.js",
     "test:conformance": "node --test scripts/conformance/conformance.test.js",
     "conformance": "node scripts/conformance/run.js",
     "test:cid-oracle": "node scripts/cid-oracle.js",
