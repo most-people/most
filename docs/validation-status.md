@@ -59,6 +59,14 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-06：移动端 importer 统一到 17.1.1（本地）
+
+[去中心化计划](decentralization-plan.md) 5.3：移动端 `ipfs-unixfs-importer` 停在 17.0.1，是因为 2026-10-10 的依赖升级（`a74dd78`）只改了根包，没有技术原因。现 `app/` 固定 `ipfs-unixfs-importer@17.1.1`、`ipfs-unixfs@13.1.2`，与根包一致；uint64 补丁在 `app` 安装后仍生效（`protons-runtime` 8.0.2）。
+
+- 13 个 F4 样本（0 B 至 10 GiB，含块、层与 2/4 GiB 边界）：桌面引擎与升级后的移动核心（Node 宿主，解析到 `app/node_modules` 的 17.1.1）给出的 CID 与 2026-11-16 记录的 kubo 0.43.1 结果逐一相同。本机没有 kubo，未重新运行 kubo；对照值取自上文 F4 表格。日志：`docs/evidence/2026-12-06-cid-importer-17.1.1.jsonl`（样本生成与 `scripts/cid-oracle.js` 相同，比对脚本未入库）；有 kubo 时用 `KUBO_BIN=<ipfs> npm run test:cid-oracle` 三方重放。
+- `npm --prefix app test` 171 + 128 项、`npm run test:cross-core` 5 项、`npm run test:protocol` 13 项通过；`npm --prefix app run bundle:android` 成功。
+- 未覆盖：Bare 运行时与真机上的 CID 计算（打包成功，但未在设备上运行）；iOS 打包。
+
 ## 2026-12-06：语音打洞失败提示（本地检查）
 
 [去中心化计划](decentralization-plan.md) 3.5：WebRTC `connectionState` 为 `failed` 的成员卡片此前仍显示“连接中”，现显示“无法直连”，面板顶部提示双方网络都不支持打洞时语音无法接通、语音没有中继兜底，可换网络后重新加入。STUN 已可经 `VITE_STUN_URLS` 配置（此前完成）。

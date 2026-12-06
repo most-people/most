@@ -162,7 +162,7 @@ MVP 范围只包含上面两个闭环。深度要求：每条结论都要有失�
 
 ## 核心实现约束
 
-- CID 使用 UnixFS CID v1，当前由 `server/src/core/cid.js` 和 `ipfs-unixfs-importer@17.1.1` 生成；移动端当前使用 `17.0.1`，两端必须保持黄金 CID 一致。
+- CID 使用 UnixFS CID v1，当前由 `server/src/core/cid.js` 和 `ipfs-unixfs-importer@17.1.1` 生成；移动端同为 `17.1.1`（`ipfs-unixfs@13.1.2` 两端均固定），两端必须保持黄金 CID 一致，升级须同步两端。
 - CID 显式参数：`cidVersion: 1`、`rawLeaves: true`、`wrapWithDirectory: false`；升级 importer 前必须跑 CID 黄金样本测试。
 - 下载完成后必须重算 UnixFS CID v1，只有 CID 与链接一致才保存并做种。
 - 判断“本地已有”必须确认本机可按 `/<cid>` 读到内容；只有 metadata、文件名或保存路径匹配不算本地已有。

@@ -23,7 +23,7 @@
 代码只显式传入 `cidVersion: 1, rawLeaves: true, wrapWithDirectory: false`，其余取 `ipfs-unixfs-importer` 默认值（未设置 `profile`）：分块 `DEFAULT_CHUNK_SIZE_256KIB`、`balanced` 布局 `DEFAULT_MAX_CHILDREN_PER_NODE = 174`、`reduceSingleLeafToSelf: true`。这组参数与 kubo `ipfs add --cid-version=1 --raw-leaves --chunker=size-262144 --max-file-links=174` 一致。
 
 - 桌面：`server/src/core/cid.js:88-147`，importer `17.1.1`
-- 移动：`app/backend/mobile-core.mjs:279-340`，importer `17.0.1`
+- 移动：`app/backend/mobile-core.mjs:279-340`，importer `17.1.1`（2026-12-06 与桌面统一）
 - 外部对照：`scripts/cid-oracle.js`（`npm run test:cid-oracle`，与 kubo 0.43.1 比对 0B 到 10GiB 共 13 个样本）
 
 **大文件**：UnixFS 中的文件大小是 uint64。`ipfs-unixfs-importer` 依赖的 protons-runtime 7.x / 8.x 按有符号 32 位处理高低半字，文件 ≥ 2 GiB 时写出错误字节，CID 随之错误；参考安装用补丁改为无符号（[连接](connection.md) §1.1），结果与 kubo 一致（含 2、4、10 GiB 样本）。独立实现必须得到与 kubo 相同的 CID，可用 kubo 或 `npm run test:cid-oracle` 的样本核对。
