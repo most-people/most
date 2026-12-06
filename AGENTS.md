@@ -232,6 +232,7 @@ npm run build
 - 双方都拥有频道时，通过 `store.namespace(\`channel-${name}\`).replicate(conn)` 复制。
 - WebSocket 订阅要等 `peerId` 就绪；未就绪时暂存频道名，随后补发订阅。
 - Hyperswarm 每 10 分钟才重查已加入的 topic；下载等待来源时两端每 `TOPIC_LOOKUP_INTERVAL`（5s）调用 `discovery.refresh()`，不要删除。
+- 频道加入后的计划重查分两个 topic 判断：聊天 topic 到有聊天连接为止，复制 topic 到频道 core 有复制对端为止（消息块只经复制 topic 的连接传输）；每次重查用 `freshLookup` 发起新查询，swarm 的 `maxParallel` 为 16。三者都来自真实网络实测，本机 testnet 测不出，不要改回，见 `docs/protocol/v2/discovery.md` §4。
 - 读频道历史（含启动时重放、发送前索引扫描）只用 `core.get(i, { wait: false })`，缺块即停；远端频道 core 打开时 `core.download({ start: 0, end: -1 })`。否则作者离线时启动/读取/发送会挂起，见 `channelPartialCore.test.js`。
 - 代码中不写入任何默认中继地址或公钥（含负责人的个人服务器）；中继只由节点配置 `relayPublicKey` 指定，默认空。改中继行为时核对 `PRIVACY.md` 的中继披露。
 

@@ -10,6 +10,7 @@ import {
   countConnectionPaths,
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
+import { freshLookup } from '../../server/src/core/topicRefresh.js'
 import {
   exportCoreProofs,
   importCoreProofs,
@@ -99,6 +100,8 @@ const RuntimeURL =
 
 const GLOBAL_SHARED_SEED_STRING = 'most-box-global-shared-seed-v1'
 const MAX_PEERS = 64
+// Same as the desktop engine (server/src/config.js MAX_PARALLEL_CONNECTS).
+const MAX_PARALLEL_CONNECTS = 16
 const CONNECTION_TIMEOUT = 120000
 const DOWNLOAD_DISCOVERY_TIMEOUT = 30000
 const STREAM_READ_TIMEOUT = 10000
@@ -662,6 +665,7 @@ export class MobileP2PCore {
 
     this.#swarm = this.#createSwarm({
       maxPeers: MAX_PEERS,
+      maxParallel: MAX_PARALLEL_CONNECTS,
       bootstrap: this.#bootstrap,
       firewall: () => false,
       connectionKeepAlive: 5000,
@@ -686,6 +690,7 @@ export class MobileP2PCore {
 
     this.#chatSwarm = this.#createSwarm({
       maxPeers: MAX_PEERS,
+      maxParallel: MAX_PARALLEL_CONNECTS,
       bootstrap: this.#bootstrap,
       firewall: () => false,
       connectionKeepAlive: 5000,
@@ -2000,8 +2005,22 @@ export class MobileP2PCore {
     }
   }
 
-  // Re-lookup a newly joined channel a few times while it has no channel
-  // connection, then stop (docs/protocol/v2/discovery.md §4).
+  // Messages arrive over a data-swarm connection (store.replicate), not the
+  // chat connection, so a chat peer alone does not bring history.
+  #channelHasReplicationPeer(channelKey) {
+    for (const core of this.#channelCores.get(channelKey)?.values() || []) {
+      if (core.peers?.length > 0) return true
+    }
+    return false
+  }
+
+  #refreshChannelDataDiscovery(channelKey) {
+    freshLookup(this.#channelDiscoveries.get(channelKey))
+  }
+
+  // Re-lookup a newly joined channel a few times, the chat topic while it has
+  // no chat connection and the data topic while none of its cores has a
+  // replication peer, then stop (docs/protocol/v2/discovery.md §4).
   #scheduleChannelJoinRefresh(channelKey) {
     let step = 0
     const next = () => {
@@ -2012,13 +2031,11 @@ export class MobileP2PCore {
         this.#channelRefreshTimers.delete(timer)
         const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
         if (!chatDiscovery) return
-        if ((this.#channelPeers.get(channelKey)?.size || 0) > 0) return
-        for (const discovery of [
-          this.#channelDiscoveries.get(channelKey),
-          chatDiscovery,
-        ]) {
-          Promise.resolve(discovery?.refresh?.()).catch(() => {})
-        }
+        const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
+        const needData = !this.#channelHasReplicationPeer(channelKey)
+        if (!needChat && !needData) return
+        if (needData) this.#refreshChannelDataDiscovery(channelKey)
+        if (needChat) freshLookup(chatDiscovery)
         next()
       }, delay - previous)
       timer.unref?.()
@@ -2177,6 +2194,11 @@ export class MobileP2PCore {
       core.download({ start: 0, end: -1 })
       const normalizedCoreKey = b4a.toString(core.key, 'hex')
       coresMap.set(normalizedCoreKey, core)
+      // Learned from a chat hello: look the data topic up now, or its blocks
+      // wait for the next scheduled (or ten-minute) lookup.
+      if (!this.#channelHasReplicationPeer(channelKey)) {
+        this.#refreshChannelDataDiscovery(channelKey)
+      }
       this.#setupChannelAppendListener(core, channelKey)
       const channel = this.#channels.find(c => c.channelKey === channelKey)
       if (channel && !channel.writerCoreKeys?.includes(normalizedCoreKey)) {

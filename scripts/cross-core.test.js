@@ -24,8 +24,10 @@ import {
 import { calculateCid } from '../server/src/core/cid.js'
 import { getCidInfo } from '../server/src/core/cidTopic.js'
 import {
+  channelTopics,
   createChannelKey,
   encodeChannelCredential,
+  resolveChannelHandle,
 } from '../server/src/core/channelKeysV2.js'
 
 // createSwarm below gives the mobile core this package's Hyperswarm.
@@ -479,5 +481,87 @@ it(
       await testnet.destroy()
       fs.rmSync(directory, { recursive: true, force: true })
     }
+  }
+)
+
+// Messages replicate over the data swarm, not the chat connection. When the
+// mobile core's first queries of a channel's data topic miss, it must keep
+// looking it up after the chat connection exists
+// (docs/protocol/v2/discovery.md §4).
+it(
+  'mobile core finds the data topic after a chat connection when the first lookups missed',
+  { timeout: 120000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-data-'))
+    const testnet = await createTestnet(3)
+    const channel = 'data-topic-mobile-room'
+    const replicationTopic = channelTopics(
+      resolveChannelHandle(channel).key
+    ).replication
+    const original = {
+      announce: DHT.prototype.announce,
+      lookup: DHT.prototype.lookup,
+    }
+    const nodes = []
+    t.after(async () => {
+      Object.assign(DHT.prototype, original)
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+    // The desktop never finds anyone on the data topic itself; the mobile
+    // core's queries of it find nobody for its first 3 seconds.
+    const firstDhts = new Set()
+    let joinedAt = 0
+    for (const method of ['announce', 'lookup']) {
+      DHT.prototype[method] = function (topic, ...rest) {
+        const query = original[method].call(this, topic, ...rest)
+        if (!b4a.equals(topic, replicationTopic)) return query
+        if (!joinedAt) firstDhts.add(this)
+        if (!firstDhts.has(this) && Date.now() - joinedAt >= 3000) return query
+        return {
+          get closestNodes() {
+            return query.closestNodes
+          },
+          destroy: () => query.destroy(),
+          async *[Symbol.asyncIterator]() {
+            for await (const data of query) yield { ...data, peers: [] }
+          },
+        }
+      }
+    }
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    await desktop.createChannel(channel, 'public')
+    await sendTestMessage(desktop, channel, 'from the desktop before join')
+
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    joinedAt = Date.now()
+    await mobile.createChannel({ name: channel })
+
+    const deadline = Date.now() + 25000
+    let contents = []
+    while (Date.now() < deadline) {
+      contents = (
+        await mobile.getChannelMessages({ channelName: channel })
+      ).map(message => message.content)
+      if (contents.includes('from the desktop before join')) break
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+    assert.ok(
+      contents.includes('from the desktop before join'),
+      `mobile never received the message (${Date.now() - joinedAt} ms)`
+    )
   }
 )

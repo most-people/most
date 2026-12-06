@@ -12,6 +12,11 @@ export const DOWNLOAD_TIMEOUT = 60000
 // P2P 设置
 export const GLOBAL_SHARED_SEED_STRING = 'most-box-global-shared-seed-v1'
 export const MAX_PEERS = 64
+// Parallel connection attempts per swarm (Hyperswarm default 3). Announces
+// of peers that went offline stay in the DHT for a while, and an attempt to
+// one behind NAT takes ~17 s to fail; with 3 slots a live peer waits behind
+// them (2026-12-07, real network).
+export const MAX_PARALLEL_CONNECTS = 16
 export const SWARM_KEEP_ALIVE_INTERVAL = 5000
 export const SWARM_RANDOM_PUNCH_INTERVAL = 20000
 

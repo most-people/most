@@ -64,6 +64,7 @@ import {
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { P2PPingManager } from './core/p2pPing.js'
+import { freshLookup } from './core/topicRefresh.js'
 import {
   countConnectionPaths,
   logConnectionPath,
@@ -168,6 +169,7 @@ import {
   DOWNLOAD_TIMEOUT,
   SWARM_BOOTSTRAP,
   MAX_PEERS,
+  MAX_PARALLEL_CONNECTS,
   SWARM_KEEP_ALIVE_INTERVAL,
   SWARM_RANDOM_PUNCH_INTERVAL,
   DRIVE_ENTRY_TIMEOUT,
@@ -695,6 +697,7 @@ export class MostBoxEngine extends EventEmitter {
       this.#swarm = new Hyperswarm({
         seed: nodeSeed,
         maxPeers: MAX_PEERS,
+        maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
@@ -733,6 +736,7 @@ export class MostBoxEngine extends EventEmitter {
     if (!this.#options.disableNetwork) {
       this.#chatSwarm = new Hyperswarm({
         maxPeers: MAX_PEERS,
+        maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
@@ -4942,8 +4946,22 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
+  // Messages arrive over a data-swarm connection (store.replicate), not the
+  // chat connection, so a chat peer alone does not bring history.
+  #channelHasReplicationPeer(channelKey) {
+    for (const core of this.#channelCores.get(channelKey)?.values() || []) {
+      if (core.peers?.length > 0) return true
+    }
+    return false
+  }
+
+  #refreshChannelDataDiscovery(channelKey) {
+    freshLookup(this.#channelDiscoveries.get(channelKey))
+  }
+
   // docs/protocol/v2/discovery.md §4: re-lookup a newly joined channel a few
-  // times while it has no channel connection, then stop.
+  // times, the chat topic while it has no chat connection and the data topic
+  // while none of its cores has a replication peer, then stop.
   #scheduleChannelJoinRefresh(channelKey) {
     let step = 0
     const next = () => {
@@ -4954,13 +4972,11 @@ export class MostBoxEngine extends EventEmitter {
         this.#channelRefreshTimers.delete(timer)
         const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
         if (!chatDiscovery) return
-        if ((this.#channelPeers.get(channelKey)?.size || 0) > 0) return
-        for (const discovery of [
-          this.#channelDiscoveries.get(channelKey),
-          chatDiscovery,
-        ]) {
-          Promise.resolve(discovery?.refresh?.()).catch(() => {})
-        }
+        const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
+        const needData = !this.#channelHasReplicationPeer(channelKey)
+        if (!needChat && !needData) return
+        if (needData) this.#refreshChannelDataDiscovery(channelKey)
+        if (needChat) freshLookup(chatDiscovery)
         next()
       }, delay - previous)
       timer.unref?.()
@@ -7167,6 +7183,11 @@ export class MostBoxEngine extends EventEmitter {
       core.download({ start: 0, end: -1 })
       const normalizedCoreKey = b4a.toString(core.key, 'hex')
       coresMap.set(normalizedCoreKey, core)
+      // Learned from a chat hello: look the data topic up now, or its blocks
+      // wait for the next scheduled (or ten-minute) lookup.
+      if (!this.#channelHasReplicationPeer(channelKey)) {
+        this.#refreshChannelDataDiscovery(channelKey)
+      }
       this.#setupChannelAppendListener(core, channelKey)
       const channel = this.#channels.find(c => c.channelKey === channelKey)
       if (channel) {

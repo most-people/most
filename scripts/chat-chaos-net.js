@@ -88,7 +88,14 @@ function startWorker(node, dir, bootstrap, where = 'local', remote = {}) {
   }
   if (where === 'local') {
     argv[1] = path.join(dir, `node-${node}`)
-    child = fork(WORKER, argv, { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
+    // --log-dir keeps each local node's engine log, one file per node.
+    const logFd = remote.logDir
+      ? fs.openSync(path.join(remote.logDir, `node-${node}.log`), 'a')
+      : 'ignore'
+    child = fork(WORKER, argv, {
+      stdio: ['ignore', logFd, logFd, 'ipc'],
+      env: { ...process.env, MOST_CHAOS_LOG_TIME: remote.logDir ? '1' : '' },
+    })
     sendMessage = message => child.send(message)
   } else {
     argv[1] = `${remote.dataRoot}/node-${node}`
@@ -165,7 +172,9 @@ async function run(options) {
     dir: options['remote-dir'] || '/opt/most',
     node: options['remote-node'] || 'node',
     dataRoot: `/tmp/most-chat-net-${Date.now()}`,
+    logDir: options['log-dir'] || '',
   }
+  if (remote.logDir) fs.mkdirSync(remote.logDir, { recursive: true })
   const testnet = options.bootstrap ? null : await createTestnet(3)
   const bootstrap = options.bootstrap
     ? options.bootstrap.split(',')
@@ -284,6 +293,7 @@ async function run(options) {
     kill(helper)
     await start(alone)
     const readable = await ids(alone)
+    log({ type: 'c5-helper-start', round, at: new Date().toISOString() })
     await start(helper)
     const reconnectedAt = Date.now()
     let after = await ids(alone)

@@ -15,6 +15,13 @@ import { MostBoxEngine } from '../server/src/index.js'
 
 const [kind, dataPath, bootstrapJson, channel] = process.argv.slice(2)
 const stdio = typeof process.send !== 'function'
+if (process.env.MOST_CHAOS_LOG_TIME) {
+  const log = console.log
+  console.log =
+    console.warn =
+    console.info =
+      (...items) => log(new Date().toISOString(), ...items)
+}
 if (stdio) {
   const toStderr = (...items) => process.stderr.write(`${items.join(' ')}\n`)
   console.log = console.warn = console.info = toStderr
