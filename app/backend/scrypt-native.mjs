@@ -6,7 +6,7 @@
 // byte against Node's standard crypto.scrypt for N = 2^13 .. 2^18.
 import sodium from 'sodium-native'
 import b4a from 'b4a'
-import { H, label } from './protocol-v2.mjs'
+import { H, label } from '../../server/src/core/protocolV2.js'
 
 export const SCRYPT_SALT_BYTES = 32
 

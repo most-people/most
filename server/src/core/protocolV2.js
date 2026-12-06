@@ -1,7 +1,10 @@
 // Protocol v2 primitives: every hash, MAC and key derivation starts with a
-// label. See docs/protocol/v2/envelope.md §3. The mobile core has an
-// identical copy in app/backend/protocol-v2.mjs; shared vectors keep them equal.
+// label. See docs/protocol/v2/envelope.md §3. Shared by the desktop engine
+// and the mobile core, so it imports no packages and needs no Buffer global
+// (the mobile bundle maps node:crypto to app/backend/node-crypto-shim.mjs).
 import { createHash, createHmac } from 'node:crypto'
+
+const utf8 = new TextEncoder()
 
 export const PROTOCOL_VERSION = 2
 
@@ -12,11 +15,11 @@ export function label(purpose) {
   if (typeof purpose !== 'string' || !PURPOSE_REGEX.test(purpose)) {
     throw new TypeError(`Invalid protocol label purpose: ${purpose}`)
   }
-  return Buffer.from(`${LABEL_PREFIX}${purpose}\0`, 'utf8')
+  return utf8.encode(`${LABEL_PREFIX}${purpose}\0`)
 }
 
 function toBytes(part) {
-  return typeof part === 'string' ? Buffer.from(part, 'utf8') : part
+  return typeof part === 'string' ? utf8.encode(part) : part
 }
 
 /** SHA-256(label(purpose) ‖ parts...). Strings are UTF-8 encoded. */

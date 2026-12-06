@@ -59,6 +59,14 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-07：共享 protocolV2 原语（5.2 第一个模块，本地）
+
+`app/backend/protocol-v2.mjs` 删除，移动核心改用 `server/src/core/protocolV2.js`。两份原本只差 `Buffer`（桌面）与 `b4a`（移动）；共享版改用 `TextEncoder`，不导入任何包，也不依赖 `Buffer` 全局变量。`label()` 返回 `Uint8Array`（原为 Buffer），只有桌面测试用到 Buffer 方法，已改；协议字节不变。
+
+- 两端向量：桌面 `server/tests/unit/protocolV2.test.js` 14 项、移动 `app/backend/protocol-v2.test.mjs` 等 31 项通过。另用 Node 模块解析钩子把共享文件的 `node:crypto` 换成手机打包使用的 `app/backend/node-crypto-shim.mjs`（与 `bare-pack-imports.cjs` 映射相同），移动端 v2 向量 15 项仍通过。
+- 回归：`npm --prefix app test` 173 + 132 项、`test:cross-core` 6 项、`test:protocol` 13 项通过；`bundle:android`、`bundle:ios` 成功。根 `npm test` 共运行 4 次：3 次 802/802 通过，1 次 801/802，失败那次的输出未保存，未能确定是哪一项；本轮新增的两个依赖时序的停滞与容量测试单独重复 10 次全部通过。
+- 未覆盖：Bare 运行时与真机上执行（打包成功，未在设备上运行）。
+
 ## 2026-12-07：安卓构建只装 app 依赖时的共享代码（本地模拟）
 
 CI 的“Android Tests”与发版的 `build-android` 只执行 `npm ci --prefix app`，不装根依赖。2026-12-02 起移动核心经 `server/src/core/connectionPath.js` 导入了 `b4a`，它从仓库根目录解析，不会找 `app/node_modules`；`app/src/backup/backupCrypto.test.ts` 直接导入网页端 `mostWallet.js`（依赖 `ethers`）。两者都只在本机有根依赖时能过。

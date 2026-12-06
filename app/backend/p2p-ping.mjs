@@ -1,7 +1,7 @@
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
 
 import Hyperswarm from 'hyperswarm'
-import { H, MAC } from './protocol-v2.mjs'
+import { H, MAC } from '../../server/src/core/protocolV2.js'
 
 export const P2P_PING_CODE_PATTERN = /^\d{6}$/
 /** Frame version on the ping swarm (envelope §6). */

@@ -4,7 +4,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import b4a from 'b4a'
 import hypercoreCrypto from 'hypercore-crypto'
-import { H, KDF, MAC } from './protocol-v2.mjs'
+import { H, KDF, MAC } from '../../server/src/core/protocolV2.js'
 
 export const CHANNEL_KEY_BYTES = 32
 export const CHANNEL_CREDENTIAL_LENGTH = 52

@@ -63,7 +63,7 @@ describe('protocol v2 primitives (desktop)', () => {
 
   it('builds labels and rejects invalid purposes', () => {
     for (const item of vectors.labels) {
-      assert.equal(label(item.purpose).toString('hex'), item.label)
+      assert.equal(Buffer.from(label(item.purpose)).toString('hex'), item.label)
     }
     for (const purpose of vectors.invalidPurposes) {
       assert.throws(() => label(purpose), TypeError, JSON.stringify(purpose))
