@@ -24,7 +24,9 @@ providers may observe information needed to establish a connection, including
 IP addresses, timing, topics, and traffic volume.
 
 MostBox does not use a relay by default. A desktop or daemon operator can set
-`relayPublicKey` in the node configuration to a relay of their choice. When a
+`relayPublicKey` in the node configuration to a relay of their choice, and a
+user of the MostBox mobile app can enter one for the app's built-in node under
+Node → Diagnostics. When a
 device is behind a NAT that randomizes ports, or hole punching between two
 peers fails, the connection is then routed through that relay. The relay
 forwards the bytes of the peers' encrypted connection and cannot read files or

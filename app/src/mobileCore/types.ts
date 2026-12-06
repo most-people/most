@@ -390,6 +390,10 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   getBootstrap?: () => Promise<string[]>
   /** Saved for the next start of the built-in node. */
   setBootstrap?: (bootstrap: string[]) => Promise<void>
+  /** Blind relay public key (hex) of the built-in node; empty means none. */
+  getRelayPublicKey?: () => Promise<string>
+  /** Saved for the next start of the built-in node. */
+  setRelayPublicKey?: (relayPublicKey: string) => Promise<void>
   /** Encrypted backup file content (`mp://1`), compatible with the web client. */
   exportEncryptedBackup?: (
     password: string

@@ -57,3 +57,15 @@ test('Expo Web keeps its remote node client and connection controls', () => {
     true
   )
 })
+
+test('relay setting is profile-gated and off in the mainland store profile', () => {
+  const source = read('src/features/node/NodeScreen.tsx')
+  const profiles = JSON.parse(read('product-profiles.json'))
+
+  assert.match(
+    source,
+    /PRODUCT_PROFILE\.features\.relay &&\s+client\.getRelayPublicKey \? \(\s+<RelaySection/
+  )
+  assert.equal(profiles.most.features.relay, true)
+  assert.equal(profiles.inkbox.features.relay, false)
+})

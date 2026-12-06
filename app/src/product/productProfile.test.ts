@@ -17,6 +17,7 @@ test('resolves the international and mainland product profiles', () => {
   assert.equal(most.displayName, 'MostBox')
   assert.equal(most.scheme, 'most')
   assert.equal(most.features.web3, true)
+  assert.equal(most.features.relay, true)
   assert.equal(most.reportEmail, 'dev@most.box')
 
   const inkbox = getProductProfile('inkbox')
@@ -24,6 +25,7 @@ test('resolves the international and mainland product profiles', () => {
   assert.equal(inkbox.androidPackage, 'most.people')
   assert.equal(inkbox.iosBundleIdentifier, 'most.people')
   assert.equal(inkbox.features.chat, false)
+  assert.equal(inkbox.features.relay, false)
   assert.equal(
     inkbox.legalUrls.privacy,
     'https://most-people.com/mohe/privacy/'

@@ -46,8 +46,10 @@ import { resolveRemoteUrl } from '../remoteNode/protocol'
 import {
   loadBootstrap,
   loadMobileIdentity,
+  loadRelayPublicKey,
   loadRemoteNodes,
   saveBootstrap,
+  saveRelayPublicKey,
   saveMobileIdentity,
   saveRemoteNodes,
 } from '../remoteNode/storage'
@@ -102,7 +104,11 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#remoteOnly = options.remoteOnly === true
     this.#remoteEnabled = options.remoteEnabled !== false
     this.#mode = this.#remoteOnly ? 'remote' : 'local'
-    this.#local = new BareWorkletMostBoxCore({ ...options, loadBootstrap })
+    this.#local = new BareWorkletMostBoxCore({
+      ...options,
+      loadBootstrap,
+      loadRelayPublicKey,
+    })
     this.#active = this.#local
     this.#snapshot = this.#decorateSnapshot(this.#local.getSnapshot())
     this.#subscribeActive()
@@ -371,6 +377,15 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   setBootstrap(bootstrap: string[]) {
     return saveBootstrap(bootstrap)
+  }
+
+  /** Blind relay of the built-in node; changes apply after an app restart. */
+  getRelayPublicKey() {
+    return loadRelayPublicKey()
+  }
+
+  setRelayPublicKey(relayPublicKey: string) {
+    return saveRelayPublicKey(relayPublicKey)
   }
 
   async #backupSeed(password: string) {

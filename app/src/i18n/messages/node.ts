@@ -619,6 +619,33 @@ export const nodeMessages = {
     'zh-TW': '未能儲存引導節點',
     en: 'Could not save the bootstrap nodes',
   },
+  'node.relay.title': {
+    'zh-CN': '盲中继（高级）',
+    'zh-TW': '盲中繼（進階）',
+    en: 'Blind relay (advanced)',
+  },
+  'node.relay.desc': {
+    'zh-CN':
+      '默认不使用中继。填写你运行或信任的盲中继公钥（64 位十六进制）后，本机网络无法打洞时连接经它转发。中继看不到消息和文件内容，但能看到双方 IP、公钥、连接时间和流量。留空即不使用。重启 App 后生效。',
+    'zh-TW':
+      '預設不使用中繼。填寫你運行或信任的盲中繼公鑰（64 位十六進位）後，本機網路無法打洞時連線經它轉發。中繼看不到訊息和檔案內容，但能看到雙方 IP、公鑰、連線時間和流量。留空即不使用。重新啟動 App 後生效。',
+    en: 'No relay is used by default. Enter the public key (64 hex characters) of a blind relay you run or trust; when this network cannot hole punch, connections go through it. The relay cannot read messages or files, but sees both peers’ IP addresses, public keys, connection times and traffic volume. Leave empty for no relay. Takes effect after the app restarts.',
+  },
+  'node.relay.placeholder': {
+    'zh-CN': '中继公钥',
+    'zh-TW': '中繼公鑰',
+    en: 'Relay public key',
+  },
+  'node.relay.invalid': {
+    'zh-CN': '公钥须为 64 位十六进制',
+    'zh-TW': '公鑰須為 64 位十六進位',
+    en: 'The public key must be 64 hex characters',
+  },
+  'node.relay.failed': {
+    'zh-CN': '未能保存中继',
+    'zh-TW': '未能儲存中繼',
+    en: 'Could not save the relay',
+  },
   'node.backup.title': {
     'zh-CN': '备份与恢复',
     'zh-TW': '備份與恢復',

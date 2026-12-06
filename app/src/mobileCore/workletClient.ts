@@ -41,6 +41,8 @@ type BareWorkletMostBoxCoreOptions = {
   storagePath: string
   /** DHT bootstrap for the built-in node; read once when the core starts. */
   loadBootstrap?: () => Promise<string[]>
+  /** Blind relay public key (hex) for the built-in node; read once at start. */
+  loadRelayPublicKey?: () => Promise<string>
 }
 
 type RpcEvent = {
@@ -293,9 +295,12 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       const bootstrap = this.#options.loadBootstrap
         ? await this.#options.loadBootstrap().catch(() => [])
         : []
+      const relayPublicKey = this.#options.loadRelayPublicKey
+        ? await this.#options.loadRelayPublicKey().catch(() => '')
+        : ''
       await this.#request(
         COMMANDS.NODE_START,
-        { storagePath: this.#options.storagePath, bootstrap },
+        { storagePath: this.#options.storagePath, bootstrap, relayPublicKey },
         [EVENTS.NODE_READY],
         30000
       )

@@ -59,6 +59,13 @@ C5 边界（本地 testnet、`kill -9` 后重启）：其他成员全部离线�
 
 **工具发现的缺陷**：手机核心先运行、桌面节点刚建群时手机加入，双方 90 秒内没有连接（Hyperswarm 默认十分钟才重新查找）。已修复为加入后 5/15/30/60 秒在无连接时重新查找，约 5 秒连上；回归 `scripts/cross-core.test.js` 在修复前稳定失败、修复后通过。两个桌面节点同时加入的场景在修复前也能连上，不能作为该缺陷的回归。
 
+## 2026-12-07：移动端内置节点的中继配置（本地）
+
+[去中心化计划](decentralization-plan.md) 3.4：App「节点 → 诊断」新增“盲中继（高级）”，填写 64 位十六进制公钥（规则同桌面 `normalizeRelayPublicKey`），保存到本机状态文件，内置节点下次启动时作为 `relayThrough` 传给数据、聊天与 Ping 的 swarm；默认空，不内置任何中继。新增产品功能开关 `relay`：MostBox 开、墨盒关（大陆商店版待 3.7 合规评估，墨盒候选包行为不变）。
+
+- `npm --prefix app test` 173 + 129 项通过（新增 `relay.test.ts` 2 项、`productProfile` 断言、`store-platform-boundary` 1 项）；`npm --prefix app run typecheck`、相关文件 lint、`bundle:android` 通过。移动核心把 `relayThrough` 传给全部 swarm 已由既有测试覆盖。
+- 未覆盖：真机上的设置界面、Bare 后端把公钥转为 `relayThrough`（`backend.mjs` 依赖 BareKit，未在设备上运行）、移动端经中继的实际连接。
+
 ## 2026-12-06：移动端 importer 统一到 17.1.1（本地）
 
 [去中心化计划](decentralization-plan.md) 5.3：移动端 `ipfs-unixfs-importer` 停在 17.0.1，是因为 2026-10-10 的依赖升级（`a74dd78`）只改了根包，没有技术原因。现 `app/` 固定 `ipfs-unixfs-importer@17.1.1`、`ipfs-unixfs@13.1.2`，与根包一致；uint64 补丁在 `app` 安装后仍生效（`protons-runtime` 8.0.2）。

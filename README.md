@@ -299,7 +299,7 @@ mostbox.example.com {
 
 ### 双方都无法打洞时怎么办？
 
-默认不使用中继。桌面/daemon 可在节点配置的 `relayPublicKey` 中填写自己运行或信任的盲中继公钥（中继程序见 `scripts/blind-relay.js`，默认最多 256 个并发会话、每个对端公钥 16 个、每会话转发 10 GiB，可用 `--max-sessions`、`--max-sessions-per-peer`、`--max-session-bytes` 调整，0 为不限）：只在本机 NAT 随机分配端口或打洞失败时转发双方的加密连接（之后若打洞成功会改为直连），中继看不到文件和消息内容，但能看到双方 IP、公钥、连接时间和流量。移动端暂不支持配置中继。详见[隐私政策](PRIVACY.md)。
+默认不使用中继。桌面/daemon 可在节点配置的 `relayPublicKey` 中填写自己运行或信任的盲中继公钥（中继程序见 `scripts/blind-relay.js`，默认最多 256 个并发会话、每个对端公钥 16 个、每会话转发 10 GiB，可用 `--max-sessions`、`--max-sessions-per-peer`、`--max-session-bytes` 调整，0 为不限）：只在本机 NAT 随机分配端口或打洞失败时转发双方的加密连接（之后若打洞成功会改为直连），中继看不到文件和消息内容，但能看到双方 IP、公钥、连接时间和流量。MostBox 移动 App 的内置节点可在「节点 → 诊断 → 盲中继（高级）」填写同样的公钥，重启 App 后生效；墨盒（大陆商店版）不提供此设置。详见[隐私政策](PRIVACY.md)。
 
 ### 节点配置在哪里？能不能不用默认的引导节点？
 

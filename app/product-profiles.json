@@ -18,7 +18,8 @@
       "remoteNode": true,
       "mcp": true,
       "web3": true,
-      "backgroundSeeding": true
+      "backgroundSeeding": true,
+      "relay": true
     }
   },
   "inkbox": {
@@ -41,7 +42,8 @@
       "remoteNode": false,
       "mcp": false,
       "web3": false,
-      "backgroundSeeding": false
+      "backgroundSeeding": false,
+      "relay": false
     }
   }
 }

@@ -40,6 +40,7 @@ import { NodeConnectionPanel } from './NodeConnectionPanel'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 import { ScryptBenchmarkPanel } from '../../devtools/ScryptBenchmarkPanel'
 import { BootstrapSection } from './BootstrapSection'
+import { RelaySection } from './RelaySection'
 import { connectionPathEntries } from './connectionPathModel'
 
 // Dev builds, or a release build made with EXPO_PUBLIC_SCRYPT_BENCHMARK=1 to
@@ -316,6 +317,12 @@ export function NodeScreen({
         ) : null}
         {diagnosticsOpen && !isRemote && client.getBootstrap ? (
           <BootstrapSection client={client} />
+        ) : null}
+        {diagnosticsOpen &&
+        !isRemote &&
+        PRODUCT_PROFILE.features.relay &&
+        client.getRelayPublicKey ? (
+          <RelaySection client={client} />
         ) : null}
         {diagnosticsOpen && SHOW_SCRYPT_BENCHMARK ? (
           <ScryptBenchmarkPanel
