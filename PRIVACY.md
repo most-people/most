@@ -32,7 +32,9 @@ peers fails, the connection is then routed through that relay. The relay
 forwards the bytes of the peers' encrypted connection and cannot read files or
 messages, but its operator can see both peers' IP addresses and public keys,
 connection timing, and traffic volume. The relay software in this repository
-(`scripts/blind-relay.js`) logs only session counts.
+(`scripts/blind-relay.js`) logs only session counts, but anyone can run a relay
+and change that software. MostBox keeps no list of approved relays; use only a
+relay whose operator you trust.
 
 Files published or seeded by a user are transferred to peers that know the
 corresponding `most://` link or CID. Anyone who knows a link can find the peers
