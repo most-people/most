@@ -1,6 +1,6 @@
 # 创始人与官方服务依赖清单
 
-清点日期：2026-12-01（`pre` 分支）。对应[长期方案 · 阶段 3.6](decentralization-plan.md#阶段-3去掉对创始人的依赖)。本文只记录现状与建议，不代表已修改；改动按条目单独实施和验证。扫描范围为运行时代码与 CI，不含 `node_modules`、测试、构建产物和 Markdown 文档。
+清点日期：2026-12-01（`pre` 分支）；2026-12-06 在 `feat/data-custody` 上按同一范围复核（见第三部分末尾）。对应[长期方案 · 阶段 3.6](decentralization-plan.md#阶段-3去掉对创始人的依赖)。本文只记录现状与建议，不代表已修改；改动按条目单独实施和验证。扫描范围为运行时代码与 CI，不含 `node_modules`、测试、构建产物和 Markdown 文档。
 
 ## 结论
 
@@ -28,6 +28,8 @@ P2P 核心（`server/src`、`app/backend`）**没有**依赖创始人运营的�
 | R8  | `app/src/privacy/legalUrls.ts:7` → `ChatScreen.tsx:1180`                         | 举报邮箱 `dev@most.box`                                                                             | 举报发往失效邮箱                                                                    | 否                                                                                 | 移入 product profile                                                                                 |
 | R9  | `public/privacy/`、`support/`、`terms/`；`AboutPage.tsx:226`；`DownloadPage.tsx` | 静态法律页、仓库、npm 与 Docker 镜像链接                                                            | 只是信息性链接失效                                                                  | 否                                                                                 | 低优先级，随发行交接（5.5）处理                                                                      |
 | R10 | `src/hooks/useVoiceRoom.ts:8-10`                                                 | 语音 STUN 用 Google `stun.l.google.com`；没有 TURN                                                  | 第三方服务，与创始人无关；不可达时只能局域网或直连                                  | 否                                                                                 | 按阶段 3.5 改为可配置                                                                                |
+| R11 | `src/components/PingPanel.tsx`（网络测速页）                                     | 品牌图标运行时从 `api.iconify.design` 加载                                                          | 第三方服务，与创始人无关；加载失败时显示本地 lucide 图标                            | 否                                                                                 | 已降级，不改；测速目标本身就是外部站点                                                               |
+| R12 | `app/src/features/node/AboutMostBox.tsx`（墨盒）                                 | 备案号链接 `beian.miit.gov.cn`                                                                      | 只是信息性链接                                                                      | 按 product profile 只在墨盒显示                                                    | 不改                                                                                                 |
 
 不需要修改的常量：`LINK_PARSE_BASE_URL = 'https://most.box/'`、`auth.js` 和 `identity.ts` 里用于路径规范化的 `most.box`、钱包盐 `/most.box/`、头像种子和证书域串。这些只是解析基准或协议、身份常量，不会发起网络请求。**修改它们会破坏身份与签名兼容**，不能当作“去官方化”处理。
 
@@ -58,6 +60,12 @@ P2P 核心（`server/src`、`app/backend`）**没有**依赖创始人运营的�
   - **R10 已改**：构建变量 `VITE_STUN_URLS`（逗号分隔），默认仍为公共 STUN；仍无 TURN 中继兜底。
   - **R8 已改**：举报邮箱移入 `app/product-profiles.json` 的 `reportEmail`；MostBox 仍为 `dev@most.box`，墨盒为 `most-people@qq.com`（负责人 2026-12-02 指定）。接手发行者在自己的 profile 中替换。
   - **R3 已改，只进 `pre`**（负责人 2026-12-02 决定）：默认白名单只保留本机来源，`most.box`、`pre.most.box` 须由节点经 `MOSTBOX_ALLOWED_ORIGINS` 显式配置。现有客户入口用 `most.box`（生产）和 `pre.most.box`（测试）网页连接客户自建节点：客户测试节点升级到含此改动的版本时须同时配置 `MOSTBOX_ALLOWED_ORIGINS=https://pre.most.box`；`pre` 合入 `main` 前须与客户约定生产节点配置 `https://most.box` 并同步升级，否则客户入口会断。CHANGELOG 已标注为不兼容变更。
+
+- 2026-12-06 复核（`feat/data-custody`，上述改动均已提交、未推送、未发版）：
+  - 重新扫描 `server/src`、`app/src`、`app/backend`、`electron`、`src`、`.github` 与 Docker 文件中的外部地址。新增 R11（测速页图标，第三方、可降级）、R12（墨盒备案号链接，信息性）；Web3 工具箱的 `debank.com` 链接属于阶段 5.1 移出范围，不计入。
+  - 核实为解析基准、不发请求的常量：`src/lib/chatJoinToken.ts` 的 `parseChatJoinTokenInput` 默认 `https://most.box`（邀请链接由当前页面 origin 生成）、`ChatJoinDemoPage.tsx` 的预渲染回退 origin，与上文 `LINK_PARSE_BASE_URL` 同类。
+  - 降级行为：更新检查失败只记录日志并跳过（`electron/main.js` `checkForUpdates`）；下载清单取不到时回退到 GitHub Releases 列表（`src/lib/downloadOptions.ts`）；引导节点、中继、STUN、分享与下载站点均可配置。没有发现官方服务缺失时功能直接失败的运行时路径；上游 DHT 引导不可达仍是硬失败，须配置 `node.bootstrap`。
+  - 仍待办：R4 公钥须由负责人在下一次发版前生成并填入 `electron/releaseKeys.js`；更新清单地址与下载主机仍为源码常量（`electron/updateChecker.js`，运行时可用 `MOSTBOX_RELEASE_MANIFEST_URL`），第三方发行者连同自己的公钥一起替换，归入 5.5；R7、R9 与第二部分随 5.5 处理；R3 合入 `main` 前须与客户约定生产节点配置。
 
 ## 四、建议实施顺序
 
