@@ -43,7 +43,9 @@ import { signedMessage } from '../server/tests/helpers/signedMessage.js'
 
 const KINDS = ['desktop', 'desktop', 'desktop', 'mobile']
 const NODES = KINDS.length
-const CHANNEL = 'chaos-net-room'
+// --channel picks another public channel; announces of killed nodes stay in
+// a real DHT for a while, so repeated runs on one name slow each other down.
+let CHANNEL = 'chaos-net-room'
 const CONVERGE_TIMEOUT = 60000
 const WORKER = fileURLToPath(
   new URL('./chat-chaos-worker.mjs', import.meta.url)
@@ -193,6 +195,7 @@ async function run(options) {
     platform: `${os.platform()} ${os.release()} ${os.arch()}`,
   })
 
+  if (options.channel) CHANNEL = options.channel
   const channelId = resolveChannelHandle(CHANNEL).channelKey
   const workers = new Array(NODES).fill(null)
   const seq = new Array(NODES).fill(0)
