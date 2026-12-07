@@ -306,6 +306,7 @@ export class MostBoxEngine extends EventEmitter {
   #channelDiscoveries = new Map()
   #channelChatDiscoveries = new Map()
   #channelRefreshTimers = new Set()
+  #channelRefreshActive = new Set()
   #channelTopicMap = null
   #channelTopicMapVersion = 0
   #channelPeers = new Map()
@@ -722,6 +723,7 @@ export class MostBoxEngine extends EventEmitter {
     })
 
     this.#swarm.on('connection', (conn, _info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
           return
@@ -784,6 +786,7 @@ export class MostBoxEngine extends EventEmitter {
     })
 
     this.#chatSwarm.on('connection', (conn, info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
           return
@@ -866,6 +869,7 @@ export class MostBoxEngine extends EventEmitter {
   async stop() {
     for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
     this.#channelRefreshTimers.clear()
+    this.#channelRefreshActive.clear()
     if (
       !this.#initialized &&
       !this.#store &&
@@ -4964,19 +4968,24 @@ export class MostBoxEngine extends EventEmitter {
   // docs/protocol/v2/discovery.md §4: re-lookup a newly joined channel a few
   // times, the chat topic while it has no chat connection and the data topic
   // while none of its cores has a replication peer, then stop.
+  // The same schedule runs again whenever a connection closes (see
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time.
   #scheduleChannelJoinRefresh(channelKey) {
+    if (this.#channelRefreshActive.has(channelKey)) return
+    this.#channelRefreshActive.add(channelKey)
+    const done = () => this.#channelRefreshActive.delete(channelKey)
     let step = 0
     const next = () => {
       const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
-      if (delay === undefined) return
+      if (delay === undefined) return done()
       const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
       const timer = setTimeout(() => {
         this.#channelRefreshTimers.delete(timer)
         const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
-        if (!chatDiscovery) return
+        if (!chatDiscovery) return done()
         const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
         const needData = !this.#channelHasReplicationPeer(channelKey)
-        if (!needChat && !needData) return
+        if (!needChat && !needData) return done()
         if (needData) this.#refreshChannelDataDiscovery(channelKey)
         if (needChat) freshLookup(chatDiscovery)
         next()
@@ -4985,6 +4994,18 @@ export class MostBoxEngine extends EventEmitter {
       this.#channelRefreshTimers.add(timer)
     }
     next()
+  }
+
+  // A channel that loses its last chat or replication connection looks its
+  // topics up again. Hyperswarm does not redial a connection the other side
+  // opened, and its own re-lookup on a network change runs while the dead
+  // connection still counts, so after a phone switched from cellular to Wi-Fi
+  // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
+  #refreshChannelsAfterPeerLoss() {
+    if (!this.#swarm || this.#swarm.destroyed) return
+    for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      this.#scheduleChannelJoinRefresh(channelKey)
+    }
   }
 
   #formatChannelForResponse(channel, ownerAddress = '') {

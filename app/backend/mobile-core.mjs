@@ -573,6 +573,7 @@ export class MobileP2PCore {
   #channelChatDiscoveries = new Map()
   #channelPeers = new Map()
   #channelRefreshTimers = new Set()
+  #channelRefreshActive = new Set()
   #channelStreams = new Map()
   #channelMessageCache = new Map()
   #channelMessageQueues = new Map()
@@ -686,6 +687,7 @@ export class MobileP2PCore {
     })
 
     this.#swarm.on('connection', conn => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', () => {})
       this.#trackConnectionPath(conn, 'File')
       this.#store.replicate(conn)
@@ -712,6 +714,7 @@ export class MobileP2PCore {
     })
 
     this.#chatSwarm.on('connection', (conn, info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', () => {})
       this.#trackConnectionPath(conn, 'Chat')
       this.#handleChannelConnection(conn, info).catch(() => {})
@@ -814,6 +817,7 @@ export class MobileP2PCore {
   async stop() {
     for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
     this.#channelRefreshTimers.clear()
+    this.#channelRefreshActive.clear()
     this.#node = { ...this.#node, status: 'stopping' }
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
@@ -2061,19 +2065,24 @@ export class MobileP2PCore {
   // Re-lookup a newly joined channel a few times, the chat topic while it has
   // no chat connection and the data topic while none of its cores has a
   // replication peer, then stop (docs/protocol/v2/discovery.md §4).
+  // The same schedule runs again whenever a connection closes (see
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time.
   #scheduleChannelJoinRefresh(channelKey) {
+    if (this.#channelRefreshActive.has(channelKey)) return
+    this.#channelRefreshActive.add(channelKey)
+    const done = () => this.#channelRefreshActive.delete(channelKey)
     let step = 0
     const next = () => {
       const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
-      if (delay === undefined) return
+      if (delay === undefined) return done()
       const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
       const timer = setTimeout(() => {
         this.#channelRefreshTimers.delete(timer)
         const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
-        if (!chatDiscovery) return
+        if (!chatDiscovery) return done()
         const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
         const needData = !this.#channelHasReplicationPeer(channelKey)
-        if (!needChat && !needData) return
+        if (!needChat && !needData) return done()
         if (needData) this.#refreshChannelDataDiscovery(channelKey)
         if (needChat) freshLookup(chatDiscovery)
         next()
@@ -2082,6 +2091,18 @@ export class MobileP2PCore {
       this.#channelRefreshTimers.add(timer)
     }
     next()
+  }
+
+  // A channel that loses its last chat or replication connection looks its
+  // topics up again. Hyperswarm does not redial a connection the other side
+  // opened, and its own re-lookup on a network change runs while the dead
+  // connection still counts, so after a phone switched from cellular to Wi-Fi
+  // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
+  #refreshChannelsAfterPeerLoss() {
+    if (!this.#swarm || this.#swarm.destroyed) return
+    for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      this.#scheduleChannelJoinRefresh(channelKey)
+    }
   }
 
   #resolveChannel(channelKeyInput) {

@@ -22,6 +22,10 @@ import {
   defaultWallet,
 } from '../app/backend/signed-message.test-helper.mjs'
 import { calculateCid } from '../server/src/core/cid.js'
+import {
+  CHANNEL as PEER_LOSS_CHANNEL,
+  runPeerLossScenario,
+} from '../server/tests/helpers/peerLossScenario.js'
 import { getCidInfo } from '../server/src/core/cidTopic.js'
 import {
   channelTopics,
@@ -741,3 +745,25 @@ it('mobile core resumes seeding after its channel connects', async t => {
     `seeding resumed after ${Date.now() - startedAt} ms, not with the channel`
   )
 })
+
+// The desktop engine runs the same scenario in
+// server/tests/integration/channelPeerLossRefresh.test.js.
+it(
+  'mobile core reconnects a channel whose inbound connections dropped',
+  { timeout: 180000 },
+  t =>
+    runPeerLossScenario(t, (storagePath, bootstrap) => {
+      const node = new MobileP2PCore({
+        storagePath,
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      return {
+        node,
+        join: () => node.createChannel({ name: PEER_LOSS_CHANNEL }),
+        contents: async () =>
+          (
+            await node.getChannelMessages({ channelName: PEER_LOSS_CHANNEL })
+          ).map(m => m.content),
+      }
+    })
+)
