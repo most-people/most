@@ -112,6 +112,7 @@ const CONNECTION_TIMEOUT = 120000
 // on cellular gave up on 10/30 downloads from a seed behind home NAT, finding
 // it only later (2026-12-07, docs/validation-status.md).
 const DOWNLOAD_DISCOVERY_TIMEOUT = 60000
+const HOLDING_RESTORE_DEADLINE = 20000
 const STREAM_READ_TIMEOUT = 10000
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
@@ -768,17 +769,46 @@ export class MobileP2PCore {
     this.#log('info', 'MostBox Android P2P core is ready')
     this.#emitSnapshot()
 
-    for (const holding of [...this.#holdings]) {
-      this.#restoreHolding(holding.cid).catch(err => {
-        this.#setSeedState(holding.cid, {
-          status: 'error',
-          localAvailable: false,
-          error: err.message,
-        })
-      })
-    }
-
+    this.#restoreHoldingsAfterChannels()
     return this.getSnapshot()
+  }
+
+  // Chat first: every held file is a topic of its own on the file swarm, and
+  // restoring them all at start put their announces (and their stale
+  // seeders) ahead of the channel lookups. With ~90 held files a phone saw
+  // channel history 12.8 s after opening instead of ~3 s (2026-12-07).
+  // Seeding resumes once every channel has a replication peer, or after
+  // HOLDING_RESTORE_DEADLINE; a download started meanwhile joins its own
+  // topic directly.
+  #restoreHoldingsAfterChannels() {
+    const startedAt = Date.now()
+    const swarm = this.#swarm
+    const restore = () => {
+      if (this.#swarm !== swarm) return
+      for (const holding of [...this.#holdings]) {
+        if (this.#discoveries.has(holding.cid)) continue
+        this.#restoreHolding(holding.cid).catch(err => {
+          this.#setSeedState(holding.cid, {
+            status: 'error',
+            localAvailable: false,
+            error: err.message,
+          })
+        })
+      }
+    }
+    const check = () => {
+      if (this.#swarm !== swarm) return
+      const ready = this.#channels.every(channel =>
+        this.#channelHasReplicationPeer(channel.channelKey)
+      )
+      if (ready || Date.now() - startedAt >= HOLDING_RESTORE_DEADLINE) {
+        restore()
+        return
+      }
+      const timer = setTimeout(check, 500)
+      timer.unref?.()
+    }
+    check()
   }
 
   async stop() {

@@ -685,3 +685,59 @@ it('desktop engine and mobile core keep their swarm keys across restarts', async
     assert.deepEqual(await keysOf(create), first)
   }
 })
+
+// Chat first: after a restart the mobile core rejoins its held files' topics
+// only once its channels have a replication peer (or after 20 s), so that
+// many seeded files do not slow the channel lookups (mobile-core.mjs
+// #restoreHoldingsAfterChannels).
+it('mobile core resumes seeding after its channel connects', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-seed-'))
+  const testnet = await createTestnet(3)
+  const nodes = []
+  t.after(async () => {
+    await Promise.allSettled(nodes.map(node => node.stop()))
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const channel = 'restore-after-chat-room'
+  const createMobile = () =>
+    new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+  const first = createMobile()
+  await first.start()
+  await first.createChannel({ name: channel })
+  const { holding } = await first.publishFile({
+    name: 'held.txt',
+    contentBase64: Buffer.from('held while chatting').toString('base64'),
+  })
+  await first.stop()
+
+  const mobile = createMobile()
+  const startedAt = Date.now()
+  await mobile.start()
+  nodes.push(mobile)
+  const statusOf = () =>
+    mobile.getSnapshot().holdings.find(h => h.cid === holding.cid)?.status
+  // Nobody else is in the channel yet: seeding waits.
+  await new Promise(resolve => setTimeout(resolve, 3000))
+  assert.equal(statusOf(), 'queued', 'rejoined before the channel connected')
+
+  const desktop = new MostBoxEngine({
+    dataPath: path.join(directory, 'desktop'),
+    bootstrap: testnet.bootstrap,
+  })
+  await desktop.start()
+  nodes.push(desktop)
+  await desktop.createChannel(channel, 'public')
+  while (statusOf() !== 'active' && Date.now() - startedAt < 30000) {
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
+  assert.equal(statusOf(), 'active')
+  assert.ok(
+    Date.now() - startedAt < 18000,
+    `seeding resumed after ${Date.now() - startedAt} ms, not with the channel`
+  )
+})
