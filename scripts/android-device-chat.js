@@ -19,6 +19,9 @@
 //     --remote-dir /opt/most --remote-node node --channel 1207002 \
 //     --rounds 20 --out device.jsonl
 //
+// --switch 1 replaces the reconnect rounds: with the app open, Wi-Fi is
+// toggled each round; the time until the peers' messages show and the
+// phone's message arrives is logged as `switch` / `phone-send` events.
 // --skip-join 1 starts at the rounds, in a channel the phone already joined.
 // --trace 1 keeps each peer's connection trace and engine log next to --out
 // (<out>.peer-<i>.log); the start event records each host's clock offset.
@@ -64,6 +67,8 @@ function args() {
 // From anywhere in the app to the channel's message view.
 async function openChannel(channel) {
   const title = `#${channel}`
+  // A dialog left from earlier use (e.g. a failed download) covers the list.
+  await tap(exact('确定'))
   const nodes = await waitFor(
     n => has(n, '输入消息') || n.some(x => x.text.includes(title)),
     60000
@@ -203,6 +208,16 @@ export function summarize(events) {
     phoneSendMs: Array.from({ length: peerCount }, (_, i) =>
       stats(sends.map(e => e.arrivedMs[i] ?? null))
     ),
+    switchVisibleMs: Object.fromEntries(
+      ['wifi', 'cellular'].map(to => [
+        to,
+        stats(
+          of('switch')
+            .filter(e => e.to === to)
+            .map(e => e.visibleMs)
+        ),
+      ])
+    ),
     errors: of('error').length,
   }
 }
@@ -302,6 +317,64 @@ async function main() {
       })
     }
 
+    // Phone sends; time until every peer has one more message.
+    const measurePhoneSend = async round => {
+      const known = await Promise.all(peers.map(p => p.call('ids')))
+      const content = `${round}${Math.floor(Math.random() * 1e6)}`
+      const sendAt = await phoneSend(content).catch(error => {
+        log({ type: 'error', round, where: 'send', message: error.message })
+        return Date.now()
+      })
+      const arrivedMs = await Promise.all(
+        peers.map(async (peer, i) => {
+          const deadline = sendAt + VISIBLE_TIMEOUT
+          while (Date.now() < deadline) {
+            const ids = await peer.call('ids')
+            if (ids.length > known[i].length) return Date.now() - sendAt
+            await sleep(250)
+          }
+          return null
+        })
+      )
+      log({ type: 'phone-send', round, arrivedMs })
+    }
+
+    // Phase 2, --switch: the app stays open in the channel while Wi-Fi is
+    // turned on or off (the phone then moves between Wi-Fi and cellular).
+    if (options.switch) {
+      await launch()
+      await openChannel(channel)
+      for (let round = 1; round <= rounds; round += 1) {
+        const to = (await networkType()) === 'wifi' ? 'cellular' : 'wifi'
+        const switchAt = Date.now()
+        await adb('shell', 'svc', 'wifi', to === 'wifi' ? 'enable' : 'disable')
+        let netReadyMs = null
+        while (Date.now() - switchAt < 60000) {
+          if ((await networkType()) === to) {
+            netReadyMs = Date.now() - switchAt
+            break
+          }
+          await sleep(500)
+        }
+        const contents = await Promise.all(peers.map((_, i) => peerSend(i)))
+        const sentAt = Date.now()
+        const shown = await waitFor(
+          n => contents.every(c => has(n, c)),
+          VISIBLE_TIMEOUT
+        )
+        log({
+          type: 'switch',
+          round,
+          to,
+          netReadyMs,
+          visibleMs: shown ? Date.now() - sentAt : null,
+        })
+        await measurePhoneSend(round)
+        await sleep(5000 + Math.floor(Math.random() * 10000))
+      }
+      return
+    }
+
     // Phase 2: reconnect rounds.
     for (let round = 1; round <= rounds; round += 1) {
       await forceStop()
@@ -329,26 +402,7 @@ async function main() {
         openedMs,
         visibleMs: shown ? Date.now() - launchAt : null,
       })
-      if (!opened) continue
-
-      const known = await Promise.all(peers.map(p => p.call('ids')))
-      const content = `${round}${Math.floor(Math.random() * 1e6)}`
-      const sendAt = await phoneSend(content).catch(error => {
-        log({ type: 'error', round, where: 'send', message: error.message })
-        return Date.now()
-      })
-      const arrivedMs = await Promise.all(
-        peers.map(async (peer, i) => {
-          const deadline = sendAt + VISIBLE_TIMEOUT
-          while (Date.now() < deadline) {
-            const ids = await peer.call('ids')
-            if (ids.length > known[i].length) return Date.now() - sendAt
-            await sleep(250)
-          }
-          return null
-        })
-      )
-      log({ type: 'phone-send', round, arrivedMs })
+      if (opened) await measurePhoneSend(round)
     }
   } finally {
     await stopAll()
