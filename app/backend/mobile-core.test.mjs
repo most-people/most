@@ -2151,6 +2151,49 @@ describe('mobile channel metadata management', () => {
     }
   )
 
+  it('stamps messages after the largest valid ts, parking ts too far ahead', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-ts-')
+    )
+    const core = new MobileP2PCore({
+      storagePath,
+      createSwarm: createRecordingSwarmFactory([]),
+    })
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    await core.start()
+    const channel = await core.createChannel({
+      name: 'android-ts',
+      discover: false,
+    })
+    const realNow = Date.now()
+    let now = realNow
+    t.mock.method(Date, 'now', () => now)
+    const send = async content =>
+      core.sendChannelMessage(
+        await signedInput(core, {
+          channelName: channel.channelKey,
+          content,
+          authorName: 'Android',
+        })
+      )
+    const first = await send('first')
+    // The clock went back a little: still after the largest ts.
+    now = realNow - 10000
+    const second = await send('second')
+    assert.equal(second.timestamp, first.timestamp + 1)
+    // Far back: the earlier ts are now more than 5 minutes ahead and wait.
+    now = realNow - 10 * 60 * 1000
+    const third = await send('third')
+    assert.equal(third.timestamp, now)
+    // Back to real time: the parked ts count again.
+    now = realNow + 1
+    const fourth = await send('fourth')
+    assert.equal(fourth.timestamp, second.timestamp + 1)
+  })
+
   it('rejects a changed attachment on retry and keeps sends with distinct ids distinct', async t => {
     const storagePath = await fs.mkdtemp(
       path.join(os.tmpdir(), 'mostbox-mobile-attachment-retry-')

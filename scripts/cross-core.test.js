@@ -767,3 +767,71 @@ it(
       }
     })
 )
+
+// After a network change a phone drops the connections whose sends time out
+// and looks its channels up again, instead of waiting for them to time out
+// completely (mobile-core.mjs #reconnectOnNetworkChange).
+it('mobile core reconnects after a network change', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-netchg-'))
+  const testnet = await createTestnet(3)
+  const nodes = []
+  t.after(async () => {
+    await Promise.allSettled(nodes.map(node => node.stop()))
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const channel = 'network-change-room'
+  const desktop = new MostBoxEngine({
+    dataPath: path.join(directory, 'desktop'),
+    bootstrap: testnet.bootstrap,
+  })
+  await desktop.start()
+  nodes.push(desktop)
+  await desktop.createChannel(channel, 'public')
+  const swarms = []
+  const mobile = new MobileP2PCore({
+    storagePath: path.join(directory, 'mobile'),
+    createSwarm: options => {
+      const swarm = new Hyperswarm({ ...options, bootstrap: testnet.bootstrap })
+      swarms.push(swarm)
+      return swarm
+    },
+  })
+  await mobile.start()
+  nodes.push(mobile)
+  await mobile.createChannel({ name: channel })
+  const has = async content =>
+    (await mobile.getChannelMessages({ channelName: channel })).some(
+      m => m.content === content
+    )
+  const waitFor = async (check, ms) => {
+    const deadline = Date.now() + ms
+    while (!(await check()) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+    return check()
+  }
+  await sendTestMessage(desktop, channel, 'before the change')
+  assert.ok(await waitFor(() => has('before the change'), 30000))
+
+  // The file swarm's sends stop being acknowledged (as after moving to a new
+  // address): their retransmission timeouts count up. The chat swarm's are
+  // healthy.
+  const [fileSwarm, chatSwarm] = swarms
+  const silent = [...fileSwarm.connections]
+  const live = [...chatSwarm.connections]
+  assert.ok(silent.length > 0 && live.length > 0)
+  for (const conn of silent) {
+    const start = Date.now()
+    const base = conn.rawStream.rtoCount
+    Object.defineProperty(conn.rawStream, 'rtoCount', {
+      get: () => base + Math.floor((Date.now() - start) / 1000),
+    })
+  }
+  for (const swarm of swarms) swarm.dht.emit('network-change', [])
+  await new Promise(resolve => setTimeout(resolve, 5000))
+  for (const conn of silent) assert.ok(conn.destroyed, 'silent connection kept')
+  for (const conn of live) assert.ok(!conn.destroyed, 'live connection dropped')
+  await sendTestMessage(desktop, channel, 'after the change')
+  assert.ok(await waitFor(() => has('after the change'), 20000))
+})

@@ -113,6 +113,7 @@ const CONNECTION_TIMEOUT = 120000
 // it only later (2026-12-07, docs/validation-status.md).
 const DOWNLOAD_DISCOVERY_TIMEOUT = 60000
 const HOLDING_RESTORE_DEADLINE = 20000
+const NETWORK_CHANGE_PROBE_MS = 3000
 const STREAM_READ_TIMEOUT = 10000
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
@@ -206,6 +207,18 @@ function loadOrCreateNodeSecret(storagePath) {
   const secret = randomBytes(32)
   atomicWrite(filePath, b4a.toString(secret, 'hex'))
   return secret
+}
+
+// Keeps an ascending array sorted; new channel ts are usually the largest.
+function insertSorted(values, value) {
+  let low = 0
+  let high = values.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (values[mid] <= value) low = mid + 1
+    else high = mid
+  }
+  values.splice(low, 0, value)
 }
 
 function atomicWrite(filePath, data) {
@@ -563,6 +576,7 @@ export class MobileP2PCore {
   #cancelledDownloads = new Set()
   #channels = []
   #channelCores = new Map()
+  #channelHistoryIndex = new Map()
   #channelCoresOpening = new Set()
   #channelLocalCoreKey = new Map()
   // Accounts that signed entries in this node's writer core, per channel: the
@@ -696,6 +710,7 @@ export class MobileP2PCore {
     })
     this.#swarm.on('update', () => this.#emitNetworkStatus())
     this.#swarm.dht?.on?.('network-update', () => this.#emitNetworkStatus())
+    this.#reconnectOnNetworkChange(this.#swarm)
     this.#swarm.on('error', err => {
       const message = err && err.message ? err.message : 'Hyperswarm error'
       this.#log('warn', message)
@@ -721,6 +736,7 @@ export class MobileP2PCore {
       this.#emitNetworkStatus()
     })
     this.#chatSwarm.on('update', () => this.#emitNetworkStatus())
+    this.#reconnectOnNetworkChange(this.#chatSwarm)
     this.#chatSwarm.on('error', err => {
       const message = err && err.message ? err.message : 'Chat swarm error'
       this.#log('warn', message)
@@ -773,6 +789,11 @@ export class MobileP2PCore {
     this.#emitSnapshot()
 
     this.#restoreHoldingsAfterChannels()
+    // Built in the background so the first send after start does not read
+    // the whole history (4.5 s on a phone with a few hundred messages).
+    for (const channel of this.#channels) {
+      this.#refreshChannelHistoryIndex(channel.channelKey).catch(() => {})
+    }
     return this.getSnapshot()
   }
 
@@ -842,6 +863,7 @@ export class MobileP2PCore {
       await Promise.allSettled([...coresMap.values()].map(core => core.close()))
     }
     this.#channelCores.clear()
+    this.#channelHistoryIndex.clear()
     this.#channelLocalCoreKey.clear()
     this.#channelLocalMembers.clear()
     this.#channelDiscoveries.clear()
@@ -956,6 +978,7 @@ export class MobileP2PCore {
     this.#channelDiscoveries.delete(channelKey)
     this.#channelChatDiscoveries.delete(channelKey)
     this.#channelCores.delete(channelKey)
+    this.#channelHistoryIndex.delete(channelKey)
     this.#channelLocalCoreKey.delete(channelKey)
     this.#channelLocalMembers.delete(channelKey)
     this.#channelPeers.delete(channelKey)
@@ -1352,15 +1375,13 @@ export class MobileP2PCore {
     if (error) throw new Error(`Invalid signed ${kind}: ${error}`)
     const { body } = signed
 
-    for (let index = core.length - 1; index >= 0; index--) {
-      const entry = await core.get(index, { wait: false })
-      if (!isSignedEntry(entry)) continue
-      if (entry.body?.author !== body.author || entry.body?.id !== body.id)
-        continue
-      if (canonicalJson(entry.body) !== canonicalJson(body))
+    const index = await this.#refreshChannelHistoryIndex(channel.channelKey)
+    const existing = index.ownEntries.get(`${body.author}:${body.id}`)
+    if (existing) {
+      if (canonicalJson(existing.body) !== canonicalJson(body))
         throw new Error('clientMessageId already identifies another message')
       if (kind === 'profile') return
-      return readSignedMessageEntry(entry, channel.channelKey)
+      return readSignedMessageEntry(existing, channel.channelKey)
     }
 
     const entry = buildSignedEntry(
@@ -2093,6 +2114,43 @@ export class MobileP2PCore {
     next()
   }
 
+  // A phone that moves between Wi-Fi and cellular gets a new address. A
+  // connection that does not survive it dies only when it times out (~13 s
+  // after switching to Wi-Fi on a real phone), and peers redial only after
+  // that. Hyperswarm sends a keep-alive on every connection when the network
+  // changes; a connection whose sends then hit a retransmission timeout
+  // within NETWORK_CHANGE_PROBE_MS is dropped and the channels are looked up
+  // again. Received bytes are no signal: right after Wi-Fi comes up, peers'
+  // packets still arrive over cellular while ours no longer reach them, and an
+  // idle healthy connection hears only a keep-alive every 5 s. Dropping every connection at once made
+  // switches to cellular, whose connections mostly survive, slower
+  // (2026-12-08).
+  #reconnectOnNetworkChange(swarm) {
+    swarm.dht?.on?.('network-change', () => {
+      if (swarm.destroyed) return
+      const rtoCount = conn => conn.rawStream?.rtoCount ?? 0
+      const marks = new Map(
+        [...swarm.connections].map(conn => [conn, rtoCount(conn)])
+      )
+      const timer = setTimeout(() => {
+        if (swarm.destroyed) return
+        let dropped = 0
+        for (const [conn, before] of marks) {
+          if (conn.destroyed || rtoCount(conn) <= before) continue
+          conn.destroy()
+          dropped += 1
+        }
+        if (dropped === 0) return
+        this.#log('info', `Network changed; reconnecting ${dropped} peers`)
+        for (const [channelKey, chat] of this.#channelChatDiscoveries) {
+          freshLookup(chat)
+          this.#refreshChannelDataDiscovery(channelKey)
+        }
+      }, NETWORK_CHANGE_PROBE_MS)
+      timer.unref?.()
+    })
+  }
+
   // A channel that loses its last chat or replication connection looks its
   // topics up again. Hyperswarm does not redial a connection the other side
   // opened, and its own re-lookup on a network change runs while the dead
@@ -2130,34 +2188,80 @@ export class MobileP2PCore {
     return this.#channels.some(channel => channel.channelKey === channelKey)
   }
 
-  async #getNextChannelMessageTimestamp(channelKey) {
-    const coresMap = this.#channelCores.get(channelKey)
-    const now = Date.now()
-    const limit = now + SIGNED_TS_FUTURE_LIMIT_MS
-    let maxTimestamp = 0
+  // Per channel: how far each core has been read, the timestamps of valid
+  // entries and this node's own entries by author and id. Each write reads
+  // only what was appended since the last one; scanning the whole history
+  // on every send made a phone's sends slower as the channel grew (0.6 s on
+  // a new channel, 2.3 s after a few hundred messages, 2026-12-08).
+  // Scans run one at a time per channel, so a send never reads an entry
+  // twice alongside the background build after start.
+  #refreshChannelHistoryIndex(channelKey) {
+    let index = this.#channelHistoryIndex.get(channelKey)
+    if (!index) {
+      index = {
+        scanned: new Map(),
+        // Ascending, so the largest ts within the future limit is a binary
+        // search whatever the clock says at send time.
+        timestamps: [],
+        ownEntries: new Map(),
+        refreshing: Promise.resolve(),
+      }
+      this.#channelHistoryIndex.set(channelKey, index)
+    }
+    const run = index.refreshing.then(() =>
+      this.#scanChannelHistory(channelKey, index)
+    )
+    index.refreshing = run.catch(() => {})
+    return run
+  }
 
-    if (coresMap) {
-      for (const [, core] of coresMap) {
-        for (let i = 0; i < core.length; i++) {
-          try {
-            // A missing peer block must not prevent this writer sending offline.
-            const entry = await core.get(i, { wait: false })
-            if (entry === null) break
-            if (
-              entry.ts <= limit &&
-              (readSignedMessageEntry(entry, channelKey) ||
-                readSignedProfileEntry(entry, channelKey, now))
-            ) {
-              maxTimestamp = Math.max(maxTimestamp, entry.ts)
-            }
-          } catch {
-            break
-          }
+  async #scanChannelHistory(channelKey, index) {
+    const coresMap = this.#channelCores.get(channelKey)
+    if (!coresMap) return index
+    const localKeyHex = this.#channelLocalCoreKey.get(channelKey)
+    const now = Date.now()
+    for (const [coreKeyHex, core] of coresMap) {
+      let i = index.scanned.get(coreKeyHex) || 0
+      for (; i < core.length; i++) {
+        let entry
+        try {
+          // A missing peer block must not prevent this writer sending
+          // offline; it is read again on the next call.
+          entry = await core.get(i, { wait: false })
+        } catch {
+          break
+        }
+        if (entry === null) break
+        if (
+          readSignedMessageEntry(entry, channelKey) ||
+          readSignedProfileEntry(entry, channelKey, now)
+        ) {
+          insertSorted(index.timestamps, entry.ts)
+        }
+        if (coreKeyHex === localKeyHex && isSignedEntry(entry)) {
+          index.ownEntries.set(`${entry.body?.author}:${entry.body?.id}`, entry)
         }
       }
+      index.scanned.set(coreKeyHex, i)
     }
+    return index
+  }
 
-    return Math.max(now, maxTimestamp + 1)
+  // ts = max(now, largest valid ts + 1), counting only ts no more than
+  // SIGNED_TS_FUTURE_LIMIT_MS ahead of now.
+  async #getNextChannelMessageTimestamp(channelKey) {
+    const { timestamps } = await this.#refreshChannelHistoryIndex(channelKey)
+    const now = Date.now()
+    const limit = now + SIGNED_TS_FUTURE_LIMIT_MS
+    let low = 0
+    let high = timestamps.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (timestamps[mid] <= limit) low = mid + 1
+      else high = mid
+    }
+    const largest = low > 0 ? timestamps[low - 1] : 0
+    return Math.max(now, largest + 1)
   }
 
   #setupChannelAppendListener(core, channelKey) {

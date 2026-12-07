@@ -22,6 +22,7 @@
 // --switch 1 replaces the reconnect rounds: with the app open, Wi-Fi is
 // toggled each round; the time until the peers' messages show and the
 // phone's message arrives is logged as `switch` / `phone-send` events.
+// --steady 1 keeps the app open and only exchanges messages each round.
 // --skip-join 1 starts at the rounds, in a channel the phone already joined.
 // --trace 1 keeps each peer's connection trace and engine log next to --out
 // (<out>.peer-<i>.log); the start event records each host's clock offset.
@@ -337,6 +338,28 @@ async function main() {
         })
       )
       log({ type: 'phone-send', round, arrivedMs })
+    }
+
+    // Phase 2, --steady: the app stays open in the channel; each round a peer
+    // message must show up and a phone message must reach the peers.
+    if (options.steady) {
+      await launch()
+      await openChannel(channel)
+      for (let round = 1; round <= rounds; round += 1) {
+        const contents = await Promise.all(peers.map((_, i) => peerSend(i)))
+        const sentAt = Date.now()
+        const shown = await waitFor(
+          n => contents.every(c => has(n, c)),
+          VISIBLE_TIMEOUT
+        )
+        log({
+          type: 'steady',
+          round,
+          visibleMs: shown ? Date.now() - sentAt : null,
+        })
+        await measurePhoneSend(round)
+      }
+      return
     }
 
     // Phase 2, --switch: the app stays open in the channel while Wi-Fi is
