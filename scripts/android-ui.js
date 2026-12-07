@@ -1,7 +1,8 @@
 // ADB UI automation for the installed MostBox Android app, shared by
 // scripts/android-device-chat.js and the `android` seed of
 // scripts/real-network-relay.js. Screens are read with `uiautomator dump`
-// (about 1-2 s each), so times measured through it include one dump.
+// (3.3-3.7 s each on a Redmi K30S Ultra), so times measured through it
+// include up to one dump.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 

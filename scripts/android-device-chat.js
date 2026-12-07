@@ -11,7 +11,7 @@
 //   phone sends a message; time until every peer has it.
 //
 // Times are from the ADB command to the first UI dump that shows the text, so
-// they include one dump (~1-2 s). The phone types with `adb shell input
+// they include up to one dump (3.3-3.7 s on a Redmi K30S Ultra). The phone types with `adb shell input
 // text`, which many Chinese IMEs mangle except for digits, so channel names
 // and phone messages are digits.
 //
