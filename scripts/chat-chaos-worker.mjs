@@ -39,9 +39,32 @@ const localKeys = new Set()
 let blocked = new Set()
 const sockets = new Set()
 const keyOf = key => (key ? b4a.toString(key, 'hex') : '')
-function track(socket) {
+// MOST_CHAOS_TRACE=1: one stderr line per connection event, with the remote
+// key's first 8 hex digits, so a run can be lined up with another host's.
+const trace = process.env.MOST_CHAOS_TRACE
+  ? (...items) =>
+      process.stderr.write(
+        `${new Date().toISOString()} conn ${items.join(' ')}\n`
+      )
+  : null
+function track(socket, direction, remoteKey, localKey) {
   sockets.add(socket)
   socket.once('close', () => sockets.delete(socket))
+  if (trace) {
+    const started = Date.now()
+    const key = () => keyOf(remoteKey || socket.remotePublicKey).slice(0, 8)
+    const elapsed = () => `${Date.now() - started}ms`
+    if (direction === 'out') {
+      trace('attempt out', key())
+      socket.once('connect', () => trace('open out', key(), elapsed()))
+    } else {
+      trace('open in', key(), 'local', keyOf(localKey).slice(0, 8))
+    }
+    socket.once('error', error =>
+      trace('error', direction, key(), error.code || error.message, elapsed())
+    )
+    socket.once('close', () => trace('close', direction, key(), elapsed()))
+  }
   if (blocked.has(keyOf(socket.remotePublicKey))) socket.destroy()
 }
 const mobileCoreUrl = new URL('../app/backend/mobile-core.mjs', import.meta.url)
@@ -59,7 +82,7 @@ for (const from of kind === 'mobile'
   const connect = DHT.prototype.connect
   DHT.prototype.connect = function (...args) {
     const socket = connect.apply(this, args)
-    track(socket)
+    track(socket, 'out', args[0])
     return socket
   }
   const listen = Server.prototype.listen
@@ -69,7 +92,7 @@ for (const from of kind === 'mobile'
   }
   const onconnection = Server.prototype.onconnection
   Server.prototype.onconnection = function (socket) {
-    track(socket)
+    track(socket, 'in', null, this.publicKey)
     if (socket.destroyed) return
     return onconnection.call(this, socket)
   }
@@ -89,6 +112,10 @@ if (kind === 'mobile') {
   await node.start()
   await node.createChannel(channel, 'public')
 }
+
+// The file swarm's key (the engine's node id); the other local key is chat.
+if (trace && kind !== 'mobile')
+  trace('local file', node.getNodeId().slice(0, 8))
 
 const handlers = {
   async send({ signed }) {
