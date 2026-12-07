@@ -12,6 +12,10 @@ import {
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
 import {
+  chatSwarmSeed,
+  fileSwarmSeed,
+} from '../../server/src/core/swarmKeys.js'
+import {
   exportCoreProofs,
   importCoreProofs,
 } from '../../server/src/core/coreProofBackup.js'
@@ -667,7 +671,9 @@ export class MobileP2PCore {
     })
     await this.#store.ready()
 
+    this.#cidDriveSecret = loadOrCreateNodeSecret(this.#storagePath)
     this.#swarm = this.#createSwarm({
+      seed: fileSwarmSeed(this.#cidDriveSecret),
       maxPeers: MAX_PEERS,
       maxParallel: MAX_PARALLEL_CONNECTS,
       bootstrap: this.#bootstrap,
@@ -693,6 +699,7 @@ export class MobileP2PCore {
     })
 
     this.#chatSwarm = this.#createSwarm({
+      seed: chatSwarmSeed(this.#cidDriveSecret),
       maxPeers: MAX_PEERS,
       maxParallel: MAX_PARALLEL_CONNECTS,
       bootstrap: this.#bootstrap,
@@ -735,7 +742,6 @@ export class MobileP2PCore {
       },
     })
 
-    this.#cidDriveSecret = loadOrCreateNodeSecret(this.#storagePath)
     this.#transfers = this.#loadTransfers()
     this.#holdings = this.#loadHoldings()
     this.#removeStrayDownloads()

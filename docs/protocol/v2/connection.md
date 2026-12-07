@@ -43,15 +43,21 @@ keyPair = crypto_sign_seed_keypair(seed)      // ed25519，libsodium
 ```
 
 - 桌面：`seed` 为 32 字节节点种子，保存在数据目录 `node-identity.json`：`{"version": 1, "seed": "<64 位十六进制>"}`，首次启动随机生成并以独占创建 + fsync 写入，之后不变。桌面：`server/src/node/nodeIdentity.js:8-9`、`18-36`、`138-169`；`server/src/index.js:592`、`651-652`。
-- 移动：不传 seed，Hyperswarm 每次启动随机生成。移动：`app/backend/mobile-core.mjs:609-617`。
+- 移动：`seed` 为数据目录的 32 字节 `node-secret`（首次启动随机生成，之后不变；与 CID drive 的 `secret` 相同）。`server/src/core/swarmKeys.js`、`app/backend/mobile-core.mjs`。
 
 HyperDHT `keyPair(seed)`：`node_modules/hyperdht/index.js` `static keyPair`、`hypercore-crypto` `keyPair`。
 
-节点种子还用作桌面 CID drive 的 `secret`（[file-transfer.md](file-transfer.md) §4）。
+节点种子（移动为 `node-secret`）还用作 CID drive 的 `secret`（[file-transfer.md](file-transfer.md) §4）。
 
 ### 2.2 聊天 swarm 与 Ping swarm 密钥对
 
-两端都不传 seed，每次创建 swarm 时随机生成。
+```
+chatKeyPair = crypto_sign_seed_keypair(KDF(seed, "swarm/chat"))
+```
+
+聊天 swarm 两端都由 §2.1 的同一 `seed` 派生，重启后不变；文件与聊天公钥不同。Ping swarm 为诊断会话临时创建，不传 seed，每次随机。向量见 [vectors/node.json](../vectors/node.json)。
+
+公钥固定是有意的取舍（2026-12-07 负责人决定，当前优先连接速度）：重启后对端可以按已知公钥回连，也不会在 topic 上留下死公告；代价是看到公钥的人能跨时间、跨网络认出同一设备（见 [隐私说明](../../../PRIVACY.md)）。此前移动两个 swarm 与桌面聊天 swarm 每次启动随机，真机上每次冷启动都在频道 topic 留下两条死公告、对端无法回连。每次启动换公钥的选项以后可作为开关提供。
 
 ### 2.3 peerId
 

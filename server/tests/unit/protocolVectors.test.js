@@ -8,6 +8,7 @@ import c from 'compact-encoding'
 import Hyperswarm from 'hyperswarm'
 import { createRandomChannelId } from '../../../src/lib/chatRoom.js'
 import { chatTopicFor } from '../../src/node/accountSync.js'
+import { chatSwarmSeed, fileSwarmSeed } from '../../src/core/swarmKeys.js'
 import {
   buildMostLink,
   calculateCid,
@@ -252,19 +253,20 @@ describe('protocol vectors (desktop)', () => {
     }
   })
 
-  it('derives the file swarm key pair from the node seed', async () => {
+  it('derives both swarm key pairs from the node secret', async () => {
     const vectors = readVectors('node.json')
-    const swarm = new Hyperswarm({
-      seed: b4a.from(vectors.seed, 'hex'),
-      bootstrap: [],
-    })
-    try {
-      assert.equal(
-        b4a.toString(swarm.keyPair.publicKey, 'hex'),
-        vectors.publicKey
-      )
-    } finally {
-      await swarm.destroy()
+    const secret = b4a.from(vectors.seed, 'hex')
+    assert.equal(b4a.toString(chatSwarmSeed(secret), 'hex'), vectors.chatSeed)
+    for (const [seed, publicKey] of [
+      [fileSwarmSeed(secret), vectors.publicKey],
+      [chatSwarmSeed(secret), vectors.chatPublicKey],
+    ]) {
+      const swarm = new Hyperswarm({ seed, bootstrap: [] })
+      try {
+        assert.equal(b4a.toString(swarm.keyPair.publicKey, 'hex'), publicKey)
+      } finally {
+        await swarm.destroy()
+      }
     }
   })
 

@@ -65,6 +65,7 @@ import {
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { P2PPingManager } from './core/p2pPing.js'
 import { freshLookup } from './core/topicRefresh.js'
+import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
   countConnectionPaths,
   logConnectionPath,
@@ -692,7 +693,7 @@ export class MostBoxEngine extends EventEmitter {
     console.log(`[MostBox] Initializing Hyperswarm...`)
     if (this.#options.disableNetwork) {
       this.#swarm = createOfflineSwarm(nodeSeed)
-      this.#chatSwarm = createOfflineSwarm(nodeSeed)
+      this.#chatSwarm = createOfflineSwarm(chatSwarmSeed(nodeSeed))
     } else {
       this.#swarm = new Hyperswarm({
         seed: nodeSeed,
@@ -735,6 +736,7 @@ export class MostBoxEngine extends EventEmitter {
 
     if (!this.#options.disableNetwork) {
       this.#chatSwarm = new Hyperswarm({
+        seed: chatSwarmSeed(nodeSeed),
         maxPeers: MAX_PEERS,
         maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,

@@ -638,3 +638,50 @@ it(
     assert.deepEqual(fs.readFileSync(download.savedPath), content)
   }
 )
+
+// Swarm key pairs come from the node secret (connection.md §2): a restart
+// keeps them, so peers can redial a known node and no dead announcements are
+// left behind. Checked for both implementations.
+it('desktop engine and mobile core keep their swarm keys across restarts', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-keys-'))
+  const testnet = await createTestnet(3)
+  const join = Hyperswarm.prototype.join
+  let seen = new Set()
+  Hyperswarm.prototype.join = function (...args) {
+    seen.add(b4a.toString(this.keyPair.publicKey, 'hex'))
+    return join.apply(this, args)
+  }
+  t.after(async () => {
+    Hyperswarm.prototype.join = join
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const keysOf = async create => {
+    seen = new Set()
+    const node = create()
+    await node.start()
+    if (node instanceof MobileP2PCore) {
+      await node.createChannel({ name: 'keys-room' })
+    } else {
+      await node.createChannel('keys-room', 'public')
+    }
+    await node.stop()
+    return [...seen].sort()
+  }
+  const desktop = () =>
+    new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+  const mobile = () =>
+    new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+  for (const create of [desktop, mobile]) {
+    const first = await keysOf(create)
+    assert.equal(first.length, 2, 'a file and a chat swarm key')
+    assert.deepEqual(await keysOf(create), first)
+  }
+})

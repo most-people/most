@@ -29,7 +29,7 @@ account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs d
 | ---------------------------------------- | -------------------------------------- | ------------------------------------------ |
 | [cid.json](cid.json)                     | UnixFS CID 黄金样本                    | topic 是旧摘要 topic，当前用 v2/file.json  |
 | [links.json](links.json)                 | most:// 解析与生成的共同用例           | 未覆盖两端所有边缘输入差异                 |
-| [node.json](node.json)                   | 节点种子到文件 swarm 公钥              | 移动文件 swarm 每次启动随机，不使用该种子  |
+| [node.json](node.json)                   | 节点 secret 到文件与聊天 swarm 公钥    | 两端相同                                   |
 | [account-sync.json](account-sync.json)   | ma://1 信封与合并                      | 同步密钥/topic 必须用当前派生              |
 | [channels.json](channels.json)           | 旧频道工具回归                         | 三 topic、旧证明不是现行协议               |
 | [file-transfer.json](file-transfer.json) | 旧 drive 命名和载荷回归                | 不使用旧 want 或旧 drive 名建立新连接      |
