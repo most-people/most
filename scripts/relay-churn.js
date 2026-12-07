@@ -41,6 +41,7 @@ const THRESHOLDS = {
   // Real devices and networks: >= 30 runs, >= 90%, no time threshold.
   'real-wifi': { minRuns: 30, minSuccess: 0.9, discoveryP95: Infinity },
   'real-cross': { minRuns: 30, minSuccess: 0.9, discoveryP95: Infinity },
+  'real-cellular': { minRuns: 30, minSuccess: 0.9, discoveryP95: Infinity },
 }
 
 function args() {
@@ -265,7 +266,12 @@ function percentile(values, p) {
 
 export function summarize(lines) {
   const condition = lines.find(e => e.type === 'meta')?.condition || 'loopback'
-  const threshold = THRESHOLDS[condition]
+  // A qualified real-network condition (real-cellular-server) uses its
+  // base condition's threshold.
+  const threshold =
+    THRESHOLDS[condition] ??
+    THRESHOLDS[condition.split('-').slice(0, 2).join('-')]
+  if (!threshold) throw new Error(`No threshold for condition ${condition}`)
   const setupErrors = new Map()
   const runs = new Map()
   for (const event of lines) {

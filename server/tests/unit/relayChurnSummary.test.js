@@ -48,3 +48,25 @@ it('counts only runs with a seed online for the whole download', () => {
   // Only qualifying successful runs count towards the path totals.
   assert.deepEqual(row.pathsAtDone, { lan: 1, relay: 1 })
 })
+
+it('applies the base threshold to a qualified real-network condition', () => {
+  const ok = n =>
+    run(n, [
+      { t: 0, type: 'seed-up', seed: 0 },
+      { t: 10, type: 'download-start' },
+      { t: 30, type: 'status', status: 'downloading' },
+      { t: 50, type: 'done', ok: true },
+    ])
+  const lines = [
+    { type: 'meta', condition: 'real-cellular-server' },
+    ...Array.from({ length: 30 }, (_, n) => ok(n)).flat(),
+  ]
+  const [row] = summarize(lines)
+  assert.equal(row.meetsThreshold, true)
+  // 29 runs is short of the 30 a real-network condition needs.
+  assert.equal(summarize(lines.slice(0, -4))[0].meetsThreshold, false)
+  assert.throws(
+    () => summarize([{ type: 'meta', condition: 'nowhere' }]),
+    /No threshold/
+  )
+})

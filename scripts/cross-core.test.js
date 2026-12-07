@@ -565,3 +565,76 @@ it(
     )
   }
 )
+
+// A phone on cellular can take longer than 30 s to find a seed behind NAT;
+// the default download deadline is 60 s, the limit for the "no online seed"
+// message (AGENTS.md). Here the mobile core's lookups find nobody for 32 s.
+it(
+  'mobile core keeps looking for a seed for 60 s by default',
+  { timeout: 120000 },
+  async t => {
+    const blindMs = 32000
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-slow-'))
+    const testnet = await createTestnet(3)
+    const original = {
+      announce: DHT.prototype.announce,
+      lookup: DHT.prototype.lookup,
+    }
+    const nodes = []
+    t.after(async () => {
+      Object.assign(DHT.prototype, original)
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+
+    const content = Buffer.from('found after more than 30 seconds')
+    const { topic } = getCidInfo((await calculateCid(content)).cid.toString())
+    const desktopDhts = new Set()
+    let mobileStartedAt = 0
+    for (const method of ['announce', 'lookup']) {
+      DHT.prototype[method] = function (...args) {
+        const query = original[method].apply(this, args)
+        if (!b4a.equals(args[0], topic)) return query
+        if (!mobileStartedAt) desktopDhts.add(this)
+        if (
+          !mobileStartedAt ||
+          desktopDhts.has(this) ||
+          Date.now() - mobileStartedAt > blindMs
+        ) {
+          return query
+        }
+        return {
+          get closestNodes() {
+            return query.closestNodes
+          },
+          destroy: () => query.destroy(),
+          async *[Symbol.asyncIterator]() {
+            for await (const data of query) yield { ...data, peers: [] }
+          },
+        }
+      }
+    }
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    const { cid } = await desktop.publishFile(content, 'slow.txt')
+    mobileStartedAt = Date.now()
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    const download = await mobile.downloadLink({
+      link: `most://${cid}?filename=slow.txt`,
+    })
+    assert.ok(Date.now() - mobileStartedAt > blindMs)
+    assert.deepEqual(fs.readFileSync(download.savedPath), content)
+  }
+)

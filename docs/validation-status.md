@@ -2,7 +2,7 @@
 
 本文件记录既有开发、构建和真机验证；各节结论以列明的提交、包和验证范围为准。2026-11-23 的本地测试归档已移出仓库，不据此新增真机或可靠性验收结论。内部验证包不能直接作为商店候选包。
 
-## 2026-12-07：安卓真机聊天（蜂窝网络，公共 DHT）
+## 2026-12-07：安卓真机聊天与文件接力（蜂窝网络，公共 DHT）
 
 设备 Redmi M2007J3SC / Android 12 / arm64，只开电信 5G 蜂窝（Wi-Fi 关闭）。手机装 `pre` `8b78fd2` 本地构建的 debug 签名 APK（第一轮 SHA-256 `795e22ab…`，对照轮 `0fd50955…`，app 代码相同）；对端为两个桌面节点：公网服务器、家庭 NAT 后的 NAS，均用上游公共 DHT，节点代码 `2b4d8c2`。新增 `scripts/android-device-chat.js`（ADB 驱动界面，共用 `scripts/android-ui.js`）：每轮强制停止 App，两个对端各发一条消息，等待 5–20 s 后冷启动 App，测打开频道后多久看到这两条消息（C5 重连），再由手机发一条，测两个对端多久收到。时间含一次界面读取（约 1–2 s），`--summarize` 从日志重算。
 
@@ -11,7 +11,12 @@
 - 连接埋点（`chat-chaos-worker.mjs` 的 `MOST_CHAOS_TRACE`，对端记录每个连接及接受它的本地 swarm）：消息在手机与任一对端的**文件 swarm** 连接建立后才出现；慢的轮次是这条连接在启动后 17–25 s 才建立，与加入后 15 s 的计划重查吻合，说明那几轮前面的查询没找到对端。手机的聊天 swarm 连接更晚：29/30 轮在 90 s 内出现，P50 15.5 s、P95 56.8 s（影响在线状态显示，不影响消息）。NAS 一侧 28/30 轮与手机建立了文件连接，NAS 记录的路径为 `direct`（对方数据先到，NAS 无法判断手机是否打洞），不能据此认定跨运营商打洞。
 - **手机每次冷启动都换 swarm 公钥**（文件与聊天 swarm 都随机，见 `docs/protocol/v2/connection.md` §2），对端因此无法回拨，每次重启还在频道 topic 上留下两条死公告。固定公钥会让手机在不同网络间可被关联，属于隐私取舍，待负责人决定，本次未改。
 - 试过并撤回：加入频道时另起一次查找、不等本机 `listen()`。家庭宽带上冷启动找到第一个对端由 5.2 s 降到 2.2 s（各 10 次，加入 20 个 topic 时 8.0 s 降到 1.4 s），但真机蜂窝上交替对照（同一频道，各 30 轮）看到消息的时间没有改善（P50 2.83 vs 2.85 s，5 s 内 18/30 vs 21/30），**且 NAS 与手机的文件连接从 28/30 降到 12/30**：提前拨号时手机的 DHT 尚未完成引导，对 NAT 后对端的连接失败后被 Hyperswarm 退避，之后不再重试。日志 `docs/evidence/2026-12-07-android-cellular-ab.tar.gz`（`ab-base.jsonl` / `ab-fix.jsonl`，`<块>-<组>.peer-0.log` 为服务器、`peer-1` 为 NAS，不含地址）。
-- 未覆盖：Wi-Fi 与网络切换、真机文件接力（`scripts/real-device-relay.js` 已有，蜂窝下未跑）、两台手机互通、iOS。手机输入经 `adb shell input text`，微信输入法下只有数字可靠，频道名和手机消息均为数字。
+- **文件接力（手机作唯一种子，`scripts/real-device-relay.js`，每轮 256 KiB 新文件）**：
+  - 发布者与新节点在公网服务器（`real-cellular-server`）：30/30，新节点从手机下载并校验 CID，发现 P50 17.4 s、P95 39.6 s；手机自己的下载 P50 12.2 s、P95 19.8 s。
+  - 发布者与新节点在家庭 NAT 后的 NAS（`real-cellular-nas`）：新节点从手机下载 20/20 成功（发现 P50 21.9 s、P95 48.5 s），但**手机从 NAS 发布者下载只有 20/30**。失败时发布者有一条来自手机文件 swarm 的连接却送出 0 字节，手机提示“暂未发现在线种子”。临时诊断包把下载状态写进传输页：失败那轮手机一直是“Finding peers”（还没有任何连接），约 30 s 后放弃——**移动核心找种子的时限是 30 s**（`DOWNLOAD_DISCOVERY_TIMEOUT`，来源于 10-13 的整批提交，无说明），而桌面是 60 s，`AGENTS.md` 规定界面“暂未发现在线种子”的时限也是 60 s。手机放弃后 CID topic 仍在查找，稍后连上发布者却已没有 want，于是出现“有连接、0 字节”。2026-11-16 real-wifi 首轮“有 peer 但 0 字节”的未解失败很可能同因。
+  - 修复：移动核心时限改为 60 s；回归 `scripts/cross-core.test.js`“keeps looking for a seed for 60 s by default”（前 32 s 查不到种子，30 s 时报“No online seed”，60 s 时通过）。真机复测（APK SHA-256 `b0cf4ef5…`）：手机从 NAS 下载 **28/30**，其中 5 次超过 30 s（旧时限下会失败），手机下载 P50 19.3 s、P95 46.1 s；新节点从手机 28/28，发现 P50 21.1 s、P95 32.4 s。剩余 2 次失败之一是重装后的第一轮，原因未查。按脚本口径合格次数 28 不足 30，判未达标；端到端 28/30 = 93%。
+  - 日志 `docs/evidence/2026-12-07-android-cellular-relay.tar.gz`（主机名已替换为 server / nas），`node scripts/relay-churn.js --summarize <解压后的 jsonl>` 重算；`relay-churn.js` 新增 `real-cellular` 门槛（≥30 次、≥90%，与 `AGENTS.md` 真机门槛一致），带后缀的条件名沿用基础门槛。
+- 未覆盖：Wi-Fi 与网络切换、两台手机互通、iOS、大文件。手机输入经 `adb shell input text`，微信输入法下只有数字可靠，频道名和手机消息均为数字。
 
 ## 2026-12-02：聊天网络混沌（kill -9、移动核心参与、分区）
 
@@ -587,7 +592,7 @@ x.most.red 用新数据目录与邀请码部署 `v0.5.5` 节点并由它托管 `
 - Windows 与测试服务器 Linux 独立目录的桌面集成回归曾验证账号迁移、重启、原成员可读、新成员不可读和旧 writer 不进入公开列表；移动内置节点另有相同存储格式的迁移回归。旧账号迁移现已移除，当前仅重放旧历史相关回归：`node --test server/tests/integration/localChannelArchive.test.js server/tests/unit/channelMetadata.test.js`、`node --test --test-name-pattern "reads v1 text from local storage" app/backend/mobile-core.test.mjs`。本轮未验证公网语音、生产服务升级或生产备份恢复；当时切换顺序可通过 Git 历史中的 README 查阅。
 
 - 聊天剩余：跨机器真实网络与真实链路故障；`kill -9`、移动核心参与和进程间网络分区已由 2026-12-02 网络混沌覆盖（本地 testnet）。
-- F5 剩余：蜂窝、网络切换、逐连接记录路径；real-wifi 首轮“有 peer 但 0 字节”的原因。
+- F5 剩余：网络切换；蜂窝已在 2026-12-07 真机测试（见文首）；real-wifi 首轮“有 peer 但 0 字节”很可能是移动端 30 s 找种子时限所致（2026-12-07 已改为 60 s），Wi-Fi 下未复测。
 - Android 后台：当前运行库的连续息屏、无充电、系统清理、移除任务、通知权限拒绝和 Android 15/16 超时回调。既有 MIUI 自动清理失败仍是有效边界。
 - iOS：按当前代码生成签名真机包，重新覆盖聊天、附件、本机/远程节点和生命周期；bundle 通过不能代替真机。
 - 跨进程发送恢复：当前 UI 的失败发送尝试 ID 只在本次运行保留，不承诺进程重启后恢复未确认消息。

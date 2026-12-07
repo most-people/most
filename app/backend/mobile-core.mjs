@@ -103,7 +103,11 @@ const MAX_PEERS = 64
 // Same as the desktop engine (server/src/config.js MAX_PARALLEL_CONNECTS).
 const MAX_PARALLEL_CONNECTS = 16
 const CONNECTION_TIMEOUT = 120000
-const DOWNLOAD_DISCOVERY_TIMEOUT = 30000
+// How long a download looks for a seed: 60 s, the time limit for the "no
+// online seed" message (AGENTS.md) and the desktop default. With 30 s a phone
+// on cellular gave up on 10/30 downloads from a seed behind home NAT, finding
+// it only later (2026-12-07, docs/validation-status.md).
+const DOWNLOAD_DISCOVERY_TIMEOUT = 60000
 const STREAM_READ_TIMEOUT = 10000
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
