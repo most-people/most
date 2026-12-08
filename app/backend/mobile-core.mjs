@@ -113,7 +113,8 @@ const CONNECTION_TIMEOUT = 120000
 // it only later (2026-12-07, docs/validation-status.md).
 const DOWNLOAD_DISCOVERY_TIMEOUT = 60000
 const HOLDING_RESTORE_DEADLINE = 20000
-const NETWORK_CHANGE_PROBE_MS = 3000
+const NETWORK_CHANGE_PROBE_MS = 2000
+const REDIAL_WINDOW_MS = 30000
 const STREAM_READ_TIMEOUT = 10000
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
@@ -2137,6 +2138,9 @@ export class MobileP2PCore {
         let dropped = 0
         for (const [conn, before] of marks) {
           if (conn.destroyed || rtoCount(conn) <= before) continue
+          // Redial the same peer at once, alongside the lookup below.
+          const key = conn.remotePublicKey
+          if (key) conn.once('close', () => this.#redialPeer(swarm, key))
           conn.destroy()
           dropped += 1
         }
@@ -2149,6 +2153,25 @@ export class MobileP2PCore {
       }, NETWORK_CHANGE_PROBE_MS)
       timer.unref?.()
     })
+  }
+
+  // An explicit peer is dialled until it connects; it stops being explicit
+  // once it does (or after REDIAL_WINDOW_MS) and is then handled as usual.
+  #redialPeer(swarm, publicKey) {
+    if (swarm.destroyed) return
+    swarm.joinPeer(publicKey)
+    let timer = null
+    const release = () => {
+      clearTimeout(timer)
+      swarm.off('connection', onconnection)
+      if (!swarm.destroyed) swarm.leavePeer(publicKey)
+    }
+    const onconnection = conn => {
+      if (b4a.equals(conn.remotePublicKey, publicKey)) release()
+    }
+    swarm.on('connection', onconnection)
+    timer = setTimeout(release, REDIAL_WINDOW_MS)
+    timer.unref?.()
   }
 
   // A channel that loses its last chat or replication connection looks its
