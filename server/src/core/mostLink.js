@@ -114,18 +114,12 @@ export function parseMostLink(link) {
     key => key !== 'filename'
   )
 
-  if (queryString && ![...searchParams.keys()].length) {
-    return invalidLink(MOST_LINK_ERROR_CODES.UNSUPPORTED_QUERY_PARAM, {
-      param: '',
-    })
-  }
-
   const validation = validateCidString(cidString)
   if (!validation.valid) {
     return invalidLink(validation.errorCode)
   }
 
-  if (unsupportedParam) {
+  if (unsupportedParam !== undefined) {
     return invalidLink(MOST_LINK_ERROR_CODES.UNSUPPORTED_QUERY_PARAM, {
       param: unsupportedParam,
     })

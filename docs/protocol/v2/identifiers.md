@@ -53,7 +53,7 @@
 
 校验规则（两端相同）：能被 `multiformats` `CID.parse` 解析、版本为 1、multihash digest 长度为 32 字节。
 
-桌面：`server/src/core/mostLink.js:63-84`；移动：`app/backend/mobile-core.mjs:239-263`、`app/src/mobileCore/protocol.ts:103-135`。
+桌面：`server/src/core/mostLink.js:63-84`；移动：`app/backend/mobile-core.mjs:291-315`、`app/src/mobileCore/protocol.ts:100-113`。
 
 已知问题：`CID.parse` 也接受 base58btc（`z` 前缀）的 CID v1，两端都不把它转换成 base32，而是原样用于 drive 路径。用 `z…` 形式链接下载 base32 发布的文件时，topic 相同、能连上种子，但 `/<cid>` 路径不同，读不到内容。大写 base32（`B` 前缀）被拒绝。
 
@@ -69,7 +69,7 @@ most-link = "most://" cid [ "?filename=" pct-encoded-name ]
 - `filename`：可选，`encodeURIComponent` 编码；只用于展示与保存路径，不参与内容身份。
 - 不允许其他查询参数、路径或片段。
 
-生成：文件名去首尾空白后为空则省略查询部分。桌面 `server/src/core/mostLink.js:139-145`；移动 `app/backend/mobile-core.mjs:265-269`、`app/src/mobileCore/protocol.ts:26-30`。
+生成：文件名去首尾空白后为空则省略查询部分。桌面 `server/src/core/mostLink.js:133-139`；移动 `app/backend/mobile-core.mjs:317-321`、`app/src/mobileCore/protocol.ts:29-33`。
 
 示例：
 
@@ -86,22 +86,15 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
    - 若能解析为 URL 且协议是 `most:`，且路径为空（或有查询且路径只有 `/`），取 `host + search`；
    - 否则（含其他协议的 URL、无法解析为绝对 URL 时以 `https://most.box/` 为基准解析），取路径最后一段（有查询时先去掉末尾 `/`）加 `search`。
 3. 以第一个 `?` 分开 CID 与查询串。
-4. 查询串中只允许 `filename`；出现其他键即报错。多次出现取第一个。`+` 解码为空格。
+4. 查询串按 WHATWG URL 标准的 `application/x-www-form-urlencoded` 解析（即 `URLSearchParams` 的规则）：去掉开头一个 `?`，按 `&` 分段并跳过空段，`+` 为空格；`%` 后不是两位十六进制时原样保留，解码出的非法 UTF-8 替换为 U+FFFD。只允许 `filename`；出现其他键（含空键名，如 `?=x`）即报错。多次出现取第一个，去首尾空白。
 5. 校验 CID（§1.4）。
 6. `filename` 为空时以 CID 作为文件名。
 
 因此 `bafk…`、`most://bafk…`、`https://任意站点/任意路径/bafk…?filename=x` 都会被接受为同一个 CID。
 
-桌面：`server/src/core/mostLink.js:41-61`、`91-137`；移动：`app/backend/mobile-core.mjs:241-307`（下载）、`app/src/mobileCore/protocol.ts:53-151`（界面）。
+桌面：`server/src/core/mostLink.js:29-61`、`91-131`（查询串用 `URLSearchParams`）；移动：`app/backend/mobile-core.mjs:242-289`（下载）、`app/src/mobileCore/protocol.ts:54-118`（界面），查询串共用 `app/shared/form-urlencoded.mjs`。
 
-两端差异（边缘输入）：
-
-| 输入                       | 桌面             | 移动 `mobile-core.mjs`            | 移动 `protocol.ts` |
-| -------------------------- | ---------------- | --------------------------------- | ------------------ |
-| `most://<cid>?&`           | 报错（空参数）   | 接受                              | 接受               |
-| `filename` 含非法 `%` 序列 | 接受，按字节替换 | 报错（`decodeURIComponent` 抛出） | 接受，保留原文     |
-
-这些差异只影响文件名或是否接受链接，不影响 CID。
+2026-12-10 起三处一致。此前的差异：`most://<cid>?&` 桌面报错、移动接受；`filename` 含非法 `%` 序列时移动下载入口报错、界面保留原文；`?=x` 桌面接受、移动报错。这些只影响文件名或是否接受链接，不影响 CID，合法链接的解析结果不变。用例见 `docs/protocol/vectors/links.json`。
 
 ### 2.3 聊天附件链接（严格）
 

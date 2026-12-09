@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import b4a from 'b4a'
 import c from 'compact-encoding'
-import { calculateCid } from './mobile-core.mjs'
+import { calculateCid, splitMostLink } from './mobile-core.mjs'
 import {
   CID_DRIVE_PROTOCOL,
   cidDriveName,
@@ -261,5 +261,22 @@ describe('protocol vectors (mobile core)', () => {
       messages.map(message => message._id),
       mobile
     )
+  })
+
+  // The CID is checked later (getCidInfo); here only the empty and
+  // unsupported_query cases fail. Vector file names need no sanitizing.
+  it('parses most:// links', () => {
+    const vectors = readVectors('links.json')
+    for (const item of vectors.valid) {
+      assert.deepEqual(splitMostLink(item.input), {
+        cid: item.cid,
+        fileName: item.fileName,
+      })
+    }
+    for (const item of vectors.invalid) {
+      if (item.errorKind !== 'empty' && item.errorKind !== 'unsupported_query')
+        continue
+      assert.throws(() => splitMostLink(item.input), item.input)
+    }
   })
 })

@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha256'
 import { utf8ToBytes } from '@noble/hashes/utils'
 import { CID } from 'multiformats/cid'
+import { parseMostLinkQuery } from '../../shared/form-urlencoded.mjs'
 
 export type ParsedMostLink = {
   cid: string
@@ -50,40 +51,6 @@ export function getCidFileTopic(cid: string) {
   return sha256(input)
 }
 
-function decodeQueryPart(value: string) {
-  try {
-    return decodeURIComponent(value.replace(/\+/g, '%20'))
-  } catch {
-    return value
-  }
-}
-
-function parseMostLinkQuery(search: string) {
-  const query = search.startsWith('?') ? search.slice(1) : search
-  if (!query) return { fileName: '', unsupportedQuery: false }
-
-  let fileName = ''
-  let hasFileName = false
-  for (const part of query.split('&')) {
-    if (!part) continue
-
-    const separatorIndex = part.indexOf('=')
-    const rawKey = separatorIndex === -1 ? part : part.slice(0, separatorIndex)
-    const rawValue = separatorIndex === -1 ? '' : part.slice(separatorIndex + 1)
-    const key = decodeQueryPart(rawKey)
-    if (key !== 'filename') {
-      return { fileName: '', unsupportedQuery: true }
-    }
-
-    if (!hasFileName) {
-      fileName = decodeQueryPart(rawValue).trim()
-      hasFileName = true
-    }
-  }
-
-  return { fileName, unsupportedQuery: false }
-}
-
 function parseLinkUrl(value: string) {
   try {
     return new URL(value)
@@ -126,7 +93,7 @@ export function parseMostLink(link: string): ParsedMostLink {
   const cid = queryStart === -1 ? tailTarget : tailTarget.slice(0, queryStart)
   const search = queryStart === -1 ? '' : tailTarget.slice(queryStart + 1)
   const query = parseMostLinkQuery(search)
-  if (query.unsupportedQuery) {
+  if (query.unsupportedParam !== null) {
     throw new Error(MOST_LINK_ERROR_CODES.unsupportedQuery)
   }
 
@@ -159,7 +126,7 @@ export function hasExplicitMostLinkFilename(link: string) {
   if (queryStart === -1) return false
 
   const query = parseMostLinkQuery(tailTarget.slice(queryStart + 1))
-  return !query.unsupportedQuery && Boolean(query.fileName)
+  return query.unsupportedParam === null && Boolean(query.fileName)
 }
 
 export function parseIncomingMostLink(

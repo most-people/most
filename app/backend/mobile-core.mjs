@@ -68,6 +68,7 @@ import {
   signedPresenceError,
 } from './channel-signed-presence.mjs'
 import { canonicalJson } from '../shared/canonical-json.mjs'
+import { parseMostLinkQuery } from '../shared/form-urlencoded.mjs'
 import { verifySignedEnvelope } from './chat-signatures-v2.mjs'
 import {
   buildSessionFrame,
@@ -267,42 +268,23 @@ function extractTailTarget(value) {
   return `${tailPath}${url.search}`
 }
 
-function splitMostLink(link) {
+export function splitMostLink(link) {
   const value = String(link || '').trim()
   if (!value) throw new Error('Share link or CID is required')
 
   const tailTarget = extractTailTarget(value)
   const queryIndex = tailTarget.indexOf('?')
   const cid = queryIndex === -1 ? tailTarget : tailTarget.slice(0, queryIndex)
-  const query = queryIndex === -1 ? '' : tailTarget.slice(queryIndex + 1)
-  let fileName = cid
-  let hasFileName = false
-
-  if (query) {
-    for (const part of query.split('&')) {
-      if (!part) continue
-      const separatorIndex = part.indexOf('=')
-      const rawKey =
-        separatorIndex === -1 ? part : part.slice(0, separatorIndex)
-      const rawValue =
-        separatorIndex === -1 ? '' : part.slice(separatorIndex + 1)
-      const key = decodeURIComponent(rawKey)
-      if (key !== 'filename') {
-        throw new Error('Share links only support the filename query')
-      }
-      if (!hasFileName) {
-        const decoded = decodeURIComponent(
-          rawValue.replace(/\+/g, '%20')
-        ).trim()
-        if (decoded) fileName = decoded
-        hasFileName = true
-      }
-    }
+  const query = parseMostLinkQuery(
+    queryIndex === -1 ? '' : tailTarget.slice(queryIndex + 1)
+  )
+  if (query.unsupportedParam !== null) {
+    throw new Error('Share links only support the filename query')
   }
 
   return {
     cid,
-    fileName: sanitizeFilename(fileName),
+    fileName: sanitizeFilename(query.fileName || cid),
   }
 }
 
