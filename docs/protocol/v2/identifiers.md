@@ -92,7 +92,7 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 
 因此 `bafk…`、`most://bafk…`、`https://任意站点/任意路径/bafk…?filename=x` 都会被接受为同一个 CID。
 
-桌面：`server/src/core/mostLink.js:41-61`、`91-137`；移动：`app/backend/mobile-core.mjs:171-237`（下载）、`app/src/mobileCore/protocol.ts:74-135`（界面）。
+桌面：`server/src/core/mostLink.js:41-61`、`91-137`；移动：`app/backend/mobile-core.mjs:241-307`（下载）、`app/src/mobileCore/protocol.ts:53-151`（界面）。
 
 两端差异（边缘输入）：
 

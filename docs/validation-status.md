@@ -2,6 +2,12 @@
 
 本文件记录既有开发、构建和真机验证；各节结论以列明的提交、包和验证范围为准。2026-11-23 的本地测试归档已移出仓库，不据此新增真机或可靠性验收结论。内部验证包不能直接作为商店候选包。
 
+## 2026-12-10：real-wifi 复测（60 s 找种子时限之后）
+
+- 设备 Redmi M2007J3SC / Android 12，与本机桌面同一家庭 Wi-Fi（192.168.31.0/24），上游公共 DHT。APK 为 `dev` `3128028`（app 代码同 `fc403cb`）本地构建的 debug 签名包，SHA-256 `3400ff516efece893cc6562a60f88b2c256493825fd2011196c938e14a709711`；手机上已装的包与从该提交重新构建的包字节相同。
+- 命令 `node scripts/real-device-relay.js --where local --runs 30 --condition real-wifi`，第 0 轮前强制停止 App（冷启动）。**手机下载 30/30；新节点从手机下载 30/30**，发现 P50 5.3 s、P95 6.4 s，完成 P50 5.4 s、P95 6.5 s，按脚本口径达标。手机侧从点“确认下载”到发布者送完整个文件 P50 10.3 s、P95 13.9 s（含界面读取粒度约 3.5 s），冷启动的第 0 轮 13.9 s。
+- 2026-11-16 首轮“有 peer 但 0 字节”本轮未再出现，与“移动端 30 s 找种子时限”的推断一致，但不能证明就是该原因：本轮第 0 轮是强制停止后的冷启动，不是重装后的第一轮。日志 `docs/evidence/2026-12-10-real-wifi-retest.jsonl.gz`，`node scripts/relay-churn.js --summarize <文件>` 重算。运行时未传 `--commit`，日志 `meta.commit` 为空，提交以本节为准。
+
 ## 2026-12-08：真机聊天顺畅（网络切换、发消息延迟）
 
 同一台 M2007J3SC、频道 1207300（数百条消息）、两个桌面对端（公网服务器、家庭 NAT 后 NAS），上游公共 DHT。日志 `docs/evidence/2026-12-08-android-switch-and-send.tar.gz`（含对端连接埋点），`node scripts/android-device-chat.js --summarize <文件>` 重算。
@@ -621,7 +627,7 @@ x.most.red 用新数据目录与邀请码部署 `v0.5.5` 节点并由它托管 `
 - Windows 与测试服务器 Linux 独立目录的桌面集成回归曾验证账号迁移、重启、原成员可读、新成员不可读和旧 writer 不进入公开列表；移动内置节点另有相同存储格式的迁移回归。旧账号迁移现已移除，当前仅重放旧历史相关回归：`node --test server/tests/integration/localChannelArchive.test.js server/tests/unit/channelMetadata.test.js`、`node --test --test-name-pattern "reads v1 text from local storage" app/backend/mobile-core.test.mjs`。本轮未验证公网语音、生产服务升级或生产备份恢复；当时切换顺序可通过 Git 历史中的 README 查阅。
 
 - 聊天剩余：跨机器真实网络与真实链路故障；`kill -9`、移动核心参与和进程间网络分区已由 2026-12-02 网络混沌覆盖（本地 testnet）。
-- F5 剩余：网络切换；蜂窝已在 2026-12-07 真机测试（见文首）；real-wifi 首轮“有 peer 但 0 字节”很可能是移动端 30 s 找种子时限所致（2026-12-07 已改为 60 s），Wi-Fi 下未复测。
+- F5 剩余：网络切换；蜂窝已在 2026-12-07 真机测试（见文首）；real-wifi 首轮“有 peer 但 0 字节”很可能是移动端 30 s 找种子时限所致（2026-12-07 已改为 60 s）；2026-12-10 Wi-Fi 复测 30/30 未再出现（见文首），重装后第一轮未单独复测。
 - Android 后台：当前运行库的连续息屏、无充电、系统清理、移除任务、通知权限拒绝和 Android 15/16 超时回调。既有 MIUI 自动清理失败仍是有效边界。
 - iOS：按当前代码生成签名真机包，重新覆盖聊天、附件、本机/远程节点和生命周期；bundle 通过不能代替真机。
 - 跨进程发送恢复：当前 UI 的失败发送尝试 ID 只在本次运行保留，不承诺进程重启后恢复未确认消息。
