@@ -1685,6 +1685,36 @@
   max-height: 100%;
 }
 
+.preview-docx {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.preview-docx p {
+  margin: 0 0 0.6em;
+}
+
+.preview-docx table {
+  border-collapse: collapse;
+  margin-bottom: 0.8em;
+  width: 100%;
+}
+
+.preview-docx td {
+  border: 1px solid var(--glass-border);
+  padding: 0.4em;
+  vertical-align: top;
+}
+
+.preview-docx img {
+  max-width: 100%;
+  height: auto;
+}
+
 .preview-text-loading {
   display: flex;
   flex-direction: column;
