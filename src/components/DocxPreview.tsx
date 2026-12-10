@@ -44,7 +44,7 @@ export default function DocxPreview({
         DocxPreviewLimitError,
         isWordElement,
         getEmbeddedImageId,
-      } = await import('../lib/docxPreview.js')
+      } = await import('~/lib/docxPreview')
       try {
         signal.throwIfAborted()
         const headers = await getApiRequestHeaders(
