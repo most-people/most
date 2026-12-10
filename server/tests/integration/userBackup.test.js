@@ -91,6 +91,28 @@ it('restores signed entries without core proofs (any implementation)', async t =
   assert.equal(reexported.messages[channelKey].length, 4)
 })
 
+it('rebuilds every block of a longer writer core from proofs', async t => {
+  // Regression: proofs asked for no Merkle path nodes, so from the third
+  // block on the rebuild failed and history stayed local-only.
+  const start = await engines(t)
+  const source = await start('node-a')
+  await source.createChannel('backup-room', 'public', { ownerAddress: alice })
+  const texts = Array.from({ length: 10 }, (_, i) => `m${i}`)
+  for (const text of texts) {
+    await sendTestMessage(source, 'backup-room', text, { ownerAddress: alice })
+  }
+  const backup = await source.exportUserBackup(alice)
+  await source.stop()
+  const [channelKey] = Object.keys(backup.cores)
+
+  const restorer = await start('node-b')
+  const imported = await restorer.importUserBackup(alice, backup)
+  assert.equal(imported.coreBlocksRestored, 10)
+  assert.equal(imported.coreBlocksRejected, 0)
+  assert.equal(imported.entriesRestored, 0)
+  assert.deepEqual(await contents(restorer, channelKey), texts)
+})
+
 it('rebuilds writer cores from proofs and serves them after the original node is gone', async t => {
   const start = await engines(t)
   const backup = await sourceBackup(start, 'node-a')

@@ -51,6 +51,24 @@ function fromPortable(value) {
 }
 
 /**
+ * 长度为 `length` 的 core 中，第 `index` 块到它所在满子树根的路径节点数
+ * （不含块自身），即该子树的深度；与 Hypercore `MerkleTree.maxMissingNodes`
+ * 对同一块的结果相同。
+ */
+export function merklePathLength(index, length) {
+  let offset = 0
+  let remaining = length
+  while (remaining > 0) {
+    let size = 1
+    while (size * 2 <= remaining) size *= 2
+    if (index < offset + size) return Math.log2(size)
+    offset += size
+    remaining -= size
+  }
+  return 0
+}
+
+/**
  * 导出一个 writer core 中本机连续持有的块：第一块附带从 0 到当前长度的
  * 签名 upgrade 证明，其余块附带 Merkle 路径，导入时须按顺序应用。恢复方只凭 core key 与 manifest 即可校验并重建副本，
  * 再按原 core 复制给他人。
@@ -63,10 +81,14 @@ export async function exportCoreProofs(core) {
   const proofs = []
   for (let index = 0; index < length; index++) {
     if (!(await core.has(index))) break
-    // 只有第一块带签名的 upgrade；导入方应用它之后已知整棵树的根，
-    // 其余各块只需 Merkle 路径即可校验。
+    // 只有第一块带签名的 upgrade（其中已含第一块的路径）；导入方应用它之后
+    // 已知整棵树的根，其余各块带上到所在根的完整 Merkle 路径即可校验。
+    // `nodes` 是导入方缺少的路径节点数，写 0 会让第 2 块起缺节点被拒。
     const proof = await core.proof({
-      block: { index, nodes: 0 },
+      block: {
+        index,
+        nodes: index === 0 ? 0 : merklePathLength(index, length),
+      },
       ...(index === 0 ? { upgrade: { start: 0, length } } : {}),
     })
     proofs.push(
