@@ -46,7 +46,7 @@ import {
   getPublishFileErrorMessage,
   getPublishFileLimitViolation,
 } from '~/lib/fileApi'
-import { getFileSubtype } from '~/lib/filePreview'
+import { getFileSubtype, isDocxFile } from '~/lib/filePreview'
 import { useI18n } from '~/lib/i18n'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
 import { saveFileToLocal } from '~/lib/saveLocalFile'
@@ -670,7 +670,9 @@ export default function App() {
       ? items.find(i => i.cid === selectedIds[0]) || null
       : null
   const canPreviewSelectedFile =
-    !!selectedFile && getFileSubtype(selectedFile.fileName) !== 'file'
+    !!selectedFile &&
+    (isDocxFile(selectedFile.fileName) ||
+      getFileSubtype(selectedFile.fileName) !== 'file')
   const breadcrumbParts = generateBreadcrumbs(currentPath, t('app.allContent'))
 
   return (
