@@ -158,19 +158,6 @@ export function deviceCertRenewAt(cert) {
   )
 }
 
-/** 仅读取到期时间用于本机提前续期，不验证签名；是否有效以节点验证为准。 */
-export function readDeviceCertExpiry(cert) {
-  try {
-    const bytes = fromBase64Url(String(cert || '').split('.')[1])
-    const expiresAt = Number(
-      JSON.parse(new TextDecoder().decode(bytes)).expiresAt
-    )
-    return Number.isSafeInteger(expiresAt) ? expiresAt : 0
-  } catch {
-    return 0
-  }
-}
-
 /**
  * `checkTime: false` skips issue and expiry checks: P2P signatures are verified
  * without trusted time and must stay valid after a certificate expires

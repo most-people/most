@@ -5,9 +5,7 @@ import {
   buildChannelHelloMessages,
   chunkChannelScopeTopics,
   createChannelProofChallenge,
-  isChannelAllowedForConnection,
   normalizeChannelScopeTopics,
-  selectChannelsForHello,
 } from '../../src/core/channelHello.js'
 import { MAX_CHANNEL_FRAME_BYTES } from '../../src/core/channelFrames.js'
 
@@ -33,20 +31,6 @@ describe('channel hello scoping', () => {
     assert.strictEqual(challenge, 'ab'.repeat(32))
   })
 
-  it('selects only channels authorized for one peer stream', () => {
-    const first = ordinaryChannel(1)
-    const second = ordinaryChannel(2)
-    const allowedChannelIds = new Set([first.channelId])
-
-    const selected = selectChannelsForHello([first, second], allowedChannelIds)
-
-    assert.deepStrictEqual(selected, [first])
-    assert.ok(isChannelAllowedForConnection(first.channelId, allowedChannelIds))
-    assert.ok(
-      !isChannelAllowedForConnection(second.channelId, allowedChannelIds)
-    )
-  })
-
   it('normalizes and chunks channel scope topics', () => {
     const first = 'a'.repeat(64)
     const second = 'B'.repeat(64)
@@ -69,17 +53,13 @@ describe('channel hello scoping', () => {
     const channels = Array.from({ length: 500 }, (_, index) =>
       ordinaryChannel(index + 1)
     )
-    const allowedChannelIds = new Set(
-      channels.map(channel => channel.channelId)
-    )
-    const selected = selectChannelsForHello(channels, allowedChannelIds)
     const messages = buildChannelHelloMessages(
       {
         type: 'channel-hello',
         peerId: 'p'.repeat(64),
         authorName: 'peer',
       },
-      selected,
+      channels,
       MAX_CHANNEL_FRAME_BYTES
     )
 

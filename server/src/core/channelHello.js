@@ -22,19 +22,6 @@ export function createChannelProofChallenge(createBytes = randomBytes) {
   return Buffer.from(challenge).toString('hex')
 }
 
-function getChannelId(channel) {
-  return String(
-    channel?.channelId || channel?.channelKey || channel?.name || ''
-  ).trim()
-}
-
-function getAllowedChannelIds(values = []) {
-  if (values instanceof Set) return values
-  return new Set(
-    [...values].map(value => String(value || '').trim()).filter(Boolean)
-  )
-}
-
 export function normalizeChannelScopeTopics(topics = []) {
   const normalized = []
   const seen = new Set()
@@ -60,21 +47,6 @@ export function chunkChannelScopeTopics(
     chunks.push(normalized.slice(index, index + size))
   }
   return chunks
-}
-
-export function selectChannelsForHello(channels = [], allowedChannelIds = []) {
-  const allowed = getAllowedChannelIds(allowedChannelIds)
-  return channels.filter(channel => allowed.has(getChannelId(channel)))
-}
-
-export function isChannelAllowedForConnection(
-  channelIdInput,
-  allowedChannelIds = []
-) {
-  const channelId = String(channelIdInput || '').trim()
-  return (
-    Boolean(channelId) && getAllowedChannelIds(allowedChannelIds).has(channelId)
-  )
 }
 
 export function buildChannelHelloMessages(

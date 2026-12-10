@@ -1,13 +1,12 @@
 // Protocol v2 channel keys: see docs/protocol/v2/channel-keys.md. The mobile
 // core has an identical copy in app/backend/channel-keys-v2.mjs; shared
 // vectors in docs/protocol/vectors/v2/channel.json keep them equal.
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import b4a from 'b4a'
 import hypercoreCrypto from 'hypercore-crypto'
 import { H, KDF, MAC } from './protocolV2.js'
 
 export const CHANNEL_KEY_BYTES = 32
-export const CHANNEL_CREDENTIAL_LENGTH = 52
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'
 const CREDENTIAL_REGEX = /^[a-z2-7]{52}$/
@@ -19,10 +18,6 @@ function assertKey(key) {
     throw new TypeError('Channel key must be 32 bytes')
   }
   return key
-}
-
-export function createChannelKey(createBytes = randomBytes) {
-  return assertKey(b4a.from(createBytes(CHANNEL_KEY_BYTES)))
 }
 
 /** RFC 4648 base32, lowercase, no padding: 52 characters for 32 bytes. */

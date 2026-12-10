@@ -7,8 +7,6 @@ import { channelIdFromKey, resolveChannelHandle } from './channel-keys-v2.mjs'
 export const CHANNELS_FILE = 'mobile-channels.json'
 export const CHANNEL_NAME_PREFIX = 'most-box-room-'
 export const CHANNEL_MESSAGE_LIMIT = 100
-export const CHANNEL_DISCOVERY_TIMEOUT = 600
-export const CHANNEL_CANDIDATE_TTL = 30 * 1000
 export const CHANNEL_PRESENCE_HEARTBEAT_MS = 15 * 1000
 export const CHANNEL_PRESENCE_TIMEOUT_MS = 45 * 1000
 export const MAX_CHANNEL_FRAME_BYTES = 128 * 1024
@@ -51,10 +49,6 @@ export function normalizeChannelId(input) {
     .toLowerCase()
 }
 
-export function buildChannelKey(channelId) {
-  return normalizeChannelId(channelId)
-}
-
 export function normalizeChannelKey(input) {
   return normalizeChannelId(input)
 }
@@ -63,19 +57,6 @@ export function uniqueStrings(values = []) {
   return [
     ...new Set(values.map(value => String(value || '').trim()).filter(Boolean)),
   ]
-}
-
-function getChannelId(channel) {
-  return String(
-    channel?.channelId || channel?.channelKey || channel?.name || ''
-  ).trim()
-}
-
-function getAllowedChannelIds(values = []) {
-  if (values instanceof Set) return values
-  return new Set(
-    [...values].map(value => String(value || '').trim()).filter(Boolean)
-  )
 }
 
 export function normalizeChannelScopeTopics(topics = []) {
@@ -103,21 +84,6 @@ export function chunkChannelScopeTopics(
     chunks.push(normalized.slice(index, index + size))
   }
   return chunks
-}
-
-export function selectChannelsForHello(channels = [], allowedChannelIds = []) {
-  const allowed = getAllowedChannelIds(allowedChannelIds)
-  return channels.filter(channel => allowed.has(getChannelId(channel)))
-}
-
-export function isChannelAllowedForConnection(
-  channelIdInput,
-  allowedChannelIds = []
-) {
-  const channelId = String(channelIdInput || '').trim()
-  return (
-    Boolean(channelId) && getAllowedChannelIds(allowedChannelIds).has(channelId)
-  )
 }
 
 export function buildChannelHelloMessages(
@@ -354,10 +320,6 @@ export function normalizeChannelAttachment(input = {}) {
   }
 
   return attachment
-}
-
-export function createChannelWriterId() {
-  return Math.random().toString(16).slice(2, 10) + Date.now().toString(16)
 }
 
 export function generateChannelDiscoveryKey(channelKey) {
