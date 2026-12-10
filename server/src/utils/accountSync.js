@@ -8,7 +8,6 @@ import {
 import nacl from 'tweetnacl'
 
 export const ACCOUNT_SYNC_ENVELOPE_PREFIX = 'ma://1'
-const SYNC_KEY_DOMAIN = 'most-box-account-sync-key-v1'
 const SYNC_TOPIC_DOMAIN = 'most-box-account-sync-topic-v1'
 const ENTRY_VERSION = 1
 
@@ -25,11 +24,6 @@ export function deriveAccountSyncTopic(syncKey) {
  * 从账号种子单向派生同步子密钥。节点只保存子密钥，泄露它不会泄露种子或钱包签名能力。
  * topic 由子密钥再派生，不含公开地址，外人无法凭地址猜出账号同步 topic。
  */
-export function deriveAccountSyncKeys(danger) {
-  const syncKey = hexlify(hmacSha256(getBytes(danger), SYNC_KEY_DOMAIN))
-  return { syncKey, topic: deriveAccountSyncTopic(syncKey) }
-}
-
 function normalizeEntry(input) {
   const kind = String(input?.kind || '').trim()
   const id = String(input?.id || '').trim()
@@ -105,14 +99,3 @@ function compareText(left, right) {
  * 按 kind+id 取最新条目（last-writer-wins），结果与输入顺序无关。
  * 删除用 deleted 墓碑表示，保留在结果里以免旧条目复活。
  */
-export function mergeAccountEntries(entries) {
-  const winners = new Map()
-  for (const entry of entries) {
-    const key = `${entry.kind}:${entry.id}`
-    const current = winners.get(key)
-    if (!current || compareAccountEntries(entry, current) > 0) {
-      winners.set(key, entry)
-    }
-  }
-  return winners
-}

@@ -6,12 +6,13 @@ import os from 'node:os'
 import path from 'node:path'
 import Corestore from 'corestore'
 import { AccountSync } from '../../src/node/accountSync.js'
-import { deriveAccountSyncKeys } from '../../src/utils/accountSync.js'
+import { deriveAccountSyncTopic } from '../../src/utils/accountSync.js'
+import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 
 const SEED = '0x' + '11'.repeat(32)
 const OTHER_SEED = '0x' + '22'.repeat(32)
 const ADDRESS = '0x' + 'ab'.repeat(20)
-const { syncKey } = deriveAccountSyncKeys(SEED)
+const { syncKey } = chatAccountFromSeed(SEED)
 const cleanups = []
 
 afterEach(async () => {
@@ -77,10 +78,10 @@ describe('AccountSync (single node)', () => {
     const node = await createNode()
     const first = await node.sync.register(ADDRESS, syncKey)
     assert.equal(first.registered, true)
-    assert.equal(first.topic, deriveAccountSyncKeys(SEED).topic)
+    assert.equal(first.topic, deriveAccountSyncTopic(syncKey))
     assert.deepEqual(await node.sync.register(ADDRESS, syncKey), first)
     await assert.rejects(
-      node.sync.register(ADDRESS, deriveAccountSyncKeys(OTHER_SEED).syncKey),
+      node.sync.register(ADDRESS, chatAccountFromSeed(OTHER_SEED).syncKey),
       /different sync key/
     )
     await assert.rejects(node.sync.register('nope', syncKey), /address/)
@@ -265,7 +266,7 @@ describe('AccountSync (direct dialing)', () => {
     await a.sync.register(ADDRESS, syncKey)
     await stranger.sync.register(
       ADDRESS,
-      deriveAccountSyncKeys(OTHER_SEED).syncKey
+      chatAccountFromSeed(OTHER_SEED).syncKey
     )
     const stream = new EventEmitter()
     stream.write = line => {
@@ -341,7 +342,7 @@ describe('AccountSync (several devices)', () => {
     await a.sync.register(ADDRESS, syncKey)
     await stranger.sync.register(
       ADDRESS,
-      deriveAccountSyncKeys(OTHER_SEED).syncKey
+      chatAccountFromSeed(OTHER_SEED).syncKey
     )
     await stranger.sync.append(ADDRESS, {
       kind: 'channel',

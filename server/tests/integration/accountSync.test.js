@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MostBoxEngine } from '../../src/index.js'
-import { deriveAccountSyncKeys } from '../../src/utils/accountSync.js'
+import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 
 const ADDRESS = `0x${'ab'.repeat(20)}`
-const { syncKey } = deriveAccountSyncKeys(`0x${'11'.repeat(32)}`)
-const otherKey = deriveAccountSyncKeys(`0x${'22'.repeat(32)}`).syncKey
+const { syncKey } = chatAccountFromSeed(`0x${'11'.repeat(32)}`)
+const otherKey = chatAccountFromSeed(`0x${'22'.repeat(32)}`).syncKey
 
 async function waitFor(check, description) {
   const deadline = Date.now() + 10000

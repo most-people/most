@@ -55,15 +55,6 @@ export function generateChannelChatDiscoveryKey(channelKey) {
     .digest()
 }
 
-export function generateChannelIdDiscoveryKey(channelId) {
-  return crypto
-    .createHash('sha256')
-    .update(
-      `${CHANNEL_NAME_PREFIX}id:${normalizeChannelId(channelId)}:candidates`
-    )
-    .digest()
-}
-
 export function isSpecialChannel(channel = {}) {
   return [channel.name, channel.channelId, channel.channelKey].some(value =>
     String(value || '').includes('.')

@@ -9,11 +9,7 @@ import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hypercore from 'hypercore'
 import Hyperdrive from 'hyperdrive'
-import {
-  CHANNELS_FILE,
-  normalizeChannelMessage,
-  sortChannelMessages,
-} from './channel-protocol.mjs'
+import { CHANNELS_FILE, sortChannelMessages } from './channel-protocol.mjs'
 import {
   channelTopics,
   channelWriterKeyPair,
@@ -2254,21 +2250,14 @@ describe('mobile channel metadata management', () => {
     )
   })
 
-  it('preserves valid peer message ids and drops invalid ids without dropping legacy content', () => {
-    const input = {
+  it('keeps one copy of a client message id seen in two cores', () => {
+    const message = {
+      type: 'message',
       content: 'peer message',
       author: 'peer',
-      clientMessageId: '550E8400-E29B-41D4-A716-446655440000',
+      clientMessageId: '550e8400-e29b-41d4-a716-446655440000',
       timestamp: 100,
     }
-    const message = normalizeChannelMessage(input)
-    assert.equal(message.clientMessageId, input.clientMessageId.toLowerCase())
-    const invalid = normalizeChannelMessage({
-      ...input,
-      clientMessageId: 'bad',
-    })
-    assert.equal(Object.hasOwn(invalid, 'clientMessageId'), false)
-    assert.equal(invalid.content, input.content)
     assert.equal(
       sortChannelMessages([
         { ...message, _coreKey: 'a' },

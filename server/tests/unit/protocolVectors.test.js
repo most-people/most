@@ -7,7 +7,6 @@ import b4a from 'b4a'
 import c from 'compact-encoding'
 import Hyperswarm from 'hyperswarm'
 import { createRandomChannelId } from '../../../src/lib/chatRoom.js'
-import { chatTopicFor } from '../../src/node/accountSync.js'
 import { chatSwarmSeed, fileSwarmSeed } from '../../src/core/swarmKeys.js'
 import {
   buildMostLink,
@@ -31,31 +30,24 @@ import {
 import {
   generateChannelChatDiscoveryKey,
   generateChannelDiscoveryKey,
-  generateChannelIdDiscoveryKey,
 } from '../../src/core/channelIdentity.js'
-import {
-  buildChannelHelloMessages,
-  verifyChannelTopicProof,
-} from '../../src/core/channelHello.js'
+import { buildChannelHelloMessages } from '../../src/core/channelHello.js'
 import { consumeChannelFrames } from '../../src/core/channelFrames.js'
 import { normalizeChannelAttachment } from '../../src/core/channelAttachment.js'
 import {
   getChannelHistoryDedupeKey,
-  isChannelHistoryEntry,
   isChannelMemberProfileEventEntry,
   normalizeChannelMentionList,
   normalizeClientMessageId,
 } from '../../src/core/channelMessage.js'
 import { compareChannelHistoryEntries } from '../../src/core/channelHistory.js'
-import { normalizeChannelVoiceEvent } from '../../src/core/channelVoice.js'
 import {
   deriveP2PPingTopic,
   encodeP2PPingFrame,
 } from '../../src/core/p2pPing.js'
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
-  deriveAccountSyncKeys,
-  mergeAccountEntries,
+  compareAccountEntries,
   openAccountEntry,
   sealAccountEntry,
 } from '../../src/utils/accountSync.js'
@@ -187,14 +179,6 @@ describe('protocol vectors (desktop)', () => {
         hex(generateChannelChatDiscoveryKey(item.channelId)),
         item.chat
       )
-      assert.equal(
-        hex(generateChannelIdDiscoveryKey(item.channelId)),
-        item.candidates
-      )
-    }
-    for (const item of vectors.proofs) {
-      const { proof, ...input } = item
-      assert.equal(verifyChannelTopicProof(input, proof), true)
     }
   })
 
@@ -219,18 +203,11 @@ describe('protocol vectors (desktop)', () => {
     }
   })
 
-  it('derives the account address and sync keys', () => {
+  it('derives the account address', () => {
     const vectors = readVectors('account.json')
     const wallet = mostWallet(vectors.username, vectors.password)
     assert.equal(wallet.danger, vectors.seed)
     assert.equal(wallet.address, vectors.address)
-    const { syncKey, topic } = deriveAccountSyncKeys(wallet.danger)
-    assert.equal(syncKey, vectors.syncKey)
-    assert.equal(topic, vectors.syncTopic)
-    assert.equal(
-      b4a.toString(chatTopicFor(topic), 'hex'),
-      vectors.syncChatTopic
-    )
   })
 
   it('creates random channel IDs as v2 credentials', () => {
@@ -351,7 +328,7 @@ describe('protocol vectors (desktop)', () => {
         _index: item.index,
         _id: item.id,
       }))
-      .filter(isChannelHistoryEntry)
+      .filter(entry => entry.type === 'message' || entry.type === 'system')
       .filter(message => {
         const key = getChannelHistoryDedupeKey(message)
         if (seen.has(key)) return false
@@ -375,31 +352,15 @@ describe('protocol vectors (desktop)', () => {
     assert.equal(openAccountEntry(vectors.envelope, vectors.wrongSyncKey), null)
     const sealed = sealAccountEntry(vectors.entry, vectors.syncKey)
     assert.deepEqual(openAccountEntry(sealed, vectors.syncKey), vectors.entry)
-    const winners = mergeAccountEntries(vectors.merge.entries)
+    // AccountSync keeps, per kind:id, the entry compareAccountEntries ranks last.
+    const winners = new Map()
+    for (const entry of vectors.merge.entries) {
+      const key = `${entry.kind}:${entry.id}`
+      const current = winners.get(key)
+      if (!current || compareAccountEntries(entry, current) > 0) {
+        winners.set(key, entry)
+      }
+    }
     assert.deepEqual(Object.fromEntries(winners), vectors.merge.winners)
-  })
-
-  it('normalizes channel-voice events', () => {
-    const vectors = readVectors('voice.json')
-    const expand = value =>
-      JSON.parse(JSON.stringify(value), (_key, field) =>
-        field && typeof field === 'object' && 'repeat' in field
-          ? field.repeat.repeat(field.count)
-          : field
-      )
-    for (const item of vectors.valid) {
-      assert.deepEqual(
-        normalizeChannelVoiceEvent(item.channel, item.input, {
-          timestamp: item.timestamp,
-        }),
-        item.output
-      )
-    }
-    for (const item of vectors.invalid) {
-      assert.throws(
-        () => normalizeChannelVoiceEvent(item.channel, expand(item.input)),
-        item.reason
-      )
-    }
   })
 })

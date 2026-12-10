@@ -2,11 +2,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
-  deriveAccountSyncKeys,
-  mergeAccountEntries,
+  compareAccountEntries,
   openAccountEntry,
   sealAccountEntry,
 } from '../../src/utils/accountSync.js'
+import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 
 const { danger } = mostWallet('alice', 'a-long-enough-poem-line', 1)
 const { danger: otherDanger } = mostWallet('bob', 'a-long-enough-poem-line', 1)
@@ -20,36 +20,8 @@ const entry = (overrides = {}) => ({
   ...overrides,
 })
 
-describe('account sync keys', () => {
-  it('derives stable keys that differ from the seed and per account', () => {
-    const first = deriveAccountSyncKeys(danger)
-    assert.deepEqual(deriveAccountSyncKeys(danger), first)
-    assert.notEqual(first.syncKey, danger)
-    assert.notEqual(first.topic, first.syncKey)
-    assert.notEqual(deriveAccountSyncKeys(otherDanger).syncKey, first.syncKey)
-    assert.match(first.syncKey, /^0x[0-9a-f]{64}$/)
-    assert.match(first.topic, /^0x[0-9a-f]{64}$/)
-  })
-})
-
-describe('account sync golden sample shared with the mobile app', () => {
-  it('derives the same sync key and topic as app/src/remoteNode/identity.ts', () => {
-    assert.deepEqual(
-      deriveAccountSyncKeys(
-        '0x4b3dc89d94ac8b7dfac567f811278e08d853af3be74ee0582e75350edb831dbf'
-      ),
-      {
-        syncKey:
-          '0x9f8f3de373f36ff63d410183a178b67d30f7ad431859ad63f88a713db9251b40',
-        topic:
-          '0xa95b6e6189aaee72af7f0b91c749bbf4525fd7c46c51f63a7cc21ee88407f9bc',
-      }
-    )
-  })
-})
-
 describe('account sync envelope', () => {
-  const { syncKey } = deriveAccountSyncKeys(danger)
+  const { syncKey } = chatAccountFromSeed(danger)
 
   it('round-trips an entry and hides its content', () => {
     const envelope = sealAccountEntry(entry(), syncKey)
@@ -68,7 +40,7 @@ describe('account sync envelope', () => {
 
   it('rejects wrong keys, tampering and malformed input', () => {
     const envelope = sealAccountEntry(entry(), syncKey)
-    const otherKey = deriveAccountSyncKeys(otherDanger).syncKey
+    const otherKey = chatAccountFromSeed(otherDanger).syncKey
     assert.equal(openAccountEntry(envelope, otherKey), null)
     const [prefix, nonce, cipher] = envelope.split('.')
     const flipped = (cipher[0] === 'A' ? 'B' : 'A') + cipher.slice(1)
@@ -91,6 +63,19 @@ describe('account sync envelope', () => {
     assert.equal(opened.data, null)
   })
 })
+
+// The rule AccountSync applies per kind:id while scanning account cores.
+function mergeAccountEntries(entries) {
+  const winners = new Map()
+  for (const entry of entries) {
+    const key = `${entry.kind}:${entry.id}`
+    const current = winners.get(key)
+    if (!current || compareAccountEntries(entry, current) > 0) {
+      winners.set(key, entry)
+    }
+  }
+  return winners
+}
 
 describe('account entry merge', () => {
   const older = entry({ updatedAt: 100, data: { pinned: false } })

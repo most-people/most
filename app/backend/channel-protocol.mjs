@@ -1,9 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import b4a from 'b4a'
 import { CID } from 'multiformats/cid'
 import { shortAddress } from '../shared/format-address.mjs'
@@ -19,7 +14,6 @@ export const CHANNEL_PRESENCE_TIMEOUT_MS = 45 * 1000
 export const MAX_CHANNEL_FRAME_BYTES = 128 * 1024
 export const MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME = 256
 export const CHANNEL_PROOF_CHALLENGE_BYTES = 32
-export const MAX_CHANNEL_MESSAGE_LENGTH = 2000
 export const MAX_CHANNEL_REMARK_LENGTH = 50
 export const MAX_CHANNEL_ATTACHMENT_CID_LENGTH = 128
 export const MAX_CHANNEL_ATTACHMENT_FILE_NAME_LENGTH = 255
@@ -32,23 +26,9 @@ export const CHANNEL_ATTACHMENT_KINDS = new Set([
   'text',
   'file',
 ])
-export const DIAGNOSTIC_AUTHOR = '0x0000000000000000000000000000000000000001'
-export const DIAGNOSTIC_AUTHOR_NAME = 'Android'
 
 const CHANNEL_TOPIC_HEX_REGEX = /^[0-9a-f]{64}$/
 const CHANNEL_PROOF_HEX_REGEX = /^[0-9a-f]{64}$/
-const CHANNEL_PROOF_KEY_DOMAIN = 'most-box-channel-proof-key-v1'
-const CHANNEL_PROOF_RESPONSE_DOMAIN = 'most-box-channel-proof-response-v1'
-
-function normalizePublicKey(value) {
-  let key = null
-  if (typeof value === 'string' && CHANNEL_PROOF_HEX_REGEX.test(value)) {
-    key = b4a.from(value, 'hex')
-  } else if (value && typeof value === 'object') {
-    key = b4a.from(value)
-  }
-  return key?.length === 32 ? key : null
-}
 
 export function normalizeChannelProofChallenge(input) {
   const challenge = String(input || '')
@@ -63,57 +43,6 @@ export function createChannelProofChallenge(createBytes = randomBytes) {
     throw new Error('Secure channel proof challenge generation failed')
   }
   return b4a.toString(challenge, 'hex')
-}
-
-export function createChannelTopicProof({
-  channelId,
-  topic,
-  challenge,
-  proverPublicKey,
-  verifierPublicKey,
-}) {
-  const normalizedChannelId = String(channelId || '')
-    .trim()
-    .toLowerCase()
-  const [normalizedTopic] = normalizeChannelScopeTopics([topic])
-  const normalizedChallenge = normalizeChannelProofChallenge(challenge)
-  const proverKey = normalizePublicKey(proverPublicKey)
-  const verifierKey = normalizePublicKey(verifierPublicKey)
-  if (
-    !normalizedChannelId ||
-    !normalizedTopic ||
-    !normalizedChallenge ||
-    !proverKey ||
-    !verifierKey
-  ) {
-    return ''
-  }
-
-  const proofKey = createHash('sha256')
-    .update(CHANNEL_PROOF_KEY_DOMAIN)
-    .update('\0')
-    .update(normalizedChannelId)
-    .digest()
-
-  return createHmac('sha256', proofKey)
-    .update(CHANNEL_PROOF_RESPONSE_DOMAIN)
-    .update('\0')
-    .update(b4a.from(normalizedTopic, 'hex'))
-    .update(b4a.from(normalizedChallenge, 'hex'))
-    .update(proverKey)
-    .update(verifierKey)
-    .digest('hex')
-}
-
-export function verifyChannelTopicProof(input, proofInput) {
-  const proof = String(proofInput || '')
-    .trim()
-    .toLowerCase()
-  if (!CHANNEL_PROOF_HEX_REGEX.test(proof)) return false
-
-  const expected = createChannelTopicProof(input)
-  if (!expected) return false
-  return timingSafeEqual(b4a.from(proof, 'hex'), b4a.from(expected, 'hex'))
 }
 
 export function normalizeChannelId(input) {
@@ -445,13 +374,6 @@ export function generateChannelChatDiscoveryKey(channelKey) {
     .digest()
 }
 
-export function generateChannelIdDiscoveryKey(channelId) {
-  const normalizedChannelId = normalizeChannelId(channelId)
-  return createHash('sha256')
-    .update(`${CHANNEL_NAME_PREFIX}id:${normalizedChannelId}:candidates`)
-    .digest()
-}
-
 /**
  * New v2 channel record from a resolved channel handle (channel-keys-v2.mjs
  * resolveChannelHandle). `channelId` is the handle shown and shared locally;
@@ -551,54 +473,6 @@ export function formatChannelForResponse(channel, peerCount = 0) {
     localWriterCoreKey: channel.localWriterCoreKey || '',
     writerCoreKeys: uniqueStrings(channel.writerCoreKeys),
     peerCount,
-  }
-}
-
-export function normalizeChannelMessage(input = {}, options = {}) {
-  const clientMessageId =
-    typeof input.clientMessageId === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      input.clientMessageId.trim()
-    )
-      ? input.clientMessageId.trim().toLowerCase()
-      : ''
-  if (options.requireClientMessageId && !clientMessageId)
-    throw new Error('Invalid clientMessageId')
-  const content = String(input.content || '').trim()
-  if (!content) throw new Error('Channel message content is required')
-  if (content.length > MAX_CHANNEL_MESSAGE_LENGTH) {
-    throw new Error(
-      `Channel message content must be at most ${MAX_CHANNEL_MESSAGE_LENGTH} characters`
-    )
-  }
-  const hasAttachmentInput =
-    input.attachment !== undefined && input.attachment !== null
-  const attachment = normalizeChannelAttachment(input.attachment)
-  if (hasAttachmentInput && !attachment && options.requireAttachment) {
-    throw new Error('Invalid channel attachment')
-  }
-  if (attachment && content !== attachment.link) {
-    if (options.requireAttachment) {
-      throw new Error('attachment content must match link')
-    }
-    return {
-      type: 'message',
-      author: String(input.author || DIAGNOSTIC_AUTHOR).trim(),
-      authorName: String(input.authorName || DIAGNOSTIC_AUTHOR_NAME).trim(),
-      content,
-      timestamp: Number(options.timestamp || input.timestamp || Date.now()),
-      ...(clientMessageId ? { clientMessageId } : {}),
-    }
-  }
-
-  return {
-    type: 'message',
-    author: String(input.author || DIAGNOSTIC_AUTHOR).trim(),
-    authorName: String(input.authorName || DIAGNOSTIC_AUTHOR_NAME).trim(),
-    content,
-    timestamp: Number(options.timestamp || input.timestamp || Date.now()),
-    ...(clientMessageId ? { clientMessageId } : {}),
-    ...(attachment ? { attachment } : {}),
   }
 }
 

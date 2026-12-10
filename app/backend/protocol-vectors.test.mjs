@@ -24,11 +24,8 @@ import {
   consumeChannelFrames,
   generateChannelChatDiscoveryKey,
   generateChannelDiscoveryKey,
-  generateChannelIdDiscoveryKey,
   normalizeChannelAttachment,
-  normalizeChannelMessage,
   sortChannelMessages,
-  verifyChannelTopicProof,
 } from './channel-protocol.mjs'
 import { deriveP2PPingTopic, encodeP2PPingFrame } from './p2p-ping.mjs'
 import { createRandomChannelId } from './protocol.mjs'
@@ -131,14 +128,6 @@ describe('protocol vectors (mobile core)', () => {
         hex(generateChannelChatDiscoveryKey(item.channelId)),
         item.chat
       )
-      assert.equal(
-        hex(generateChannelIdDiscoveryKey(item.channelId)),
-        item.candidates
-      )
-    }
-    for (const item of vectors.proofs) {
-      const { proof, ...input } = item
-      assert.equal(verifyChannelTopicProof(input, proof), true)
     }
   })
 
@@ -226,7 +215,7 @@ describe('protocol vectors (mobile core)', () => {
     }
   })
 
-  it('normalizes attachments and clientMessageIds', () => {
+  it('normalizes attachments', () => {
     const vectors = readVectors('chat.json')
     for (const item of vectors.attachments.valid) {
       assert.deepEqual(normalizeChannelAttachment(item.input), item.output)
@@ -237,13 +226,6 @@ describe('protocol vectors (mobile core)', () => {
         undefined,
         item.reason
       )
-    }
-    for (const item of vectors.clientMessageIds) {
-      const message = normalizeChannelMessage({
-        content: 'hi',
-        clientMessageId: item.input,
-      })
-      assert.equal(message.clientMessageId || '', item.output)
     }
   })
 

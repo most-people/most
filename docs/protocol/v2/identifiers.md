@@ -114,7 +114,7 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 
 ## 5. 向量与限制
 
-CID 和链接向量见 [向量索引](../vectors/README.md)。§1.4 的 CID 字符串差异、§2.2 的链接边缘差异是已知实现限制；新版本修改时须同步规范与向量，不把现有差异写成已解决。
+CID 和链接向量见 [向量索引](../vectors/README.md)。§1.4 的 CID 字符串差异是已知实现限制；新版本修改时须同步规范与向量，不把现有差异写成已解决。
 
 ---
 
