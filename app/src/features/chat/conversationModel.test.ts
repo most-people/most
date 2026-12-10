@@ -2,12 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   shouldShowMessageTime,
-  getJoinedChannelNames,
   channelDisplayName,
   channelLabel,
   channelShareText,
   getJoinedChannels,
-  getVisibleConversations,
   normalizeHiddenConversations,
   normalizeConversationState,
   getConversationDraft,
@@ -23,29 +21,15 @@ import {
 import type { ChatMessage } from '../../chat/chatProtocol'
 
 test('contacts use only joined channel identities and show no fixtures when empty', () => {
-  assert.deepEqual(getJoinedChannelNames([]), [])
+  assert.deepEqual(getJoinedChannels([]), [])
   assert.deepEqual(
-    getJoinedChannelNames([
+    getJoinedChannels([
       { channelKey: '8848', name: 'Display name' },
       { name: '8848' },
       { channelId: 'other' },
       {},
-    ]),
+    ]).map(channel => channel.name),
     ['8848', 'other']
-  )
-})
-
-test('deleting a conversation leaves channel membership intact and reopening restores it', () => {
-  const joined = ['8848', 'other']
-  const hidden = ['8848']
-  assert.deepEqual(getVisibleConversations(joined, hidden), ['other'])
-  assert.deepEqual(joined, ['8848', 'other'])
-  assert.deepEqual(
-    getVisibleConversations(
-      joined,
-      hidden.filter(name => name !== '8848')
-    ),
-    joined
   )
 })
 

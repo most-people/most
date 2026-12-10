@@ -65,17 +65,6 @@ export function normalizeChatChannel(value?: string | null) {
     .toLowerCase()
 }
 
-export type ChatMessageInput = {
-  content: string
-  author: string
-  authorName: string
-  avatar?: string
-  authorTag?: unknown
-  attachment?: ChatAttachment | null
-  mentions?: ChatMention[]
-  clientMessageId?: string
-}
-
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -127,13 +116,6 @@ export function createClientMessageId(randomUUID?: () => string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
-export function normalizeClientMessageId(value?: string) {
-  if (typeof value !== 'string' || !UUID_V4.test(value.trim())) {
-    throw new Error('Invalid clientMessageId')
-  }
-  return value.trim().toLowerCase()
-}
-
 export function normalizeChatAttachment(value: unknown): ChatAttachment | null {
   if (value === undefined || value === null) return null
   const record = asRecord(value)
@@ -169,32 +151,6 @@ export function normalizeChatAttachment(value: unknown): ChatAttachment | null {
       ? { mimeType: record.mimeType }
       : {}),
     ...(size === undefined ? {} : { size }),
-  }
-}
-
-export function buildChatMessagePayload(input: ChatMessageInput) {
-  const content = String(input.content || '').trim()
-  if (!content) throw new Error('content is required')
-  if (content.length > 10_000) throw new Error('content is too long')
-  if (!input.author || !input.authorName) {
-    throw new Error('author and authorName are required')
-  }
-  const attachment = normalizeChatAttachment(input.attachment)
-  if (attachment && content !== attachment.link) {
-    throw new Error('attachment message content must equal attachment link')
-  }
-  const clientMessageId = input.clientMessageId
-    ? normalizeClientMessageId(input.clientMessageId)
-    : createClientMessageId()
-  return {
-    content,
-    author: input.author,
-    authorName: input.authorName,
-    clientMessageId,
-    ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
-    ...(input.authorTag === undefined ? {} : { authorTag: input.authorTag }),
-    ...(attachment ? { attachment } : {}),
-    ...(input.mentions === undefined ? {} : { mentions: input.mentions }),
   }
 }
 

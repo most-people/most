@@ -5,7 +5,6 @@ import {
   ChatRequestTimeoutError,
   getChatErrorMessage,
   buildChannelSubscribeFrame,
-  buildChatMessagePayload,
   createClientMessageId,
   getChatMessageTimestamp,
   isOwnChatMessage,
@@ -71,28 +70,9 @@ test('normalizes channel IDs consistently for local and remote chat', () => {
   assert.equal(normalizeChatChannel('   '), '')
 })
 
-test('creates and normalizes UUID v4 client ids for retry idempotency', () => {
+test('creates UUID v4 client ids for retry idempotency', () => {
   const id = createClientMessageId(() => '550e8400-e29b-41d4-a716-446655440000')
   assert.equal(id, '550e8400-e29b-41d4-a716-446655440000')
-  assert.equal(
-    buildChatMessagePayload({
-      content: 'hello',
-      author: AUTHOR,
-      authorName: 'Alice',
-      clientMessageId: id.toUpperCase(),
-    }).clientMessageId,
-    id
-  )
-  assert.throws(
-    () =>
-      buildChatMessagePayload({
-        content: 'hello',
-        author: AUTHOR,
-        authorName: 'Alice',
-        clientMessageId: 'not-a-uuid',
-      }),
-    /Invalid clientMessageId/
-  )
 })
 
 test('validates attachment kind, CID and link before sending', () => {
@@ -123,21 +103,6 @@ test('validates attachment kind, CID and link before sending', () => {
         link: 'most://not-a-cid',
       }),
     /Invalid attachment CID/
-  )
-  assert.throws(
-    () =>
-      buildChatMessagePayload({
-        content: 'caption',
-        author: AUTHOR,
-        authorName: 'Alice',
-        attachment: {
-          kind: 'image',
-          cid: CID,
-          fileName: 'photo.png',
-          link: LINK,
-        },
-      }),
-    /attachment message content must equal attachment link/
   )
 })
 

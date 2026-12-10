@@ -6,8 +6,6 @@ import { createHash, createHmac } from 'node:crypto'
 
 const utf8 = new TextEncoder()
 
-export const PROTOCOL_VERSION = 2
-
 const LABEL_PREFIX = 'most/v2/'
 const PURPOSE_REGEX = /^[a-z0-9/-]+$/
 

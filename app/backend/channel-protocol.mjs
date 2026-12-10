@@ -11,9 +11,6 @@ import { channelIdFromKey, resolveChannelHandle } from './channel-keys-v2.mjs'
 
 export const CHANNELS_FILE = 'mobile-channels.json'
 export const CHANNEL_NAME_PREFIX = 'most-box-room-'
-export const CHANNEL_NAME_MIN_LENGTH = 3
-export const CHANNEL_NAME_MAX_LENGTH = 30
-export const CHANNEL_NAME_REGEX = /^[a-z0-9_-]+$/
 export const CHANNEL_MESSAGE_LIMIT = 100
 export const CHANNEL_DISCOVERY_TIMEOUT = 600
 export const CHANNEL_CANDIDATE_TTL = 30 * 1000
@@ -432,28 +429,6 @@ export function normalizeChannelAttachment(input = {}) {
 
 export function createChannelWriterId() {
   return Math.random().toString(16).slice(2, 10) + Date.now().toString(16)
-}
-
-export function assertValidChannelId(channelId) {
-  const normalized = normalizeChannelId(channelId)
-  if (!normalized) throw new Error('Channel name is required')
-  if (normalized.includes('.')) {
-    throw new Error('Dotted channel names are reserved for system channels')
-  }
-  if (!CHANNEL_NAME_REGEX.test(normalized)) {
-    throw new Error('Channel names may only contain letters, numbers, _ and -')
-  }
-  if (normalized.length < CHANNEL_NAME_MIN_LENGTH) {
-    throw new Error(
-      `Channel name must be at least ${CHANNEL_NAME_MIN_LENGTH} characters`
-    )
-  }
-  if (normalized.length > CHANNEL_NAME_MAX_LENGTH) {
-    throw new Error(
-      `Channel name must be at most ${CHANNEL_NAME_MAX_LENGTH} characters`
-    )
-  }
-  return normalized
 }
 
 export function generateChannelDiscoveryKey(channelKey) {

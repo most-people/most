@@ -295,10 +295,6 @@ export type CreateChannelInput = { name: string; type?: string }
 export type LeaveChannelInput = { channelName: string }
 export type SetChannelRemarkInput = { channelName: string; remark: string }
 export type SetChannelPinnedInput = { channelName: string; pinned: boolean }
-export type LeaveChannelResult = {
-  channelKey: string
-  snapshot: MobileCoreSnapshot
-}
 /** A message body signed by this device (docs/protocol/v2/signatures.md §4). */
 export type SendChannelMessageInput = {
   channelName: string

@@ -32,10 +32,6 @@ export function buildMostLink(cid: string, filename: string) {
   return `most://${cid}?filename=${encodeURIComponent(trimmedFilename)}`
 }
 
-export function getHyperdriveCidPath(cid: string) {
-  return `/${cid}`
-}
-
 export function getCidTopicDigest(cid: string) {
   return CID.parse(cid).multihash.digest
 }
@@ -117,18 +113,6 @@ export function parseMostLink(link: string): ParsedMostLink {
   return { cid, fileName }
 }
 
-export function hasExplicitMostLinkFilename(link: string) {
-  const value = String(link || '').trim()
-  if (!value) return false
-
-  const tailTarget = extractTailTarget(value)
-  const queryStart = tailTarget.indexOf('?')
-  if (queryStart === -1) return false
-
-  const query = parseMostLinkQuery(tailTarget.slice(queryStart + 1))
-  return query.unsupportedParam === null && Boolean(query.fileName)
-}
-
 export function parseIncomingMostLink(
   input: string | null | undefined
 ): IncomingMostLink | null {
@@ -147,14 +131,5 @@ export function parseIncomingMostLink(
   return {
     link,
     ...parseMostLink(link),
-  }
-}
-
-export function createProtocolSummary(cid: string) {
-  const topicDigest = getCidTopicDigest(cid)
-  return {
-    cid,
-    drivePath: getHyperdriveCidPath(cid),
-    topicDigestBytes: topicDigest.byteLength,
   }
 }

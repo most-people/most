@@ -98,7 +98,6 @@
     "compact-encoding": "2.19.2",
     "corestore": "^7.13.0",
     "dayjs": "^1.11.23",
-    "diff": "^9.0.0",
     "ethers": "^6.17.0",
     "eventemitter3": "^5.0.4",
     "hono": "^4.13.13",
