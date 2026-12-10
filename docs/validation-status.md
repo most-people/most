@@ -2,6 +2,17 @@
 
 本文件记录既有开发、构建和真机验证；各节结论以列明的提交、包和验证范围为准。2026-11-23 的本地测试归档已移出仓库，不据此新增真机或可靠性验收结论。内部验证包不能直接作为商店候选包。
 
+## 2026-12-10：节点退出演练（跨机器真实网络，从备份恢复）
+
+[数据自管设计](data-custody-design.md)阶段 3，按[备份、恢复与换节点](backup-and-restore.md)只用用户保存的材料。代码为 `dev` `5a5e834` 加未提交工作区（含下面的 writer core 证明修复）；日志 `config.commit` 只记录了 `5a5e834`。
+
+- **先发现并修复一个缺陷**：备份里 writer core 的块证明请求了 0 个 Merkle 路径节点（`core.proof({ block: { index, nodes: 0 } })`），导入方从第 3 块起缺中间节点，被拒为 `INVALID_OPERATION`。超过 3 条消息的群，恢复后只有前 2 块重建成 core，其余条目只进入本机恢复档案，从没见过原节点的成员拿不到。这违背了设计 §4.5 乙。现有测试只发 3 条，所以没测出来。修复：`server/src/core/coreProofBackup.js` 的 `merklePathLength` 按块所在满子树的深度请求路径（桌面与移动核心共用）。`server/tests/unit/coreProofBackup.test.js` 对长度 1–130 的每一块与 Hypercore `MerkleTree.maxMissingNodes` 逐一对照；`userBackup.test.js` 新增 10 条消息的重建测试，去掉修复后失败、加上后通过。`npm run test:protocol` 13、`test:exit-drill` 1、`backup-cross-core` 1、`npm --prefix app test` 171 + 137 项通过。旧版本导出的备份仍有这个问题，不迁移，条目仍按 §4.5 甲恢复到本机。
+- 拓扑：A 是家庭 NAS（NAT 后，监听局域网，带邀请码的远程模式），B 是公网云服务器（经 SSH 隧道访问），新成员节点 C 在本机（Windows，家庭宽带）。三者都只用自建引导节点（UDP 49800），不连上游。每轮都用新身份、新随机私有群和空数据目录。
+- 每轮流程：alice 与 bob 以远程模式在 A 上发 30 条签名消息（bob 10 条），alice 发布 0 B 与 256 KiB+1 B 两个文件 → 导出加密备份 v2，并把文件字节存到本机 → A 被 `kill -9` 并删除数据目录，以退出码确认进程不在、目录不存在，HTTP 不可达 → 干净客户端用同一用户名和密码（新设备密钥）在空节点 B 恢复备份并逐个上传文件 → 从没见过 A 的 carol 在空节点 C 凭加入值入群。预言机是客户端自己的记录：签名发出的文本、发布的字节、本机重算的 CID。
+- 命令 `node scripts/node-exit-drill-real.js --a ssh://… --a-listen <LAN 地址> --b ssh://… --c local --bootstrap <引导> --messages 30 --runs 10`，**10/10 通过**：地址不变、加入值保留；每轮 30 条全部验签，30 块全部按证明重建，0 拒收，0 条只进本机档案；B 上消息集合与文件字节、CID 一致；C 取得完整历史 P50 7.3 s、最大 14.6 s；C↔B 新消息双向各约 1 s；C 从 B（唯一来源）下载 256 KiB 文件约 1 s，CID 一致。等待按 1 s 轮询，约 1 s 的数值即为轮询粒度。C 侧连接路径：6 轮 1 条 open + 1 条 holepunch，4 轮 2 条 open，未经中继。加密备份文件 126,684 B（30 条，约 4.1 KiB/条）。
+- 日志 `docs/evidence/2026-12-10-exit-drill-real.jsonl.gz`（公网服务器地址与引导 IP 已替换为占位），`node scripts/node-exit-drill-real.js --summarize <文件>` 重算。
+- 未覆盖：从已有设备（而非备份文件）恢复；Web 与 App 界面上的导出和恢复操作（脚本直接调用同一 HTTP 接口，用与 Web 端相同的 `encryptAccountBackup` 加密）；移动核心作为 A、B 或 C；蜂窝与跨运营商网络；更大的群与文件；作者介入次数（脚本全自动，未由第三方照文档手动重放）。
+
 ## 2026-12-10：real-wifi 复测（60 s 找种子时限之后）
 
 - 设备 Redmi M2007J3SC / Android 12，与本机桌面同一家庭 Wi-Fi（192.168.31.0/24），上游公共 DHT。APK 为 `dev` `3128028`（app 代码同 `fc403cb`）本地构建的 debug 签名包，SHA-256 `3400ff516efece893cc6562a60f88b2c256493825fd2011196c938e14a709711`；手机上已装的包与从该提交重新构建的包字节相同。

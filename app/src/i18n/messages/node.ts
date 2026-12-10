@@ -653,10 +653,10 @@ export const nodeMessages = {
   },
   'node.backup.desc': {
     'zh-CN':
-      '备份当前节点上的频道和聊天记录，文件只保留链接、不含内容。备份用你的身份加密，恢复时需要同一用户名和密码；与网页版的备份文件通用。',
+      '备份当前节点上的频道和聊天记录。“导出备份”只保留文件链接、不含内容；需要文件内容时用“备份到文件夹”。备份用你的身份加密，恢复时需要同一用户名和密码；与网页版的备份文件通用。',
     'zh-TW':
-      '備份目前節點上的頻道和聊天記錄，檔案只保留連結、不含內容。備份以你的身分加密，恢復時需要同一使用者名稱和密碼；與網頁版的備份檔案通用。',
-    en: 'Back up the channels and chat history on the current node. Files keep only their links, not their contents. The backup is encrypted with your identity and needs the same username and password to restore. Web backups work here too.',
+      '備份目前節點上的頻道和聊天記錄。「匯出備份」只保留檔案連結、不含內容；需要檔案內容時用「備份到資料夾」。備份以你的身分加密，恢復時需要同一使用者名稱和密碼；與網頁版的備份檔案通用。',
+    en: 'Back up the channels and chat history on the current node. "Export backup" keeps only file links, not contents; use "Back up to folder" to include contents. The backup is encrypted with your identity and needs the same username and password to restore. Web backups work here too.',
   },
   'node.backup.export': {
     'zh-CN': '导出备份',
