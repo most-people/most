@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Download, FileText, Loader, Music, X } from 'lucide-react'
-import type { FileSubtype } from '~/lib/filePreview'
+import { isDocxFile, type FileSubtype } from '~/lib/filePreview'
 import { useI18n } from '~/lib/i18n'
 import { getApiRequestHeaders } from '~server/src/utils/api'
+import DocxPreview from './DocxPreview'
 
 export interface FilePreviewItem {
   cid: string
@@ -36,9 +37,10 @@ export default function FilePreviewOverlay({
   const [previewBlobUrl, setPreviewBlobUrl] = useState('')
   const [previewError, setPreviewError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const isDocx = isDocxFile(item.fileName)
 
   useEffect(() => {
-    if (item.subtype !== 'text') return
+    if (isDocx || item.subtype !== 'text') return
 
     let cancelled = false
     setPreviewText('')
@@ -74,10 +76,10 @@ export default function FilePreviewOverlay({
     return () => {
       cancelled = true
     }
-  }, [getFileDownloadUrl, isBackendReady, item.cid, item.subtype])
+  }, [getFileDownloadUrl, isBackendReady, isDocx, item.cid, item.subtype])
 
   useEffect(() => {
-    if (!isMediaSubtype(item.subtype)) {
+    if (isDocx || !isMediaSubtype(item.subtype)) {
       setPreviewBlobUrl('')
       return
     }
@@ -113,7 +115,7 @@ export default function FilePreviewOverlay({
       cancelled = true
       if (revokedUrl) URL.revokeObjectURL(revokedUrl)
     }
-  }, [getFileDownloadUrl, isBackendReady, item.cid, item.subtype])
+  }, [getFileDownloadUrl, isBackendReady, isDocx, item.cid, item.subtype])
 
   async function handleSaveAs(event: MouseEvent<HTMLButtonElement>) {
     event.stopPropagation()
@@ -163,7 +165,16 @@ export default function FilePreviewOverlay({
         </button>
       </div>
       <div onClick={e => e.stopPropagation()}>
-        {item.subtype === 'image' && (
+        {isDocx && (
+          <DocxPreview
+            key={item.cid}
+            cid={item.cid}
+            fileName={item.fileName}
+            isBackendReady={isBackendReady}
+            getFileDownloadUrl={getFileDownloadUrl}
+          />
+        )}
+        {!isDocx && item.subtype === 'image' && (
           <div className="preview-media-wrapper">
             {previewBlobUrl ? (
               <img
@@ -185,7 +196,7 @@ export default function FilePreviewOverlay({
             )}
           </div>
         )}
-        {item.subtype === 'video' && (
+        {!isDocx && item.subtype === 'video' && (
           <div className="preview-media-wrapper">
             {previewBlobUrl ? (
               <video src={previewBlobUrl} controls />
@@ -202,7 +213,7 @@ export default function FilePreviewOverlay({
             )}
           </div>
         )}
-        {item.subtype === 'audio' && (
+        {!isDocx && item.subtype === 'audio' && (
           <div className="preview-audio">
             <div className="preview-audio-icon">
               <Music size={36} color="var(--accent)" />
@@ -230,7 +241,7 @@ export default function FilePreviewOverlay({
             )}
           </div>
         )}
-        {item.subtype === 'file' && (
+        {!isDocx && item.subtype === 'file' && (
           <div className="preview-unsupported">
             <FileText size={48} className="preview-file-icon" />
             <p translate="no">{item.fileName}</p>
@@ -239,7 +250,7 @@ export default function FilePreviewOverlay({
             </p>
           </div>
         )}
-        {item.subtype === 'text' && (
+        {!isDocx && item.subtype === 'text' && (
           <div className="preview-text-container">
             <div className="preview-text-header">
               <span translate="no">{item.fileName}</span>

@@ -1,5 +1,9 @@
 export type FileSubtype = 'image' | 'video' | 'audio' | 'text' | 'file'
 
+export function isDocxFile(fileName: string) {
+  return /\.docx$/i.test(fileName)
+}
+
 export function getFileSubtype(fileName: string): FileSubtype {
   const ext =
     String(fileName || '')
