@@ -1,6 +1,9 @@
 export const zhCNFilesMessages = {
   'preview.close': '关闭预览',
   'preview.loadFailed': '加载失败',
+  'preview.docxLoading': '正在加载 Word 文档…',
+  'preview.docxFailed': '无法预览此 Word 文档，请下载原文件后打开。',
+  'preview.docxTooLarge': '文档内容超出预览上限，请下载原文件后打开。',
   'preview.audioLoading': '正在加载音频预览...',
   'preview.unsupported': '无法预览',
   'preview.textLoading': '正在加载文本预览...',
@@ -83,12 +86,15 @@ export const zhCNFilesMessages = {
   'app.toast.fileNotLocal': '文件尚未在文件库可用，请先下载到文件库',
   'app.toast.getFileFailed': '获取文件失败',
   'app.toast.fileSaved': '文件已保存',
-  'app.toast.fileDownloaded': '文件已下载',
+  'app.toast.fileDownloaded': '已发起浏览器下载',
 } as const
 
 export const zhTWFilesMessages = {
   'preview.close': '關閉預覽',
   'preview.loadFailed': '載入失敗',
+  'preview.docxLoading': '正在載入 Word 文件…',
+  'preview.docxFailed': '無法預覽此 Word 文件，請下載原始檔案後開啟。',
+  'preview.docxTooLarge': '文件內容超出預覽上限，請下載原始檔案後開啟。',
   'preview.audioLoading': '正在載入音訊預覽...',
   'preview.unsupported': '無法預覽',
   'preview.textLoading': '正在載入文字預覽...',
@@ -171,12 +177,17 @@ export const zhTWFilesMessages = {
   'app.toast.fileNotLocal': '檔案尚未在檔案庫可用，請先下載到檔案庫',
   'app.toast.getFileFailed': '取得檔案失敗',
   'app.toast.fileSaved': '檔案已儲存',
-  'app.toast.fileDownloaded': '檔案已下載',
+  'app.toast.fileDownloaded': '已啟動瀏覽器下載',
 } as const
 
 export const enFilesMessages = {
   'preview.close': 'Close preview',
   'preview.loadFailed': 'Failed to load',
+  'preview.docxLoading': 'Loading Word document…',
+  'preview.docxFailed':
+    'This Word document could not be previewed. Download it to open it.',
+  'preview.docxTooLarge':
+    'This document exceeds the preview limit. Download it to open it.',
   'preview.audioLoading': 'Loading audio preview...',
   'preview.unsupported': 'Preview unavailable',
   'preview.textLoading': 'Loading text preview...',
@@ -262,5 +273,5 @@ export const enFilesMessages = {
     'This file is not available in the file library yet. Download it to the file library first.',
   'app.toast.getFileFailed': 'Failed to get file',
   'app.toast.fileSaved': 'File saved',
-  'app.toast.fileDownloaded': 'File downloaded',
+  'app.toast.fileDownloaded': 'Browser download requested',
 } as const

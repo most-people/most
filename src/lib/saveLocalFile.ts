@@ -49,6 +49,15 @@ function getDefaultFetchFile(): FetchFile {
 }
 
 function getDefaultSaveFilePicker(): SaveFilePicker | null {
+  // Browsers expose the picker in frames where they disallow calling it.
+  if (typeof window !== 'undefined' && window.top !== window) {
+    try {
+      if (window.top?.location.origin !== window.location.origin) return null
+    } catch {
+      return null
+    }
+  }
+
   const picker = (
     globalThis as unknown as { showSaveFilePicker?: SaveFilePicker }
   ).showSaveFilePicker
@@ -123,7 +132,8 @@ function downloadWithAnchor(
     if (anchor && appended) {
       documentRef.body.removeChild(anchor)
     }
-    urlApi.revokeObjectURL(url)
+    // Let the browser resolve the Blob URL after the click.
+    setTimeout(() => urlApi.revokeObjectURL(url), 1000)
   }
 }
 
