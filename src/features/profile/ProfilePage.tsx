@@ -202,7 +202,11 @@ export default function ProfilePage() {
   const importWorking = accountBackup.action === 'import'
   const backupDisabled = accountBackup.busy || accountBackup.hasBackend !== true
 
-  function requestImportBackupConfirm() {
+  function requestImportBackupConfirm(
+    confirmKey:
+      | 'profile.backup.action.importLocal'
+      | 'profile.backup.action.importDirectory'
+  ) {
     return new Promise<boolean>(resolve => {
       const close = (confirmed: boolean) => {
         setBackupConfirm(null)
@@ -211,7 +215,7 @@ export default function ProfilePage() {
       setBackupConfirm({
         title: t('profile.backup.confirm.importTitle'),
         message: t('profile.backup.confirm.restore'),
-        confirmText: t('profile.backup.action.importLocal'),
+        confirmText: t(confirmKey),
         onConfirm: () => close(true),
         onClose: () => close(false),
       })
@@ -220,13 +224,15 @@ export default function ProfilePage() {
 
   function handleImportLocalBackup() {
     accountBackup.importLocalBackup({
-      requestConfirm: requestImportBackupConfirm,
+      requestConfirm: () =>
+        requestImportBackupConfirm('profile.backup.action.importLocal'),
     })
   }
 
   function handleImportDirectoryBackup() {
     void accountBackup.importDirectoryBackup({
-      requestConfirm: requestImportBackupConfirm,
+      requestConfirm: () =>
+        requestImportBackupConfirm('profile.backup.action.importDirectory'),
     })
   }
 
