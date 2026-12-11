@@ -132,6 +132,9 @@ export function bindEngineEvents({
     safeBroadcastNodeStatus()
   })
   engine.on('connection', () => {
+    // Account sync joins its topic during start(), so peers can connect
+    // before the engine is initialized, when getNetworkStatus() throws.
+    if (!engineReadyForStatus) return
     wsBroadcast('network:status', engine.getNetworkStatus())
     safeBroadcastNodeStatus()
   })

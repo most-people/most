@@ -598,6 +598,7 @@ export class MobileP2PCore {
   #logs = []
   #accountSync = null
   #accountSyncQueue = Promise.resolve()
+  #openAccountSyncGate = null
   #accountSyncTimer = null
   #keepAllFilesTimer = null
   #keepAllFilesRun = null
@@ -789,6 +790,7 @@ export class MobileP2PCore {
       status: 'ready',
       error: '',
     }
+    this.#openAccountSyncGate?.()
     this.#log('info', 'MostBox Android P2P core is ready')
     this.#emitSnapshot()
 
@@ -857,6 +859,7 @@ export class MobileP2PCore {
     this.#accountSyncTimer = null
     clearTimeout(this.#keepAllFilesTimer)
     this.#keepAllFilesTimer = null
+    this.#openAccountSyncGate?.()
     await this.#accountSyncQueue.catch(() => {})
     if (this.#accountSync) {
       await this.#accountSync.stop()
@@ -3755,6 +3758,12 @@ export class MobileP2PCore {
 
   async #startAccountSync() {
     const filePath = path.join(this.#storagePath, ACCOUNT_SYNC_FILE)
+    // The log is scanned (and may receive entries) before the core is ready;
+    // applying them needs a ready core, so they wait instead of failing and
+    // being dropped until the next restart.
+    const gate = new Promise(resolve => {
+      this.#openAccountSyncGate = resolve
+    })
     this.#accountSync = new AccountSyncLog({
       store: this.#store,
       swarm: this.#swarm,
@@ -3768,7 +3777,10 @@ export class MobileP2PCore {
           : null,
       save: state => atomicWrite(filePath, JSON.stringify(state)),
       onChange: event =>
-        this.#enqueueAccountSync(() => this.#applyAccountSyncChange(event)),
+        this.#enqueueAccountSync(async () => {
+          await gate
+          return this.#applyAccountSyncChange(event)
+        }),
     })
     await this.#accountSync.start()
     this.#scheduleAccountSyncReconcile()

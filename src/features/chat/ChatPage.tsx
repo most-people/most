@@ -149,6 +149,19 @@ const CHAT_NOTIFICATION_SOUND_MIN_INTERVAL_MS = 1200
 const CHANNEL_HISTORY_SYNC_DEBOUNCE_MS = 800
 const CHANNEL_MENTION_UNREAD_SCAN_PAGE_SIZE = 100
 
+/**
+ * crypto.randomUUID only exists in secure contexts; a node's page opened over
+ * plain HTTP on a LAN address is not one, but getRandomValues still works.
+ */
+function randomUuid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0'))
+  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`
+}
+
 function ChatPage() {
   const hasBackend = useAppStore(s => s.hasBackend)
   const appearance = useAppStore(s => s.appearance)
@@ -1034,7 +1047,7 @@ function ChatPage() {
     const profileBody = buildProfileBody({
       channelId: activeChannelKey,
       author: desiredAuthor,
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       displayName: desiredProfile.displayName,
       avatar: desiredProfile.avatar,
       ...(shouldSyncTag ? { tag: desiredProfile.tag ?? null } : {}),

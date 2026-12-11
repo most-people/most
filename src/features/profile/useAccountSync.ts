@@ -32,7 +32,13 @@ export function useAccountSync() {
       return
     }
     try {
-      setStatus(await fetchAccountSyncStatus())
+      let next = await fetchAccountSyncStatus()
+      // 刚登录时自动登记可能还没完成；读到未登记就先登记（幂等）再读。
+      if (!next.registered) {
+        await registerAccountSync(syncKey)
+        next = await fetchAccountSyncStatus()
+      }
+      setStatus(next)
     } catch {
       setStatus(null)
     }

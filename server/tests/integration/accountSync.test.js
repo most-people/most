@@ -29,6 +29,7 @@ async function fixture(context) {
     fs.rmSync(directory, { recursive: true, force: true })
   })
   return {
+    directory,
     async engine(name = String(engines.length)) {
       const engine = new MostBoxEngine({
         dataPath: path.join(directory, name),
@@ -290,6 +291,43 @@ describe('engine account state sync', () => {
     await new Promise(resolve => setTimeout(resolve, 1500))
     assert.deepEqual([newest(first), newest(second)], before)
     assert.equal(newest(first), newest(second))
+  })
+
+  it('applies synced entries found while restarting, instead of dropping them', async t => {
+    const fx = await fixture(t)
+    const first = await fx.engine('crash-first')
+    const second = await fx.engine('crash-second')
+    await first.registerAccountSync(ADDRESS, syncKey)
+    await second.registerAccountSync(ADDRESS, syncKey)
+    const connection = fx.connect(first, second)
+    await first.createChannel('crash-room', 'group', {
+      ownerAddress: ADDRESS,
+      displayName: 'Alice',
+    })
+    await waitFor(
+      () => channelOf(second, 'crash-room'),
+      'the channel to reach the second device'
+    )
+
+    // A crash after the entry was downloaded but before it was applied: the
+    // log has it, the channel list does not.
+    connection.close()
+    await second.stop()
+    const dataPath = path.join(fx.directory, 'crash-second')
+    const file = path.join(dataPath, 'channels.json')
+    const channels = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.writeFileSync(
+      file,
+      JSON.stringify(channels.filter(c => c.channelId !== 'crash-room'))
+    )
+    await second.start()
+
+    await waitFor(
+      () => channelOf(second, 'crash-room'),
+      'the restarted device to apply the entry from its log'
+    )
+    await new Promise(resolve => setTimeout(resolve, 600))
+    assert.ok(channelOf(first, 'crash-room'), 'no leave was synced back')
   })
 
   it('does not republish everything after a restart', async t => {

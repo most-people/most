@@ -171,3 +171,58 @@ it(
     )
   }
 )
+
+it(
+  'the mobile core applies synced groups found while it restarts',
+  { timeout: 240000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-acct-x-'))
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    const mobilePath = path.join(directory, 'mobile')
+    const startMobile = async () => {
+      const mobile = new MobileP2PCore({
+        storagePath: mobilePath,
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      await mobile.start()
+      nodes.push(mobile)
+      return mobile
+    }
+    let mobile = await startMobile()
+    await desktop.registerAccountSync(ADDRESS, syncKey)
+    await mobile.registerAccountSync({ address: ADDRESS, syncKey })
+
+    const group = encodeChannelCredential(randomBytes(32))
+    const { channelKey } = resolveChannelHandle(group)
+    await desktop.createChannel(group, 'group', { ownerAddress: ADDRESS })
+    const hasGroup = () =>
+      mobile.listChannels().some(channel => channel.channelKey === channelKey)
+    await waitFor(hasGroup, 'the group to reach the phone')
+
+    // A crash after the entry was downloaded but before it was applied: the
+    // log has it, the channel list does not.
+    await mobile.stop()
+    const file = path.join(mobilePath, 'mobile-channels.json')
+    const channels = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.writeFileSync(
+      file,
+      JSON.stringify(channels.filter(item => item.channelKey !== channelKey))
+    )
+    mobile = await startMobile()
+    await waitFor(hasGroup, 'the restarted phone to apply the entry', 30000)
+  }
+)

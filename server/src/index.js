@@ -316,6 +316,8 @@ export class MostBoxEngine extends EventEmitter {
   #channelHistoryIndex = new Map()
   #accountSync = null
   #accountSyncQueue = Promise.resolve()
+  #whenInitialized = null
+  #openInitializedGate = null
   #keepAllFilesTimer = null
   #keepAllFilesRun = null
   #keepAllFilesAgain = false
@@ -693,6 +695,13 @@ export class MostBoxEngine extends EventEmitter {
       throw err
     }
 
+    // Peers can connect, and account sync can scan its log, while start() is
+    // still running. Handlers that need an initialized engine wait for this
+    // instead of failing and dropping what they received.
+    this.#whenInitialized = new Promise(resolve => {
+      this.#openInitializedGate = resolve
+    })
+
     console.log(`[MostBox] Initializing Hyperswarm...`)
     if (this.#options.disableNetwork) {
       this.#swarm = createOfflineSwarm(nodeSeed)
@@ -848,7 +857,10 @@ export class MostBoxEngine extends EventEmitter {
       })
       this.#accountSync.on('change', event => {
         this.emit('account:sync:change', event)
-        this.#enqueueAccountSync(() => this.#applyAccountSyncChange(event))
+        this.#enqueueAccountSync(async () => {
+          await this.#whenInitialized
+          return this.#applyAccountSyncChange(event)
+        })
       })
       await this.#accountSync.start()
       this.#scheduleKeepAllFiles()
@@ -858,6 +870,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     this.#initialized = true
+    this.#openInitializedGate()
     console.log(`[MostBox] Engine initialized successfully`)
     this.emit('ready')
     this.#resumeHoldingsInBackground()
@@ -908,6 +921,7 @@ export class MostBoxEngine extends EventEmitter {
 
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
+    this.#openInitializedGate?.()
     await this.#accountSyncQueue.catch(() => {})
     if (this.#accountSync) {
       await this.#accountSync.stop()
@@ -7463,6 +7477,7 @@ export class MostBoxEngine extends EventEmitter {
         stream.destroy()
         return
       }
+      if (!this.#initialized) await this.#whenInitialized
 
       for (const line of lines) {
         if (!line) continue

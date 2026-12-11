@@ -60,3 +60,30 @@ test('seed diagnostics throttle metrics and release per-CID state', () => {
   )
   assert.strictEqual(statusBroadcasts, 5)
 })
+
+test('peer connections before the engine is ready do not crash the daemon', () => {
+  const engine = new EventEmitter()
+  let ready = false
+  engine.getNetworkStatus = () => {
+    if (!ready) throw new Error('Engine not initialized')
+    return { peers: 1 }
+  }
+  const websocketEvents = []
+  const events = bindEngineEvents({
+    engine,
+    wsBroadcast: (event, data) => websocketEvents.push({ event, data }),
+    wsSendToChannel: () => {},
+    appendNodeLog: () => {},
+    broadcastNodeStatus: () => {},
+  })
+
+  assert.doesNotThrow(() => engine.emit('connection', {}))
+  assert.deepEqual(websocketEvents, [])
+
+  ready = true
+  events.markReady()
+  engine.emit('connection', {})
+  assert.deepEqual(websocketEvents, [
+    { event: 'network:status', data: { peers: 1 } },
+  ])
+})
