@@ -1,0 +1,52 @@
+name: 节点退出演练报告 / Node exit drill report
+
+description: 按 docs/node-exit-replay.md 手动重放后提交结果、文档问题与作者介入记录
+
+title: '[退出演练] '
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        步骤与记录表见 docs/node-exit-replay.md。截图和日志里的 IP 地址、真实账号请先打码。
+        Steps and the record sheet are in docs/node-exit-replay.md. Redact IP addresses and real accounts in screenshots and logs.
+
+  - type: input
+    id: target
+    attributes:
+      label: 目标版本 / Target version
+      placeholder: 发行版或提交号 / release or commit, e.g. 914ed58
+    validations:
+      required: true
+
+  - type: textarea
+    id: records
+    attributes:
+      label: 记录表 / Record sheets
+      description: 每轮一份（§4）/ one per round (§4)
+    validations:
+      required: true
+
+  - type: textarea
+    id: interventions
+    attributes:
+      label: 作者介入记录 / Author interventions
+      description: '§5 的表格；没有介入写“无” / the §5 table; write "none" if there were none'
+    validations:
+      required: true
+
+  - type: textarea
+    id: doc-issues
+    attributes:
+      label: 文档问题 / Documentation problems
+      description: 没写、写错或看不懂的地方，附所在章节 / anything missing, wrong or unclear, with the section
+
+  - type: dropdown
+    id: independence
+    attributes:
+      label: 是否参与过本仓库开发 / Did you work on this repository?
+      options:
+        - 否 / No
+        - 是 / Yes
+    validations:
+      required: true
