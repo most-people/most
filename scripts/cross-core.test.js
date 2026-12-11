@@ -1,5 +1,6 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -29,7 +30,6 @@ import {
 import { getCidInfo } from '../server/src/core/cidTopic.js'
 import {
   channelTopics,
-  createChannelKey,
   encodeChannelCredential,
   resolveChannelHandle,
 } from '../server/src/core/channelKeysV2.js'
@@ -232,7 +232,7 @@ it(
       await mobile.start()
       nodes.push(mobile)
 
-      const credential = encodeChannelCredential(createChannelKey())
+      const credential = encodeChannelCredential(randomBytes(32))
       for (const handle of [credential, 'cross-core-public']) {
         const desktopChannel = await desktop.createChannel(handle, 'group', {
           ownerAddress: owner,

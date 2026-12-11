@@ -1,5 +1,5 @@
 {
-  "description": "most:// link cases on which desktop and mobile agree (identifiers.md §2). errorKind is one of: empty, unsupported_query, cid_v1_required, invalid_cid.",
+  "description": "most:// link cases (identifiers.md §2). The query is parsed as application/x-www-form-urlencoded (WHATWG URL standard): empty parts are skipped, a '%' not followed by two hex digits stays as it is, invalid UTF-8 becomes U+FFFD. errorKind is one of: empty, unsupported_query, cid_v1_required, invalid_cid.",
   "valid": [
     {
       "input": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
@@ -20,19 +20,49 @@
       "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=x&filename=y",
       "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
       "fileName": "x"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?&",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?&filename=x&",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "x"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=a%zzb%",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "a%zzb%"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=%FFx%C3%A9",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "�xé"
     }
   ],
   "invalid": [
-    { "input": "", "errorKind": "empty" },
+    {
+      "input": "",
+      "errorKind": "empty"
+    },
     {
       "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?foo=1",
+      "errorKind": "unsupported_query"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?=x",
       "errorKind": "unsupported_query"
     },
     {
       "input": "most://QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG",
       "errorKind": "cid_v1_required"
     },
-    { "input": "most://notacid", "errorKind": "invalid_cid" }
+    {
+      "input": "most://notacid",
+      "errorKind": "invalid_cid"
+    }
   ],
   "build": [
     {

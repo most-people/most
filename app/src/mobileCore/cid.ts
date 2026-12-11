@@ -98,7 +98,3 @@ export async function calculateUnixfsCidFromContent(
     size,
   }
 }
-
-export async function calculateUnixfsCidFromBytes(bytes: Uint8Array) {
-  return calculateUnixfsCidFromContent([bytes])
-}

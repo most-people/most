@@ -30,10 +30,10 @@ OPTION A — TWO DEVICES
 
 OPTION B — SINGLE DEVICE WITH OUR TEST NODE
 
-Channel joining value: <to be filled before submission>
-Test node address: <to be filled before submission>
-Sample file link: <to be filled before submission>
-Valid until: <to be filled before submission>
+Channel joining value: mostbox-review
+Test node address: 33d77a3f99f916f56a3947fe141b590035c848de9c47a240d6dcc489cb3db35c
+Sample file link: most://bafkreid7ec7bcaznpjsuszvvmudtq5mkwdox3p74igdlscug4wwtx2c5oi?filename=mostbox-sample.txt
+Valid until: 2027-01-31
 
 If any of these expire, write to dev@most.box and we will reissue within
 24 hours.

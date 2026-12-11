@@ -2,7 +2,6 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  buildChannelKey,
   isSpecialChannel,
   normalizeChannelId,
   normalizeChannelKey,
@@ -12,7 +11,6 @@ describe('channel identity helpers', () => {
   it('canonicalizes channel IDs and keys to lowercase', () => {
     assert.strictEqual(normalizeChannelId(' Chat_Room-01 '), 'chat_room-01')
     assert.strictEqual(normalizeChannelKey(' CHAT_ROOM-01 '), 'chat_room-01')
-    assert.strictEqual(buildChannelKey('Chat_Room-01'), 'chat_room-01')
   })
 
   it('treats any dotted channel identifier as special', () => {

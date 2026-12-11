@@ -28,15 +28,14 @@ account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs d
 | 文件                                     | 仍可使用的范围                         | 不能据此实现的部分                         |
 | ---------------------------------------- | -------------------------------------- | ------------------------------------------ |
 | [cid.json](cid.json)                     | UnixFS CID 黄金样本                    | topic 是旧摘要 topic，当前用 v2/file.json  |
-| [links.json](links.json)                 | most:// 解析与生成的共同用例           | 未覆盖两端所有边缘输入差异                 |
+| [links.json](links.json)                 | most:// 解析与生成的共同用例           | 三处实现按同一宽松规则解析                 |
 | [node.json](node.json)                   | 节点 secret 到文件与聊天 swarm 公钥    | 两端相同                                   |
-| [account-sync.json](account-sync.json)   | ma://1 信封与合并                      | 同步密钥/topic 必须用当前派生              |
-| [channels.json](channels.json)           | 旧频道工具回归                         | 三 topic、旧证明不是现行协议               |
+| [account-sync.json](account-sync.json)   | 账号同步 topic、ma://1 信封与合并      | 同步密钥/topic 必须用当前派生              |
+| [channels.json](channels.json)           | 旧频道工具回归                         | 两个旧 topic 不是现行协议                  |
 | [file-transfer.json](file-transfer.json) | 旧 drive 命名和载荷回归                | 不使用旧 want 或旧 drive 名建立新连接      |
 | [p2p-ping.json](p2p-ping.json)           | 旧 Ping 回归                           | 当前 Ping 使用 v2/p2p-ping.json            |
-| [account.json](account.json)             | 旧身份/独立钱包派生回归                | 不是当前聊天身份或同步密钥                 |
+| [account.json](account.json)             | Web3 工具箱钱包派生回归                | 不是当前聊天身份或同步密钥                 |
 | [chat.json](chat.json)                   | 切帧、hello 分帧、附件、提及等工具回归 | 未签名条目和分端旧排序期望不是当前历史规则 |
-| [voice.json](voice.json)                 | 旧语音规范化工具回归                   | 不是当前已签名帧或定向路由规则             |
 
 v2/channel.json 的 `legacyChannels` 只记录 `H("channel/legacy", 输入)` 这一派生的原始输出，**不表示**按[频道密钥](../v2/channel-keys.md) §3.1 识别时这些输入属于旧频道：两个样例（含数字 0、1、8、9 的 26 字符串与 `general`）实际都会被识别为公开频道。识别结果以同一文件的 `handles` 为准。
 
@@ -44,7 +43,7 @@ v2/channel.json 的 `legacyChannels` 只记录 `H("channel/legacy", 输入)` 这
 
 ## 来源与读取方
 
-CID 曾由 kubo 0.43.1 独立确认（`npm run test:cid-oracle`）。早期根目录夹具来自桌面实现，双端共同部分由移动实现核对；它们只记录行为，不证明设计正确。account-sync.json 的随机 nonce 固定一次后保存；voice.json 的 `{repeat, count}` 表示重复字符串。
+CID 曾由 kubo 0.43.1 独立确认（`npm run test:cid-oracle`）。早期根目录夹具来自桌面实现，双端共同部分由移动实现核对；它们只记录行为，不证明设计正确。account-sync.json 的随机 nonce 固定一次后保存。
 
 | 读取方   | 测试入口                                                                                         |
 | -------- | ------------------------------------------------------------------------------------------------ |

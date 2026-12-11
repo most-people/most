@@ -6,11 +6,7 @@ import {
   isPublicListenHost,
   remoteInviteConfigured,
 } from '../access.js'
-import fs from 'node:fs'
-import { validateCidString } from '../../core/cid.js'
-import { badRequestOrAppError, errorJson } from '../errors.js'
-import { validationErrorPayload } from '../routePolicy.js'
-import { parseMultipartBusboy } from '../uploads.js'
+import { errorJson } from '../errors.js'
 import { resolveDataPathForSave } from '../dataPath.js'
 import { listFilteredNodeLogs } from '../nodeLogs.js'
 import {
@@ -319,7 +315,8 @@ export function registerNodeRoutes(
       const body = await c.req.json()
       const status = await engine.registerAccountSync(
         c.get('userAddress'),
-        body?.syncKey
+        body?.syncKey,
+        { keepAllFiles: body?.keepAllFiles }
       )
       return c.json({ success: true, status })
     } catch (err) {
@@ -333,65 +330,6 @@ export function registerNodeRoutes(
       return c.json({ success: true, status })
     } catch (err) {
       return errorJson(c, err)
-    }
-  })
-
-  app.get('/api/user/export', async c => {
-    try {
-      return c.json(await engine.exportUserBackup(c.get('userAddress')))
-    } catch (err) {
-      return errorJson(c, err)
-    }
-  })
-
-  app.post('/api/user/import', async c => {
-    try {
-      const body = await c.req.json()
-      const result = await engine.importUserBackup(c.get('userAddress'), body)
-      appendNodeLog({
-        event: 'node:user-data:imported',
-        message: 'User account backup imported',
-        data: {
-          ownerAddress: c.get('userAddress'),
-          result,
-        },
-      })
-      return c.json({ success: true, result })
-    } catch (err) {
-      return errorJson(c, err)
-    }
-  })
-
-  // 备份目录中的 files/<cid>：重算 CID 一致才保存并做种。
-  app.post('/api/user/import/files/:cid', async c => {
-    const cid = c.req.param('cid')
-    const cidValidation = validateCidString(cid)
-    if (!cidValidation.valid) {
-      return c.json(validationErrorPayload(cidValidation.errorCode), 400)
-    }
-    let upload
-    try {
-      upload = await parseMultipartBusboy(
-        c.env.incoming,
-        configStore.getNodeConfig().maxFileSizeBytes
-      )
-    } catch (err) {
-      return badRequestOrAppError(c, err)
-    }
-    if (!upload?.filePath) {
-      return c.json({ error: 'No file provided' }, 400)
-    }
-    try {
-      const result = await engine.restoreUserFile(
-        c.get('userAddress'),
-        cid,
-        upload.filePath
-      )
-      return c.json({ success: true, ...result })
-    } catch (err) {
-      return badRequestOrAppError(c, err)
-    } finally {
-      fs.rm(upload.filePath, { force: true }, () => {})
     }
   })
 

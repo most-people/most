@@ -88,12 +88,6 @@ export function getJoinedChannels(
   )
 }
 
-export function getJoinedChannelNames(
-  channels: Array<{ channelKey?: string; channelId?: string; name?: string }>
-) {
-  return getJoinedChannels(channels).map(channel => channel.name)
-}
-
 export function normalizeHiddenConversations(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return [
@@ -104,10 +98,6 @@ export function normalizeHiddenConversations(value: unknown): string[] {
         .filter(Boolean)
     ),
   ]
-}
-
-export function getVisibleConversations(joined: string[], hidden: string[]) {
-  return joined.filter(channel => !hidden.includes(channel))
 }
 
 export function getRemainingHiddenConversations(

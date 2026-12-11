@@ -99,7 +99,3 @@ export class EngineNotInitializedError extends AppError {
     this.name = 'EngineNotInitializedError'
   }
 }
-
-export function isErrorWithCode(err, code) {
-  return err && err.code === code
-}

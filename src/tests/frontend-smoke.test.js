@@ -42,7 +42,6 @@ const SOURCE_PATHS = {
   appearance: 'src/lib/appearance.ts',
   rootRoute: 'src/routes/__root.tsx',
   legacyAppRoute: 'src/routes/app/index.tsx',
-  accountBackup: 'src/features/profile/useAccountBackup.ts',
   profile: 'src/features/profile/ProfilePage.tsx',
   electronMain: 'electron/main.js',
   electronPreload: 'electron/preload.cjs',
@@ -235,7 +234,6 @@ describe('frontend smoke checks', () => {
   it('edits and renders the current locale profile tag', async () => {
     const profileSource = readSource(SOURCE_PATHS.profile)
     const profileCssSource = readSource('src/styles/profile.css')
-    const accountBackupSource = readSource(SOURCE_PATHS.accountBackup)
     const { messages } = await importBundledSource('src/lib/i18n/messages.ts')
     const { selectExactLocalizedTag, selectLocalizedTag } =
       await importBundledSource('src/lib/localizedTag.ts')
@@ -266,8 +264,6 @@ describe('frontend smoke checks', () => {
     assert.match(profileSource, /profile\.label\.tag/)
     assert.match(profileCssSource, /\.profile-user-tag/)
     assert.match(profileCssSource, /\.profile-tag-input-clear/)
-    assert.match(accountBackupSource, /tag:\s*currentIdentity\.tag/)
-    assert.match(accountBackupSource, /hasOwnProperty\.call\(profile, 'tag'\)/)
     for (const locale of ['zh-CN', 'zh-TW', 'en']) {
       assert.ok(messages[locale]['profile.label.tag'].includes('{locale}'))
       assert.ok(messages[locale]['profile.action.clearTagInput'])

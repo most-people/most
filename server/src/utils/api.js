@@ -513,13 +513,6 @@ export async function getApiRequestHeaders(method = 'GET', path = '/') {
   return headers
 }
 
-export function getWebSocketUrl(path = '/ws') {
-  if (typeof window === 'undefined') return normalizePath(path)
-
-  const base = getBackendUrl() || window.location.origin
-  return buildWebSocketUrl(base, path)
-}
-
 export async function getAuthenticatedWebSocketUrl(path = '/ws') {
   if (typeof window === 'undefined') return normalizePath(path)
 

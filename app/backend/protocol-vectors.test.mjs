@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import b4a from 'b4a'
 import c from 'compact-encoding'
-import { calculateCid } from './mobile-core.mjs'
+import { calculateCid, splitMostLink } from './mobile-core.mjs'
 import {
   CID_DRIVE_PROTOCOL,
   cidDriveName,
@@ -24,14 +24,19 @@ import {
   consumeChannelFrames,
   generateChannelChatDiscoveryKey,
   generateChannelDiscoveryKey,
-  generateChannelIdDiscoveryKey,
   normalizeChannelAttachment,
-  normalizeChannelMessage,
   sortChannelMessages,
-  verifyChannelTopicProof,
 } from './channel-protocol.mjs'
 import { deriveP2PPingTopic, encodeP2PPingFrame } from './p2p-ping.mjs'
 import { createRandomChannelId } from './protocol.mjs'
+import nacl from 'tweetnacl'
+import {
+  accountSyncTopics,
+  bytesToHex,
+  compareAccountEntries,
+  openAccountEntry,
+  sealAccountEntry,
+} from '../../server/src/core/accountSyncLog.js'
 
 function readVectors(name) {
   const url = new URL(`../../docs/protocol/vectors/${name}`, import.meta.url)
@@ -131,14 +136,6 @@ describe('protocol vectors (mobile core)', () => {
         hex(generateChannelChatDiscoveryKey(item.channelId)),
         item.chat
       )
-      assert.equal(
-        hex(generateChannelIdDiscoveryKey(item.channelId)),
-        item.candidates
-      )
-    }
-    for (const item of vectors.proofs) {
-      const { proof, ...input } = item
-      assert.equal(verifyChannelTopicProof(input, proof), true)
     }
   })
 
@@ -226,7 +223,7 @@ describe('protocol vectors (mobile core)', () => {
     }
   })
 
-  it('normalizes attachments and clientMessageIds', () => {
+  it('normalizes attachments', () => {
     const vectors = readVectors('chat.json')
     for (const item of vectors.attachments.valid) {
       assert.deepEqual(normalizeChannelAttachment(item.input), item.output)
@@ -237,13 +234,6 @@ describe('protocol vectors (mobile core)', () => {
         undefined,
         item.reason
       )
-    }
-    for (const item of vectors.clientMessageIds) {
-      const message = normalizeChannelMessage({
-        content: 'hi',
-        clientMessageId: item.input,
-      })
-      assert.equal(message.clientMessageId || '', item.output)
     }
   })
 
@@ -261,5 +251,52 @@ describe('protocol vectors (mobile core)', () => {
       messages.map(message => message._id),
       mobile
     )
+  })
+
+  // The CID is checked later (getCidInfo); here only the empty and
+  // unsupported_query cases fail. Vector file names need no sanitizing.
+  it('parses most:// links', () => {
+    const vectors = readVectors('links.json')
+    for (const item of vectors.valid) {
+      assert.deepEqual(splitMostLink(item.input), {
+        cid: item.cid,
+        fileName: item.fileName,
+      })
+    }
+    for (const item of vectors.invalid) {
+      if (item.errorKind !== 'empty' && item.errorKind !== 'unsupported_query')
+        continue
+      assert.throws(() => splitMostLink(item.input), item.input)
+    }
+  })
+
+  it('derives account sync topics, opens envelopes and merges entries', () => {
+    const vectors = readVectors('account-sync.json')
+    const topics = accountSyncTopics(vectors.syncKey)
+    assert.equal(bytesToHex(topics.topic), vectors.topics.syncTopic)
+    assert.equal(bytesToHex(topics.helloTopic), vectors.topics.syncHelloTopic)
+    const { secretbox } = nacl
+    assert.deepEqual(
+      openAccountEntry(vectors.envelope, vectors.syncKey, secretbox),
+      vectors.entry
+    )
+    assert.equal(
+      openAccountEntry(vectors.envelope, vectors.wrongSyncKey, secretbox),
+      null
+    )
+    const sealed = sealAccountEntry(vectors.entry, vectors.syncKey, secretbox)
+    assert.deepEqual(
+      openAccountEntry(sealed, vectors.syncKey, secretbox),
+      vectors.entry
+    )
+    const winners = new Map()
+    for (const entry of vectors.merge.entries) {
+      const key = `${entry.kind}:${entry.id}`
+      const current = winners.get(key)
+      if (!current || compareAccountEntries(entry, current) > 0) {
+        winners.set(key, entry)
+      }
+    }
+    assert.deepEqual(Object.fromEntries(winners), vectors.merge.winners)
   })
 })

@@ -22,22 +22,17 @@ import type {
   RemoteNodeConfig,
   ShareFolderInput,
   StartP2PPingInput,
-  MobileAccountBackup,
-  MobileBackupImportResult,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
 import {
   buildNodeHistory,
   clearPreferredRemote,
-  isLoopbackNodeUrl,
   saveRemoteNode,
-  setRemoteAccountSync,
   type StoredRemoteNode,
 } from '../remoteNode/connectionHistory'
 import {
   createMobileIdentity,
-  deriveVerifiedChatSeed,
   deviceCertRenewAt,
   reissueMobileDeviceCert,
   readDeviceCertExpiry,
@@ -54,23 +49,6 @@ import {
   saveRemoteNodes,
 } from '../remoteNode/storage'
 import { hasActiveTransfers, startPreferredOrLocal } from './nodeSelection'
-import { decryptBackupText, encryptBackupText } from '../backup/backupCrypto'
-import { isSnapshotDue } from '../backup/backupSnapshot'
-import {
-  exportBackupFiles,
-  listBackupFiles,
-  restoreBackupFiles,
-  type BackupDirectorySource,
-  type BackupDirectoryTarget,
-} from '../backup/backupFiles'
-import {
-  loadBackupSnapshot,
-  saveBackupSnapshot,
-} from '../backup/backupSnapshotStorage'
-
-// How often to check whether the remote-mode snapshot is due.
-const SNAPSHOT_CHECK_MS = 30 * 60 * 1000
-
 const LOCAL_DAEMON_CONFIG: RemoteNodeConfig = {
   url: 'http://localhost:1976',
   invite: '',
@@ -97,8 +75,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
   #remoteEnabled: boolean
   #started = false
   #fallbackFrom = ''
-  #snapshotTimer: ReturnType<typeof setInterval> | null = null
-  #snapshotRunning = false
 
   constructor(options: MobileNodeClientOptions) {
     this.#remoteOnly = options.remoteOnly === true
@@ -151,16 +127,10 @@ export class MobileNodeClient implements MostBoxMobileClient {
     })
     this.#fallbackFrom = selection.fallbackFrom
     await this.#activate(selection.node, selection.mode, selection.config)
-    this.#snapshotTimer = setInterval(
-      () => void this.#saveRemoteSnapshotIfDue(),
-      SNAPSHOT_CHECK_MS
-    )
   }
 
   async stop() {
     this.#started = false
-    if (this.#snapshotTimer) clearInterval(this.#snapshotTimer)
-    this.#snapshotTimer = null
     await this.#active.stop()
   }
 
@@ -233,6 +203,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
       this.#identity = identity
       this.#snapshot = this.#decorateSnapshot(this.#active.getSnapshot())
       this.#emit()
+      void this.#registerAccountSync()
     }
     return identity
   }
@@ -268,9 +239,11 @@ export class MobileNodeClient implements MostBoxMobileClient {
   async signOut() {
     this.#assertSwitchAllowed()
     // 退出登录后节点不应继续持有同步密钥（尽力而为，失败不阻止退出）。
-    await this.#remoteCore()
-      ?.unregisterAccountSync()
-      .catch(() => {})
+    if (this.#identity) {
+      await this.#active
+        .unregisterAccountSync(this.#identity.address)
+        .catch(() => {})
+    }
     await saveMobileIdentity(null)
     this.#identity = null
     if (this.#mode === 'remote' && this.#remoteConfig) {
@@ -301,54 +274,43 @@ export class MobileNodeClient implements MostBoxMobileClient {
   }
 
   async getAccountSync(): Promise<AccountSyncInfo> {
-    const remote = this.#remoteCore()
-    const url = this.#remoteConfig?.url || ''
-    if (!remote || !this.#identity) {
-      return { available: false, automatic: false, enabled: false, devices: 0 }
+    const identity = this.#identity
+    const empty = { devices: 0, keepAllFiles: false, missingFiles: 0 }
+    if (!identity) return { available: false, ...empty }
+    try {
+      const status = await this.#active.getAccountSyncStatus(identity.address)
+      return { available: true, ...status }
+    } catch {
+      return { available: true, ...empty }
     }
-    const automatic = isLoopbackNodeUrl(url)
-    const enabled = this.#isAccountSyncAllowed()
-    let devices = 0
-    if (enabled) {
-      try {
-        devices = (await remote.getAccountSyncStatus()).devices
-      } catch {}
-    }
-    return { available: true, automatic, enabled, devices }
   }
 
-  /** 远程节点必须经用户明确开启才会收到同步密钥；关闭会从节点删除它。 */
-  async setAccountSync(enabled: boolean): Promise<AccountSyncInfo> {
-    const remote = this.#remoteCore()
-    const url = this.#remoteConfig?.url || ''
-    if (!remote || !this.#identity || isLoopbackNodeUrl(url)) {
-      return this.getAccountSync()
-    }
-    if (enabled) await remote.registerAccountSync()
-    else await remote.unregisterAccountSync()
-    this.#nodes = setRemoteAccountSync(this.#nodes, url, enabled)
-    await saveRemoteNodes(this.#nodes)
-    return this.getAccountSync()
+  async setKeepAllFiles(enabled: boolean) {
+    const identity = this.#identity
+    if (!identity) return
+    await this.#active.registerAccountSync(identity, { keepAllFiles: enabled })
   }
 
-  #remoteCore() {
-    return this.#mode === 'remote' && this.#active instanceof RemoteMostBoxCore
-      ? this.#active
-      : null
+  registerAccountSync(
+    identity: MobileIdentity,
+    options?: { keepAllFiles?: boolean }
+  ) {
+    return this.#active.registerAccountSync(identity, options)
   }
 
-  #isAccountSyncAllowed() {
-    const url = this.#remoteConfig?.url || ''
-    return (
-      isLoopbackNodeUrl(url) ||
-      this.#nodes.some(node => node.url === url && node.accountSync)
-    )
+  unregisterAccountSync(address: string) {
+    return this.#active.unregisterAccountSync(address)
   }
 
-  async #registerAccountSyncIfAllowed() {
-    const remote = this.#remoteCore()
-    if (!remote || !this.#identity || !this.#isAccountSyncAllowed()) return
-    await remote.registerAccountSync().catch(() => {})
+  getAccountSyncStatus(address: string) {
+    return this.#active.getAccountSyncStatus(address)
+  }
+
+  /** 登录即同步：当前节点就是这个账号的一台设备。 */
+  async #registerAccountSync() {
+    const identity = this.#identity
+    if (!identity) return
+    await this.#active.registerAccountSync(identity).catch(() => {})
   }
 
   async #startRemoteCore(config: RemoteNodeConfig) {
@@ -386,99 +348,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   setRelayPublicKey(relayPublicKey: string) {
     return saveRelayPublicKey(relayPublicKey)
-  }
-
-  async #backupSeed(password: string) {
-    const identity = this.#identity
-    if (!identity) throw new Error('Not signed in')
-    const seed = await deriveVerifiedChatSeed(identity, password, (u, p) =>
-      this.#local.deriveChatSeed(u, p)
-    )
-    return { identity, seed }
-  }
-
-  /** Backup of the active node, encrypted like the web client's file. */
-  async exportEncryptedBackup(password: string) {
-    const { identity, seed } = await this.#backupSeed(password)
-    if (!this.#active.exportBackup) throw new Error('Backup is not supported')
-    const backup = await this.#active.exportBackup(identity.address)
-    return {
-      content: encryptBackupText(JSON.stringify(backup), seed),
-      summary: backup.summary,
-    }
-  }
-
-  /**
-   * Backup folder with file bytes (docs/data-custody-design.md §4.3). Files
-   * this node cannot read are skipped and counted; account.txt goes last so
-   * its summary carries the real counts.
-   */
-  async exportBackupDirectory(password: string, target: BackupDirectoryTarget) {
-    const { identity, seed } = await this.#backupSeed(password)
-    if (!this.#active.exportBackup) throw new Error('Backup is not supported')
-    const backup = await this.#active.exportBackup(identity.address)
-    const files = await exportBackupFiles(
-      listBackupFiles(backup.files),
-      async file => {
-        const exported = await this.#active.exportHolding({
-          cid: file.cid,
-          fileName: file.fileName,
-        })
-        const uri = exported.filePath.startsWith('file://')
-          ? exported.filePath
-          : `file://${exported.filePath}`
-        return { uri, size: exported.size }
-      },
-      target
-    )
-    const summary = {
-      ...backup.summary,
-      fileBytesIncluded: files.included > 0,
-      filesIncluded: files.included,
-      filesSkipped: files.skipped,
-      fileBytes: files.bytes,
-    }
-    await target.writeAccount(
-      encryptBackupText(JSON.stringify({ ...backup, summary }), seed)
-    )
-    return { summary: backup.summary, files }
-  }
-
-  /** Restores account.txt, then each files/<cid> through a CID check. */
-  async importBackupDirectory(password: string, source: BackupDirectorySource) {
-    const content = await source.readAccount()
-    const { backup, result } = await this.#importEncrypted(password, content)
-    const restoreFile = this.#active.restoreBackupFile?.bind(this.#active)
-    if (!restoreFile) throw new Error('Backup is not supported')
-    const files = await restoreBackupFiles(
-      listBackupFiles(backup.files),
-      source,
-      (file, uri) => restoreFile({ ...file, uri })
-    )
-    return { result, files }
-  }
-
-  async importEncryptedBackup(
-    password: string,
-    content: string
-  ): Promise<MobileBackupImportResult> {
-    return (await this.#importEncrypted(password, content)).result
-  }
-
-  async #importEncrypted(password: string, content: string) {
-    const { identity, seed } = await this.#backupSeed(password)
-    if (!this.#active.importBackup) throw new Error('Backup is not supported')
-    const text = decryptBackupText(content, seed)
-    if (text === null) {
-      const error = new Error('Cannot decrypt this backup') as Error & {
-        code?: string
-      }
-      error.code = 'BACKUP_DECRYPT_FAILED'
-      throw error
-    }
-    const backup = JSON.parse(text) as MobileAccountBackup
-    const result = await this.#active.importBackup(identity.address, backup)
-    return { backup, result }
   }
 
   cancelP2PPing(input: CancelP2PPingInput = {}) {
@@ -601,58 +470,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     if (previous !== next) await previous.stop()
     this.#snapshot = this.#decorateSnapshot(next.getSnapshot())
     this.#emit()
-    void this.#registerAccountSyncIfAllowed()
-    void this.#saveRemoteSnapshotIfDue()
-  }
-
-  /**
-   * Remote mode keeps a backup v2 snapshot on the device, so the user still
-   * holds their groups and history if the remote node disappears
-   * (docs/data-custody-design.md §4.2). Failures are retried on the next check.
-   */
-  async #saveRemoteSnapshotIfDue() {
-    const identity = this.#identity
-    const active = this.#active
-    if (this.#snapshotRunning || this.#mode !== 'remote' || !identity) return
-    if (!active.exportBackup) return
-    this.#snapshotRunning = true
-    try {
-      const existing = await loadBackupSnapshot(identity.address)
-      if (!isSnapshotDue(existing?.savedAt, Date.now())) return
-      const backup = await active.exportBackup(identity.address)
-      await saveBackupSnapshot({
-        savedAt: Date.now(),
-        nodeUrl: this.#remoteConfig?.url || '',
-        backup,
-      })
-    } catch {
-      // Next check retries; the previous snapshot stays in place.
-    } finally {
-      this.#snapshotRunning = false
-    }
-  }
-
-  async getBackupSnapshot() {
-    const identity = this.#identity
-    if (!identity) return null
-    const snapshot = await loadBackupSnapshot(identity.address)
-    return snapshot
-      ? {
-          savedAt: snapshot.savedAt,
-          nodeUrl: snapshot.nodeUrl,
-          summary: snapshot.backup.summary,
-        }
-      : null
-  }
-
-  /** Restores the on-device snapshot into the active node. */
-  async restoreBackupSnapshot(): Promise<MobileBackupImportResult> {
-    const identity = this.#identity
-    if (!identity) throw new Error('Not signed in')
-    if (!this.#active.importBackup) throw new Error('Backup is not supported')
-    const snapshot = await loadBackupSnapshot(identity.address)
-    if (!snapshot) throw new Error('No backup snapshot on this device')
-    return this.#active.importBackup(identity.address, snapshot.backup)
+    void this.#registerAccountSync()
   }
 
   #subscribeActive() {

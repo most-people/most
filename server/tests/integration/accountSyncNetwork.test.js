@@ -5,10 +5,10 @@ import os from 'node:os'
 import path from 'node:path'
 import createTestnet from 'hyperdht/testnet.js'
 import { MostBoxEngine } from '../../src/index.js'
-import { deriveAccountSyncKeys } from '../../src/utils/accountSync.js'
+import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 
 const ADDRESS = `0x${'cd'.repeat(20)}`
-const { syncKey } = deriveAccountSyncKeys(`0x${'33'.repeat(32)}`)
+const { syncKey } = chatAccountFromSeed(`0x${'33'.repeat(32)}`)
 
 async function waitFor(check, description, timeout = 45000) {
   const deadline = Date.now() + timeout
@@ -66,7 +66,7 @@ describe('account sync over a real Hyperswarm network', () => {
       await testnet.destroy()
       fs.rmSync(directory, { recursive: true, force: true })
     })
-    const otherKey = deriveAccountSyncKeys(`0x${'44'.repeat(32)}`).syncKey
+    const otherKey = chatAccountFromSeed(`0x${'44'.repeat(32)}`).syncKey
     const start = async (name, key) => {
       const engine = new MostBoxEngine({
         dataPath: path.join(directory, name),

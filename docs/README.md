@@ -12,7 +12,10 @@
 | 更新清单签名与发版签名步骤           | [更新清单签名](release-signing.md)                             |
 | 征集独立实现者（对外说明）           | [征集独立实现者](call-for-implementers.md)                     |
 | 连接路径逐连接记录（设计稿）         | [连接路径](connection-path-design.md)                          |
-| 数据自管、备份恢复与换节点（设计稿） | [数据自管设计](data-custody-design.md)                         |
+| 换设备与恢复（用户说明）             | [换设备与恢复](account-recovery.md)                            |
+| 节点退出演练（第三方手动重放清单）   | [节点退出演练重放清单](node-exit-replay.md)                    |
+| 数据自管与换节点（设计稿）           | [数据自管设计](data-custody-design.md)                         |
+| 账号日志托管副本（提案）             | [托管副本提案](escrow-proposal.md)                             |
 | 客户端范围、发行版本和下一步         | [开发与发行路线](roadmap.md)                                   |
 | 现行 v2 协议、测试向量与独立实现入口 | [协议规范](protocol/README.md)                                 |
 | 最小独立实现与一致性测试（设计稿）   | [独立实现设计](independent-implementation-design.md)           |

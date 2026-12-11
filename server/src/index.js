@@ -103,7 +103,6 @@ import {
   signedProfileError,
 } from './core/channelSignedEntry.js'
 import { canonicalJson } from './core/canonicalJson.js'
-import { exportCoreProofs, importCoreProofs } from './core/coreProofBackup.js'
 import {
   createSignedPresenceFrame,
   readSignedPresenceFrame,
@@ -191,10 +190,7 @@ import {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
 // 备份 v2：在账号资料、文件清单、频道清单之外加入频道签名条目（docs/data-custody-design.md）。
-const USER_BACKUP_TYPE = 'mostbox.account-backup'
-const USER_BACKUP_SCHEMA_VERSION = 2
 // 恢复的签名条目不属于任何本机 writer core，用固定占位 key 参与排序与分页游标。
-const RESTORED_HISTORY_CORE_KEY = 'f'.repeat(64)
 // channel-keys.md §5: writer core keys accepted per channel from one hello.
 const MAX_HELLO_WRITER_CORE_KEYS = 256
 const PUBLISH_WRITE_STALL_TIMEOUT = 15 * 1000
@@ -276,6 +272,9 @@ function createMemoryDuplexPair() {
 }
 
 const ACCOUNT_SYNC_RECONCILE_DELAY = 400
+// "Keep all my files": how long to wait before trying files whose seeds
+// were offline again.
+const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
 
 export class MostBoxEngine extends EventEmitter {
   #store = null
@@ -317,6 +316,9 @@ export class MostBoxEngine extends EventEmitter {
   #channelHistoryIndex = new Map()
   #accountSync = null
   #accountSyncQueue = Promise.resolve()
+  #keepAllFilesTimer = null
+  #keepAllFilesRun = null
+  #keepAllFilesAgain = false
   #accountSyncTimer = null
 
   #accountMetadata = { profiles: {} }
@@ -849,6 +851,7 @@ export class MostBoxEngine extends EventEmitter {
         this.#enqueueAccountSync(() => this.#applyAccountSyncChange(event))
       })
       await this.#accountSync.start()
+      this.#scheduleKeepAllFiles()
     } catch (err) {
       await this.stop()
       throw err
@@ -867,6 +870,8 @@ export class MostBoxEngine extends EventEmitter {
    * 停止引擎并清理资源
    */
   async stop() {
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = null
     for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
     this.#channelRefreshTimers.clear()
     this.#channelRefreshActive.clear()
@@ -2931,6 +2936,7 @@ export class MostBoxEngine extends EventEmitter {
         { overwriteProfile: true }
       )
     }
+    if (files.length > 0) this.#scheduleKeepAllFiles()
 
     // 记录应用后的本地内容哈希，避免把刚收到的变更再发布回去。
     const published = this.#accountSync.getPublished(address)
@@ -2963,13 +2969,17 @@ export class MostBoxEngine extends EventEmitter {
    * 登记账号的同步子密钥，开始与同账号的其他设备同步账号状态。
    * 节点只保存同步子密钥，不接触账号种子。
    */
-  async registerAccountSync(ownerAddress, syncKey) {
+  async registerAccountSync(ownerAddress, syncKey, options = {}) {
     this.#ensureInitialized()
-    const status = await this.#accountSync.register(ownerAddress, syncKey)
+    await this.#accountSync.register(ownerAddress, syncKey)
+    if (typeof options.keepAllFiles === 'boolean') {
+      this.#accountSync.setKeepAllFiles(ownerAddress, options.keepAllFiles)
+    }
     await this.#enqueueAccountSync(() =>
       this.#reconcileAccountSync(normalizeOwnerAddress(ownerAddress))
     )
-    return status
+    this.#scheduleKeepAllFiles()
+    return this.getAccountSyncStatus(ownerAddress)
   }
 
   async unregisterAccountSync(ownerAddress) {
@@ -2979,7 +2989,73 @@ export class MostBoxEngine extends EventEmitter {
 
   getAccountSyncStatus(ownerAddress) {
     this.#ensureInitialized()
-    return this.#accountSync.status(ownerAddress)
+    const status = this.#accountSync.status(ownerAddress)
+    if (!status.registered) return status
+    return {
+      ...status,
+      missingFiles: this.#missingAccountFiles(
+        normalizeOwnerAddress(ownerAddress)
+      ).length,
+    }
+  }
+
+  /** Files in the account's file list without local content on this node. */
+  #missingAccountFiles(address) {
+    return this.#getPublishedBucket(address).filter(
+      file => file?.cid && !this.#isLocalHoldingAvailable(file.cid)
+    )
+  }
+
+  // "Keep all my files on this device": download, by CID, every file in the
+  // account's list this node does not hold; downloads seed as usual. Runs on
+  // start, when turned on and when synced file records arrive; files whose
+  // seeds are offline are tried again later.
+  #scheduleKeepAllFiles(delay = 0) {
+    if (this.#keepAllFilesRun) {
+      this.#keepAllFilesAgain = true
+      return
+    }
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = setTimeout(() => {
+      this.#keepAllFilesTimer = null
+      this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
+        this.#keepAllFilesRun = null
+        if (this.#keepAllFilesAgain) {
+          this.#keepAllFilesAgain = false
+          this.#scheduleKeepAllFiles()
+        }
+      })
+    }, delay)
+    this.#keepAllFilesTimer.unref?.()
+  }
+
+  async #keepAllFiles() {
+    let missing = 0
+    for (const address of this.#accountSync?.addresses() || []) {
+      if (!this.#accountSync.keepsAllFiles(address)) continue
+      for (const file of this.#missingAccountFiles(address)) {
+        if (!this.#initialized || !this.#accountSync?.keepsAllFiles(address)) {
+          return
+        }
+        try {
+          await this.downloadFile(
+            buildMostLink(file.cid, file.fileName),
+            null,
+            {
+              ownerAddress: address,
+            }
+          )
+        } catch (err) {
+          missing += 1
+          console.warn(
+            `[MostBox] Keep-all download of ${file.cid} failed: ${err.message}`
+          )
+        }
+      }
+    }
+    if (missing > 0 && this.#initialized) {
+      this.#scheduleKeepAllFiles(KEEP_ALL_FILES_RETRY_MS)
+    }
   }
 
   listAccountSyncEntries(ownerAddress, options = {}) {
@@ -3167,189 +3243,6 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     return result
-  }
-
-  /**
-   * 备份 v2：账号元数据加上本人所在频道里本机可读的全部签名条目。
-   * 文件字节不在其中；加密由客户端完成。
-   */
-  async exportUserBackup(ownerAddressInput) {
-    const backup = this.exportUserData(ownerAddressInput)
-    const messages = {}
-    const cores = {}
-    let messageCount = 0
-    for (const record of backup.channels) {
-      const channel = this.#channels.find(
-        item => item.channelKey === record.channelKey
-      )
-      if (!channel) continue
-      const entries = await this.#collectChannelSignedEntries(channel)
-      if (entries.length > 0) {
-        messages[channel.channelKey] = entries
-        messageCount += entries.length
-      }
-      const coreRecords = []
-      const coresMap = this.#channelCores.get(channel.channelKey)
-      for (const core of coresMap ? coresMap.values() : []) {
-        const exported = await exportCoreProofs(core)
-        if (exported) coreRecords.push(exported)
-      }
-      if (coreRecords.length > 0) cores[channel.channelKey] = coreRecords
-    }
-    return {
-      ...backup,
-      schemaVersion: USER_BACKUP_SCHEMA_VERSION,
-      messages,
-      cores,
-      summary: {
-        channels: backup.channels.length,
-        entries: messageCount,
-        files: backup.files.length,
-        fileBytesIncluded: false,
-      },
-    }
-  }
-
-  /**
-   * 导入备份 v2：先合并账号元数据；再按块证明重建原 writer core（设计稿 §4.5 乙，
-   * 恢复后可再复制给其他成员）；最后逐条验签 `messages`，不在任何 core 中的
-   * 通过条目存入本机恢复文件（§4.5 甲，只供本机读取）。
-   */
-  async importUserBackup(ownerAddressInput, backupInput = {}) {
-    this.#ensureInitialized()
-    const ownerAddress = normalizeOwnerAddress(ownerAddressInput)
-    if (!ownerAddress) {
-      throw new ValidationError('valid owner address is required')
-    }
-    if (
-      !backupInput ||
-      typeof backupInput !== 'object' ||
-      backupInput.type !== USER_BACKUP_TYPE ||
-      Number(backupInput.schemaVersion) !== USER_BACKUP_SCHEMA_VERSION
-    ) {
-      throw new ValidationError('invalid account backup data')
-    }
-    const result = await this.importUserData(
-      ownerAddress,
-      { ...backupInput, schemaVersion: 1 },
-      { overwriteProfile: true }
-    )
-    result.entriesVerified = 0
-    result.entriesRestored = 0
-    result.entriesRejected = 0
-    result.coreBlocksRestored = 0
-    result.coreBlocksRejected = 0
-
-    // 方案乙：按原 writer core 重建副本，恢复后可再复制给其他成员。
-    const cores =
-      backupInput.cores && typeof backupInput.cores === 'object'
-        ? backupInput.cores
-        : {}
-    for (const [channelKey, records] of Object.entries(cores)) {
-      const list = Array.isArray(records) ? records : []
-      const channel = this.#channels.find(
-        item =>
-          item.channelKey === channelKey &&
-          this.#channelHasMember(item, ownerAddress)
-      )
-      for (const record of list) {
-        const count = Array.isArray(record?.proofs) ? record.proofs.length : 0
-        const key = String(record?.key || '')
-        if (!channel || !HEX_64_REGEX.test(key)) {
-          result.coreBlocksRejected += count
-          continue
-        }
-        await this.#mergeChannelWriterCoreKeys(channel, [key])
-        const core = this.#channelCores.get(channelKey)?.get(key)
-        if (!core) {
-          result.coreBlocksRejected += count
-          continue
-        }
-        const applied = await importCoreProofs(core, record)
-        result.coreBlocksRestored += applied.applied
-        result.coreBlocksRejected += applied.rejected
-      }
-    }
-
-    const messages =
-      backupInput.messages && typeof backupInput.messages === 'object'
-        ? backupInput.messages
-        : {}
-    for (const [channelKey, entries] of Object.entries(messages)) {
-      const list = Array.isArray(entries) ? entries : []
-      const channel = this.#channels.find(
-        item =>
-          item.channelKey === channelKey &&
-          this.#channelHasMember(item, ownerAddress)
-      )
-      if (!channel) {
-        result.entriesRejected += list.length
-        continue
-      }
-      const restored = await this.#readRestoredEntries(channel)
-      // 已在 writer core（含刚按证明重建的）或恢复文件里的条目不再重复保存。
-      const seen = new Set(
-        (await this.#collectChannelSignedEntries(channel)).map(
-          entry => entry.sig
-        )
-      )
-      const accepted = []
-      for (const entry of list) {
-        if (!readSignedEntry(entry, channel.channelKey)) {
-          result.entriesRejected += 1
-          continue
-        }
-        result.entriesVerified += 1
-        if (seen.has(entry.sig)) continue
-        seen.add(entry.sig)
-        accepted.push(entry)
-      }
-      if (accepted.length === 0) continue
-      writeMetadataFile(
-        this.#restoredHistoryPath(channel),
-        JSON.stringify(restored.concat(accepted))
-      )
-      result.entriesRestored += accepted.length
-      this.emit('user:metadata:updated', { ownerAddress, scope: 'channels' })
-    }
-    return result
-  }
-
-  /**
-   * 从备份目录恢复一个文件的字节（设计稿 §4.3、§4.4 第 4 步）。只接受本人文件
-   * 清单里已有的 CID；重算 CID 与之一致才写入 `/<cid>`、记 holding 并 join
-   * topic，不一致则拒收、不留任何记录。文件清单记录保持不变。
-   */
-  async restoreUserFile(ownerAddressInput, cidInput, filePath) {
-    this.#ensureInitialized()
-    const ownerAddress = normalizeOwnerAddress(ownerAddressInput)
-    if (!ownerAddress) {
-      throw new ValidationError('valid owner address is required')
-    }
-    const cid = String(cidInput || '')
-    const record = this.#getPublishedBucket(ownerAddress).find(
-      item => item.cid === cid && (item.kind || 'file') === 'file'
-    )
-    if (!record) {
-      throw new ValidationError('file is not in the restored file list')
-    }
-    const { cid: actualCid } = await calculateCid(filePath)
-    if (actualCid.toString() !== cid) {
-      throw new IntegrityError(
-        `File content CID mismatch. Expected ${cid}, got ${actualCid.toString()}.`
-      )
-    }
-    const existing = await this.#getLocalCidContent(cid, {
-      ownerAddress,
-      public: true,
-      allowHoldingFallback: true,
-    })
-    if (existing) return { cid, restored: false, alreadyPresent: true }
-    await this.publishFile(filePath, record.fileName, {
-      ownerAddress,
-      addToLibrary: false,
-    })
-    return { cid, restored: true, alreadyPresent: false }
   }
 
   async cacheFile(cid, options = {}) {
@@ -4435,55 +4328,6 @@ export class MostBoxEngine extends EventEmitter {
     return signed.concat(archive).sort(compareChannelHistoryEntries)
   }
 
-  #restoredHistoryPath(channel) {
-    return path.join(
-      this.#options.dataPath,
-      `restored-history-${channel.channelKey}.json`
-    )
-  }
-
-  async #readRestoredEntries(channel) {
-    let raw
-    try {
-      raw = await fs.promises.readFile(
-        this.#restoredHistoryPath(channel),
-        'utf8'
-      )
-    } catch (error) {
-      if (error.code === 'ENOENT') return []
-      throw error
-    }
-    const entries = JSON.parse(raw)
-    return Array.isArray(entries) ? entries : []
-  }
-
-  // 本机 writer core 中可读的签名条目，加上已恢复的条目；按签名去重。
-  async #collectChannelSignedEntries(channel) {
-    const entries = []
-    const seen = new Set()
-    const add = entry => {
-      if (!readSignedEntry(entry, channel.channelKey)) return
-      if (seen.has(entry.sig)) return
-      seen.add(entry.sig)
-      entries.push(entry)
-    }
-    const coresMap = this.#channelCores.get(channel.channelKey)
-    for (const core of coresMap ? coresMap.values() : []) {
-      for (let i = 0; i < core.length; i++) {
-        let entry
-        try {
-          entry = await core.get(i, { wait: false })
-        } catch {
-          break
-        }
-        if (entry === null) break
-        add(entry)
-      }
-    }
-    for (const entry of await this.#readRestoredEntries(channel)) add(entry)
-    return entries
-  }
-
   #archivePath(channel) {
     return path.join(
       this.#options.dataPath,
@@ -4519,18 +4363,6 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
     }
-
-    const restored = await this.#readRestoredEntries(channel)
-    restored.forEach((entry, index) => {
-      const message = this.#decodeChannelEntry(entry, channel.channelKey)
-      if (message) {
-        allMessages.push({
-          ...message,
-          _coreKey: RESTORED_HISTORY_CORE_KEY,
-          _index: index,
-        })
-      }
-    })
 
     // Sort first so a duplicate keeps its earliest copy (§4.5).
     allMessages.sort(compareChannelHistoryEntries)

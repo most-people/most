@@ -37,8 +37,8 @@
   align-items: center;
   border-bottom: 1px solid var(--glass-border);
   background: var(--glass-bg-heavy);
-  backdrop-filter: var(--blur-xl);
   -webkit-backdrop-filter: var(--blur-xl);
+  backdrop-filter: var(--blur-xl);
 }
 
 .mkt-nav-inner {

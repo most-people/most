@@ -518,8 +518,8 @@
     overflow: hidden;
     border-block: 1px solid var(--border-color);
     background: var(--bg-secondary);
-    backdrop-filter: var(--blur-lg);
     -webkit-backdrop-filter: var(--blur-lg);
+    backdrop-filter: var(--blur-lg);
   }
 
   .docs-toc strong {

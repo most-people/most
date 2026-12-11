@@ -9,11 +9,7 @@ import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hypercore from 'hypercore'
 import Hyperdrive from 'hyperdrive'
-import {
-  CHANNELS_FILE,
-  normalizeChannelMessage,
-  sortChannelMessages,
-} from './channel-protocol.mjs'
+import { CHANNELS_FILE, sortChannelMessages } from './channel-protocol.mjs'
 import {
   channelTopics,
   channelWriterKeyPair,
@@ -659,65 +655,6 @@ describe('mobile file downloads', () => {
       }
     })
   }
-
-  it('lists holdings as backup files and restores bytes only for the expected CID', async t => {
-    const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mostbox-mobile-backup-files-')
-    )
-    const core = new MobileP2PCore({
-      storagePath,
-      createSwarm: createRecordingSwarmFactory([]),
-    })
-    t.after(async () => {
-      await core.stop()
-      await fs.rm(storagePath, { recursive: true, force: true })
-    })
-    await core.start()
-    const source = path.join(storagePath, 'kept.txt')
-    await fs.writeFile(source, 'bytes kept in the backup folder')
-    const published = await core.publishFile({
-      filePath: source,
-      name: 'kept.txt',
-    })
-    const backup = await core.exportBackup({
-      ownerAddress: remotePresenceWallet.address,
-    })
-    assert.equal(backup.summary.files, 1)
-    assert.equal(backup.files[0].cid, published.holding.cid)
-    assert.equal(backup.files[0].fileName, 'kept.txt')
-
-    const forged = path.join(storagePath, 'forged.txt')
-    await fs.writeFile(forged, 'bytes kept in the backup folder!')
-    const { cid: expectedCid } = await core
-      .publishFile({
-        contentBase64: b4a.toString(
-          b4a.from('only the hash matters'),
-          'base64'
-        ),
-        name: 'expected.txt',
-      })
-      .then(result => result.holding)
-    await core.deleteHolding({ cid: expectedCid })
-    await assert.rejects(
-      core.publishFile({ filePath: forged, name: 'x.txt', expectedCid }),
-      error => error.code === 'INTEGRITY_ERROR'
-    )
-    assert.equal(
-      core
-        .getSnapshot()
-        .holdings.some(item => item.cid !== published.holding.cid),
-      false
-    )
-
-    const restored = path.join(storagePath, 'restored.txt')
-    await fs.writeFile(restored, 'only the hash matters')
-    const result = await core.publishFile({
-      filePath: restored,
-      name: 'expected.txt',
-      expectedCid,
-    })
-    assert.equal(result.holding.cid, expectedCid)
-  })
 
   it('exports CID content when the cached file path contains different bytes', async t => {
     const storagePath = await fs.mkdtemp(
@@ -2254,21 +2191,14 @@ describe('mobile channel metadata management', () => {
     )
   })
 
-  it('preserves valid peer message ids and drops invalid ids without dropping legacy content', () => {
-    const input = {
+  it('keeps one copy of a client message id seen in two cores', () => {
+    const message = {
+      type: 'message',
       content: 'peer message',
       author: 'peer',
-      clientMessageId: '550E8400-E29B-41D4-A716-446655440000',
+      clientMessageId: '550e8400-e29b-41d4-a716-446655440000',
       timestamp: 100,
     }
-    const message = normalizeChannelMessage(input)
-    assert.equal(message.clientMessageId, input.clientMessageId.toLowerCase())
-    const invalid = normalizeChannelMessage({
-      ...input,
-      clientMessageId: 'bad',
-    })
-    assert.equal(Object.hasOwn(invalid, 'clientMessageId'), false)
-    assert.equal(invalid.content, input.content)
     assert.equal(
       sortChannelMessages([
         { ...message, _coreKey: 'a' },

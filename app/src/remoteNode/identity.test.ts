@@ -11,7 +11,6 @@ import {
   MOBILE_IDENTITY_VERSION,
   buildMobileAuthHeader,
   createMobileIdentity,
-  deriveVerifiedChatSeed,
   isUsableDevice,
   readDeviceCertExpiry,
   reissueMobileDeviceCert,
@@ -127,25 +126,6 @@ describe('mobile remote identity', () => {
       })
       assert.equal(identity.address, vector.address)
     }
-  })
-
-  it('returns the chat seed only for the signed-in identity', async () => {
-    const identity = await createMobileIdentity('alice', 'password', {
-      deriveChatSeed: fixedSeed,
-    })
-    assert.equal(
-      await deriveVerifiedChatSeed(identity, 'password', fixedSeed),
-      alice.chatSeed
-    )
-    await assert.rejects(
-      deriveVerifiedChatSeed(
-        identity,
-        'wrong',
-        async () => '0x' + '22'.repeat(32)
-      ),
-      (error: { code?: string }) => error.code === 'WRONG_PASSWORD'
-    )
-    await assert.rejects(deriveVerifiedChatSeed(identity, '', fixedSeed))
   })
 
   it('treats expired or malformed device credentials as unusable', async () => {

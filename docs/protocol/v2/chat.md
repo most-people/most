@@ -214,9 +214,11 @@ status 为 online、heartbeat、profile、offline；sessionId 必须是非空且
 
 客户端每 15 秒签发新 heartbeat，45 秒无更新过期；任一有效会话存在即在线。正常离开签发 offline。客户端异常断开时，节点仅清理其本地会话，不能伪造远端 offline，其他节点等待过期。在线状态不写入历史，不表示对方收到某条消息；收到回执当前不开发。
 
-## 8. 账号同步（仅桌面）
+## 8. 账号同步
 
-同一账号的多台设备同步个人资料、文件列表与频道列表。移动端没有实现；收到 `account-hello` 时按未知类型忽略。
+同一账号的多台设备同步个人资料、文件列表与频道列表；节点只保存 `syncKey`，不接触账号种子。参考实现中登录即同步，没有开关；账号日志是用户换设备时恢复群与文件列表的唯一来源（[换设备与恢复](../../account-recovery.md)），没有另外的备份格式。桌面与移动内置节点共用一份实现：`server/src/core/accountSyncLog.js`。
+
+topic 按[签名 §7.4](signatures.md#7-账号派生与同步密钥)派生：日志经文件 swarm 的 `syncTopic = H("topic/account-sync", syncKey)` 复制，`account-hello` 经聊天 swarm 的 `syncHelloTopic = H("topic/account-sync-chat", syncKey)` 发现；`syncKey` 以 32 字节原始值输入。向量见 [account-sync.json](../vectors/account-sync.json)。
 
 ### 8.1 信封
 
@@ -228,7 +230,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 - `entry = {v: 1, kind, id, deviceId, updatedAt, deleted, data}`；`deleted` 为 true 时 `data` 为 `null`（墓碑）。
 - 解密或解析失败、`v !== 1` 时忽略。
 
-桌面：`server/src/utils/accountSync.js:10-90`。
+实现：`server/src/core/accountSyncLog.js` 的 `sealAccountEntry` / `openAccountEntry`。
 
 ### 8.2 日志 core
 
@@ -236,7 +238,14 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 
 合并：按 `kind:id` 取最新，比较 `(updatedAt, deviceId, JSON(data))`。`updatedAt = max(本机时间, 已见最大 + 1)`。当前 `kind`：`profile`（id `self`）、`file`（id 为 CID）、`channel`（id 为频道公开 `channelId`）。每个账号最多 64 个 writer core。
 
-桌面：`server/src/node/accountSync.js:21`、`178-190`、`308-330`；`server/src/index.js:2700-2790`。
+应用规则（参考实现）：
+
+- `channel` 墓碑使本机退出该频道；新条目使本机加入，`data` 中带 `remark` / `pinned` 时覆盖本地设置。新设备第一次发布频道时省略空的 `remark` 与未置顶的 `pinned`，避免覆盖其他设备已有的设置。
+- `file` 条目进入本机文件列表，内容不随日志传输；本机按 CID 下载并校验（F1）。`file` 墓碑不删除其他设备的文件。
+- `profile` 只由有可编辑资料的客户端应用；移动内置节点保留条目但不应用。
+- 每台设备可单独开启“保存全部文件”：按 CID 下载文件列表中本机没有的全部文件并做种，失败的 10 分钟后重试。这是本地设置，不写入日志。
+
+实现：`server/src/core/accountSyncLog.js`（`AccountSyncLog`）；桌面绑定 `server/src/node/accountSync.js`，应用与发布在 `server/src/index.js` 的 `#applyAccountSyncChange` / `#reconcileAccountSync`；移动在 `app/backend/mobile-core.mjs` 的同名方法。
 
 ### 8.3 `account-hello`
 
@@ -249,7 +258,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 - 在每条聊天 swarm 连接建立时、为本机每个启用同步的账号各发一次，不经持有证明；没有 `syncKey` 的一方无法解密，也看不出属于哪个账号。
 - 接收方逐个账号尝试解密；成功则按 `appPublicKey` 在文件 swarm 上 `joinPeer` 拨号（[发现](discovery.md) §3.3），打开新的 writer core；学到新 core 时向所有连接重发 hello。
 
-桌面：`server/src/node/accountSync.js:16`、`192-225`、`233-247`、`410-440`。
+实现：`AccountSyncLog` 的 `attachStream` / `handleMessage`。
 
 ## 9. 实现与验证
 

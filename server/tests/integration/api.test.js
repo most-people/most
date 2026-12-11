@@ -684,11 +684,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 55)
+      assert.strictEqual(documentedOperations.length, 52)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        55
+        52
       )
       assert.ok(
         documentedOperations.every(
@@ -2335,16 +2335,6 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         }),
       })
       assert.strictEqual(putRes.status, 401)
-
-      const exportRes = await fetchWithoutAuth(`${baseUrl}/api/user/export`)
-      assert.strictEqual(exportRes.status, 401)
-
-      const importRes = await fetchWithoutAuth(`${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      })
-      assert.strictEqual(importRes.status, 401)
     })
 
     it('registers the account sync key without ever returning it', async () => {
@@ -2462,211 +2452,6 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       const clearData = await clearRes.json()
       assert.strictEqual(clearRes.status, 200)
       assert.strictEqual(clearData.profile.tag, null)
-    })
-
-    it('exports sanitized account metadata for encrypted backup', async () => {
-      const published = await engine.publishFile(
-        Buffer.from('backup export'),
-        `backup-export-${uid}.txt`,
-        { ownerAddress: TEST_IDENTITY.address }
-      )
-      const channel = await engine.createChannel(`backup-${uid}`, 'personal', {
-        ownerAddress: TEST_IDENTITY.address,
-        displayName: 'Backup User',
-      })
-      await engine.setChannelRemark(channel.channelKey, 'backup remark', {
-        ownerAddress: TEST_IDENTITY.address,
-      })
-
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/export`)
-      const data = await res.json()
-
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.type, 'mostbox.account-backup')
-      assert.strictEqual(data.schemaVersion, 2)
-      assert.strictEqual(data.ownerAddress, TEST_IDENTITY.address.toLowerCase())
-      assert.ok(data.files.some(file => file.cid === published.cid))
-      assert.ok(
-        data.channels.some(item => item.channelKey === channel.channelKey)
-      )
-      assert.strictEqual(
-        JSON.stringify(data).includes(TEST_SESSION.danger),
-        false
-      )
-      assert.strictEqual(JSON.stringify(data).includes(tmpDir), false)
-    })
-
-    it('imports same-owner account metadata without file content', async () => {
-      const updatedAt = Date.now() + 10_000
-      const payload = {
-        type: 'mostbox.account-backup',
-        schemaVersion: 2,
-        ownerAddress: TEST_IDENTITY.address,
-        exportedAt: new Date(updatedAt).toISOString(),
-        profile: {
-          displayName: 'Imported API User',
-          avatar: '',
-          tag: { 'zh-CN': '导入用户', en: 'Imported user' },
-          updatedAt,
-        },
-        files: [
-          {
-            cid: VALID_MISSING_CID,
-            fileName: `imported-${uid}.txt`,
-            size: 123,
-            source: 'synced',
-            publishedAt: new Date(updatedAt).toISOString(),
-            starred: true,
-            updatedAt,
-          },
-        ],
-        channels: [],
-      }
-
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json()
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.success, true)
-      assert.strictEqual(data.result.profileUpdated, true)
-      assert.strictEqual(data.result.filesAdded, 1)
-
-      const files = engine.listPublishedFiles({
-        ownerAddress: TEST_IDENTITY.address,
-      })
-      const imported = files.find(file => file.cid === VALID_MISSING_CID)
-      assert.ok(imported)
-      assert.strictEqual(imported.localAvailable, false)
-      assert.strictEqual(
-        engine.getUserProfile(TEST_IDENTITY.address).displayName,
-        'Imported API User'
-      )
-      assert.deepStrictEqual(engine.getUserProfile(TEST_IDENTITY.address).tag, {
-        'zh-CN': '导入用户',
-        en: 'Imported user',
-      })
-    })
-
-    it('restores backup profile through the API even when local profile is newer', async () => {
-      const localUpdatedAt = Date.now() + 20_000
-      const backupUpdatedAt = localUpdatedAt - 5_000
-      engine.saveUserProfile(TEST_IDENTITY.address, {
-        displayName: 'Newer Local API User',
-        avatar: '/avatars/default/turtle.svg',
-        tag: { default: 'Keep this legacy-safe tag' },
-        updatedAt: localUpdatedAt,
-      })
-
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'mostbox.account-backup',
-          schemaVersion: 2,
-          ownerAddress: TEST_IDENTITY.address,
-          exportedAt: new Date(backupUpdatedAt).toISOString(),
-          notes: [],
-          profile: {
-            displayName: 'Restored Older API User',
-            avatar: '',
-            updatedAt: backupUpdatedAt,
-          },
-          files: [],
-          channels: [],
-        }),
-      })
-      const data = await res.json()
-
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.success, true)
-      assert.strictEqual(data.result.profileUpdated, true)
-      const profile = engine.getUserProfile(TEST_IDENTITY.address)
-      assert.strictEqual(profile.displayName, 'Restored Older API User')
-      assert.deepStrictEqual(profile.tag, {
-        default: 'Keep this legacy-safe tag',
-      })
-      assert.strictEqual(profile.updatedAt, backupUpdatedAt)
-    })
-
-    it('restores backup file bytes by CID and rejects mismatched bytes', async () => {
-      const uid = Date.now()
-      const text = `backup directory file ${uid}`
-      const { cid } = await calculateCid(Buffer.from(text))
-      const cidString = cid.toString()
-      const importRes = await fetchAs(
-        TEST_IDENTITY,
-        `${baseUrl}/api/user/import`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'mostbox.account-backup',
-            schemaVersion: 2,
-            ownerAddress: TEST_IDENTITY.address,
-            exportedAt: new Date().toISOString(),
-            files: [
-              {
-                cid: cidString,
-                fileName: `restored-${uid}.txt`,
-                size: text.length,
-                publishedAt: new Date().toISOString(),
-              },
-            ],
-            channels: [],
-          }),
-        }
-      )
-      assert.strictEqual(importRes.status, 200)
-
-      const upload = content => {
-        const form = new FormData()
-        form.append('file', new Blob([content]), cidString)
-        return fetchAs(
-          TEST_IDENTITY,
-          `${baseUrl}/api/user/import/files/${cidString}`,
-          { method: 'POST', body: form }
-        )
-      }
-      const forged = await upload(`${text}!`)
-      assert.strictEqual(forged.status, 422)
-      assert.strictEqual((await forged.json()).code, 'INTEGRITY_ERROR')
-      assert.ok(!engine.listHoldings().some(item => item.cid === cidString))
-
-      const unsigned = await fetchWithoutAuth(
-        `${baseUrl}/api/user/import/files/${cidString}`,
-        { method: 'POST', body: new FormData() }
-      )
-      assert.strictEqual(unsigned.status, 401)
-
-      const res = await upload(text)
-      const data = await res.json()
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.restored, true)
-      assert.ok(engine.listHoldings().some(item => item.cid === cidString))
-      const file = engine
-        .listPublishedFiles({ ownerAddress: TEST_IDENTITY.address })
-        .find(item => item.cid === cidString)
-      assert.strictEqual(file.fileName, `restored-${uid}.txt`)
-    })
-
-    it('rejects account metadata imports for another owner', async () => {
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'mostbox.account-backup',
-          schemaVersion: 2,
-          ownerAddress: SECOND_IDENTITY.address,
-          exportedAt: new Date().toISOString(),
-          notes: [],
-          files: [],
-          channels: [],
-        }),
-      })
-      assert.strictEqual(res.status, 403)
     })
 
     it('clears one user without removing another user records', async () => {

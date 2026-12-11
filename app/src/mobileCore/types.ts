@@ -1,9 +1,3 @@
-import type {
-  BackupDirectorySource,
-  BackupDirectoryTarget,
-  BackupFilesExport,
-  BackupFilesRestore,
-} from '../backup/backupFiles'
 export type NodeRuntimeStatus =
   'idle' | 'starting' | 'ready' | 'stopping' | 'error'
 
@@ -38,17 +32,20 @@ export type NodeHistoryItem = RemoteNodeConfig & {
   preferred: boolean
   current: boolean
   updatedAt: number
-  accountSync?: boolean
 }
 
 export type AccountSyncInfo = {
-  /** 已登录且连接着远程节点时才有账号同步可设置。 */
+  /** 已登录时，当前节点就是这个账号的一台设备，自动同步。 */
   available: boolean
-  /** 本机 daemon（回环地址）自动同步，不需要授权。 */
-  automatic: boolean
-  enabled: boolean
+  /** 已知的同账号设备数（含本机）；只有 1 台时界面提示风险。 */
   devices: number
+  /** 这台设备是否保存账号文件列表里的全部文件。 */
+  keepAllFiles: boolean
+  /** 文件列表里本机还没有内容的文件数。 */
+  missingFiles: number
 }
+
+export type AccountSyncStatus = Omit<AccountSyncInfo, 'available'>
 
 export type P2PPingRole = 'host' | 'join'
 
@@ -242,8 +239,6 @@ export type PublishFileInput = {
   mimeType?: string
   contentBytes?: Uint8Array
   webFile?: Blob
-  /** Restoring from a backup: reject before storing unless the CID matches. */
-  expectedCid?: string
 }
 
 export type DownloadLinkInput = {
@@ -295,10 +290,6 @@ export type CreateChannelInput = { name: string; type?: string }
 export type LeaveChannelInput = { channelName: string }
 export type SetChannelRemarkInput = { channelName: string; remark: string }
 export type SetChannelPinnedInput = { channelName: string; pinned: boolean }
-export type LeaveChannelResult = {
-  channelKey: string
-  snapshot: MobileCoreSnapshot
-}
 /** A message body signed by this device (docs/protocol/v2/signatures.md §4). */
 export type SendChannelMessageInput = {
   channelName: string
@@ -353,18 +344,13 @@ export type MostBoxMobileCore = {
   sendChannelMessage?: (
     input: SendChannelMessageInput
   ) => Promise<MobileChannelMessage>
-  /** Backup v2 of the active core (built-in node or remote node). */
-  exportBackup?: (ownerAddress: string) => Promise<MobileAccountBackup>
-  importBackup?: (
-    ownerAddress: string,
-    backup: MobileAccountBackup
-  ) => Promise<MobileBackupImportResult>
-  /** Stores backup bytes only when they hash to `cid`, then seeds them. */
-  restoreBackupFile?: (input: {
-    cid: string
-    fileName: string
-    uri: string
-  }) => Promise<'restored' | 'present'>
+  /** Account sync (docs/protocol/v2/chat.md §8): the signed-in account on this node. */
+  registerAccountSync: (
+    identity: MobileIdentity,
+    options?: { keepAllFiles?: boolean }
+  ) => Promise<void>
+  unregisterAccountSync: (address: string) => Promise<void>
+  getAccountSyncStatus: (address: string) => Promise<AccountSyncStatus>
 }
 
 export type MostBoxMobileClient = MostBoxMobileCore & {
@@ -383,7 +369,7 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   signOut: () => Promise<void>
   getNodeHistory: () => NodeHistoryItem[]
   getAccountSync: () => Promise<AccountSyncInfo>
-  setAccountSync: (enabled: boolean) => Promise<AccountSyncInfo>
+  setKeepAllFiles: (enabled: boolean) => Promise<void>
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>
   /** DHT bootstrap of the built-in node; empty means the upstream default. */
@@ -394,63 +380,6 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   getRelayPublicKey?: () => Promise<string>
   /** Saved for the next start of the built-in node. */
   setRelayPublicKey?: (relayPublicKey: string) => Promise<void>
-  /** Encrypted backup file content (`mp://1`), compatible with the web client. */
-  exportEncryptedBackup?: (
-    password: string
-  ) => Promise<{ content: string; summary: MobileAccountBackup['summary'] }>
-  importEncryptedBackup?: (
-    password: string,
-    content: string
-  ) => Promise<MobileBackupImportResult>
-  /** Remote-mode snapshot saved on the device, if any. */
-  getBackupSnapshot?: () => Promise<{
-    savedAt: number
-    nodeUrl: string
-    summary: MobileAccountBackup['summary']
-  } | null>
-  restoreBackupSnapshot?: () => Promise<MobileBackupImportResult>
-  exportBackupDirectory?: (
-    password: string,
-    target: BackupDirectoryTarget
-  ) => Promise<{
-    summary: MobileAccountBackup['summary']
-    files: BackupFilesExport
-  }>
-  importBackupDirectory?: (
-    password: string,
-    source: BackupDirectorySource
-  ) => Promise<{
-    result: MobileBackupImportResult
-    files: BackupFilesRestore
-  }>
-}
-
-/** Backup v2, same JSON as the desktop node (docs/data-custody-design.md §4.3). */
-export type MobileAccountBackup = {
-  type: 'mostbox.account-backup'
-  schemaVersion: 2
-  ownerAddress: string
-  exportedAt: string
-  channels: unknown[]
-  messages: Record<string, unknown[]>
-  cores: Record<string, unknown[]>
-  summary: {
-    channels: number
-    entries: number
-    files: number
-    fileBytesIncluded: boolean
-  }
-  [field: string]: unknown
-}
-
-export type MobileBackupImportResult = {
-  channelsAdded: number
-  channelsUpdated: number
-  entriesVerified: number
-  entriesUnrestored: number
-  entriesRejected: number
-  coreBlocksRestored: number
-  coreBlocksRejected: number
 }
 
 export type NativeScryptRun = {

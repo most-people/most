@@ -130,6 +130,16 @@
   border-top: 1px solid var(--glass-border);
 }
 
+/* A row with several actions: text on top, actions below, so long button
+   labels cannot squeeze the description into a narrow column. */
+.profile-row.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile-row.is-stacked .profile-row-control {
+  justify-content: flex-start;
+}
+
 .profile-row.is-field {
   grid-template-columns: 140px minmax(0, 1fr);
   gap: var(--space-4);
@@ -638,19 +648,6 @@
   line-height: 1.6;
 }
 
-.profile-logout-backup-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.profile-logout-backup-actions .btn {
-  min-width: 0;
-  min-height: 44px;
-  justify-content: center;
-  padding-inline: 12px;
-}
-
 .profile-logout-modal .modal-actions {
   margin-top: 0;
   display: grid;
@@ -763,7 +760,6 @@
     padding: var(--space-6);
   }
 
-  .profile-logout-backup-actions,
   .profile-logout-modal .modal-actions {
     grid-template-columns: 1fr;
   }

@@ -1,0 +1,173 @@
+// Account sync between the desktop engine and the mobile built-in core
+// (docs/protocol/v2/chat.md §8): the same account signed in on both. Groups
+// and file records cross in both directions; a group left on one device is
+// left on the other; with keep-all-files on, each device downloads by CID the
+// files it does not hold. Local hyperdht testnet only.
+import { it } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import Hyperswarm from 'hyperswarm'
+import createTestnet from 'hyperdht/testnet.js'
+import { MostBoxEngine } from '../server/src/index.js'
+import { MobileP2PCore } from '../app/backend/mobile-core.mjs'
+import { chatAccountFromSeed } from '../server/src/utils/chatIdentity.js'
+import {
+  encodeChannelCredential,
+  resolveChannelHandle,
+} from '../server/src/core/channelKeysV2.js'
+
+const ADDRESS = `0x${'ab'.repeat(20)}`
+const { syncKey } = chatAccountFromSeed(`0x${'6c'.repeat(32)}`)
+
+async function waitFor(check, description, timeoutMs = 90000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await check()) return
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
+  assert.fail(`Timed out waiting for ${description}`)
+}
+
+it(
+  'desktop engine and mobile core sync groups and file records for one account',
+  { timeout: 240000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-acct-x-'))
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+
+    // Desktop side: a group and a published file before the phone signs in.
+    const desktopGroup = encodeChannelCredential(randomBytes(32))
+    await desktop.createChannel(desktopGroup, 'group', {
+      ownerAddress: ADDRESS,
+    })
+    const desktopFile = path.join(directory, 'from-desktop.txt')
+    fs.writeFileSync(desktopFile, 'a file published on the desktop')
+    const published = await desktop.publishFile(
+      desktopFile,
+      'from-desktop.txt',
+      { ownerAddress: ADDRESS }
+    )
+    await desktop.registerAccountSync(ADDRESS, syncKey)
+    await mobile.registerAccountSync({ address: ADDRESS, syncKey })
+
+    // Desktop → phone: the group is joined, the file shows as not held.
+    await waitFor(
+      () =>
+        mobile
+          .listChannels()
+          .some(
+            channel =>
+              channel.channelKey ===
+              resolveChannelHandle(desktopGroup).channelKey
+          ),
+      'the desktop group to reach the phone'
+    )
+    await waitFor(
+      () =>
+        mobile
+          .getSnapshot()
+          .holdings.some(
+            item => item.cid === published.cid && item.localAvailable === false
+          ),
+      'the desktop file record to reach the phone'
+    )
+    const listed = mobile
+      .getSnapshot()
+      .holdings.find(item => item.cid === published.cid)
+    assert.equal(listed.fileName, 'from-desktop.txt')
+
+    // Phone → desktop: a group made on the phone and a file it publishes.
+    const phoneGroup = encodeChannelCredential(randomBytes(32))
+    await mobile.createChannel({ name: phoneGroup, type: 'group' })
+    const phoneFile = await mobile.publishFile({
+      contentBase64: Buffer.from('a file published on the phone').toString(
+        'base64'
+      ),
+      name: 'from-phone.txt',
+    })
+    await waitFor(
+      () =>
+        desktop
+          .listChannels({ ownerAddress: ADDRESS })
+          .some(channel => channel.channelId === phoneGroup),
+      'the phone group to reach the desktop'
+    )
+    await waitFor(
+      () =>
+        desktop
+          .exportUserData(ADDRESS)
+          .files.some(file => file.cid === phoneFile.holding.cid),
+      'the phone file record to reach the desktop'
+    )
+
+    // Keep all files: each device downloads, by CID, what it does not hold.
+    await mobile.registerAccountSync({
+      address: ADDRESS,
+      syncKey,
+      keepAllFiles: true,
+    })
+    await desktop.registerAccountSync(ADDRESS, syncKey, { keepAllFiles: true })
+    await waitFor(
+      () =>
+        mobile
+          .getSnapshot()
+          .holdings.some(
+            item => item.cid === published.cid && item.localAvailable === true
+          ),
+      'the phone to keep the desktop file'
+    )
+    await waitFor(
+      () => desktop.getAccountSyncStatus(ADDRESS).missingFiles === 0,
+      'the desktop to keep the phone file'
+    )
+    assert.equal(
+      mobile.getAccountSyncStatus({ address: ADDRESS }).missingFiles,
+      0
+    )
+    assert.equal(desktop.getAccountSyncStatus(ADDRESS).keepAllFiles, true)
+
+    // Leaving the desktop group on the desktop leaves it on the phone.
+    await desktop.leaveChannel(desktopGroup, { ownerAddress: ADDRESS })
+    await waitFor(
+      () =>
+        !mobile
+          .listChannels()
+          .some(
+            channel =>
+              channel.channelKey ===
+              resolveChannelHandle(desktopGroup).channelKey
+          ),
+      'the left group to be left on the phone'
+    )
+
+    assert.equal(desktop.getAccountSyncStatus(ADDRESS).devices, 2)
+    assert.equal(desktop.getAccountSyncStatus(ADDRESS).writerCores, 2)
+    assert.equal(
+      mobile.getAccountSyncStatus({ address: ADDRESS }).writerCores,
+      2
+    )
+  }
+)

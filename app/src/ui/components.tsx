@@ -212,18 +212,6 @@ export function StatusBadge({
   )
 }
 
-export function SegmentedControl({
-  children,
-  style,
-}: {
-  children: ReactNode
-  style?: StyleProp<ViewStyle>
-}) {
-  const theme = useMostBoxTheme()
-  const styles = sharedStyles[theme.mode]
-  return <View style={[styles.segmented, style]}>{children}</View>
-}
-
 export function BottomSheetCard({
   children,
   style,

@@ -240,19 +240,21 @@ async function handleCommand(command) {
       return
     }
 
-    if (command.type === COMMANDS.BACKUP_EXPORT) {
-      const backup = await getCore().exportBackup(payload)
-      send(EVENTS.BACKUP_EXPORTED, { backup }, requestId)
+    if (command.type === COMMANDS.ACCOUNT_SYNC_REGISTER) {
+      const status = await getCore().registerAccountSync(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
       return
     }
 
-    if (command.type === COMMANDS.BACKUP_IMPORT) {
-      const result = await getCore().importBackup(payload)
-      send(
-        EVENTS.BACKUP_IMPORTED,
-        { result, snapshot: getCore().getSnapshot() },
-        requestId
-      )
+    if (command.type === COMMANDS.ACCOUNT_SYNC_UNREGISTER) {
+      const status = await getCore().unregisterAccountSync(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_STATUS) {
+      const status = getCore().getAccountSyncStatus(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
       return
     }
 

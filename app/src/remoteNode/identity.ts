@@ -159,28 +159,6 @@ export async function reissueMobileDeviceCert(
   return { ...identity, device: { ...identity.device, cert } }
 }
 
-/**
- * Re-derives the chat seed and checks it belongs to the signed-in identity.
- * Used where the seed itself is needed, e.g. to encrypt a backup.
- */
-export async function deriveVerifiedChatSeed(
-  identity: MobileIdentity,
-  password: string,
-  deriveChatSeed: (username: string, password: string) => Promise<string>
-) {
-  if (!password) throw new Error('Password is required')
-  const seed = await deriveChatSeed(identity.username, password)
-  const wallet = HDNodeWallet.fromPhrase(
-    Mnemonic.entropyToPhrase(getBytes(seed))
-  )
-  if (wallet.address.toLowerCase() !== identity.address.toLowerCase()) {
-    const error = new Error('Incorrect password') as Error & { code?: string }
-    error.code = 'WRONG_PASSWORD'
-    throw error
-  }
-  return seed
-}
-
 export const RECOMMENDED_PASSWORD_LENGTH = 18
 
 /** 按字符数计（汉字算 1），非空且短于推荐长度时提示风险；不拦截登录。 */

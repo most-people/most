@@ -287,8 +287,8 @@
   height: 40px;
   border-radius: var(--radius-full);
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-md);
   -webkit-backdrop-filter: var(--blur-md);
+  backdrop-filter: var(--blur-md);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
   display: flex;

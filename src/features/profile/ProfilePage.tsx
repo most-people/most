@@ -3,13 +3,8 @@ import { Link } from '@tanstack/react-router'
 import {
   Check,
   ChevronRight,
-  Download,
   ExternalLink,
-  FolderDown,
-  FolderUp,
-  Loader,
   LogOut,
-  Upload,
   User,
   X,
 } from 'lucide-react'
@@ -17,7 +12,7 @@ import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
 import { SafeImage } from '~/components/SafeImage'
-import { ConfirmModal, ModalOverlay } from '~/components/ui'
+import { ModalOverlay } from '~/components/ui'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { useI18n, type MessageKey } from '~/lib/i18n'
@@ -26,7 +21,6 @@ import {
   selectExactLocalizedTag,
   selectLocalizedTag,
 } from '~/lib/localizedTag'
-import { useAccountBackup } from '~/features/profile/useAccountBackup'
 import { ProfileAppearanceSettings } from '~/features/profile/ProfileAppearanceSettings'
 import { ProfileCollapsible } from '~/features/profile/ProfileCollapsible'
 import { ProfileAccountSyncPanel } from '~/features/profile/ProfileAccountSyncPanel'
@@ -57,15 +51,6 @@ const profileDefaultAvatarIds = [
   'cat-and-bird',
 ]
 
-type BackupConfirm = {
-  title: string
-  message: string
-  confirmText: string
-  danger?: boolean
-  onConfirm: () => void | Promise<void>
-  onClose?: () => void
-}
-
 const avatarOptions: AvatarOption[] = [
   {
     value: '',
@@ -95,7 +80,6 @@ export default function ProfilePage() {
   const openLoginModal = useUserStore(s => s.openLoginModal)
   const setUserIdentity = useUserStore(s => s.setUserIdentity)
   const logoutUser = useUserStore(s => s.logoutUser)
-  const accountBackup = useAccountBackup()
   const [displayNameDraft, setDisplayNameDraft] = useState('')
   const [tagDraft, setTagDraft] = useState('')
   const [tagError, setTagError] = useState('')
@@ -105,7 +89,6 @@ export default function ProfilePage() {
   // built-in avatar keeps the "custom" option to switch back.
   const [recentCustomAvatar, setRecentCustomAvatar] = useState('')
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
-  const [backupConfirm, setBackupConfirm] = useState<BackupConfirm | null>(null)
   const header = <MarketingHeader />
 
   useEffect(() => {
@@ -198,38 +181,6 @@ export default function ProfilePage() {
   const profileDirty =
     displayNameDraft.trim() !== savedDisplayName || tagDraft.trim() !== savedTag
   const canSaveAvatarUrl = avatarUrlDraft.trim().length > 0
-  const exportWorking = accountBackup.action === 'export'
-  const importWorking = accountBackup.action === 'import'
-  const backupDisabled = accountBackup.busy || accountBackup.hasBackend !== true
-
-  function requestImportBackupConfirm() {
-    return new Promise<boolean>(resolve => {
-      const close = (confirmed: boolean) => {
-        setBackupConfirm(null)
-        resolve(confirmed)
-      }
-      setBackupConfirm({
-        title: t('profile.backup.confirm.importTitle'),
-        message: t('profile.backup.confirm.restore'),
-        confirmText: t('profile.backup.action.importLocal'),
-        onConfirm: () => close(true),
-        onClose: () => close(false),
-      })
-    })
-  }
-
-  function handleImportLocalBackup() {
-    accountBackup.importLocalBackup({
-      requestConfirm: requestImportBackupConfirm,
-    })
-  }
-
-  function handleImportDirectoryBackup() {
-    void accountBackup.importDirectoryBackup({
-      requestConfirm: requestImportBackupConfirm,
-    })
-  }
-
   async function saveBackendProfile(nextIdentity) {
     if (hasBackend !== true) return
     try {
@@ -245,10 +196,7 @@ export default function ProfilePage() {
         .json()
     } catch (err) {
       addToast(
-        await getApiErrorMessage(
-          err,
-          t('profile.backup.error.profileSaveFailed')
-        ),
+        await getApiErrorMessage(err, t('profile.error.profileSaveFailed')),
         'error'
       )
     }
@@ -510,76 +458,6 @@ export default function ProfilePage() {
           <ProfileCollapsible title={t('profile.section.accountGroup')}>
             <ProfileAccountSyncPanel />
             <ProfileDeviceCertPanel />
-            <div className="profile-row">
-              <div className="profile-row-text">
-                <h3>{t('profile.section.backup')}</h3>
-                <p>{t('profile.section.backup.desc')}</p>
-                {accountBackup.hasBackend === false && (
-                  <p className="profile-row-note">
-                    {t('profile.backup.needsNode')}
-                  </p>
-                )}
-                <p className="profile-row-note">
-                  {accountBackup.directorySupported
-                    ? t('profile.backup.directoryNote')
-                    : t('profile.backup.directoryUnsupported')}
-                </p>
-              </div>
-              <div className="profile-row-control">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={backupDisabled}
-                  onClick={() => void accountBackup.exportLocalBackup()}
-                >
-                  {exportWorking ? (
-                    <Loader size={15} className="ui-spinner" />
-                  ) : (
-                    <Download size={15} />
-                  )}
-                  {exportWorking
-                    ? t('profile.backup.status.exporting')
-                    : t('profile.backup.action.exportLocal')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={backupDisabled}
-                  onClick={handleImportLocalBackup}
-                >
-                  {importWorking ? (
-                    <Loader size={15} className="ui-spinner" />
-                  ) : (
-                    <Upload size={15} />
-                  )}
-                  {importWorking
-                    ? t('profile.backup.status.importing')
-                    : t('profile.backup.action.importLocal')}
-                </button>
-                {accountBackup.directorySupported && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={backupDisabled}
-                      onClick={() => void accountBackup.exportDirectoryBackup()}
-                    >
-                      <FolderDown size={15} />
-                      {t('profile.backup.action.exportDirectory')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={backupDisabled}
-                      onClick={handleImportDirectoryBackup}
-                    >
-                      <FolderUp size={15} />
-                      {t('profile.backup.action.importDirectory')}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
           </ProfileCollapsible>
 
           <ProfileAppearanceSettings />
@@ -619,16 +497,6 @@ export default function ProfilePage() {
           </button>
         </div>
       </section>
-      {backupConfirm && (
-        <ConfirmModal
-          title={backupConfirm.title}
-          message={backupConfirm.message}
-          confirmText={backupConfirm.confirmText}
-          danger={backupConfirm.danger}
-          onConfirm={backupConfirm.onConfirm}
-          onClose={backupConfirm.onClose || (() => setBackupConfirm(null))}
-        />
-      )}
       {showLogoutConfirm && (
         <ModalOverlay
           className="modal-overlay-wide"
@@ -650,19 +518,8 @@ export default function ProfilePage() {
               </button>
             </div>
             <p className="profile-logout-reminder">
-              {t('profile.logout.backupReminder')}
+              {t('profile.logout.reminder')}
             </p>
-            <div className="profile-logout-backup-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={accountBackup.busy}
-                onClick={() => void accountBackup.exportLocalBackup()}
-              >
-                <Download size={16} />
-                {t('profile.backup.action.exportLocal')}
-              </button>
-            </div>
             <div className="modal-actions">
               <button
                 type="button"
