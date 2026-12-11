@@ -102,14 +102,16 @@ Downloading an update sends the ordinary information associated with an HTTPS
 request, such as the requesting IP address and user-agent information, to the
 download host and its infrastructure providers.
 
-Account backups are encrypted and exported to a file selected by the user. The
-application does not upload account backups or avatar images to a MostBox
-service. While the mobile app is connected to a remote node, it periodically
-saves a copy of that node's backup for the signed-in account (channels and the
-chat history the node can read) in the app's private storage on the device, so
-the user can restore it on another node. This on-device copy is not encrypted
-and is not sent anywhere else. Custom avatar URLs are fetched from the host selected by the user, so
-that host receives the ordinary information associated with an HTTPS request.
+There is no account backup file and no MostBox cloud copy. Devices signed in
+to the same account sync their groups (including join values), file list and
+profile directly with each other over P2P, as a log encrypted with a sync key
+derived from the account password. Other peers can see that two devices
+connect, not what they exchange. A node the user signs in to stores this sync
+key (it cannot sign as the account), so the operator of a remote node can read
+that account's group list and file list. The application does not upload avatar
+images to a MostBox service. Custom avatar URLs are fetched from the host
+selected by the user, so that host receives the ordinary information associated
+with an HTTPS request.
 Private wallet or recovery material remains local. Users should review the
 source and keep independent backups of important data.
 
@@ -133,8 +135,8 @@ obligations.
 ## User choices
 
 Users can stop P2P participation by closing the node or application, remove
-local data using operating-system file controls, refrain from uploading account
-backups or avatars, refrain from using Web3 tools, and stop sharing capability
+local data using operating-system file controls, sign out of remote nodes to
+remove their copy of the sync key, refrain from uploading avatars, refrain from using Web3 tools, and stop sharing capability
 links. Data already received by independent peers cannot be recalled by MostBox.
 
 ## Contact

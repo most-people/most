@@ -23,7 +23,7 @@
 | 签名文本同步 | `channel-hello`；writer core 复制；规范化 JSON；`dc1` 设备证书验证；签名条目写入与验证；按 author/id 去重与统一排序；拒收无效签名 | [signatures](protocol/v2/signatures.md)、[chat](protocol/v2/chat.md) §4–6                                                             |
 | 文件         | `most://` 解析；UnixFS CID v1 计算；文件 topic；`most-cid-drive/3` 的 want 证明与应答；整文件下载后重算 CID；校验通过才保存并做种 | [identifiers](protocol/v2/identifiers.md)、[file-privacy](protocol/v2/file-privacy.md)、[file-transfer](protocol/v2/file-transfer.md) |
 
-**不在最小范围**（实现方须声明是否支持）：语音、账号同步、已签名在线状态、P2P Ping、提及、目录集合、备份格式、HTTP/WebSocket 客户端接口、任何界面。
+**不在最小范围**（实现方须声明是否支持）：语音、账号同步、已签名在线状态、P2P Ping、提及、目录集合、HTTP/WebSocket 客户端接口、任何界面。
 
 可以复用公开上游库（Hyperswarm、Hypercore、Hyperdrive、UnixFS importer 等），须列明来源与版本；不得导入、复制或调用本仓库 `server/`、`app/` 的生产代码。
 

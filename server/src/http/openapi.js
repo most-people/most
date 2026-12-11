@@ -686,7 +686,23 @@ const schemas = {
       topic: { type: 'string' },
       deviceId: { type: 'string' },
       writerCores: { type: 'integer', minimum: 0 },
+      devices: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'This device plus the devices of the account heard from in the last 30 days.',
+      },
       entries: { type: 'integer', minimum: 0 },
+      keepAllFiles: {
+        type: 'boolean',
+        description:
+          'This node downloads and seeds every file in the account file list.',
+      },
+      missingFiles: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Files in the account list without content on this node.',
+      },
     },
   },
   AccountSyncRegistration: {
@@ -699,37 +715,12 @@ const schemas = {
         description:
           'Sub-key derived from the account seed. It cannot be used to sign requests or recover the seed.',
       },
-    },
-  },
-  AccountBackup: {
-    type: 'object',
-    required: ['type', 'schemaVersion', 'ownerAddress'],
-    properties: {
-      type: { type: 'string', const: 'mostbox.account-backup' },
-      schemaVersion: { type: 'integer', const: 2 },
-      ownerAddress: { type: 'string' },
-      exportedAt: { type: 'string', format: 'date-time' },
-      profile: ref('UserProfile'),
-      files: { type: 'array', items: ref('PublishedFile') },
-      channels: { type: 'array', items: ref('Channel') },
-      messages: {
-        type: 'object',
+      keepAllFiles: {
+        type: 'boolean',
         description:
-          'Signed channel entries keyed by internal channel key. Import verifies every signature and stores accepted entries as node-local restored history.',
-        additionalProperties: { type: 'array', items: { type: 'object' } },
+          'Turns on or off keeping a copy of every account file on this node. Left out, the setting is unchanged.',
       },
-      summary: {
-        type: 'object',
-        properties: {
-          channels: { type: 'integer', minimum: 0 },
-          entries: { type: 'integer', minimum: 0 },
-          files: { type: 'integer', minimum: 0 },
-          fileBytesIncluded: { type: 'boolean' },
-        },
-      },
-      preferences: { type: 'object', additionalProperties: true },
     },
-    additionalProperties: true,
   },
   ChannelMention: {
     type: 'object',
@@ -1580,7 +1571,7 @@ export function createOpenApiSpec({
               200: jsonResponse(
                 'Account sync status',
                 ref('AccountSyncStatus'),
-                { registered: true, writerCores: 2, entries: 8 }
+                { registered: true, writerCores: 2, devices: 2, entries: 8 }
               ),
             },
             [400, 401, 403, 500]
@@ -1591,7 +1582,7 @@ export function createOpenApiSpec({
           operationId: 'registerAccountSync',
           summary: 'Register the account sync key on this node',
           description:
-            'Lets this node sync the account profile, channels and file metadata with the account other devices. File content is never synced.',
+            "Lets this node sync the account profile, channels and file list with the account's other devices. File content is not synced unless keepAllFiles is on, in which case this node downloads every listed file by CID.",
           sideEffect: 'write',
           security: signedSecurity,
           requestBody: jsonRequest(ref('AccountSyncRegistration'), {
@@ -1641,97 +1632,6 @@ export function createOpenApiSpec({
               ),
             },
             [400, 401, 403, 500]
-          ),
-        }),
-      },
-      '/api/user/export': {
-        get: operation({
-          tag: 'Users',
-          operationId: 'exportUserData',
-          summary: 'Export authenticated account backup (schema v2)',
-          description:
-            'Account metadata plus the signed channel entries this node can read. File content and secrets are not included.',
-          security: signedSecurity,
-          responses: responses(
-            {
-              200: jsonResponse(
-                'Account metadata backup payload',
-                ref('AccountBackup')
-              ),
-            },
-            [401, 403, 500]
-          ),
-        }),
-      },
-      '/api/user/import': {
-        post: operation({
-          tag: 'Users',
-          operationId: 'importUserData',
-          summary: 'Import authenticated account backup (schema v2)',
-          description:
-            'Profile metadata in the supplied backup can overwrite the current profile. Signed channel entries are verified one by one; invalid entries are counted in entriesRejected and not stored. Schema v1 is rejected.',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          requestBody: jsonRequest(ref('AccountBackup')),
-          responses: responses(
-            {
-              200: jsonResponse('Account metadata import result', {
-                allOf: [
-                  successSchema,
-                  {
-                    type: 'object',
-                    properties: {
-                      result: { type: 'object', additionalProperties: true },
-                    },
-                  },
-                ],
-              }),
-            },
-            [400, 401, 403, 409, 500]
-          ),
-        }),
-      },
-      '/api/user/import/files/{cid}': {
-        post: operation({
-          tag: 'Users',
-          operationId: 'importUserFile',
-          summary: 'Restore one file from a backup directory by CID',
-          description:
-            'The CID must already be in the account file list (import the backup first). The node recomputes the UnixFS CID v1 of the upload; only a match is stored at /<cid>, recorded as a holding and seeded. A mismatch is rejected and nothing is kept.',
-          sideEffect: 'write',
-          security: signedSecurity,
-          parameters: [cidParameter],
-          requestBody: {
-            required: true,
-            content: {
-              'multipart/form-data': {
-                schema: {
-                  type: 'object',
-                  required: ['file'],
-                  properties: { file: { type: 'string', format: 'binary' } },
-                },
-                example: { file: '<binary>' },
-              },
-            },
-          },
-          responses: responses(
-            {
-              200: jsonResponse('File restore result', {
-                allOf: [
-                  successSchema,
-                  {
-                    type: 'object',
-                    properties: {
-                      cid: { type: 'string' },
-                      restored: { type: 'boolean' },
-                      alreadyPresent: { type: 'boolean' },
-                    },
-                  },
-                ],
-              }),
-            },
-            [400, 401, 403, 413, 422, 500]
           ),
         }),
       },

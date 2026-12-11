@@ -646,105 +646,6 @@ export const nodeMessages = {
     'zh-TW': '未能儲存中繼',
     en: 'Could not save the relay',
   },
-  'node.backup.title': {
-    'zh-CN': '备份与恢复',
-    'zh-TW': '備份與恢復',
-    en: 'Backup and restore',
-  },
-  'node.backup.desc': {
-    'zh-CN':
-      '备份当前节点上的频道和聊天记录。“导出备份”只保留文件链接、不含内容；需要文件内容时用“备份到文件夹”。备份用你的身份加密，恢复时需要同一用户名和密码；与网页版的备份文件通用。',
-    'zh-TW':
-      '備份目前節點上的頻道和聊天記錄。「匯出備份」只保留檔案連結、不含內容；需要檔案內容時用「備份到資料夾」。備份以你的身分加密，恢復時需要同一使用者名稱和密碼；與網頁版的備份檔案通用。',
-    en: 'Back up the channels and chat history on the current node. "Export backup" keeps only file links, not contents; use "Back up to folder" to include contents. The backup is encrypted with your identity and needs the same username and password to restore. Web backups work here too.',
-  },
-  'node.backup.export': {
-    'zh-CN': '导出备份',
-    'zh-TW': '匯出備份',
-    en: 'Export backup',
-  },
-  'node.backup.import': {
-    'zh-CN': '从备份恢复',
-    'zh-TW': '從備份恢復',
-    en: 'Restore from backup',
-  },
-  'node.backup.exported': {
-    'zh-CN':
-      '已导出：{channels} 个频道、{entries} 条聊天记录、{files} 个文件链接（不含文件内容）',
-    'zh-TW':
-      '已匯出：{channels} 個頻道、{entries} 條聊天記錄、{files} 個檔案連結（不含檔案內容）',
-    en: 'Exported {channels} channels, {entries} chat records and {files} file links (no file contents)',
-  },
-  'node.backup.imported': {
-    'zh-CN':
-      '已恢复：{verified} 条聊天记录校验通过，{rejected} 条校验失败未导入，{unrestored} 条未能在本机还原',
-    'zh-TW':
-      '已恢復：{verified} 條聊天記錄校驗通過，{rejected} 條校驗失敗未匯入，{unrestored} 條未能在本機還原',
-    en: 'Restored: {verified} chat records verified, {rejected} failed verification and were skipped, {unrestored} could not be placed on this device',
-  },
-  'node.backup.exportFolder': {
-    'zh-CN': '备份到文件夹（含文件内容）',
-    'zh-TW': '備份到資料夾（含檔案內容）',
-    en: 'Back up to folder (with file content)',
-  },
-  'node.backup.importFolder': {
-    'zh-CN': '从文件夹恢复',
-    'zh-TW': '從資料夾恢復',
-    en: 'Restore from folder',
-  },
-  'node.backup.folderNote': {
-    'zh-CN':
-      '文件夹备份中的聊天记录已加密，文件内容原样保存、不加密，请妥善保管。恢复时文件逐个按 CID 校验，通过的会在当前节点开始做种。',
-    'zh-TW':
-      '資料夾備份中的聊天記錄已加密，檔案內容原樣保存、不加密，請妥善保管。恢復時檔案逐一按 CID 校驗，通過的會在目前節點開始做種。',
-    en: 'In a folder backup the chat records are encrypted; file content is stored as is, without encryption. Keep the folder safe. On restore each file is checked against its CID and the ones that pass start seeding on the current node.',
-  },
-  'node.backup.exportedFolder': {
-    'zh-CN':
-      '已备份到文件夹：{channels} 个频道、{entries} 条聊天记录、{included} 个文件内容（{size}）；{skipped} 个文件本机没有内容，未包含',
-    'zh-TW':
-      '已備份到資料夾：{channels} 個頻道、{entries} 條聊天記錄、{included} 個檔案內容（{size}）；{skipped} 個檔案本機沒有內容，未包含',
-    en: 'Backed up to folder: {channels} channels, {entries} chat records, {included} files with content ({size}); {skipped} files have no content here and were left out',
-  },
-  'node.backup.importedFiles': {
-    'zh-CN':
-      '文件内容：{restored} 个已恢复并开始做种，{present} 个本机已有，{rejected} 个校验失败或出错未保存，{missing} 个备份中没有',
-    'zh-TW':
-      '檔案內容：{restored} 個已恢復並開始做種，{present} 個本機已有，{rejected} 個校驗失敗或出錯未保存，{missing} 個備份中沒有',
-    en: 'File content: {restored} restored and seeding, {present} already here, {rejected} failed verification or errored and were not saved, {missing} not in the backup',
-  },
-  'node.backup.snapshotInfo': {
-    'zh-CN':
-      '连接远程节点时，App 会定期在本机保存备份快照（未加密，仅存于 App 私有目录）。最近一次：{time}，来自 {node}，{channels} 个频道、{entries} 条聊天记录。',
-    'zh-TW':
-      '連接遠端節點時，App 會定期在本機保存備份快照（未加密，僅存於 App 私有目錄）。最近一次：{time}，來自 {node}，{channels} 個頻道、{entries} 條聊天記錄。',
-    en: 'While connected to a remote node, the app regularly keeps a backup snapshot on this device (not encrypted, stored only in app-private storage). Latest: {time} from {node}, {channels} channels and {entries} chat records.',
-  },
-  'node.backup.restoreSnapshot': {
-    'zh-CN': '用本机快照恢复到当前节点',
-    'zh-TW': '用本機快照恢復到目前節點',
-    en: 'Restore the device snapshot to the current node',
-  },
-  'node.backup.wrongPassword': {
-    'zh-CN': '密码不正确',
-    'zh-TW': '密碼不正確',
-    en: 'Incorrect password',
-  },
-  'node.backup.decryptFailed': {
-    'zh-CN': '无法解密这个文件：它不是当前身份的备份',
-    'zh-TW': '無法解密這個檔案：它不是目前身分的備份',
-    en: 'Cannot decrypt this file: it is not a backup for this identity',
-  },
-  'node.backup.shareUnavailable': {
-    'zh-CN': '此设备无法分享文件',
-    'zh-TW': '此裝置無法分享檔案',
-    en: 'File sharing is not available on this device',
-  },
-  'node.backup.failed': {
-    'zh-CN': '备份操作失败',
-    'zh-TW': '備份操作失敗',
-    en: 'Backup failed',
-  },
   'node.account.certExpiring': {
     'zh-CN': '这台设备访问节点的授权将于 {time} 到期，点此重新登录续期。',
     'zh-TW': '這台裝置存取節點的授權將於 {time} 到期，點此重新登入續期。',
@@ -779,47 +680,35 @@ export const nodeMessages = {
   },
   'node.sync.desc': {
     'zh-CN':
-      '让登录同一账号的其他设备和节点同步显示名称、频道和文件记录，文件内容不会被同步。',
+      '登录同一账号的设备会自动同步群、资料和文件列表。换设备时，只要还有一台旧设备在线，登录就能恢复。',
     'zh-TW':
-      '讓登入同一帳號的其他裝置與節點同步顯示名稱、頻道和檔案記錄，檔案內容不會被同步。',
-    en: 'Keep your display name, channels and file records in sync across devices and nodes. File content is never synced.',
-  },
-  'node.sync.automatic': {
-    'zh-CN': '本机节点已自动开启同步。',
-    'zh-TW': '本機節點已自動開啟同步。',
-    en: 'Sync is on automatically for this local node.',
-  },
-  'node.sync.remoteOn': {
-    'zh-CN': '已在此远程节点开启同步。',
-    'zh-TW': '已在此遠端節點開啟同步。',
-    en: 'Sync is on for this remote node.',
-  },
-  'node.sync.remoteWarning': {
-    'zh-CN':
-      '开启后，此节点会持有你的同步密钥，可以读取你的频道、资料和文件记录。仅在你信任该节点时开启。',
-    'zh-TW':
-      '開啟後，此節點會持有你的同步金鑰，可以讀取你的頻道、資料和檔案記錄。僅在你信任該節點時開啟。',
-    en: 'When on, this node holds your sync key and can read your channels, profile and file records. Only enable it for a node you trust.',
+      '登入同一帳號的裝置會自動同步群、資料和檔案列表。換裝置時，只要還有一台舊裝置在線，登入就能恢復。',
+    en: 'Devices signed in to the same account keep groups, profile and file list in sync. On a new device, sign in while any old device is online to get everything back.',
   },
   'node.sync.devices': {
-    'zh-CN': '已发现 {count} 个设备日志',
-    'zh-TW': '已發現 {count} 個裝置日誌',
-    en: '{count} device logs found',
+    'zh-CN': '已同步 {count} 台设备',
+    'zh-TW': '已同步 {count} 台裝置',
+    en: 'Devices synced: {count}',
   },
-  'node.sync.enable': {
-    'zh-CN': '在此节点开启同步',
-    'zh-TW': '在此節點開啟同步',
-    en: 'Turn on sync for this node',
+  'node.sync.onlyDevice': {
+    'zh-CN': '目前只有这一台设备。它丢失后数据无法找回，建议再登录一台设备。',
+    'zh-TW': '目前只有這一台裝置。它遺失後資料無法找回，建議再登入一台裝置。',
+    en: 'This is your only device. If you lose it, your data cannot be recovered. Sign in on another device too.',
   },
-  'node.sync.disable': {
-    'zh-CN': '关闭并移除同步密钥',
-    'zh-TW': '關閉並移除同步金鑰',
-    en: 'Turn off and remove the sync key',
+  'node.sync.keepAll': {
+    'zh-CN': '在这台设备上保存我的全部文件',
+    'zh-TW': '在這台裝置上保存我的全部檔案',
+    en: 'Keep all my files on this device',
   },
-  'node.sync.error': {
-    'zh-CN': '同步设置失败，请稍后重试',
-    'zh-TW': '同步設定失敗，請稍後重試',
-    en: 'Could not change sync settings. Try again.',
+  'node.sync.keepAllDesc': {
+    'zh-CN': '自动下载文件列表里的全部文件并做种，其他设备丢失时文件仍在这里。',
+    'zh-TW': '自動下載檔案列表裡的全部檔案並做種，其他裝置遺失時檔案仍在這裡。',
+    en: 'Downloads and seeds every file in your list, so your files survive losing another device.',
+  },
+  'node.sync.missingFiles': {
+    'zh-CN': '还有 {count} 个文件未保存到本机，有在线种子时会自动下载',
+    'zh-TW': '還有 {count} 個檔案未保存到本機，有在線種子時會自動下載',
+    en: '{count} files not on this device yet; they download when a seed is online',
   },
   'node.account.signOut': {
     'zh-CN': '退出登录',

@@ -32,8 +32,8 @@ import type {
   StartP2PPingInput,
   CancelP2PPingInput,
   NativeScryptRun,
-  MobileAccountBackup,
-  MobileBackupImportResult,
+  MobileIdentity,
+  AccountSyncStatus,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
@@ -373,34 +373,55 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     return String(result.chatSeed)
   }
 
-  /** Backup v2 (docs/data-custody-design.md §4.3), same format as desktop. */
-  async exportBackup(ownerAddress: string): Promise<MobileAccountBackup> {
+  /** Account sync on the built-in node (docs/protocol/v2/chat.md §8). */
+  async registerAccountSync(
+    identity: MobileIdentity,
+    options: { keepAllFiles?: boolean } = {}
+  ): Promise<void> {
     await this.#ensureStarted()
-    const result = (await this.#request(
-      COMMANDS.BACKUP_EXPORT,
-      { ownerAddress },
-      [EVENTS.BACKUP_EXPORTED],
-      120000
-    )) as { backup?: MobileAccountBackup }
-    if (!result?.backup || result.backup.schemaVersion !== 2) {
-      throw new Error('P2P core did not export a backup')
-    }
-    return result.backup
+    await this.#request(
+      COMMANDS.ACCOUNT_SYNC_REGISTER,
+      {
+        address: identity.address,
+        syncKey: identity.syncKey,
+        keepAllFiles: options.keepAllFiles,
+      },
+      [EVENTS.ACCOUNT_SYNC_STATE],
+      30000
+    )
   }
 
-  async importBackup(
-    ownerAddress: string,
-    backup: MobileAccountBackup
-  ): Promise<MobileBackupImportResult> {
+  async unregisterAccountSync(address: string): Promise<void> {
+    await this.#ensureStarted()
+    await this.#request(
+      COMMANDS.ACCOUNT_SYNC_UNREGISTER,
+      { address },
+      [EVENTS.ACCOUNT_SYNC_STATE],
+      30000
+    )
+  }
+
+  async getAccountSyncStatus(address: string): Promise<AccountSyncStatus> {
     await this.#ensureStarted()
     const result = (await this.#request(
-      COMMANDS.BACKUP_IMPORT,
-      { ownerAddress, backup },
-      [EVENTS.BACKUP_IMPORTED],
-      300000
-    )) as { result?: MobileBackupImportResult }
-    if (!result?.result) throw new Error('P2P core did not import the backup')
-    return result.result
+      COMMANDS.ACCOUNT_SYNC_STATUS,
+      { address },
+      [EVENTS.ACCOUNT_SYNC_STATE],
+      10000
+    )) as {
+      status?: {
+        registered?: boolean
+        devices?: number
+        keepAllFiles?: boolean
+        missingFiles?: number
+      }
+    }
+    const status = result?.status
+    return {
+      devices: status?.registered ? Number(status.devices) || 0 : 0,
+      keepAllFiles: status?.keepAllFiles === true,
+      missingFiles: Number(status?.missingFiles) || 0,
+    }
   }
 
   /** Dev only: native scrypt timing in the Bare backend. */
@@ -437,7 +458,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       contentBase64: input.contentBytes
         ? b4a.toString(input.contentBytes, 'base64')
         : undefined,
-      expectedCid: input.expectedCid,
     }
 
     const result = await this.#request(
@@ -447,25 +467,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       900000
     )
     return extractTransfer(result)
-  }
-
-  async restoreBackupFile(input: {
-    cid: string
-    fileName: string
-    uri: string
-  }): Promise<'restored' | 'present'> {
-    // Always let the core verify and write: it also repairs a holding whose
-    // local content went missing, which must not count as already present.
-    const present = this.getSnapshot().holdings.some(
-      item => item.cid === input.cid && item.localAvailable === true
-    )
-    await this.publishFile({
-      uri: input.uri,
-      name: input.fileName,
-      size: 0,
-      expectedCid: input.cid,
-    })
-    return present ? 'present' : 'restored'
   }
 
   async shareFolder(_input: ShareFolderInput): Promise<ShareFolderResult> {

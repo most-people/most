@@ -16,9 +16,10 @@ import {
   fileSwarmSeed,
 } from '../../server/src/core/swarmKeys.js'
 import {
-  exportCoreProofs,
-  importCoreProofs,
-} from '../../server/src/core/coreProofBackup.js'
+  ACCOUNT_HELLO_TYPE,
+  AccountSyncLog,
+} from '../../server/src/core/accountSyncLog.js'
+import nacl from 'tweetnacl'
 import {
   CHANNEL_MESSAGE_LIMIT,
   CHANNEL_PRESENCE_HEARTBEAT_MS,
@@ -127,6 +128,12 @@ const TOPIC_LOOKUP_INTERVAL = 5000
 const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 const PROGRESS_THROTTLE = 500
 const HOLDINGS_FILE = 'node-holdings.json'
+const ACCOUNT_SYNC_FILE = 'account-sync.json'
+// Batch local changes (several channel or holding writes in a row) into one
+// account log update.
+const ACCOUNT_SYNC_RECONCILE_DELAY = 1000
+// "Keep all my files": retry files whose seeds were offline after this long.
+const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
 const TRANSFERS_FILE = 'transfers.json'
 const CID_TOPIC_JOIN_OPTIONS = Object.freeze({
   server: true,
@@ -589,6 +596,12 @@ export class MobileP2PCore {
   #cidDriveWants = new Map()
   #cidDriveOfferWaiters = new Set()
   #logs = []
+  #accountSync = null
+  #accountSyncQueue = Promise.resolve()
+  #accountSyncTimer = null
+  #keepAllFilesTimer = null
+  #keepAllFilesRun = null
+  #keepAllFilesAgain = false
   #createSwarm
   #relayThrough = null
   #bootstrap = SWARM_BOOTSTRAP
@@ -627,7 +640,14 @@ export class MobileP2PCore {
         connectionPaths: this.#connectionPaths(),
         networkOnline: this.#swarm?.dht?.online !== false,
       },
-      holdings: this.#holdings.map(holding => this.#toMobileHolding(holding)),
+      holdings: [
+        ...this.#holdings.map(holding => this.#toMobileHolding(holding)),
+        // Account file list entries this device does not hold yet: shown
+        // with localAvailable false, downloaded by CID when opened.
+        ...(this.#accountSync?.addresses() || []).flatMap(address =>
+          this.#syncedFiles(address)
+        ),
+      ],
       transfers: this.#transfers.map(transfer => ({ ...transfer })),
       channels: this.#channels.map(channel => this.#toMobileChannel(channel)),
       channelMessages: this.#snapshotChannelMessages(),
@@ -762,6 +782,7 @@ export class MobileP2PCore {
       await this.#joinChannelDiscoveryTopics(channel)
     }
     this.#startChannelPresenceSweeper()
+    await this.#startAccountSync()
 
     this.#node = {
       ...this.#node,
@@ -831,6 +852,16 @@ export class MobileP2PCore {
       this.#p2pPingManager = null
     }
     this.#p2pPing = null
+
+    clearTimeout(this.#accountSyncTimer)
+    this.#accountSyncTimer = null
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = null
+    await this.#accountSyncQueue.catch(() => {})
+    if (this.#accountSync) {
+      await this.#accountSync.stop()
+      this.#accountSync = null
+    }
 
     if (this.#swarm) {
       await this.#swarm.destroy()
@@ -1007,214 +1038,6 @@ export class MobileP2PCore {
       snapshot: this.getSnapshot(),
     })
     return this.#toMobileChannel(channel)
-  }
-
-  /**
-   * 备份 v2（docs/data-custody-design.md §4.3），与桌面节点同一格式：
-   * 频道清单、本机可读的签名条目，以及各 writer core 的块证明。
-   * 移动内置节点只有一个使用者，`ownerAddress` 由界面传入当前身份。
-   */
-  async exportBackup(input = {}) {
-    this.#ensureReady()
-    const ownerAddress = String(input.ownerAddress || '').toLowerCase()
-    if (!/^0x[0-9a-f]{40}$/.test(ownerAddress)) {
-      throw new Error('Valid ownerAddress is required')
-    }
-    const channels = []
-    const messages = {}
-    const cores = {}
-    let entryCount = 0
-    for (const channel of this.#channels) {
-      channels.push({
-        channelId: channel.channelId,
-        channelKey: channel.channelKey,
-        type: channel.type,
-        createdAt: channel.createdAt,
-        lastMessageAt: channel.lastMessageAt || '',
-        writerCoreKeys: uniqueStrings(channel.writerCoreKeys || []),
-        remark: channel.remark || '',
-        pinned: channel.pinned === true,
-        updatedAt: Date.now(),
-      })
-      const entries = []
-      const coreRecords = []
-      const seen = new Set()
-      const coresMap = this.#channelCores.get(channel.channelKey)
-      for (const core of coresMap ? coresMap.values() : []) {
-        for (let i = 0; i < core.length; i++) {
-          let entry
-          try {
-            entry = await core.get(i, { wait: false })
-          } catch {
-            break
-          }
-          if (entry === null) break
-          if (!this.#readBackupEntry(entry, channel.channelKey)) continue
-          if (seen.has(entry.sig)) continue
-          seen.add(entry.sig)
-          entries.push(entry)
-        }
-        const exported = await exportCoreProofs(core)
-        if (exported) coreRecords.push(exported)
-      }
-      if (entries.length > 0) {
-        messages[channel.channelKey] = entries
-        entryCount += entries.length
-      }
-      if (coreRecords.length > 0) cores[channel.channelKey] = coreRecords
-    }
-    // 移动核心没有文件库，本机持有的文件就是用户的文件清单（桌面可直接合并）。
-    const files = this.#holdings.map(holding => ({
-      cid: holding.cid,
-      fileName: holding.fileName,
-      size: holding.size,
-      source: holding.source,
-      publishedAt: holding.createdAt,
-    }))
-    return {
-      type: 'mostbox.account-backup',
-      schemaVersion: 2,
-      ownerAddress,
-      exportedAt: new Date().toISOString(),
-      profile: null,
-      files,
-      channels,
-      messages,
-      cores,
-      summary: {
-        channels: channels.length,
-        entries: entryCount,
-        files: files.length,
-        fileBytesIncluded: false,
-      },
-    }
-  }
-
-  /**
-   * 导入备份 v2：加入备份中的频道，按块证明重建 writer core，再逐条验签。
-   * 移动核心不保存脱离 core 的恢复条目；验签通过但不在任何 core 中的条目
-   * 计入 entriesUnrestored，如实告知。
-   */
-  async importBackup(input = {}) {
-    this.#ensureReady()
-    const backup = input.backup
-    if (
-      !backup ||
-      typeof backup !== 'object' ||
-      backup.type !== 'mostbox.account-backup' ||
-      Number(backup.schemaVersion) !== 2
-    ) {
-      throw new Error('Invalid account backup data')
-    }
-    const ownerAddress = String(input.ownerAddress || '').toLowerCase()
-    if (String(backup.ownerAddress || '').toLowerCase() !== ownerAddress) {
-      throw new Error('Backup owner does not match current identity')
-    }
-    const result = {
-      channelsAdded: 0,
-      channelsUpdated: 0,
-      entriesVerified: 0,
-      entriesUnrestored: 0,
-      entriesRejected: 0,
-      coreBlocksRestored: 0,
-      coreBlocksRejected: 0,
-    }
-    for (const record of Array.isArray(backup.channels)
-      ? backup.channels
-      : []) {
-      const resolved = resolveChannelHandle(record?.channelId)
-      if (!resolved) continue
-      const existed = this.#channels.some(
-        channel => channel.channelKey === resolved.channelKey
-      )
-      await this.createChannel({ name: record.channelId, type: record.type })
-      const channel = this.#resolveChannel(resolved.channelKey)
-      if (existed) {
-        result.channelsUpdated += 1
-        continue
-      }
-      result.channelsAdded += 1
-      channel.remark = normalizeChannelRemark(record.remark)
-      channel.pinned = record.pinned === true
-      this.#saveChannels()
-    }
-
-    const cores =
-      backup.cores && typeof backup.cores === 'object' ? backup.cores : {}
-    for (const [channelKey, records] of Object.entries(cores)) {
-      const channel = this.#channels.find(
-        item => item.channelKey === channelKey
-      )
-      for (const record of Array.isArray(records) ? records : []) {
-        const count = Array.isArray(record?.proofs) ? record.proofs.length : 0
-        const key = String(record?.key || '')
-        if (!channel || !HEX_64_REGEX.test(key)) {
-          result.coreBlocksRejected += count
-          continue
-        }
-        await this.#mergeChannelWriterCoreKeys(channel, [key])
-        const core = this.#channelCores.get(channelKey)?.get(key)
-        if (!core) {
-          result.coreBlocksRejected += count
-          continue
-        }
-        const applied = await importCoreProofs(core, record)
-        result.coreBlocksRestored += applied.applied
-        result.coreBlocksRejected += applied.rejected
-      }
-    }
-
-    const messages =
-      backup.messages && typeof backup.messages === 'object'
-        ? backup.messages
-        : {}
-    for (const [channelKey, entries] of Object.entries(messages)) {
-      const list = Array.isArray(entries) ? entries : []
-      const channel = this.#channels.find(
-        item => item.channelKey === channelKey
-      )
-      if (!channel) {
-        result.entriesRejected += list.length
-        continue
-      }
-      const present = await this.#localEntrySignatures(channel)
-      for (const entry of list) {
-        if (!this.#readBackupEntry(entry, channelKey)) {
-          result.entriesRejected += 1
-          continue
-        }
-        result.entriesVerified += 1
-        if (!present.has(entry.sig)) result.entriesUnrestored += 1
-      }
-    }
-    this.#channelMessageCache.clear()
-    this.#emitSnapshot()
-    return result
-  }
-
-  #readBackupEntry(entry, channelKey) {
-    return (
-      readSignedMessageEntry(entry, channelKey) ||
-      readSignedProfileEntry(entry, channelKey)
-    )
-  }
-
-  async #localEntrySignatures(channel) {
-    const signatures = new Set()
-    const coresMap = this.#channelCores.get(channel.channelKey)
-    for (const core of coresMap ? coresMap.values() : []) {
-      for (let i = 0; i < core.length; i++) {
-        let entry
-        try {
-          entry = await core.get(i, { wait: false })
-        } catch {
-          break
-        }
-        if (entry === null) break
-        if (typeof entry?.sig === 'string') signatures.add(entry.sig)
-      }
-    }
-    return signatures
   }
 
   async getChannelMessages(input = {}) {
@@ -1466,14 +1289,6 @@ export class MobileP2PCore {
         })
       })
       const cid = result.cid
-      // 从备份恢复时调用方给出 CID：不一致就在写入前拒绝，不留任何记录。
-      if (input.expectedCid && cid !== input.expectedCid) {
-        const error = new Error(
-          `File content CID mismatch. Expected ${input.expectedCid}, got ${cid}.`
-        )
-        error.code = 'INTEGRITY_ERROR'
-        throw error
-      }
       const size = result.size || Number(input.size) || 0
       const { driveName } = this.#getCidInfo(cid)
       const driveKey = `/${cid}`
@@ -3232,6 +3047,7 @@ export class MobileP2PCore {
       return
     }
     this.#sendCurrentChannelPresence(stream)
+    this.#accountSync?.attachStream(stream)
 
     stream.on('data', async data => {
       let lines
@@ -3253,6 +3069,10 @@ export class MobileP2PCore {
           if (!isV2Frame(message)) continue
           if (isSessionFrame(message)) {
             this.#processSessionFrame(stream, message)
+            continue
+          }
+          if (message?.type === ACCOUNT_HELLO_TYPE) {
+            await this.#accountSync?.handleMessage(stream, message)
             continue
           }
           if (this.#processChannelScopeMessage(stream, message)) continue
@@ -3903,6 +3723,7 @@ export class MobileP2PCore {
   #saveHoldings() {
     const filePath = path.join(this.#storagePath, HOLDINGS_FILE)
     atomicWrite(filePath, JSON.stringify(this.#holdings, null, 2))
+    this.#scheduleAccountSyncReconcile()
   }
 
   #loadChannels() {
@@ -3922,6 +3743,275 @@ export class MobileP2PCore {
     const filePath = path.join(this.#storagePath, CHANNELS_FILE)
     atomicWrite(filePath, JSON.stringify(this.#channels, null, 2))
     this.#emitSnapshot()
+    this.#scheduleAccountSyncReconcile()
+  }
+
+  // ---- Account sync (docs/protocol/v2/chat.md §8) ----
+  // The built-in node has one user: the signed-in identity registers its
+  // sync key here. This device publishes its groups and held files to the
+  // account log and applies groups and file records from the other devices.
+  // Profile entries are kept in the log but not applied: the app has no
+  // editable profile.
+
+  async #startAccountSync() {
+    const filePath = path.join(this.#storagePath, ACCOUNT_SYNC_FILE)
+    this.#accountSync = new AccountSyncLog({
+      store: this.#store,
+      swarm: this.#swarm,
+      chatSwarm: this.#chatSwarm,
+      b4a,
+      secretbox: nacl.secretbox,
+      refreshDelays: CHANNEL_JOIN_REFRESH_DELAYS,
+      load: () =>
+        fs.existsSync(filePath)
+          ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
+          : null,
+      save: state => atomicWrite(filePath, JSON.stringify(state)),
+      onChange: event =>
+        this.#enqueueAccountSync(() => this.#applyAccountSyncChange(event)),
+    })
+    await this.#accountSync.start()
+    this.#scheduleAccountSyncReconcile()
+    this.#scheduleKeepAllFiles()
+  }
+
+  async registerAccountSync(input = {}) {
+    this.#ensureReady()
+    await this.#accountSync.register(input.address, input.syncKey)
+    const address = String(input.address).toLowerCase()
+    if (typeof input.keepAllFiles === 'boolean') {
+      this.#accountSync.setKeepAllFiles(address, input.keepAllFiles)
+    }
+    await this.#enqueueAccountSync(() => this.#reconcileAccountSync(address))
+    this.#scheduleKeepAllFiles()
+    this.#emitSnapshot()
+    return this.getAccountSyncStatus({ address })
+  }
+
+  async unregisterAccountSync(input = {}) {
+    this.#ensureReady()
+    const status = await this.#accountSync.unregister(input.address)
+    this.#emitSnapshot()
+    return status
+  }
+
+  getAccountSyncStatus(input = {}) {
+    this.#ensureReady()
+    const status = this.#accountSync.status(input.address)
+    if (!status.registered) return status
+    const address = String(input.address).toLowerCase()
+    return { ...status, missingFiles: this.#syncedFiles(address).length }
+  }
+
+  // "Keep all my files on this device": download, by CID, every file in the
+  // account's list this device does not hold; downloads seed as usual.
+  #scheduleKeepAllFiles(delay = 0) {
+    if (this.#keepAllFilesRun) {
+      this.#keepAllFilesAgain = true
+      return
+    }
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = setTimeout(() => {
+      this.#keepAllFilesTimer = null
+      this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
+        this.#keepAllFilesRun = null
+        if (this.#keepAllFilesAgain) {
+          this.#keepAllFilesAgain = false
+          this.#scheduleKeepAllFiles()
+        }
+      })
+    }, delay)
+    this.#keepAllFilesTimer.unref?.()
+  }
+
+  async #keepAllFiles() {
+    let missing = 0
+    for (const address of this.#accountSync?.addresses() || []) {
+      if (!this.#accountSync.keepsAllFiles(address)) continue
+      for (const file of this.#syncedFiles(address)) {
+        if (!this.#accountSync?.keepsAllFiles(address)) return
+        try {
+          await this.downloadLink({ link: file.shareLink })
+        } catch (err) {
+          missing += 1
+          this.#log(
+            'warn',
+            `Keep-all download of ${file.cid} failed: ${err.message}`
+          )
+        }
+      }
+    }
+    if (missing > 0 && this.#accountSync) {
+      this.#scheduleKeepAllFiles(KEEP_ALL_FILES_RETRY_MS)
+    }
+  }
+
+  #enqueueAccountSync(task) {
+    const run = this.#accountSyncQueue.then(task)
+    this.#accountSyncQueue = run.catch(err => {
+      this.#log('warn', `Account sync failed: ${err.message}`)
+    })
+    return this.#accountSyncQueue
+  }
+
+  #scheduleAccountSyncReconcile() {
+    if (!this.#accountSync?.hasAccounts() || this.#accountSyncTimer) return
+    this.#accountSyncTimer = setTimeout(() => {
+      this.#accountSyncTimer = null
+      this.#enqueueAccountSync(async () => {
+        for (const address of this.#accountSync?.addresses() || []) {
+          await this.#reconcileAccountSync(address)
+        }
+      })
+    }, ACCOUNT_SYNC_RECONCILE_DELAY)
+    this.#accountSyncTimer.unref?.()
+  }
+
+  /** Same record shapes the desktop engine publishes for channel and file. */
+  #accountSyncRecords() {
+    const records = new Map()
+    for (const channel of this.#channels) {
+      records.set(`channel:${channel.channelKey}`, {
+        channelId: channel.channelId,
+        channelKey: channel.channelKey,
+        type: channel.type,
+        createdAt: channel.createdAt,
+        remark: channel.remark || '',
+        pinned: channel.pinned === true,
+      })
+    }
+    for (const holding of this.#holdings) {
+      records.set(`file:${holding.cid}`, {
+        cid: holding.cid,
+        fileName: holding.fileName,
+        size: Number(holding.size) || 0,
+        source: holding.source || 'published',
+        publishedAt: holding.createdAt,
+      })
+    }
+    return records
+  }
+
+  #hashAccountSyncRecord(record) {
+    return canonicalJson(record)
+  }
+
+  async #reconcileAccountSync(address) {
+    if (!this.#accountSync?.has(address)) return
+    const records = this.#accountSyncRecords()
+    const published = this.#accountSync.getPublished(address)
+    let changed = false
+    for (const [key, record] of records) {
+      const hash = this.#hashAccountSyncRecord(record)
+      if (published.get(key) === hash) continue
+      const [kind, ...rest] = key.split(':')
+      // A first publish leaves out empty remark/pinned so a new device does
+      // not overwrite the settings other devices already have (last writer
+      // wins). Later changes, including clearing, are published as is.
+      const data = { ...record }
+      if (kind === 'channel' && !published.has(key)) {
+        if (!data.remark) delete data.remark
+        if (!data.pinned) delete data.pinned
+      }
+      await this.#accountSync.append(address, {
+        kind,
+        id: rest.join(':'),
+        data,
+      })
+      published.set(key, hash)
+      changed = true
+    }
+    for (const key of [...published.keys()]) {
+      if (records.has(key)) continue
+      const [kind, ...rest] = key.split(':')
+      // Leaving a group is shared; no longer holding a file is not, the file
+      // stays in the account's file list.
+      if (kind === 'channel') {
+        await this.#accountSync.append(address, {
+          kind,
+          id: rest.join(':'),
+          deleted: true,
+        })
+      }
+      published.delete(key)
+      changed = true
+    }
+    if (changed) this.#accountSync.setPublished(address, published)
+  }
+
+  async #applyAccountSyncChange({ address, changed }) {
+    const localDevice = this.#accountSync?.deviceIdFor(address)
+    const latest = new Map()
+    for (const entry of changed) {
+      if (entry.deviceId === localDevice) continue
+      latest.set(`${entry.kind}:${entry.id}`, entry)
+    }
+    const applied = []
+    for (const [key, entry] of latest) {
+      if (entry.kind === 'channel') {
+        const existing = this.#channels.find(
+          channel => channel.channelKey === entry.id
+        )
+        if (entry.deleted) {
+          if (existing) await this.leaveChannel({ name: entry.id })
+        } else {
+          const data = entry.data || {}
+          const resolved = resolveChannelHandle(data.channelId)
+          if (!resolved || resolved.channelKey !== entry.id) continue
+          if (!existing) {
+            await this.createChannel({ name: data.channelId, type: data.type })
+          }
+          const channel = this.#resolveChannel(entry.id)
+          if (Object.prototype.hasOwnProperty.call(data, 'remark')) {
+            channel.remark = normalizeChannelRemark(data.remark)
+          }
+          if (Object.prototype.hasOwnProperty.call(data, 'pinned')) {
+            channel.pinned = data.pinned === true
+          }
+          this.#saveChannels()
+        }
+      } else if (entry.kind !== 'file') {
+        continue
+      }
+      applied.push(key)
+    }
+    if (applied.length === 0) return
+    // Record what is now local so it is not published back as this device's.
+    const published = this.#accountSync.getPublished(address)
+    const records = this.#accountSyncRecords()
+    for (const key of applied) {
+      const record = records.get(key)
+      if (record) published.set(key, this.#hashAccountSyncRecord(record))
+    }
+    this.#accountSync.setPublished(address, published)
+    this.#emitSnapshot()
+    if (applied.some(key => key.startsWith('file:'))) {
+      this.#scheduleKeepAllFiles()
+    }
+  }
+
+  /** Files in the account's list that this device does not hold. */
+  #syncedFiles(address) {
+    if (!address || !this.#accountSync?.has(address)) return []
+    const held = new Set(this.#holdings.map(holding => holding.cid))
+    return this.#accountSync
+      .list(address, { kind: 'file' })
+      .filter(entry => !held.has(entry.id))
+      .map(entry => {
+        const fileName = sanitizeFilename(entry.data?.fileName || entry.id)
+        return {
+          cid: entry.id,
+          fileName,
+          size: Number(entry.data?.size) || 0,
+          status: 'paused',
+          topicJoined: false,
+          peerCount: 0,
+          source:
+            entry.data?.source === 'published' ? 'published' : 'downloaded',
+          shareLink: buildMostLink(entry.id, fileName),
+          localAvailable: false,
+        }
+      })
   }
 
   #nodeId() {

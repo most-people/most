@@ -24,8 +24,6 @@ import type {
   ShareFolderInput,
   ShareFolderResult,
   StartP2PPingInput,
-  MobileAccountBackup,
-  MobileBackupImportResult,
 } from '../mobileCore/types'
 import {
   buildAuthenticatedWebSocketUrl,
@@ -563,112 +561,32 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     }
   }
 
-  async getAccountSyncStatus() {
+  // The node uses the identity that signs the request; the address argument
+  // only matches the built-in node's interface.
+  async getAccountSyncStatus(_address?: string) {
     const status = asRecord(await this.#requestJson('GET', '/api/user/sync'))
     return {
-      registered: status.registered === true,
-      devices: readNumber(status, 'writerCores'),
+      devices: status.registered === true ? readNumber(status, 'devices') : 0,
+      keepAllFiles: status.keepAllFiles === true,
+      missingFiles: readNumber(status, 'missingFiles'),
     }
   }
 
-  async registerAccountSync() {
-    if (!this.#identity?.syncKey) return
+  async registerAccountSync(
+    identity: MobileIdentity,
+    options: { keepAllFiles?: boolean } = {}
+  ) {
+    if (!identity.syncKey || !this.#identity) return
     await this.#requestJson('PUT', '/api/user/sync', {
-      syncKey: this.#identity.syncKey,
+      syncKey: identity.syncKey,
+      ...(typeof options.keepAllFiles === 'boolean'
+        ? { keepAllFiles: options.keepAllFiles }
+        : {}),
     })
   }
 
-  async unregisterAccountSync() {
+  async unregisterAccountSync(_address?: string) {
     await this.#requestJson('DELETE', '/api/user/sync')
-  }
-
-  /** Backup v2 from the remote node; the node uses the signed-in identity. */
-  async exportBackup(): Promise<MobileAccountBackup> {
-    await this.#ensureAuthenticated()
-    const backup = (await this.#requestJson(
-      'GET',
-      '/api/user/export'
-    )) as MobileAccountBackup
-    if (backup?.schemaVersion !== 2) {
-      throw createRemoteError(
-        'Remote node backup format is not supported',
-        'BACKUP_UNSUPPORTED'
-      )
-    }
-    return backup
-  }
-
-  /** Uploads backup bytes; the node keeps them only if they hash to `cid`. */
-  async restoreBackupFile(input: {
-    cid: string
-    fileName: string
-    uri: string
-  }): Promise<'restored' | 'present'> {
-    await this.#ensureAuthenticated()
-    const path = `/api/user/import/files/${encodeURIComponent(input.cid)}`
-    const headers = await buildRemoteHeaders({
-      baseUrl: this.#config.url,
-      invite: this.#config.invite,
-      identity: this.#identity,
-      method: 'POST',
-      path,
-    })
-    const upload = await FileSystem.uploadAsync(
-      buildRemoteApiUrl(this.#config.url, path),
-      input.uri,
-      {
-        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-        fieldName: 'file',
-        mimeType: 'application/octet-stream',
-        headers,
-      }
-    )
-    if (upload.status === 422) {
-      throw createRemoteError(
-        `File content CID mismatch for ${input.cid}`,
-        'INTEGRITY_ERROR'
-      )
-    }
-    if (upload.status < 200 || upload.status >= 300) {
-      throw createRemoteError(
-        'Remote node file restore failed',
-        `HTTP_${upload.status}`
-      )
-    }
-    let payload: unknown = {}
-    try {
-      payload = upload.body ? JSON.parse(upload.body) : {}
-    } catch {
-      payload = {}
-    }
-    await this.#refreshFiles()
-    this.#emit()
-    return asRecord(payload).alreadyPresent === true ? 'present' : 'restored'
-  }
-
-  async importBackup(
-    _ownerAddress: string,
-    backup: MobileAccountBackup
-  ): Promise<MobileBackupImportResult> {
-    await this.#ensureAuthenticated()
-    const response = asRecord(
-      await this.#requestJson(
-        'POST',
-        '/api/user/import',
-        backup as unknown as Record<string, unknown>
-      )
-    )
-    const result = asRecord(response.result)
-    return {
-      channelsAdded: readNumber(result, 'channelsAdded'),
-      channelsUpdated: readNumber(result, 'channelsUpdated'),
-      entriesVerified: readNumber(result, 'entriesVerified'),
-      // The node keeps verified entries it cannot place in a core.
-      entriesUnrestored: 0,
-      entriesRejected: readNumber(result, 'entriesRejected'),
-      coreBlocksRestored: readNumber(result, 'coreBlocksRestored'),
-      coreBlocksRejected: readNumber(result, 'coreBlocksRejected'),
-    }
   }
 
   async #requestJson(

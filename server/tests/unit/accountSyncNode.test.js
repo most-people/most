@@ -437,3 +437,42 @@ describe('AccountSync chat topic re-lookup', () => {
     assert.equal(node.discovery.refreshes, 2)
   })
 })
+
+describe('AccountSync device count', () => {
+  it('counts devices heard in the last 30 days and drops a lost one', async () => {
+    let now = 1_000_000
+    const nodes = []
+    for (let i = 0; i < 2; i++) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'most-account-dev-'))
+      const store = new Corestore(root, {
+        primaryKey: Buffer.alloc(32).fill('most-box-global-shared-seed-v1'),
+        unsafe: true,
+      })
+      await store.ready()
+      const sync = new AccountSync({
+        store,
+        dataPath: root,
+        swarm: { join() {}, keyPair: { publicKey: Buffer.alloc(32, i + 1) } },
+        chatSwarm: { join() {} },
+        now: () => now,
+      })
+      cleanups.push(async () => {
+        await sync.stop()
+        await store.close()
+        fs.rmSync(root, { recursive: true, force: true })
+      })
+      await sync.register(ADDRESS, syncKey)
+      nodes.push(sync)
+    }
+    assert.equal(nodes[0].status(ADDRESS).devices, 1)
+    const stream = new EventEmitter()
+    stream.write = line => {
+      void nodes[0].handleMessage(null, JSON.parse(String(line)))
+      return true
+    }
+    nodes[1].attachStream(stream)
+    await waitFor(() => nodes[0].status(ADDRESS).devices === 2)
+    now += 30 * 24 * 60 * 60 * 1000
+    assert.equal(nodes[0].status(ADDRESS).devices, 1)
+  })
+})

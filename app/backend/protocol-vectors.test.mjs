@@ -29,6 +29,14 @@ import {
 } from './channel-protocol.mjs'
 import { deriveP2PPingTopic, encodeP2PPingFrame } from './p2p-ping.mjs'
 import { createRandomChannelId } from './protocol.mjs'
+import nacl from 'tweetnacl'
+import {
+  accountSyncTopics,
+  bytesToHex,
+  compareAccountEntries,
+  openAccountEntry,
+  sealAccountEntry,
+} from '../../server/src/core/accountSyncLog.js'
 
 function readVectors(name) {
   const url = new URL(`../../docs/protocol/vectors/${name}`, import.meta.url)
@@ -260,5 +268,35 @@ describe('protocol vectors (mobile core)', () => {
         continue
       assert.throws(() => splitMostLink(item.input), item.input)
     }
+  })
+
+  it('derives account sync topics, opens envelopes and merges entries', () => {
+    const vectors = readVectors('account-sync.json')
+    const topics = accountSyncTopics(vectors.syncKey)
+    assert.equal(bytesToHex(topics.topic), vectors.topics.syncTopic)
+    assert.equal(bytesToHex(topics.helloTopic), vectors.topics.syncHelloTopic)
+    const { secretbox } = nacl
+    assert.deepEqual(
+      openAccountEntry(vectors.envelope, vectors.syncKey, secretbox),
+      vectors.entry
+    )
+    assert.equal(
+      openAccountEntry(vectors.envelope, vectors.wrongSyncKey, secretbox),
+      null
+    )
+    const sealed = sealAccountEntry(vectors.entry, vectors.syncKey, secretbox)
+    assert.deepEqual(
+      openAccountEntry(sealed, vectors.syncKey, secretbox),
+      vectors.entry
+    )
+    const winners = new Map()
+    for (const entry of vectors.merge.entries) {
+      const key = `${entry.kind}:${entry.id}`
+      const current = winners.get(key)
+      if (!current || compareAccountEntries(entry, current) > 0) {
+        winners.set(key, entry)
+      }
+    }
+    assert.deepEqual(Object.fromEntries(winners), vectors.merge.winners)
   })
 })

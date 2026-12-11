@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 // Checks the desktop implementation against the shared protocol vectors in
 // docs/protocol/vectors/. The mobile tests read the same files.
 import { describe, it } from 'node:test'
@@ -48,6 +49,7 @@ import {
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
   compareAccountEntries,
+  deriveAccountSyncTopic,
   openAccountEntry,
   sealAccountEntry,
 } from '../../src/utils/accountSync.js'
@@ -345,6 +347,23 @@ describe('protocol vectors (desktop)', () => {
 
   it('opens and merges account sync entries', () => {
     const vectors = readVectors('account-sync.json')
+    // signatures.md §7.4, recomputed with plain SHA-256 as the oracle.
+    const keyBytes = Buffer.from(vectors.syncKey.slice(2), 'hex')
+    const topicOf = purpose =>
+      crypto
+        .createHash('sha256')
+        .update(Buffer.from(`most/v2/${purpose}\0`))
+        .update(keyBytes)
+        .digest('hex')
+    assert.equal(vectors.topics.syncTopic, topicOf('topic/account-sync'))
+    assert.equal(
+      vectors.topics.syncHelloTopic,
+      topicOf('topic/account-sync-chat')
+    )
+    assert.equal(
+      deriveAccountSyncTopic(vectors.syncKey),
+      vectors.topics.syncTopic
+    )
     assert.deepEqual(
       openAccountEntry(vectors.envelope, vectors.syncKey),
       vectors.entry

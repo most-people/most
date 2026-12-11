@@ -1,26 +1,21 @@
-// Node exit drill over real machines (docs/data-custody-design.md stage 3,
-// docs/acceptance.md "数据自管、备份与换节点"), following
-// docs/backup-and-restore.md with only user-held material:
+// Node exit drill over real machines (docs/acceptance.md "数据自管与换节点"),
+// following docs/account-recovery.md with only what the user keeps:
+// username, password and another signed-in device.
 //
 //   1. alice and bob use node A in remote mode (signed HTTP); alice creates a
 //      private group, both post messages, alice publishes files;
-//   2. alice saves an encrypted account backup and the file bytes (the
-//      folder backup format) to this machine;
+//   2. alice's existing device D (role --d), another node where she is
+//      signed in, picks up the group, its history and the two files through
+//      account sync;
 //   3. node A disappears for good: its process ends and its data directory
 //      is deleted;
-//   4. a clean client logs in with alice's username and password (new
-//      device key) on fresh node B and restores from the saved material;
-//   5. carol on fresh node C, which never saw A, joins with the group's join
-//      value, must receive the whole history and a file from B, and carol
-//      and alice exchange new messages.
-//
-// With --source device, step 2 is replaced by alice's existing device D (role
-// --d): another node where she is logged in with account sync on, as clients
-// do by default, which picks up the group, its history and the two files
-// before A disappears. In step 4 the user only logs in on B; B gets the group
-// and file list through account sync and the content from D, without any
-// export or import. D then goes offline before carol joins, so C can only be
-// served by B.
+//   4. a clean client signs in with alice's username and password (new
+//      device key) on fresh node B. B gets the group and file list through
+//      account sync and the content from D, without any export or import;
+//      then D goes offline;
+//   5. carol on fresh node C, which never saw A or D, joins with the group's
+//      join value, must receive the whole history and a file from B, and
+//      carol and alice exchange new messages.
 //
 // Each role runs locally or over SSH (repository at --<role>-dir, node binary
 // --<role>-node); remote nodes listen on 127.0.0.1 and are reached through an
@@ -41,10 +36,6 @@ import path from 'node:path'
 import readline from 'node:readline'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import {
-  decryptAccountBackup,
-  encryptAccountBackup,
-} from '../server/src/utils/accountBackup.js'
 import { buildAuthHeaders } from '../server/src/utils/auth.js'
 import { createLoginSession } from '../server/src/utils/userIdentity.js'
 import {
@@ -269,9 +260,7 @@ async function runOnce(run, options, log) {
   const event = (step, fields = {}) =>
     log({ run, seed, step, at: new Date().toISOString(), ...fields })
   const messages = Number(options.messages || 30)
-  const deviceMode = options.source === 'device'
   const nodes = []
-  const userDevice = fs.mkdtempSync(path.join(os.tmpdir(), 'most-user-device-'))
   try {
     // 1. Group life on node A.
     const nodeA = await startNode(options, 'a', stamp)
@@ -285,11 +274,11 @@ async function runOnce(run, options, log) {
       await createLoginSession(`drill-bob-${seed}`, `pw-${seed}`),
       nodeA
     )
-    // Clients register account sync on every node by default
+    // Clients register account sync on every node they sign in to
     // (src/lib/accountSync.ts, app/src/remoteNode/remoteCore.ts).
     const registerSync = (who, session) =>
       who.call('PUT', '/api/user/sync', { syncKey: session.identity.syncKey })
-    if (deviceMode) await registerSync(alice, aliceSession)
+    await registerSync(alice, aliceSession)
     const handle = encodeChannelCredential(crypto.randomBytes(32))
     const channelId = resolveChannelHandle(handle).channelKey
     await alice.call('POST', '/api/channels', { name: handle, type: 'group' })
@@ -319,13 +308,12 @@ async function runOnce(run, options, log) {
       files: published.map(({ cid, size }) => ({ cid, size })),
     })
 
-    // 2 (device). alice's existing device D, logged in with the same account,
+    // 2. alice's existing device D, logged in with the same account,
     // picks up the group through account sync and holds the history; she has
     // opened both attachments there, so D holds their bytes too.
-    let nodeD = null
-    if (deviceMode) {
-      nodeD = await startNode(options, 'd', stamp)
-      nodes.push(nodeD)
+    const nodeD = await startNode(options, 'd', stamp)
+    nodes.push(nodeD)
+    {
       const deviceSession = await createLoginSession(username, password)
       const device = client(deviceSession, nodeD)
       await registerSync(device, deviceSession)
@@ -364,29 +352,6 @@ async function runOnce(run, options, log) {
       })
     }
 
-    // 2. Otherwise the user saves the backup and the file bytes on their own
-    // device. In device mode nothing is saved: D is the only material besides
-    // username and password.
-    if (!deviceMode) {
-      const payload = await alice.call('GET', '/api/user/export')
-      fs.writeFileSync(
-        path.join(userDevice, 'account.txt'),
-        encryptAccountBackup(payload, aliceSession.danger)
-      )
-      fs.mkdirSync(path.join(userDevice, 'files'))
-      for (const file of published) {
-        const bytes = await alice.fileBytes(file.cid)
-        if (bytes)
-          fs.writeFileSync(path.join(userDevice, 'files', file.cid), bytes)
-      }
-      event('backup-saved', {
-        summary: payload.summary,
-        coreRecords: Object.values(payload.cores || {}).flat().length,
-        bytes: fs.statSync(path.join(userDevice, 'account.txt')).size,
-        filesSaved: fs.readdirSync(path.join(userDevice, 'files')).length,
-      })
-    }
-
     // 3. Node A is gone for good.
     await nodeA.stop()
     nodes.splice(nodes.indexOf(nodeA), 1)
@@ -413,7 +378,7 @@ async function runOnce(run, options, log) {
     )
     event('node-a-removed', { unreachable: aGone, dataDeleted })
 
-    // 4. Clean client on fresh node B, using only the saved material.
+    // 4. Clean client on fresh node B: the user only signs in.
     const nodeB = await startNode(options, 'b', stamp)
     nodes.push(nodeB)
     const restoredSession = await createLoginSession(username, password)
@@ -436,7 +401,7 @@ async function runOnce(run, options, log) {
       }
       return results
     }
-    if (deviceMode) {
+    {
       // Logging in is all the user does: B learns the group and the file list
       // from D through account sync, replicates the history from D, and the
       // user opens each file from the synced list, fetched from D by CID.
@@ -492,50 +457,6 @@ async function runOnce(run, options, log) {
         () => true
       )
       event('device-offline', { unreachable: dGone })
-    } else {
-      const backup = decryptAccountBackup(
-        fs.readFileSync(path.join(userDevice, 'account.txt'), 'utf8'),
-        restoredSession.danger
-      )
-      const { result: imported } = await restored.call(
-        'POST',
-        '/api/user/import',
-        backup
-      )
-      const fileResults = []
-      for (const file of published) {
-        const form = new FormData()
-        form.append(
-          'file',
-          new Blob([fs.readFileSync(path.join(userDevice, 'files', file.cid))]),
-          file.cid
-        )
-        const res = await restored.call(
-          'POST',
-          `/api/user/import/files/${file.cid}`,
-          form,
-          true
-        )
-        fileResults.push({ cid: file.cid, status: res.status })
-      }
-      const channels = await restored.call('GET', '/api/channels')
-      const missingOnB = hasAll(await restored.texts(handle), sent)
-      event('restored-on-b', {
-        where: nodeB.where,
-        source: 'backup',
-        sameIdentity,
-        imported: {
-          entriesVerified: imported.entriesVerified,
-          entriesRestored: imported.entriesRestored,
-          entriesRejected: imported.entriesRejected,
-          coreBlocksRestored: imported.coreBlocksRestored,
-          coreBlocksRejected: imported.coreBlocksRejected,
-        },
-        fileUploads: fileResults,
-        joinValueKept: channels.some(item => item.channelId === handle),
-        missingMessages: missingOnB.length,
-        files: await verifyFilesOnB(),
-      })
     }
 
     // 5. carol, who never saw node A, joins through B and keeps talking.
@@ -595,7 +516,6 @@ async function runOnce(run, options, log) {
       recursive: true,
       force: true,
     })
-    fs.rmSync(userDevice, { recursive: true, force: true })
   }
 }
 
@@ -681,8 +601,8 @@ async function main() {
     a: options.a || 'local',
     b: options.b || 'local',
     c: options.c || 'local',
-    ...(options.source === 'device' ? { d: options.d || 'local' } : {}),
-    source: options.source === 'device' ? 'device' : 'backup',
+    d: options.d || 'local',
+    source: 'device',
     bootstrap: options.bootstrap || 'upstream',
     messages: Number(options.messages || 30),
     commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT })

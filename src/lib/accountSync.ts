@@ -1,47 +1,26 @@
-import { api, isLocalBackendUrl } from '~server/src/utils/api'
-
-const DISABLED_NODES_KEY = 'mostbox_account_sync_disabled_nodes'
+import { api } from '~server/src/utils/api'
 
 export interface AccountSyncStatus {
   registered: boolean
   deviceId?: string
   writerCores?: number
+  devices?: number
   entries?: number
-}
-
-function readDisabledNodes(): string[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DISABLED_NODES_KEY) || '[]')
-    return Array.isArray(parsed)
-      ? parsed.filter(item => typeof item === 'string')
-      : []
-  } catch {
-    return []
-  }
+  keepAllFiles?: boolean
+  missingFiles?: number
 }
 
 /**
- * 默认开启：本机节点始终同步；远程节点除非用户在该节点上关闭过，否则也同步。
- * 开启意味着该节点持有同步子密钥，能解开该账号的同步内容。
+ * 登录即同步：当前节点就是这个账号的一台设备，持有同步子密钥，
+ * 与同账号的其他设备互相复制加密的账号日志。没有开关。
  */
-export function isAccountSyncAllowed(nodeUrl: string) {
-  return isLocalBackendUrl(nodeUrl) || !readDisabledNodes().includes(nodeUrl)
-}
-
-export function setAccountSyncAllowed(nodeUrl: string, allowed: boolean) {
-  const rest = readDisabledNodes().filter(item => item !== nodeUrl)
-  localStorage.setItem(
-    DISABLED_NODES_KEY,
-    JSON.stringify(allowed ? rest : [...rest, nodeUrl])
-  )
-}
-
 export async function registerAccountSync(syncKey: string) {
   await api.put('/api/user/sync', { json: { syncKey } }).json()
 }
 
-export async function unregisterAccountSync() {
-  await api.delete('/api/user/sync').json()
+/** 这台设备是否保存账号文件列表里的全部文件（按 CID 下载并做种）。 */
+export async function setKeepAllFiles(syncKey: string, keepAllFiles: boolean) {
+  await api.put('/api/user/sync', { json: { syncKey, keepAllFiles } }).json()
 }
 
 export function fetchAccountSyncStatus() {

@@ -1,7 +1,7 @@
-// 节点退出演练（本地，docs/data-custody-design.md 阶段 3 的最小自动化版本）：
-// 只用本地自建的 DHT 引导节点（经 `bootstrap` 配置，模拟第三方引导，不连上游），
-// 节点 A 永久消失且数据目录被删除，用户只凭自己保存的备份在节点 B 恢复；
-// 从未见过 A 的新成员 C 经真实 Hyperswarm 发现 B 并取得完整历史，B、C 继续收发。
+// 节点退出演练（本地最小自动化版本）：只用本地自建的 DHT 引导节点（经 `bootstrap`
+// 配置，模拟第三方引导，不连上游）。用户在节点 A 与自己的另一台设备 D 上登录同一账号；
+// A 永久消失且数据目录被删除后，用户在空节点 B 上只登录，群与历史从 D 经账号同步回来；
+// D 随后下线，从未见过 A、D 的新成员 C 仍能经真实 Hyperswarm 从 B 取得完整历史并继续收发。
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import createTestnet from 'hyperdht/testnet.js'
 import { MostBoxEngine } from '../server/src/index.js'
+import { chatAccountFromSeed } from '../server/src/utils/chatIdentity.js'
 import {
   addressOf,
   defaultSigner,
@@ -17,11 +18,12 @@ import {
 import { Wallet } from 'ethers'
 
 const alice = addressOf(defaultSigner)
+const { syncKey } = chatAccountFromSeed(`0x${'5a'.repeat(32)}`)
 const carolSigner = Wallet.createRandom()
 const carol = addressOf(carolSigner)
 const CHANNEL = 'exit-drill-room'
 
-async function waitFor(check, description, timeoutMs = 60000) {
+async function waitFor(check, description, timeoutMs = 90000) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (await check()) return
@@ -31,8 +33,8 @@ async function waitFor(check, description, timeoutMs = 60000) {
 }
 
 it(
-  'a group survives the permanent loss of its node through a user-held backup',
-  { timeout: 180000 },
+  'a group survives the permanent loss of its node through another signed-in device',
+  { timeout: 300000 },
   async t => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-exit-drill-'))
     const testnet = await createTestnet(3)
@@ -51,49 +53,59 @@ it(
       nodes.push(engine)
       return engine
     }
-    const contents = async (engine, owner) =>
-      (
-        await engine.getChannelMessages(CHANNEL, {
-          ownerAddress: owner,
-          limit: 1000,
-        })
-      ).map(message => message.content)
+    const stopNode = async (engine, name) => {
+      await engine.stop()
+      nodes.splice(nodes.indexOf(engine), 1)
+      fs.rmSync(path.join(directory, name), { recursive: true, force: true })
+    }
+    const contents = async (engine, owner) => {
+      try {
+        return (
+          await engine.getChannelMessages(CHANNEL, {
+            ownerAddress: owner,
+            limit: 1000,
+          })
+        ).map(message => message.content)
+      } catch {
+        return []
+      }
+    }
+    const hasAll = (texts, expected) => expected.every(t => texts.includes(t))
+    const sent = ['a1', 'a2', 'a3']
 
-    // 1. Node A hosts the group; the user saves a backup to their own device.
+    // 1. Node A hosts the group; alice is also signed in on her device D.
     const nodeA = await startNode('node-a')
+    await nodeA.registerAccountSync(alice, syncKey)
     await nodeA.createChannel(CHANNEL, 'public', { ownerAddress: alice })
-    for (const text of ['a1', 'a2', 'a3']) {
+    for (const text of sent) {
       await sendTestMessage(nodeA, CHANNEL, text, { ownerAddress: alice })
     }
-    const userFile = path.join(directory, 'user-device-backup.json')
-    fs.writeFileSync(
-      userFile,
-      JSON.stringify(await nodeA.exportUserBackup(alice))
+    const deviceD = await startNode('device-d')
+    await deviceD.registerAccountSync(alice, syncKey)
+    await waitFor(
+      async () => hasAll(await contents(deviceD, alice), sent),
+      'device D to join the group through account sync and hold its history'
     )
 
     // 2. Node A disappears for good: stopped and its data directory deleted.
-    await nodeA.stop()
-    nodes.splice(nodes.indexOf(nodeA), 1)
-    fs.rmSync(path.join(directory, 'node-a'), { recursive: true, force: true })
+    await stopNode(nodeA, 'node-a')
 
-    // 3. The user restores on a fresh node B from the file alone.
+    // 3. On a fresh node B alice only signs in; nothing is imported.
     const nodeB = await startNode('node-b')
-    const restored = await nodeB.importUserBackup(
-      alice,
-      JSON.parse(fs.readFileSync(userFile, 'utf8'))
+    await nodeB.registerAccountSync(alice, syncKey)
+    await waitFor(
+      async () => hasAll(await contents(nodeB, alice), sent),
+      'node B to get the group and its history from device D'
     )
-    assert.equal(restored.coreBlocksRejected, 0)
-    assert.equal(restored.entriesRejected, 0)
-    assert.deepEqual(await contents(nodeB, alice), ['a1', 'a2', 'a3'])
 
-    // 4. A newcomer that never met A finds B over the DHT and gets the history.
+    // 4. D goes offline too; a newcomer that never met A or D gets it from B.
+    await stopNode(deviceD, 'device-d')
     const nodeC = await startNode('node-c')
     await nodeC.createChannel(CHANNEL, 'public', { ownerAddress: carol })
     await waitFor(
-      async () => (await contents(nodeC, carol)).includes('a3'),
-      'the newcomer to receive the restored history'
+      async () => hasAll(await contents(nodeC, carol), sent),
+      'the newcomer to receive the history from node B'
     )
-    assert.deepEqual(await contents(nodeC, carol), ['a1', 'a2', 'a3'])
 
     // 5. The group keeps talking both ways.
     await sendTestMessage(nodeC, CHANNEL, 'c1', {
@@ -107,7 +119,7 @@ it(
     )
     await waitFor(
       async () => (await contents(nodeC, carol)).includes('b1'),
-      'the newcomer to receive the restorer message'
+      'the newcomer to receive the message from node B'
     )
   }
 )

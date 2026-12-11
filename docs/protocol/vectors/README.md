@@ -30,7 +30,7 @@ account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs d
 | [cid.json](cid.json)                     | UnixFS CID 黄金样本                    | topic 是旧摘要 topic，当前用 v2/file.json  |
 | [links.json](links.json)                 | most:// 解析与生成的共同用例           | 三处实现按同一宽松规则解析                 |
 | [node.json](node.json)                   | 节点 secret 到文件与聊天 swarm 公钥    | 两端相同                                   |
-| [account-sync.json](account-sync.json)   | ma://1 信封与合并                      | 同步密钥/topic 必须用当前派生              |
+| [account-sync.json](account-sync.json)   | 账号同步 topic、ma://1 信封与合并      | 同步密钥/topic 必须用当前派生              |
 | [channels.json](channels.json)           | 旧频道工具回归                         | 两个旧 topic 不是现行协议                  |
 | [file-transfer.json](file-transfer.json) | 旧 drive 命名和载荷回归                | 不使用旧 want 或旧 drive 名建立新连接      |
 | [p2p-ping.json](p2p-ping.json)           | 旧 Ping 回归                           | 当前 Ping 使用 v2/p2p-ping.json            |
