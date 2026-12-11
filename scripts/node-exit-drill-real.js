@@ -14,6 +14,14 @@
 //      value, must receive the whole history and a file from B, and carol
 //      and alice exchange new messages.
 //
+// With --source device, step 2 is replaced by alice's existing device D (role
+// --d): another node where she is logged in with account sync on, as clients
+// do by default, which picks up the group, its history and the two files
+// before A disappears. In step 4 the user only logs in on B; B gets the group
+// and file list through account sync and the content from D, without any
+// export or import. D then goes offline before carol joins, so C can only be
+// served by B.
+//
 // Each role runs locally or over SSH (repository at --<role>-dir, node binary
 // --<role>-node); remote nodes listen on 127.0.0.1 and are reached through an
 // SSH tunnel, or with --<role>-listen <address> listen there and are reached
@@ -130,6 +138,12 @@ async function startNode(options, role, stamp) {
   }
   const stderr = []
   child.stderr.on('data', chunk => stderr.push(String(chunk)))
+  // Optional raw node output for diagnosis; not part of the evidence log.
+  if (process.env.DRILL_NODE_LOGS) {
+    const file = path.join(process.env.DRILL_NODE_LOGS, `${stamp}-${role}.log`)
+    child.stdout.on('data', chunk => fs.appendFileSync(file, chunk))
+    child.stderr.on('data', chunk => fs.appendFileSync(file, chunk))
+  }
   const lines = readline.createInterface({ input: child.stdout })
   const ready = await new Promise((resolve, reject) => {
     const timer = setTimeout(
@@ -255,6 +269,7 @@ async function runOnce(run, options, log) {
   const event = (step, fields = {}) =>
     log({ run, seed, step, at: new Date().toISOString(), ...fields })
   const messages = Number(options.messages || 30)
+  const deviceMode = options.source === 'device'
   const nodes = []
   const userDevice = fs.mkdtempSync(path.join(os.tmpdir(), 'most-user-device-'))
   try {
@@ -270,6 +285,11 @@ async function runOnce(run, options, log) {
       await createLoginSession(`drill-bob-${seed}`, `pw-${seed}`),
       nodeA
     )
+    // Clients register account sync on every node by default
+    // (src/lib/accountSync.ts, app/src/remoteNode/remoteCore.ts).
+    const registerSync = (who, session) =>
+      who.call('PUT', '/api/user/sync', { syncKey: session.identity.syncKey })
+    if (deviceMode) await registerSync(alice, aliceSession)
     const handle = encodeChannelCredential(crypto.randomBytes(32))
     const channelId = resolveChannelHandle(handle).channelKey
     await alice.call('POST', '/api/channels', { name: handle, type: 'group' })
@@ -299,24 +319,73 @@ async function runOnce(run, options, log) {
       files: published.map(({ cid, size }) => ({ cid, size })),
     })
 
-    // 2. The user saves the backup and the file bytes on their own device.
-    const payload = await alice.call('GET', '/api/user/export')
-    fs.writeFileSync(
-      path.join(userDevice, 'account.txt'),
-      encryptAccountBackup(payload, aliceSession.danger)
-    )
-    fs.mkdirSync(path.join(userDevice, 'files'))
-    for (const file of published) {
-      const bytes = await alice.fileBytes(file.cid)
-      if (bytes)
-        fs.writeFileSync(path.join(userDevice, 'files', file.cid), bytes)
+    // 2 (device). alice's existing device D, logged in with the same account,
+    // picks up the group through account sync and holds the history; she has
+    // opened both attachments there, so D holds their bytes too.
+    let nodeD = null
+    if (deviceMode) {
+      nodeD = await startNode(options, 'd', stamp)
+      nodes.push(nodeD)
+      const deviceSession = await createLoginSession(username, password)
+      const device = client(deviceSession, nodeD)
+      await registerSync(device, deviceSession)
+      const channelMs = await waitFor(async () =>
+        (await device.call('GET', '/api/channels')).some(
+          item => item.channelId === handle
+        )
+      )
+      let deviceMissing = sent
+      const historyMs = await waitFor(async () => {
+        deviceMissing = hasAll(await device.texts(handle), sent)
+        return deviceMissing.length === 0
+      })
+      const deviceFiles = []
+      for (const file of published) {
+        await device.call('POST', '/api/download', { link: file.link })
+        let bytes = null
+        const ms = await waitFor(async () => {
+          bytes = await device.fileBytes(file.cid)
+          return Boolean(bytes)
+        })
+        deviceFiles.push({
+          cid: file.cid,
+          ms,
+          bytesMatch: Boolean(bytes) && sha256(bytes) === file.sha256,
+        })
+      }
+      event('device-synced', {
+        where: nodeD.where,
+        syncA: await alice.call('GET', '/api/user/sync'),
+        syncD: await device.call('GET', '/api/user/sync'),
+        channelMs,
+        historyMs,
+        missingMessages: deviceMissing.length,
+        files: deviceFiles,
+      })
     }
-    event('backup-saved', {
-      summary: payload.summary,
-      coreRecords: Object.values(payload.cores || {}).flat().length,
-      bytes: fs.statSync(path.join(userDevice, 'account.txt')).size,
-      filesSaved: fs.readdirSync(path.join(userDevice, 'files')).length,
-    })
+
+    // 2. Otherwise the user saves the backup and the file bytes on their own
+    // device. In device mode nothing is saved: D is the only material besides
+    // username and password.
+    if (!deviceMode) {
+      const payload = await alice.call('GET', '/api/user/export')
+      fs.writeFileSync(
+        path.join(userDevice, 'account.txt'),
+        encryptAccountBackup(payload, aliceSession.danger)
+      )
+      fs.mkdirSync(path.join(userDevice, 'files'))
+      for (const file of published) {
+        const bytes = await alice.fileBytes(file.cid)
+        if (bytes)
+          fs.writeFileSync(path.join(userDevice, 'files', file.cid), bytes)
+      }
+      event('backup-saved', {
+        summary: payload.summary,
+        coreRecords: Object.values(payload.cores || {}).flat().length,
+        bytes: fs.statSync(path.join(userDevice, 'account.txt')).size,
+        filesSaved: fs.readdirSync(path.join(userDevice, 'files')).length,
+      })
+    }
 
     // 3. Node A is gone for good.
     await nodeA.stop()
@@ -353,59 +422,121 @@ async function runOnce(run, options, log) {
       restored.address === alice.address &&
       restoredSession.identity.device.publicKey !==
         aliceSession.identity.device.publicKey
-    const backup = decryptAccountBackup(
-      fs.readFileSync(path.join(userDevice, 'account.txt'), 'utf8'),
-      restoredSession.danger
-    )
-    const { result: imported } = await restored.call(
-      'POST',
-      '/api/user/import',
-      backup
-    )
-    const fileResults = []
-    for (const file of published) {
-      const form = new FormData()
-      form.append(
-        'file',
-        new Blob([fs.readFileSync(path.join(userDevice, 'files', file.cid))]),
-        file.cid
-      )
-      const res = await restored.call(
-        'POST',
-        `/api/user/import/files/${file.cid}`,
-        form,
-        true
-      )
-      fileResults.push({ cid: file.cid, status: res.status })
+    const verifyFilesOnB = async () => {
+      const results = []
+      for (const file of published) {
+        const bytes = await restored.fileBytes(file.cid)
+        results.push({
+          cid: file.cid,
+          bytesMatch: Boolean(bytes) && sha256(bytes) === file.sha256,
+          cidMatch:
+            Boolean(bytes) &&
+            (await calculateCid(bytes)).cid.toString() === file.cid,
+        })
+      }
+      return results
     }
-    const channels = await restored.call('GET', '/api/channels')
-    const missingOnB = hasAll(await restored.texts(handle), sent)
-    const filesOnB = []
-    for (const file of published) {
-      const bytes = await restored.fileBytes(file.cid)
-      filesOnB.push({
-        cid: file.cid,
-        bytesMatch: Boolean(bytes) && sha256(bytes) === file.sha256,
-        cidMatch:
-          Boolean(bytes) &&
-          (await calculateCid(bytes)).cid.toString() === file.cid,
+    if (deviceMode) {
+      // Logging in is all the user does: B learns the group and the file list
+      // from D through account sync, replicates the history from D, and the
+      // user opens each file from the synced list, fetched from D by CID.
+      await registerSync(restored, restoredSession)
+      const channelMs = await waitFor(async () =>
+        (await restored.call('GET', '/api/channels')).some(
+          item => item.channelId === handle
+        )
+      )
+      let missingOnB = sent
+      const historyMs = await waitFor(async () => {
+        missingOnB = hasAll(await restored.texts(handle), sent)
+        return missingOnB.length === 0
+      })
+      let fileList = []
+      const fileListMs = await waitFor(async () => {
+        fileList = await restored.call('GET', '/api/files')
+        return published.every(file =>
+          fileList.some(item => item.cid === file.cid)
+        )
+      })
+      const fileMs = []
+      for (const file of published) {
+        const record = fileList.find(item => item.cid === file.cid)
+        const link = record?.link || file.link
+        await restored.call('POST', '/api/download', { link })
+        fileMs.push(
+          await waitFor(async () => Boolean(await restored.fileBytes(file.cid)))
+        )
+      }
+      const channels = await restored.call('GET', '/api/channels')
+      const bNetwork = await restored.call('GET', '/api/network-status')
+      event('restored-on-b', {
+        where: nodeB.where,
+        source: 'device',
+        syncB: await restored.call('GET', '/api/user/sync'),
+        sameIdentity,
+        channelMs,
+        historyMs,
+        fileListMs,
+        fileMs,
+        bPaths: bNetwork.paths,
+        joinValueKept: channels.some(item => item.channelId === handle),
+        missingMessages: missingOnB.length,
+        files: await verifyFilesOnB(),
+      })
+      // The existing device goes offline, so whatever C gets next can only
+      // come from B.
+      await nodeD.stop()
+      nodes.splice(nodes.indexOf(nodeD), 1)
+      const dGone = await fetch(`${nodeD.baseUrl}/api/node-id`).then(
+        () => false,
+        () => true
+      )
+      event('device-offline', { unreachable: dGone })
+    } else {
+      const backup = decryptAccountBackup(
+        fs.readFileSync(path.join(userDevice, 'account.txt'), 'utf8'),
+        restoredSession.danger
+      )
+      const { result: imported } = await restored.call(
+        'POST',
+        '/api/user/import',
+        backup
+      )
+      const fileResults = []
+      for (const file of published) {
+        const form = new FormData()
+        form.append(
+          'file',
+          new Blob([fs.readFileSync(path.join(userDevice, 'files', file.cid))]),
+          file.cid
+        )
+        const res = await restored.call(
+          'POST',
+          `/api/user/import/files/${file.cid}`,
+          form,
+          true
+        )
+        fileResults.push({ cid: file.cid, status: res.status })
+      }
+      const channels = await restored.call('GET', '/api/channels')
+      const missingOnB = hasAll(await restored.texts(handle), sent)
+      event('restored-on-b', {
+        where: nodeB.where,
+        source: 'backup',
+        sameIdentity,
+        imported: {
+          entriesVerified: imported.entriesVerified,
+          entriesRestored: imported.entriesRestored,
+          entriesRejected: imported.entriesRejected,
+          coreBlocksRestored: imported.coreBlocksRestored,
+          coreBlocksRejected: imported.coreBlocksRejected,
+        },
+        fileUploads: fileResults,
+        joinValueKept: channels.some(item => item.channelId === handle),
+        missingMessages: missingOnB.length,
+        files: await verifyFilesOnB(),
       })
     }
-    event('restored-on-b', {
-      where: nodeB.where,
-      sameIdentity,
-      imported: {
-        entriesVerified: imported.entriesVerified,
-        entriesRestored: imported.entriesRestored,
-        entriesRejected: imported.entriesRejected,
-        coreBlocksRestored: imported.coreBlocksRestored,
-        coreBlocksRejected: imported.coreBlocksRejected,
-      },
-      fileUploads: fileResults,
-      joinValueKept: channels.some(item => item.channelId === handle),
-      missingMessages: missingOnB.length,
-      files: filesOnB,
-    })
 
     // 5. carol, who never saw node A, joins through B and keeps talking.
     const nodeC = await startNode(options, 'c', stamp)
@@ -480,15 +611,28 @@ export function summarize(lines) {
   for (const [run, steps] of runs) {
     const b = steps['restored-on-b']
     const c = steps['new-member-on-c']
+    const d = steps['device-synced']
+    const fromDevice = b?.source === 'device'
+    const sourceChecks = fromDevice
+      ? {
+          deviceHadAll:
+            d?.missingMessages === 0 &&
+            Boolean(d?.files?.length) &&
+            d.files.every(file => file.bytesMatch),
+          deviceOfflineBeforeC: steps['device-offline']?.unreachable === true,
+        }
+      : {
+          noRejected:
+            b?.imported?.entriesRejected === 0 &&
+            b?.imported?.coreBlocksRejected === 0,
+        }
     const checks = {
+      ...sourceChecks,
       aRemoved:
         steps['node-a-removed']?.unreachable === true &&
         steps['node-a-removed']?.dataDeleted === true,
       sameIdentity: b?.sameIdentity === true,
       joinValueKept: b?.joinValueKept === true,
-      noRejected:
-        b?.imported?.entriesRejected === 0 &&
-        b?.imported?.coreBlocksRejected === 0,
       historyOnB: b?.missingMessages === 0,
       filesOnB:
         Boolean(b?.files?.length) &&
@@ -499,6 +643,7 @@ export function summarize(lines) {
     }
     results.push({
       run,
+      source: fromDevice ? 'device' : 'backup',
       pass: !steps.error && Object.values(checks).every(Boolean),
       checks,
       error: steps.error?.message,
@@ -536,6 +681,8 @@ async function main() {
     a: options.a || 'local',
     b: options.b || 'local',
     c: options.c || 'local',
+    ...(options.source === 'device' ? { d: options.d || 'local' } : {}),
+    source: options.source === 'device' ? 'device' : 'backup',
     bootstrap: options.bootstrap || 'upstream',
     messages: Number(options.messages || 30),
     commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT })
