@@ -367,3 +367,73 @@ describe('AccountSync (several devices)', () => {
     assert.equal(c.sync.status(ADDRESS).writerCores >= 2, true)
   })
 })
+
+describe('AccountSync chat topic re-lookup', () => {
+  // docs/protocol/v2/discovery.md §4: a missed first lookup must not leave
+  // two devices of one account apart for Hyperswarm's ten-minute re-query.
+  async function createLookupNode(context) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'most-account-look-'))
+    const store = new Corestore(root, {
+      primaryKey: Buffer.alloc(32).fill('most-box-global-shared-seed-v1'),
+      unsafe: true,
+    })
+    await store.ready()
+    const discovery = {
+      refreshes: 0,
+      refresh: async () => discovery.refreshes++,
+    }
+    const sync = new AccountSync({
+      store,
+      dataPath: root,
+      swarm: { join() {}, keyPair: { publicKey: Buffer.alloc(32, 1) } },
+      chatSwarm: { join: () => discovery },
+    })
+    cleanups.push(async () => fs.rmSync(root, { recursive: true, force: true }))
+    cleanups.push(async () => {
+      context.mock.timers.reset()
+      await sync.stop()
+      await store.close()
+    })
+    return { sync, discovery }
+  }
+
+  const flush = () => new Promise(resolve => setImmediate(resolve))
+
+  it('looks the chat topic up again at 5, 15, 30 and 60 s while no device answers', async t => {
+    const node = await createLookupNode(t)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    await node.sync.register(ADDRESS, syncKey)
+    const lookups = []
+    for (const at of [5000, 15000, 30000, 60000, 120000]) {
+      t.mock.timers.tick(at - (lookups.at(-1)?.at || 0))
+      await flush()
+      lookups.push({ at, refreshes: node.discovery.refreshes })
+    }
+    // Each re-lookup waits for the query in flight and refreshes again.
+    assert.deepEqual(
+      lookups.map(item => item.refreshes),
+      [2, 4, 6, 8, 8]
+    )
+  })
+
+  it('stops once a hello from another device of the account arrives', async t => {
+    const node = await createLookupNode(t)
+    const other = await createLookupNode(t)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    await node.sync.register(ADDRESS, syncKey)
+    await other.sync.register(ADDRESS, syncKey)
+    t.mock.timers.tick(5000)
+    await flush()
+    assert.equal(node.discovery.refreshes, 2)
+    const stream = new EventEmitter()
+    stream.write = line => {
+      void node.sync.handleMessage(null, JSON.parse(line))
+      return true
+    }
+    other.sync.attachStream(stream)
+    await flush()
+    t.mock.timers.tick(55000)
+    await flush()
+    assert.equal(node.discovery.refreshes, 2)
+  })
+})

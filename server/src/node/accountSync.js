@@ -12,6 +12,8 @@ import {
   sealAccountEntry,
 } from '../utils/accountSync.js'
 import { readMetadataFile, writeMetadataFile } from './metadataFile.js'
+import { CHANNEL_JOIN_REFRESH_DELAYS } from '../config.js'
+import { freshLookup } from '../core/topicRefresh.js'
 
 export const ACCOUNT_HELLO_TYPE = 'account-hello'
 const ADDRESS_REGEX = /^0x[0-9a-f]{40}$/
@@ -87,6 +89,7 @@ export class AccountSync extends EventEmitter {
     for (const account of this.#accounts.values()) {
       clearTimeout(account.scanTimer)
       account.scanTimer = null
+      this.#clearRefresh(account)
     }
     this.#streams.clear()
     this.removeAllListeners()
@@ -145,6 +148,7 @@ export class AccountSync extends EventEmitter {
     const account = this.#accounts.get(address)
     if (!account) return { registered: false }
     clearTimeout(account.scanTimer)
+    this.#clearRefresh(account)
     this.#accounts.delete(address)
     this.#persist()
     const topicBuffer = b4a.from(account.topic.slice(2), 'hex')
@@ -211,6 +215,7 @@ export class AccountSync extends EventEmitter {
     for (const [address, account] of this.#accounts) {
       const hello = openAccountEntry(message.envelope, account.syncKey)
       if (!hello || hello.kind !== 'hello') continue
+      account.heardDevice = true
       this.#dialPeer(account, String(hello.data?.appPublicKey || ''))
       const keys = Array.isArray(hello.data?.writerCoreKeys)
         ? hello.data.writerCoreKeys
@@ -341,6 +346,8 @@ export class AccountSync extends EventEmitter {
       scanning: Promise.resolve(),
       scanTimer: null,
       dialedPeers: new Set(),
+      heardDevice: false,
+      refreshTimer: null,
     }
     this.#accounts.set(address, account)
     this.#watch(account, localCore)
@@ -355,7 +362,40 @@ export class AccountSync extends EventEmitter {
     const topicBuffer = b4a.from(account.topic.slice(2), 'hex')
     const options = { server: true, client: true }
     this.#swarm?.join?.(topicBuffer, options)
-    this.#chatSwarm?.join?.(chatTopicFor(account.topic), options)
+    const chatDiscovery = this.#chatSwarm?.join?.(
+      chatTopicFor(account.topic),
+      options
+    )
+    this.#scheduleRefresh(account, chatDiscovery)
+  }
+
+  // docs/protocol/v2/discovery.md §4: devices find each other only through a
+  // hello on the chat topic. If the first lookup misses the other device's
+  // announce, Hyperswarm looks again only after ten minutes, so look the chat
+  // topic up again at the channel join delays until a hello from another
+  // device of this account arrives, then stop.
+  #scheduleRefresh(account, discovery) {
+    if (!discovery) return
+    let step = 0
+    const next = () => {
+      const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
+      if (delay === undefined) return
+      const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
+      account.refreshTimer = setTimeout(() => {
+        account.refreshTimer = null
+        if (this.#accounts.get(account.address) !== account) return
+        if (account.heardDevice) return
+        freshLookup(discovery)
+        next()
+      }, delay - previous)
+      account.refreshTimer.unref?.()
+    }
+    next()
+  }
+
+  #clearRefresh(account) {
+    clearTimeout(account.refreshTimer)
+    account.refreshTimer = null
   }
 
   async #openRemote(account, keyHex) {

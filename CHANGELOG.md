@@ -15,6 +15,8 @@ All notable changes to MostBox are documented in this file.
 ### Fixed
 
 - A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.
+- Restoring an account backup now rebuilds every block of a channel's writer cores, so restored history beyond the first two messages can be replicated to other members again. Backups exported before this fix still restore those messages for local reading only.
+- Two devices of the same account now find each other for account sync within seconds; before, a missed first lookup kept them apart for up to ten minutes.
 
 - Keep failed P2P discovery candidates in backoff and prioritize first connection attempts over unproven retries, preventing stale DHT records from starving an available seed. Apply the same guarded dependency patch to desktop and mobile builds, and clear discarded queue state when the swarm resumes.
 
