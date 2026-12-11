@@ -4,22 +4,21 @@
 
 ## 2026-12-11：账号同步取代账号备份（本地测试）
 
-负责人决定移除账号备份，改为“备份就是设备”（[数据自管设计](data-custody-design.md)）。代码为 `dev` `f9c7b9c` 加未提交工作区，Windows 11，Node 24，只用本机 hyperdht testnet。
+负责人决定移除账号备份，改为“备份就是设备”（[数据自管设计](data-custody-design.md)）。代码为 `dev` `f9c7b9c` 加当时未提交的工作区（随后提交为 `7abfb1e`），Windows 11，Node 24，只用本机 hyperdht testnet。
 
 - 改动：账号同步移到桌面与移动共用的 `server/src/core/accountSyncLog.js`；topic 改为规范值 `H("topic/account-sync", syncKey)` / `H("topic/account-sync-chat", syncKey)`（此前桌面实现用 HMAC 派生，与规范不一致，按早期不兼容策略直接改正，旧版桌面节点之间的同步不再互通）；移动内置节点实现同步（群、文件列表）；所有客户端登录即同步，界面显示设备数并在只有 1 台时警告；新增每台设备的“保存我的全部文件”。备份导出、导入、文件夹备份、移动快照及 `/api/user/export`、`/api/user/import*` 已删除（OpenAPI 52 个操作）。
 - 新向量：`docs/protocol/vectors/account-sync.json` 增加两个 topic；桌面测试以纯 SHA-256 重算作为预言机，移动向量测试用 `app/node_modules` 的依赖重算。
 - 通过：`npm test` 796/796；`npm run test:frontend` 112/112；`npm run test:cross-core` 12/12（含新增 `scripts/account-sync-cross-core.test.js`：桌面引擎与移动核心同账号，群与文件记录双向同步、退群同步、两端开启“保存全部文件”后按 CID 取得对方文件）；`npm run test:exit-drill` 1/1；`npm run test:protocol` 13/13；`app` `npm test` 161 + 137 全部通过；`npm run lint`、`npm run typecheck`、`typecheck:strict-router`、`app` `tsc --noEmit` 无错误。
 - 未覆盖：手机真机（内置节点同步、“保存全部文件”、界面）；网页与桌面界面手动操作；跨机器真实网络下的移动核心参与；第三方照[节点退出演练清单](node-exit-replay.md)重放。设备数只计入本机与 30 天内打过招呼的设备，丢失的设备 30 天后才从计数中去掉，这期间界面仍会多算它。
 
-## 2026-12-11：网页界面上的备份与恢复（单文件与文件夹，本机，手动驱动浏览器）
+## 2026-12-02 至 12-11：账号备份（功能已移除）
 
-按当时的用户说明「备份、恢复与换节点」（2026-12-11 随账号备份移除，见 git 历史） §2、§3.2 在网页上操作。代码 `dev` `e20f169`，`npm run build` 后由本机节点（`scripts/drill-node.js`，端口 1976，只连自建引导）直接提供网页；Chrome 158，经 browser-skill 操作，页面地址 `127.0.0.1:1976`。测试身份与随机群用后即弃。
+2026-12-11 负责人决定移除账号备份，改为“备份就是设备”（见上节与[数据自管设计](data-custody-design.md)）。此前为备份做过的验证随代码一起失效，不再作为现行结论，原文见 git 历史（本文件 `7abfb1e` 之前的版本）：
 
-- 流程：网页登录 → 建随机群，经输入框发 6 条消息 → 「个人资料」→「账号」→「备份到本地」，得到 30,800 B 的 `mp://1` 加密文件；用同一用户名和密码解密核对：schema 2、1 个群（加入值一致）、7 条签名条目（6 条消息与 1 条资料）、1 个文件链接、1 个 writer core 的 7 块证明 → 停止节点 A 并删除其数据目录，确认端口不可达 → 同端口启动空数据目录的节点 B → 网页「退出登录」，再用同一用户名和密码登录，地址相同 → 「从本地恢复」选这个文件、确认 → 提示「已导入账号备份：7 条聊天记录校验通过，0 条校验失败未导入」。经节点接口核对：B 上有该群、6 条消息全部在、文件链接在；没有生成本机恢复档案，即全部条目都重建进了 writer core。同一文件再导入一次，提示相同、内容不重复。
-- 与说明不符、已改说明：备份入口在「个人资料」里折叠的「账号」分组下；页面刷新后导出前会弹出“输入密码解锁”（密码只存于页面内存）。
-- 文件夹备份（代码 `dev` `9ec9df3`，同样的节点与浏览器设置，新测试身份）：建随机群、经输入框发 5 条消息、**经网页上传** 300,001 B 附件 → 「备份到文件夹（含文件内容）」，系统目录对话框由负责人选择一个空的测试目录 → 生成 `a5f3-most-account-2026-12-11/account.txt` 与 `files/<cid>`；解密 `account.txt`：1 个群、7 条签名条目（5 条消息、1 条附件消息、1 条资料）、7 块证明，`summary` 为 1 个文件已含、0 跳过、300,001 B；`files/<cid>` 字节与原文件相同，重算 CID 与文件名一致 → 停止 A 并删除数据目录 → 同端口空节点 B，网页退出再登录（地址相同）→ 「从文件夹恢复」，目录对话框由负责人选择导出的子目录 → 确认后提示「7 条聊天记录校验通过，0 条校验失败」。经节点接口核对：B 上有该群与全部 6 条消息，文件清单有该 CID，按 CID 读取的字节与原文件相同、CID 一致，`node-holdings.json` 记录该 CID 并 join topic（会继续做种）。
-- 发现并修正：文件夹恢复的确认按钮沿用了「从本地恢复」文案，改为按入口显示「从文件夹恢复」（`src/features/profile/ProfilePage.tsx`；typecheck、strict-router typecheck、lint 通过，改后未在浏览器中重看）。
-- 未覆盖：导出成功提示与文件恢复提示的数量（提示几秒后消失，未及时读取；聊天记录恢复提示已读到）；目录选择须人工操作，未在 Firefox/Safari 等不支持目录选择的浏览器上看说明文字；桌面 Electron、手机 App；第三方照文档手动操作。单文件恢复一组的附件仍是经节点接口发布的。
+- 2026-12-02：备份 v2 本地测试与本地最小版节点退出演练（凭备份文件恢复）。
+- 2026-12-03：备份含文件字节的目录格式（本地测试）。
+- 2026-12-10：跨机器真实网络节点退出演练，从备份恢复 10/10；同时修复备份中 writer core 块证明缺 Merkle 路径节点的缺陷。原始日志 `docs/evidence/2026-12-10-exit-drill-real.jsonl.gz` 保留。
+- 2026-12-11：网页界面上的单文件与文件夹备份、恢复（本机，手动驱动浏览器）。
 
 ## 2026-12-10：节点退出演练（跨机器真实网络，从已有设备恢复）
 
@@ -30,17 +29,6 @@
 - **修复前 9/10**（日志 `docs/evidence/2026-12-10-exit-drill-device-before-fix.jsonl.gz`）：第 5 轮 D 在 180 s 内没有得到该群（文件列表在 D 上是它自己下载时写入的），B 随之也没有，C 无从入群。本机复现（三个节点都在本机）3 轮失败 1 轮，同步状态显示 A、D 各自只有本机 1 个同步日志 core。节点日志：D 在文件 swarm 上早已连到 A，但聊天 swarm 一直没有连接。原因是同账号设备只经聊天 topic 上的 `account-hello` 互相得知同步日志 core，账号同步加入 topic 后不做重查，第一次查找错过对方公告就要等 Hyperswarm 十分钟后的默认重查。修复：`server/src/node/accountSync.js` 登记后按频道相同的节奏（5、15、30、60 秒）对账号聊天 topic 重新查找，收到同账号其他设备的 hello 即停止；只改本地查找策略，线上字节不变，[发现 §4](protocol/v2/discovery.md#4-重新查找) 已同步。`server/tests/unit/accountSyncNode.test.js` 新增两项（无应答时按节奏重查、收到 hello 后停止），去掉修复后失败。修复后本机 15/15。
 - **修复后跨机器 10/10**（日志 `docs/evidence/2026-12-10-exit-drill-device.jsonl.gz`，公网服务器地址与引导 IP 已替换为占位；`node scripts/node-exit-drill-real.js --summarize <文件>` 重算）：地址不变、加入值保留；A、D 各见 2 个同步日志 core，B 见 3 个；D 发现该群 P50 7.2 s、最大 8.3 s；B 发现该群 P50 6.6 s、最大 16.2 s，取得全部 30 条历史约 1.2 s，文件列表约 0.1 s，从 D 下载两个文件约 1.1 s，字节与 CID 一致；D 下线后 C 取得完整历史 P50 6.2 s、最大 18.5 s，C↔B 新消息双向约 1 s，C 从 B 下载 256 KiB 文件约 1 s，CID 一致。等待按 1 s 轮询。B 侧连接路径 7 轮 2 条 holepunch、2 轮 holepunch + direct、1 轮 open + holepunch，C 侧每轮 2 条 open，未经中继。
 - 边界：只证明 D 已有的内容可经账号同步与按 CID 下载转到 B；D 上没打开过的附件、D 没收到的消息不在其中。账号同步只在桌面与节点 HTTP（含 Web、App 远程模式）实现，手机内置节点不能作为 D。未覆盖：界面操作、移动核心参与、蜂窝与跨运营商网络、更大的群与文件、第三方照文档手动重放与作者介入次数。
-
-## 2026-12-10：节点退出演练（跨机器真实网络，从备份恢复）
-
-[数据自管设计](data-custody-design.md)阶段 3，按当时的用户说明「备份、恢复与换节点」（2026-12-11 随账号备份移除，见 git 历史）只用用户保存的材料。代码为 `dev` `5a5e834` 加未提交工作区（含下面的 writer core 证明修复）；日志 `config.commit` 只记录了 `5a5e834`。
-
-- **先发现并修复一个缺陷**：备份里 writer core 的块证明请求了 0 个 Merkle 路径节点（`core.proof({ block: { index, nodes: 0 } })`），导入方从第 3 块起缺中间节点，被拒为 `INVALID_OPERATION`。超过 3 条消息的群，恢复后只有前 2 块重建成 core，其余条目只进入本机恢复档案，从没见过原节点的成员拿不到。这违背了设计 §4.5 乙。现有测试只发 3 条，所以没测出来。修复：`server/src/core/coreProofBackup.js` 的 `merklePathLength` 按块所在满子树的深度请求路径（桌面与移动核心共用）。`server/tests/unit/coreProofBackup.test.js` 对长度 1–130 的每一块与 Hypercore `MerkleTree.maxMissingNodes` 逐一对照；`userBackup.test.js` 新增 10 条消息的重建测试，去掉修复后失败、加上后通过。`npm run test:protocol` 13、`test:exit-drill` 1、`backup-cross-core` 1、`npm --prefix app test` 171 + 137 项通过。旧版本导出的备份仍有这个问题，不迁移，条目仍按 §4.5 甲恢复到本机。
-- 拓扑：A 是家庭 NAS（NAT 后，监听局域网，带邀请码的远程模式），B 是公网云服务器（经 SSH 隧道访问），新成员节点 C 在本机（Windows，家庭宽带）。三者都只用自建引导节点（UDP 49800），不连上游。每轮都用新身份、新随机私有群和空数据目录。
-- 每轮流程：alice 与 bob 以远程模式在 A 上发 30 条签名消息（bob 10 条），alice 发布 0 B 与 256 KiB+1 B 两个文件 → 导出加密备份 v2，并把文件字节存到本机 → A 被 `kill -9` 并删除数据目录，以退出码确认进程不在、目录不存在，HTTP 不可达 → 干净客户端用同一用户名和密码（新设备密钥）在空节点 B 恢复备份并逐个上传文件 → 从没见过 A 的 carol 在空节点 C 凭加入值入群。预言机是客户端自己的记录：签名发出的文本、发布的字节、本机重算的 CID。
-- 命令 `node scripts/node-exit-drill-real.js --a ssh://… --a-listen <LAN 地址> --b ssh://… --c local --bootstrap <引导> --messages 30 --runs 10`，**10/10 通过**：地址不变、加入值保留；每轮 30 条全部验签，30 块全部按证明重建，0 拒收，0 条只进本机档案；B 上消息集合与文件字节、CID 一致；C 取得完整历史 P50 7.3 s、最大 14.6 s；C↔B 新消息双向各约 1 s；C 从 B（唯一来源）下载 256 KiB 文件约 1 s，CID 一致。等待按 1 s 轮询，约 1 s 的数值即为轮询粒度。C 侧连接路径：6 轮 1 条 open + 1 条 holepunch，4 轮 2 条 open，未经中继。加密备份文件 126,684 B（30 条，约 4.1 KiB/条）。
-- 日志 `docs/evidence/2026-12-10-exit-drill-real.jsonl.gz`（公网服务器地址与引导 IP 已替换为占位），`node scripts/node-exit-drill-real.js --summarize <文件>` 重算。
-- 未覆盖：从已有设备（而非备份文件）恢复（同日另行演练，见上节）；Web 与 App 界面上的导出和恢复操作（脚本直接调用同一 HTTP 接口，用与 Web 端相同的 `encryptAccountBackup` 加密）；移动核心作为 A、B 或 C；蜂窝与跨运营商网络；更大的群与文件；作者介入次数（脚本全自动，未由第三方照文档手动重放）。
 
 ## 2026-12-10：real-wifi 复测（60 s 找种子时限之后）
 
@@ -284,24 +272,13 @@ CI 的“Android Tests”与发版的 `build-android` 只执行 `npm ci --prefix
 - `npm run test:relay` 3 项通过：经中继回显 64 KiB 时未超 256 KiB 上限不关闭，再发 512 KiB 后中继关闭两侧会话；单对端第 3 个会话、总数第 4 个会话被拒，释放 1 个后新会话可接入。
 - 未覆盖：netns 对称 NAT 下带上限重跑 F5 中继条件、真实网络、长时间运行的内存与 CPU。中继关闭会话后，对端要等经中继的流超时才断开并重连（本机约 20 秒）。对端公钥可随意生成，单对端上限只约束异常客户端，不防攻击。
 
-## 2026-12-03：备份含文件字节（目录格式，本地测试）
+## 2026-12-02：引导节点配置（本地测试，未提交）
 
-[数据自管设计](data-custody-design.md) §4.3：文件字节按目录格式备份，恢复经 `POST /api/user/import/files/{cid}`，节点重算 CID 一致才保存并做种（复用 F1）。
+范围：工作区改动，未提交、未构建候选包、未真机。只证明以下本地测试通过。同日的备份 v2 测试随功能移除，见上文“账号备份（功能已移除）”。
 
-- `server/tests/integration/userBackup.test.js` 新增 1 项：CID 不在本人文件清单时拒收；改 1 bit 的字节返回完整性错误且不记 holding；正确字节恢复后清单记录与文件名不变、本机可读、记 holding；再次恢复报告“本机已有”。全文件 5 项通过。
-- `server/tests/integration/api.test.js` 新增 1 项（HTTP，签名请求）：错误字节 422、未签名 401、正确字节 200 并记 holding。全文件 141 项通过；`npm run test:protocol` 13 项、OpenAPI 单元测试 10 项、前端冒烟 34 项通过；`typecheck`、`typecheck:strict-router`、相关目录 lint 通过。
-- 移动端（同日）：`app/backend/mobile-core.test.mjs` 新增 1 项（本机持有的文件进入备份 `files`；`expectedCid` 不符时拒收且不新增 holding；相符时恢复），`app/src/backup/backupFiles.test.ts` 3 项；`npm --prefix app test` 171 + 128 项、`npm --prefix app run typecheck` 通过。`scripts/backup-cross-core.test.js` 增加：手机发布的文件经手机备份进入桌面文件清单，按 CID 恢复字节后本机可读。`npm run test:exit-drill` 通过。
-- 未覆盖：浏览器与真机上实际选择文件夹导出与恢复（目录选择器是系统对话框，未手动验证；Android SAF、iOS 安全作用域目录的复制未在设备上跑过）、Firefox/Safari（不支持，界面显示说明）、大文件耗时与磁盘峰值、导出中途中断后的残留目录。
-
-## 2026-12-02：备份 v2 与引导节点配置（本地测试，未提交）
-
-范围：工作区改动，未提交、未构建候选包、未真机。只证明以下本地测试通过，不代表节点退出演练或真机备份已验收。
-
-- 备份 v2（[数据自管设计](data-custody-design.md)）：`server/tests/integration/userBackup.test.js` 4 项——断网空节点从备份恢复签名历史；伪造条目、伪造块、错配 core key 被拒；原节点关闭后，未见过原节点的新成员从恢复者复制到完整历史。`scripts/backup-cross-core.test.js`：桌面与移动核心互相恢复。
 - 引导节点（[依赖清单](founder-dependencies.md) R1、R2）：`node.bootstrap` 配置与移动核心 `bootstrap` 参数；`server/tests/integration/swarmBootstrap.test.js` 在修复前失败、修复后通过。
-- 节点退出演练（本地最小版）：`npm run test:exit-drill`。只用本地 `hyperdht/testnet` 引导节点（经 `bootstrap` 配置，不连上游），节点 A 停止并删除数据目录，用户凭备份文件在空节点 B 恢复；从未见过 A 的新成员 C 经 Hyperswarm 发现 B、取得 a1–a3，B、C 双向收发。对照：去掉备份中的 `cores` 后 C 在 15 秒内取不到历史（测试失败），说明历史经重建的 writer core 传播。本机连续重复 `node-exit-drill` 与 `backup-cross-core` 20 次，20 次全部通过。
 - 引导节点进程级检查（Windows 本机，临时数据目录）：用 `POST /api/node/config` 把节点的 `bootstrap` 设为本机单独运行的 `hyperdht` 引导节点 `127.0.0.1:49800`（无效条目被丢弃），重启节点进程；另一个只配置同一引导节点的引擎发布 50 B 文件，节点进程经签名的 `POST /api/download` 在 0 秒内发现种子，下载后记为 holding（`source: downloaded`、`joined: true`、`seedStatus: active`）。未抓包，不能证明进程没有访问上游引导节点；49737 是 HyperDHT 默认端口，与节点自身端口冲突，自建引导须换端口。
-- 未覆盖：真机备份界面、Web 管理台与资料页的浏览器操作（本次 browser-skill 扩展未连接）、跨机器与真实网络、第三方独立部署引导节点。
+- 未覆盖：Web 管理台的浏览器操作（本次 browser-skill 扩展未连接）、跨机器与真实网络、第三方独立部署引导节点。
 
 ## 2026-12-04：墨盒 Android 送审候选包（移除通知依赖、展示备案号）
 
