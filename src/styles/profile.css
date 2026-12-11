@@ -130,6 +130,16 @@
   border-top: 1px solid var(--glass-border);
 }
 
+/* A row with several actions: text on top, actions below, so long button
+   labels cannot squeeze the description into a narrow column. */
+.profile-row.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile-row.is-stacked .profile-row-control {
+  justify-content: flex-start;
+}
+
 .profile-row.is-field {
   grid-template-columns: 140px minmax(0, 1fr);
   gap: var(--space-4);
@@ -640,7 +650,7 @@
 
 .profile-logout-backup-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 

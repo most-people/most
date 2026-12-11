@@ -516,7 +516,7 @@ export default function ProfilePage() {
           <ProfileCollapsible title={t('profile.section.accountGroup')}>
             <ProfileAccountSyncPanel />
             <ProfileDeviceCertPanel />
-            <div className="profile-row">
+            <div className="profile-row is-stacked">
               <div className="profile-row-text">
                 <h3>{t('profile.section.backup')}</h3>
                 <p>{t('profile.section.backup.desc')}</p>

@@ -82,8 +82,8 @@
 
     .message-bubble {
       background: var(--glass-bg);
-      backdrop-filter: var(--blur-md);
       -webkit-backdrop-filter: var(--blur-md);
+      backdrop-filter: var(--blur-md);
       border: 1px solid var(--glass-border);
       border-radius: 4px 18px 18px 18px;
     }
@@ -197,8 +197,8 @@
   padding: 16px 24px;
   border-top: 1px solid var(--glass-border);
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-xl);
   -webkit-backdrop-filter: var(--blur-xl);
+  backdrop-filter: var(--blur-xl);
 
   .chat-file-input {
     display: none;
@@ -572,8 +572,8 @@
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-lg);
   cursor: pointer;
-  backdrop-filter: var(--blur-lg);
   -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
 }
 
 .chat-voice-floating:hover {
@@ -908,8 +908,8 @@
   max-width: 90vw;
   height: 100%;
   background: var(--glass-bg-heavy);
-  backdrop-filter: var(--blur-2xl);
   -webkit-backdrop-filter: var(--blur-2xl);
+  backdrop-filter: var(--blur-2xl);
   border-left: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
@@ -1120,8 +1120,8 @@
 .st-chat-layout .channel-detail-drawer {
   background: var(--st-chat-panel);
   box-shadow: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .st-chat-layout .sidebar {
@@ -1169,8 +1169,8 @@
 .st-chat-layout .ui-meta-box,
 .st-chat-action-menu {
   box-shadow: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .st-chat-layout .btn:hover:not(:disabled),
@@ -1239,8 +1239,8 @@
 .st-chat-layout .chat-message .message-bubble {
   border: 1px solid var(--st-chat-border);
   box-shadow: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .st-chat-layout .chat-message.self .message-bubble {
@@ -1269,8 +1269,8 @@
   background: var(--st-chat-panel);
   border: 1px solid var(--st-chat-border);
   box-shadow: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .st-chat-layout .chat-message.self .chat-attachment-card {
@@ -1337,8 +1337,8 @@
   background: var(--st-chat-panel);
   border-color: var(--st-chat-border);
   box-shadow: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .st-chat-layout .leave-channel-btn.channel-actions-trigger:hover,
@@ -1562,8 +1562,8 @@
   padding: 24px;
   border-radius: var(--radius-lg);
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-md);
   -webkit-backdrop-filter: var(--blur-md);
+  backdrop-filter: var(--blur-md);
   border: 1px solid var(--glass-border);
 }
 
@@ -1588,8 +1588,8 @@
   padding: 24px;
   border-radius: var(--radius-lg);
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-md);
   -webkit-backdrop-filter: var(--blur-md);
+  backdrop-filter: var(--blur-md);
   border: 1px solid var(--glass-border);
 }
 

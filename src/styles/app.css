@@ -45,8 +45,8 @@
   height: 100dvh;
   overflow: hidden;
   background: var(--glass-bg-heavy);
-  backdrop-filter: var(--blur-xl);
   -webkit-backdrop-filter: var(--blur-xl);
+  backdrop-filter: var(--blur-xl);
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--glass-border);
@@ -223,8 +223,8 @@
   padding: 14px 24px;
   border-bottom: 1px solid var(--glass-border);
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-lg);
   -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
   gap: 16px;
   box-sizing: border-box;
 
@@ -978,8 +978,8 @@
   inset: 0;
   z-index: 200;
   background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: var(--blur-lg);
   -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1002,8 +1002,8 @@
     border-radius: var(--radius-md);
     border: 1px solid var(--glass-border);
     background: var(--glass-bg-subtle);
-    backdrop-filter: var(--blur-sm);
     -webkit-backdrop-filter: var(--blur-sm);
+    backdrop-filter: var(--blur-sm);
     cursor: pointer;
     color: #fff;
     display: flex;
@@ -1044,8 +1044,8 @@
 
   .preview-audio {
     background: var(--glass-bg-heavy);
-    backdrop-filter: var(--blur-2xl);
     -webkit-backdrop-filter: var(--blur-2xl);
+    backdrop-filter: var(--blur-2xl);
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 40px 48px;
@@ -1099,8 +1099,8 @@
   padding: 8px;
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--bg-secondary) 88%, transparent);
-  backdrop-filter: var(--blur-xl);
   -webkit-backdrop-filter: var(--blur-xl);
+  backdrop-filter: var(--blur-xl);
   border: 1px solid color-mix(in srgb, var(--glass-border) 82%, transparent);
   box-shadow:
     0 18px 48px rgba(15, 23, 42, 0.14),
@@ -1289,8 +1289,8 @@
   font-weight: 500;
   box-shadow: var(--glass-shadow-lg);
   animation: toastSlideIn 0.25s ease;
-  backdrop-filter: var(--blur-lg);
   -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
   border: 1px solid var(--glass-border);
 
   &.success {
@@ -1457,8 +1457,8 @@
   max-height: 80dvh;
   overflow: auto;
   background: var(--glass-bg-heavy);
-  backdrop-filter: var(--blur-2xl);
   -webkit-backdrop-filter: var(--blur-2xl);
+  backdrop-filter: var(--blur-2xl);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   padding: 20px;
@@ -1939,8 +1939,8 @@
   padding: 40px;
   border-radius: var(--radius-xl);
   background: var(--glass-bg-heavy);
-  backdrop-filter: var(--blur-2xl);
   -webkit-backdrop-filter: var(--blur-2xl);
+  backdrop-filter: var(--blur-2xl);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow-lg), var(--glass-shadow-inset);
   max-width: 420px;

@@ -178,7 +178,7 @@ export const enProfileMessages = {
     "On. This node can see your channels, profile and file list. Turn it off if you don't trust it.",
   'profile.sync.remoteWarning':
     'When on, this node can see your channels, profile and file list. Only turn it on if you trust it.',
-  'profile.sync.devices': '{count} devices synced',
+  'profile.sync.devices': 'Devices synced: {count}',
   'profile.sync.enable': 'Turn on sync',
   'profile.sync.disable': 'Turn off sync',
   'profile.sync.error': 'Could not change sync settings. Try again.',
