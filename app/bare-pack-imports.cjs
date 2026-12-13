@@ -7,6 +7,8 @@ function fileUrl(...parts) {
 
 module.exports = {
   'node:crypto': fileUrl('backend', 'node-crypto-shim.mjs'),
+  // tweetnacl (account sync secretbox) requires bare `crypto` for its PRNG.
+  crypto: fileUrl('backend', 'node-crypto-shim.mjs'),
   'node:fs': fileUrl('node_modules', 'bare-fs', 'index.js'),
   'node:path': fileUrl('node_modules', 'bare-path', 'index.js'),
   'multiformats/hashes/sha2': fileUrl(

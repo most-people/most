@@ -36,7 +36,10 @@ const releaseSigningRequired =
   buildAppBundle || buildStoreApk || buildSignedReleaseApk
 // 直装包（内部 APK、GitHub Release APK、模拟器包）是全功能版；Play AAB 与
 // --store-apk 是商店版，收到可执行文件时文件名加 .1（见 storeFilePolicy.ts）。
-const distribution = buildAppBundle || buildStoreApk ? 'store' : 'direct'
+// 显式设置 EXPO_PUBLIC_MOST_DISTRIBUTION 时以它为准（如模拟器测试商店版）。
+const distribution =
+  process.env.EXPO_PUBLIC_MOST_DISTRIBUTION ||
+  (buildAppBundle || buildStoreApk ? 'store' : 'direct')
 const packageJson = JSON.parse(
   fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8')
 )
@@ -276,6 +279,16 @@ await withAutolinkingExclude(projectDir, autolinkingExclude, async () => {
   } finally {
     safeRm(bareBundleTemporary)
   }
+
+  // Gradle does not treat EXPO_PUBLIC_* as task inputs and would reuse the
+  // previous JS bundle when only the distribution changed; force a re-bundle.
+  fs.rmSync(
+    path.join(androidDir, 'app', 'build', 'generated', 'assets', 'react'),
+    {
+      recursive: true,
+      force: true,
+    }
+  )
 
   console.log(
     `[android] building release ${buildAppBundle ? 'App Bundle' : 'APK'}...`
