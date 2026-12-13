@@ -1,42 +1,43 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  getStoreDownloadPolicyErrorKey,
-  getStoreFilePolicyErrorKey,
-  STORE_FILE_POLICY_ERROR_KEYS,
+  getReceivedFileName,
+  isExecutableFileName,
+  resolveDistribution,
 } from './storeFilePolicy'
 
 describe('store file policy', () => {
-  it('blocks application packages and executable files', () => {
-    assert.equal(
-      getStoreFilePolicyErrorKey('update.APK'),
-      STORE_FILE_POLICY_ERROR_KEYS.blockedExecutable
-    )
-    assert.equal(
-      getStoreFilePolicyErrorKey('tool.exe'),
-      STORE_FILE_POLICY_ERROR_KEYS.blockedExecutable
-    )
-    assert.equal(
-      getStoreFilePolicyErrorKey(
-        'download',
-        'application/vnd.android.package-archive'
-      ),
-      STORE_FILE_POLICY_ERROR_KEYS.blockedExecutable
-    )
+  it('treats only an explicit direct build as the full distribution', () => {
+    assert.equal(resolveDistribution('direct'), 'direct')
+    assert.equal(resolveDistribution(' DIRECT '), 'direct')
+    assert.equal(resolveDistribution('store'), 'store')
+    assert.equal(resolveDistribution(undefined), 'store')
+    assert.equal(resolveDistribution('unknown'), 'store')
   })
 
-  it('allows regular documents, media, and archives', () => {
-    assert.equal(getStoreFilePolicyErrorKey('report.pdf'), null)
-    assert.equal(getStoreFilePolicyErrorKey('photo.png', 'image/png'), null)
-    assert.equal(getStoreFilePolicyErrorKey('archive.zip'), null)
+  it('recognizes application packages and executable files', () => {
+    assert.equal(isExecutableFileName('update.APK'), true)
+    assert.equal(isExecutableFileName('tool.exe'), true)
+    assert.equal(isExecutableFileName('install.sh'), true)
+    assert.equal(isExecutableFileName('report.pdf'), false)
+    assert.equal(isExecutableFileName('archive.zip'), false)
+    assert.equal(isExecutableFileName('apk'), false)
+    assert.equal(isExecutableFileName('.apk'), false)
+    assert.equal(isExecutableFileName('bafkreicid'), false)
   })
 
-  it('allows downloads without an explicit filename', () => {
-    assert.equal(getStoreDownloadPolicyErrorKey('bafkreicid'), null)
-    assert.equal(getStoreDownloadPolicyErrorKey('report.pdf'), null)
-    assert.equal(
-      getStoreDownloadPolicyErrorKey('update.apk'),
-      STORE_FILE_POLICY_ERROR_KEYS.blockedExecutable
-    )
+  it('appends .1 to executable names received by a store build', () => {
+    assert.equal(getReceivedFileName('update.apk', 'store'), 'update.apk.1')
+    assert.equal(getReceivedFileName('Tool.EXE', 'store'), 'Tool.EXE.1')
+    assert.equal(getReceivedFileName('report.pdf', 'store'), 'report.pdf')
+    assert.equal(getReceivedFileName('bafkreicid', 'store'), 'bafkreicid')
+  })
+
+  it('does not append the suffix twice', () => {
+    assert.equal(getReceivedFileName('update.apk.1', 'store'), 'update.apk.1')
+  })
+
+  it('keeps executable names unchanged in the direct build', () => {
+    assert.equal(getReceivedFileName('update.apk', 'direct'), 'update.apk')
   })
 })

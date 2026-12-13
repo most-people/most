@@ -19,7 +19,7 @@ MostBox 的 iOS / Android 全功能开发版和共享 Bare Worklet P2P 核心，
 - 移动端只同步通话的加入、离开和静音等信令，不提供原生实时通话；实时通话请用 Web 或桌面端。
 - Expo Web 使用平台专用入口连接用户已有的 MostBox daemon；浏览器不运行 Bare Worklet，本机 P2P 传输由远程 daemon 完成。
 - 原生移动端提供聊天、语音消息、账号身份、远程节点、文件、传输和 P2P 诊断等完整 MostBox 能力；广告、付费和公开内容目录不属于当前产品功能。
-- 已知应用安装包、脚本和可执行文件类型会在发布或下载前被拒绝。
+- 应用安装包、脚本和可执行文件照常发布与下载。商店版（Play AAB、`build:store`、iOS）接收这类文件时与微信一致在文件名后加 `.1`（如 `setup.apk.1`），系统不会直接安装或执行；CID、校验和做种不受影响。直装包（`build`、`build:release`、`build:emulator`）由构建脚本设置 `EXPO_PUBLIC_MOST_DISTRIBUTION=direct`，不加后缀；未设置时按商店版处理。
 
 ## 命令
 

@@ -34,6 +34,9 @@ if (selectedBuildTargets.length > 1) {
 const releaseArchitecture = buildEmulatorApk ? 'x86_64' : 'arm64-v8a'
 const releaseSigningRequired =
   buildAppBundle || buildStoreApk || buildSignedReleaseApk
+// 直装包（内部 APK、GitHub Release APK、模拟器包）是全功能版；Play AAB 与
+// --store-apk 是商店版，收到可执行文件时文件名加 .1（见 storeFilePolicy.ts）。
+const distribution = buildAppBundle || buildStoreApk ? 'store' : 'direct'
 const packageJson = JSON.parse(
   fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8')
 )
@@ -241,6 +244,7 @@ const productProfile = resolveProductProfile(
 )
 const autolinkingExclude = resolveAutolinkingExclude(productProfile)
 console.log(`[android] release version: ${version}`)
+console.log(`[android] distribution: ${distribution}`)
 await withAutolinkingExclude(projectDir, autolinkingExclude, async () => {
   ensureAndroidProject()
   syncNativeAndroidProject({
@@ -287,6 +291,7 @@ await withAutolinkingExclude(projectDir, autolinkingExclude, async () => {
       cwd: androidDir,
       env: {
         NODE_ENV: 'production',
+        EXPO_PUBLIC_MOST_DISTRIBUTION: distribution,
         ...(releaseSigning
           ? {
               MOSTBOX_ANDROID_KEYSTORE: releaseSigning.storeFile,

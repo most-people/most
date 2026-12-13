@@ -46,8 +46,9 @@ FUNCTIONAL NOTES FOR THE REVIEWER
 - Camera and microphone are requested only when the user takes a photo or
   records a voice message. Both features are optional, and recording stops
   when the app moves to the background.
-- Executable files, installers and scripts are rejected by the store build
-  before any transfer starts.
+- When the store build receives an installer, script or other executable
+  file, it saves it with a ".1" suffix (for example setup.apk.1), so the
+  system will not install or run it. The app never opens an installer.
 - Long-press a message to copy it, report it to dev@most.box, or block the
   sender. Blocked senders' messages are hidden locally and can be unblocked
   from the channel details screen.

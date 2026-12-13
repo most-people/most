@@ -123,11 +123,6 @@ export const appMessages = {
     'zh-TW': '無法顯示檔案預覽',
     en: 'Could not display the file preview',
   },
-  'app.file.blockedExecutable': {
-    'zh-CN': '当前商店版本不接收应用安装包、脚本或其他可执行文件。',
-    'zh-TW': '目前商店版本不接收應用程式安裝包、指令碼或其他可執行檔。',
-    en: 'This store build does not accept app packages, scripts, or other executable files.',
-  },
   'app.file.linkMissing': {
     'zh-CN': '未生成分享链接',
     'zh-TW': '未產生分享連結',

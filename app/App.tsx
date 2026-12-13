@@ -96,11 +96,10 @@ import {
   parseMostLink,
   type IncomingMostLink,
 } from './src/mobileCore/protocol'
-import { inspectReceiveLink } from './src/mobileCore/receiveFlow'
 import {
-  getStoreDownloadPolicyErrorKey,
-  getStoreFilePolicyErrorKey,
-} from './src/mobileCore/storeFilePolicy'
+  inspectReceiveLink,
+  toReceivedIntent,
+} from './src/mobileCore/receiveFlow'
 import {
   getFriendlyCoreError,
   getMostLinkErrorMessage,
@@ -451,16 +450,15 @@ function MostBoxApp() {
   }, [core])
 
   const openDownloadIntent = useCallback(
-    (intent: IncomingMostLink, openAfterComplete = false) => {
-      const policyErrorKey = getStoreDownloadPolicyErrorKey(intent.fileName)
-      const policyError = policyErrorKey ? t(policyErrorKey) : ''
+    (incoming: IncomingMostLink, openAfterComplete = false) => {
+      const intent = toReceivedIntent(incoming)
       setDownloadModalOpen(true)
       setDownloadLinkInput(intent.link)
-      setDownloadIntent(policyError ? null : intent)
-      setDownloadLinkError(policyError || '')
-      setOpenDownloadAfterComplete(openAfterComplete && !policyError)
+      setDownloadIntent(intent)
+      setDownloadLinkError('')
+      setOpenDownloadAfterComplete(openAfterComplete)
     },
-    [t]
+    []
   )
 
   useEffect(() => {
@@ -670,11 +668,6 @@ function MostBoxApp() {
     file: DocumentPickerAsset,
     targetPath = ''
   ) => {
-    const policyErrorKey = getStoreFilePolicyErrorKey(file.name, file.mimeType)
-    if (policyErrorKey) {
-      alert(t('app.file.unsupported'), t(policyErrorKey))
-      return null
-    }
     const normalizedTargetPath = normalizeFileDisplayPath(targetPath)
     const publishName = normalizedTargetPath
       ? `${normalizedTargetPath}/${file.name}`
@@ -890,12 +883,7 @@ function MostBoxApp() {
 
   const handleInspectDownload = () => {
     try {
-      const inspection = inspectReceiveLink(downloadLinkInput)
-      if (inspection.kind === 'blocked') {
-        setDownloadLinkError(t(inspection.errorKey as MessageKey))
-        return
-      }
-      setDownloadIntent(inspection.intent)
+      setDownloadIntent(inspectReceiveLink(downloadLinkInput))
       setDownloadLinkError('')
     } catch (error) {
       setDownloadIntent(null)
@@ -1487,16 +1475,11 @@ function MostBoxApp() {
                 onPublishVoiceMessage={handlePublishVoiceMessage}
                 onSaveAttachment={handleSaveHolding}
                 onReceiveAttachment={attachment => {
-                  const inspection = inspectReceiveLink(attachment.link)
-                  if (inspection.kind === 'blocked') {
-                    alert(
-                      t('app.download.retryFailed'),
-                      t(inspection.errorKey as MessageKey)
-                    )
-                    return
-                  }
                   openDownloadIntent(
-                    { ...inspection.intent, size: attachment.size },
+                    {
+                      ...inspectReceiveLink(attachment.link),
+                      size: attachment.size,
+                    },
                     true
                   )
                 }}
