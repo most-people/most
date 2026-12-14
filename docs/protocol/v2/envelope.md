@@ -60,6 +60,7 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 | `topic/account-sync`                                     | 账号同步 topic（文件 swarm）       | signatures §7   |
 | `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm） | signatures §7   |
 | `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | P2P Ping                           | 本文 §6         |
+| `pair/topic`、`pair/key`、`pair/proof`                   | 设备配对                           | connection §5   |
 
 以后新增用途只能加新标签，不得复用。
 
@@ -117,11 +118,12 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 
 ## 6. 其他 v2 版本号
 
-| 对象               | 现行值                                                |
-| ------------------ | ----------------------------------------------------- |
-| 文件 Protomux 协议 | `most-cid-drive/3`，见 [文件访问](file-privacy.md) §4 |
-| 账号同步信封       | `ma://1`，内部 `v: 1`，见 [聊天](chat.md) §8          |
-| P2P Ping           | `version: 3`，独立诊断流，见 [连接](connection.md) §4 |
+| 对象               | 现行值                                                               |
+| ------------------ | -------------------------------------------------------------------- |
+| 文件 Protomux 协议 | `most-cid-drive/3`，见 [文件访问](file-privacy.md) §4                |
+| 账号同步信封       | `ma://1`，内部 `v: 1`，见 [聊天](chat.md) §8                         |
+| P2P Ping           | `version: 3`，独立诊断流，见 [连接](connection.md) §4                |
+| 设备配对           | Protomux `most-pair/1`，帧 `version: 1`，见 [连接](connection.md) §5 |
 
 P2P Ping 的派生（按 §3.1，变长字段各以 `0x00` 结尾；`code` 为 6 位数字字符串，`direction` 为 `hostToJoin` / `joinToHost`，`type` 为 `p2p-ping` / `p2p-pong` / `p2p-ack`，`nonce` 为 32 位十六进制字符串）：
 

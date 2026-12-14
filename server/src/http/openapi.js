@@ -542,6 +542,121 @@ const schemas = {
       },
     ],
   },
+  PairSession: {
+    type: 'object',
+    required: ['id', 'role', 'code', 'status', 'expiresAt'],
+    properties: {
+      id: { type: 'string' },
+      role: { type: 'string', enum: ['host', 'join'] },
+      code: { type: 'string', pattern: '^\\d{6}$' },
+      status: {
+        type: 'string',
+        enum: ['waiting', 'success', 'expired', 'failed', 'cancelled'],
+      },
+      expiresAt: { type: 'string', format: 'date-time' },
+      remotePublicKey: { type: ['string', 'null'] },
+      errorCode: { type: ['string', 'null'] },
+    },
+  },
+  PairedDevice: {
+    type: 'object',
+    required: ['publicKey', 'pairedAt', 'online'],
+    properties: {
+      publicKey: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+      pairedAt: { type: 'integer' },
+      online: { type: 'boolean' },
+    },
+  },
+  PairOffer: {
+    type: 'object',
+    required: ['id', 'from', 'link', 'cid', 'fileName', 'size', 'receivedAt'],
+    properties: {
+      id: { type: 'string' },
+      from: { type: 'string' },
+      link: { type: 'string' },
+      cid: { type: 'string' },
+      fileName: { type: 'string' },
+      size: { type: 'integer', minimum: 0 },
+      receivedAt: { type: 'integer' },
+    },
+  },
+  PairingResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['pairing'],
+        properties: {
+          pairing: {
+            type: 'object',
+            required: ['localPublicKey', 'session', 'devices', 'offers'],
+            properties: {
+              localPublicKey: { type: 'string' },
+              session: { oneOf: [ref('PairSession'), { type: 'null' }] },
+              devices: { type: 'array', items: ref('PairedDevice') },
+              offers: { type: 'array', items: ref('PairOffer') },
+            },
+          },
+        },
+      },
+    ],
+  },
+  PairSessionStartRequest: {
+    type: 'object',
+    required: ['role'],
+    properties: {
+      role: { type: 'string', enum: ['host', 'join'] },
+      code: { type: 'string', pattern: '^\\d{6}$' },
+    },
+    additionalProperties: false,
+  },
+  PairSessionResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['session'],
+        properties: {
+          session: { oneOf: [ref('PairSession'), { type: 'null' }] },
+        },
+      },
+    ],
+  },
+  PairOfferRequest: {
+    type: 'object',
+    required: ['link', 'size'],
+    properties: {
+      link: { type: 'string' },
+      size: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+  PairOfferResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['offer'],
+        properties: {
+          offer: {
+            type: 'object',
+            required: ['id'],
+            properties: { id: { type: 'string' } },
+          },
+        },
+      },
+    ],
+  },
+  PairPingResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['rttMs'],
+        properties: { rttMs: { type: 'integer', minimum: 0 } },
+      },
+    ],
+  },
   PublishedFile: {
     type: 'object',
     required: ['cid', 'fileName'],
@@ -1521,6 +1636,134 @@ export function createOpenApiSpec({
           responses: responses(
             { 200: jsonResponse('P2P Ping cancelled', ref('P2PPingResponse')) },
             [401, 403, 404, 500]
+          ),
+        }),
+      },
+      '/api/pair': {
+        get: operation({
+          tag: 'Node',
+          operationId: 'getPairing',
+          summary:
+            'Read paired devices, the pairing session and received file offers',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          security: localAdminSecurity,
+          responses: responses(
+            { 200: jsonResponse('Pairing state', ref('PairingResponse')) },
+            [401, 403, 500]
+          ),
+        }),
+      },
+      '/api/pair/session': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'startPairing',
+          summary: 'Create a one-time pairing code or join with one',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          sideEffect: 'write',
+          security: localAdminSecurity,
+          requestBody: jsonRequest(ref('PairSessionStartRequest')),
+          responses: responses(
+            {
+              202: jsonResponse(
+                'Pairing session started',
+                ref('PairSessionResponse')
+              ),
+            },
+            [400, 401, 403, 500]
+          ),
+        }),
+        delete: operation({
+          tag: 'Node',
+          operationId: 'cancelPairing',
+          summary: 'Cancel the pairing session',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          sideEffect: 'write',
+          security: localAdminSecurity,
+          responses: responses(
+            {
+              200: jsonResponse(
+                'Pairing session cancelled',
+                ref('PairSessionResponse')
+              ),
+            },
+            [401, 403, 500]
+          ),
+        }),
+      },
+      '/api/pair/devices/{key}': {
+        delete: operation({
+          tag: 'Node',
+          operationId: 'unpairDevice',
+          summary: 'Unpair a device',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          sideEffect: 'write',
+          security: localAdminSecurity,
+          parameters: [
+            pathParameter('key', 'Paired device file swarm public key (hex).'),
+          ],
+          responses: responses(
+            { 200: jsonResponse('Device unpaired', successSchema) },
+            [401, 403, 404, 500]
+          ),
+        }),
+      },
+      '/api/pair/devices/{key}/ping': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'pingPairedDevice',
+          summary: 'Send a fixed ping to an online paired device',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          security: localAdminSecurity,
+          parameters: [
+            pathParameter('key', 'Paired device file swarm public key (hex).'),
+          ],
+          responses: responses(
+            { 200: jsonResponse('Round-trip time', ref('PairPingResponse')) },
+            [401, 403, 404, 409, 500]
+          ),
+        }),
+      },
+      '/api/pair/devices/{key}/offers': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'sendPairOffer',
+          summary: 'Offer a published file to an online paired device',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          sideEffect: 'write',
+          security: localAdminSecurity,
+          parameters: [
+            pathParameter('key', 'Paired device file swarm public key (hex).'),
+          ],
+          requestBody: jsonRequest(ref('PairOfferRequest'), {
+            link: 'most://bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku?filename=hello.txt',
+            size: 5,
+          }),
+          responses: responses(
+            { 201: jsonResponse('Offer sent', ref('PairOfferResponse')) },
+            [400, 401, 403, 404, 409, 500]
+          ),
+        }),
+      },
+      '/api/pair/offers/{id}': {
+        delete: operation({
+          tag: 'Node',
+          operationId: 'dismissPairOffer',
+          summary:
+            'Remove a received file offer after accepting or ignoring it',
+          description:
+            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+          sideEffect: 'write',
+          security: localAdminSecurity,
+          parameters: [pathParameter('id', 'File offer identifier.')],
+          responses: responses(
+            { 200: jsonResponse('Offer removed', successSchema) },
+            [401, 403, 500]
           ),
         }),
       },

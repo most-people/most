@@ -2,6 +2,7 @@ import b4a from 'b4a'
 import { stopBackgroundService } from './backgroundService'
 import { Worklet } from 'react-native-bare-kit'
 import { COMMANDS, EVENTS } from '../../rpc-commands.mjs'
+import { clonePairing } from './pairing'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
@@ -34,6 +35,8 @@ import type {
   NativeScryptRun,
   MobileIdentity,
   AccountSyncStatus,
+  PairingState,
+  PairSession,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
@@ -104,7 +107,19 @@ function isSnapshot(value: unknown): value is MobileCoreSnapshot {
     (record.p2pPing === undefined ||
       record.p2pPing === null ||
       isP2PPing(record.p2pPing)) &&
+    (record.pairing === undefined ||
+      record.pairing === null ||
+      isPairingState(record.pairing)) &&
     Array.isArray(record.logs)
+  )
+}
+
+function isPairingState(value: unknown): value is PairingState {
+  const record = asRecord(value)
+  return (
+    typeof record.localPublicKey === 'string' &&
+    Array.isArray(record.devices) &&
+    Array.isArray(record.offers)
   )
 }
 
@@ -654,6 +669,46 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     )
   }
 
+  // Device pairing (docs/protocol/v2/connection.md §5).
+  async #pair(type: string, payload: Record<string, unknown> = {}) {
+    await this.#ensureStarted()
+    const result = asRecord(
+      await this.#request(type, payload, [EVENTS.PAIR_RESULT], 20000)
+    )
+    return result.result
+  }
+
+  async startPairing(input: {
+    role: 'host' | 'join'
+    code?: string
+  }): Promise<PairSession> {
+    return (await this.#pair(COMMANDS.PAIR_START, input)) as PairSession
+  }
+
+  async cancelPairing() {
+    await this.#pair(COMMANDS.PAIR_CANCEL)
+  }
+
+  async unpairDevice(publicKey: string) {
+    await this.#pair(COMMANDS.PAIR_UNPAIR, { publicKey })
+  }
+
+  async pingPairedDevice(publicKey: string) {
+    const result = asRecord(await this.#pair(COMMANDS.PAIR_PING, { publicKey }))
+    return Number(result.rttMs) || 0
+  }
+
+  async sendPairOffer(
+    publicKey: string,
+    input: { link: string; size: number }
+  ) {
+    await this.#pair(COMMANDS.PAIR_OFFER_SEND, { publicKey, ...input })
+  }
+
+  async dismissPairOffer(id: string) {
+    await this.#pair(COMMANDS.PAIR_OFFER_DISMISS, { id })
+  }
+
   getSnapshot() {
     return this.#clone()
   }
@@ -827,6 +882,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
             },
           }
         : null,
+      pairing: clonePairing(this.#snapshot.pairing),
       logs: this.#snapshot.logs.map(log => ({ ...log })),
     }
   }

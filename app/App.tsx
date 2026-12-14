@@ -66,6 +66,7 @@ import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
 import { NodeConnectionPanel } from './src/features/node/NodeConnectionPanel'
 import { P2PPingScreen } from './src/features/node/P2PPingScreen'
+import { PairScreen } from './src/features/node/PairScreen'
 import { TransfersScreen } from './src/features/transfers/TransfersScreen'
 import {
   getTransferRuntimePolicy,
@@ -126,6 +127,7 @@ import type {
   MobileHolding,
   MobileTransfer,
   MostBoxMobileClient,
+  PairOffer,
 } from './src/mobileCore/types'
 
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
@@ -289,7 +291,9 @@ function MostBoxApp() {
     getInitialRootTab(defaultRootTab)
   )
   const [chatDetailRoute, setChatDetailRoute] = useState(isChatDetailRoute)
-  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'p2pPing'>('home')
+  const [discoverRoute, setDiscoverRoute] = useState<
+    'home' | 'p2pPing' | 'pair'
+  >('home')
   const [joinedChannels, setJoinedChannels] = useState<JoinedChannel[]>([])
   const [filesView, setFilesView] = useState<'contacts' | 'library'>(
     PRODUCT_PROFILE.features.chat ? 'contacts' : 'library'
@@ -599,6 +603,34 @@ function MostBoxApp() {
   }
 
   const handleCancelP2PPing = (id?: string) => core.cancelP2PPing({ id })
+
+  // Device pairing (docs/protocol/v2/connection.md §5): offer a published
+  // file to a paired device; a received offer opens the usual receive flow,
+  // so the store build's .1 rule and CID check apply.
+  const handleStartPairing = (role: 'host' | 'join', code?: string) => {
+    if (!isNodeOnline) {
+      return Promise.reject(new Error(t('app.core.notReadyBody')))
+    }
+    return core.startPairing({ role, code })
+  }
+
+  const handleSendPairFile = async (publicKey: string) => {
+    const result = await publishPickedFile()
+    if (!result) return null
+    await core.sendPairOffer(publicKey, {
+      link: result.link,
+      size: result.file.size || 0,
+    })
+    return result.file.name
+  }
+
+  const handleAcceptPairOffer = (offer: PairOffer) => {
+    openDownloadIntent(
+      { ...inspectReceiveLink(offer.link), size: offer.size },
+      true
+    )
+    void core.dismissPairOffer(offer.id).catch(() => {})
+  }
 
   const publishPickedFile = async (
     targetPath = '',
@@ -1250,7 +1282,7 @@ function MostBoxApp() {
     setLanguageModalOpen(true)
   }
 
-  const isDiscoverChild = activeTab === 'explore' && discoverRoute === 'p2pPing'
+  const isDiscoverChild = activeTab === 'explore' && discoverRoute !== 'home'
   const isFilesLibrary =
     PRODUCT_PROFILE.features.chat &&
     activeTab === 'files' &&
@@ -1263,7 +1295,7 @@ function MostBoxApp() {
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
     : isDiscoverChild
-      ? t('p2pPing.title')
+      ? t(discoverRoute === 'pair' ? 'pair.title' : 'p2pPing.title')
       : isFilesLibrary
         ? t('nav.files')
         : t(TAB_LABEL_KEYS[activeTab])
@@ -1434,6 +1466,18 @@ function MostBoxApp() {
                 onStart={handleStartP2PPing}
                 onCancel={handleCancelP2PPing}
               />
+            ) : discoverRoute === 'pair' ? (
+              <PairScreen
+                pairing={currentSnapshot.pairing || null}
+                ready={isNodeOnline}
+                onStart={handleStartPairing}
+                onCancel={() => core.cancelPairing()}
+                onPing={publicKey => core.pingPairedDevice(publicKey)}
+                onSendFile={handleSendPairFile}
+                onUnpair={publicKey => core.unpairDevice(publicKey)}
+                onAccept={handleAcceptPairOffer}
+                onDecline={offer => core.dismissPairOffer(offer.id)}
+              />
             ) : (
               <DiscoverScreen
                 reselectToken={reselectTokens.explore}
@@ -1446,6 +1490,9 @@ function MostBoxApp() {
                 onOpenTransfers={openTransfers}
                 onOpenNode={openNodeStatus}
                 onOpenP2PPing={() => setDiscoverRoute('p2pPing')}
+                onOpenPair={
+                  isRemote ? undefined : () => setDiscoverRoute('pair')
+                }
               />
             )}
           </View>

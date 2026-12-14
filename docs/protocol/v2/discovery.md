@@ -28,14 +28,15 @@
 
 ## 3. Topic
 
-| 用途       | 派生                                                              | swarm | 加入时机             |
-| ---------- | ----------------------------------------------------------------- | ----- | -------------------- |
-| 文件       | `H("topic/file", digest)`                                         | 文件  | 发布、下载、做种恢复 |
-| 频道复制   | `H("topic/channel-replication", K)`                               | 文件  | 加入或恢复频道       |
-| 频道聊天   | `H("topic/channel-chat", K)`                                      | 聊天  | 加入或恢复频道       |
-| 账号复制   | `H("topic/account-sync", syncKey)`                                | 文件  | 账号在本节点登录     |
-| 账号 hello | `H("topic/account-sync-chat", syncKey)`                           | 聊天  | 同上                 |
-| Ping       | `H("p2p-ping/topic", UTF8(code) ‖ 0x00 ‖ UTF8(direction) ‖ 0x00)` | Ping  | 诊断会话期间         |
+| 用途       | 派生                                                              | swarm | 加入时机                      |
+| ---------- | ----------------------------------------------------------------- | ----- | ----------------------------- |
+| 文件       | `H("topic/file", digest)`                                         | 文件  | 发布、下载、做种恢复          |
+| 频道复制   | `H("topic/channel-replication", K)`                               | 文件  | 加入或恢复频道                |
+| 频道聊天   | `H("topic/channel-chat", K)`                                      | 聊天  | 加入或恢复频道                |
+| 账号复制   | `H("topic/account-sync", syncKey)`                                | 文件  | 账号在本节点登录              |
+| 账号 hello | `H("topic/account-sync-chat", syncKey)`                           | 聊天  | 同上                          |
+| Ping       | `H("p2p-ping/topic", UTF8(code) ‖ 0x00 ‖ UTF8(direction) ‖ 0x00)` | Ping  | 诊断会话期间                  |
+| 设备配对   | `H("pair/topic", UTF8(code) ‖ 0x00)`                              | 文件  | 配对会话期间（connection §5） |
 
 ### 3.1 文件
 
@@ -51,7 +52,7 @@
 
 ### 3.4 向量
 
-现行 topic 向量分别位于 `../vectors/v2/file.json`、`channel.json`、`chat-identity.json`、`p2p-ping.json`。分类与旧夹具限制见 [向量索引](../vectors/README.md)。
+现行 topic 向量分别位于 `../vectors/v2/file.json`、`channel.json`、`chat-identity.json`、`p2p-ping.json`、`pairing.json`。分类与旧夹具限制见 [向量索引](../vectors/README.md)。
 
 ### 3.5 Ping
 

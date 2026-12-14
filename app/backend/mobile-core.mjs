@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import b4a from 'b4a'
+import c from 'compact-encoding'
+import Protomux from 'protomux'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import Hyperswarm from 'hyperswarm'
@@ -53,6 +55,7 @@ import {
   verifyChannelProof,
 } from './channel-keys-v2.mjs'
 import { P2PPingManager } from './p2p-ping.mjs'
+import { DevicePairing } from '../../server/src/core/devicePairing.js'
 import {
   SIGNED_TS_FUTURE_LIMIT_MS,
   buildSignedEntry,
@@ -129,6 +132,7 @@ const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 const PROGRESS_THROTTLE = 500
 const HOLDINGS_FILE = 'node-holdings.json'
 const ACCOUNT_SYNC_FILE = 'account-sync.json'
+const PAIRED_DEVICES_FILE = 'paired-devices.json'
 // Batch local changes (several channel or holding writes in a row) into one
 // account log update.
 const ACCOUNT_SYNC_RECONCILE_DELAY = 1000
@@ -608,6 +612,7 @@ export class MobileP2PCore {
   #bootstrap = SWARM_BOOTSTRAP
   #p2pPingManager = null
   #p2pPing = null
+  #devicePairing = null
   #node = {
     status: 'idle',
     peerCount: 0,
@@ -654,6 +659,7 @@ export class MobileP2PCore {
       channelMessages: this.#snapshotChannelMessages(),
       channelPresence: this.#snapshotChannelPresence(),
       logs: this.#logs.map(log => ({ ...log })),
+      pairing: this.#devicePairing?.getState() || null,
       p2pPing: this.#p2pPing
         ? {
             ...this.#p2pPing,
@@ -710,6 +716,7 @@ export class MobileP2PCore {
       this.#trackConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
+      this.#devicePairing?.attach(conn)
       this.#emitNetworkStatus()
     })
     this.#swarm.on('update', () => this.#emitNetworkStatus())
@@ -765,6 +772,8 @@ export class MobileP2PCore {
         })
       },
     })
+
+    this.#startDevicePairing()
 
     this.#transfers = this.#loadTransfers()
     this.#holdings = this.#loadHoldings()
@@ -854,6 +863,8 @@ export class MobileP2PCore {
       this.#p2pPingManager = null
     }
     this.#p2pPing = null
+    this.#devicePairing?.destroy()
+    this.#devicePairing = null
 
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
@@ -935,6 +946,73 @@ export class MobileP2PCore {
     if (id) this.#p2pPingManager.cancel(id)
     this.#p2pPing = null
     return null
+  }
+
+  // ---- Device pairing (docs/protocol/v2/connection.md §5) ----
+
+  #startDevicePairing() {
+    const filePath = path.join(this.#storagePath, PAIRED_DEVICES_FILE)
+    this.#devicePairing = new DevicePairing({
+      swarm: this.#swarm,
+      Protomux,
+      c,
+      b4a,
+      parseLink: link => {
+        try {
+          const { cid, fileName } = splitMostLink(link)
+          return { cid: getCidInfo(cid).cid, fileName }
+        } catch {
+          return null
+        }
+      },
+      load: () =>
+        fs.existsSync(filePath)
+          ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
+          : null,
+      save: state => {
+        try {
+          atomicWrite(filePath, JSON.stringify(state))
+        } catch (err) {
+          this.#log('error', `Failed to save paired devices: ${err.message}`)
+          throw err
+        }
+      },
+      onUpdate: () => this.#emitSnapshot(),
+    })
+    this.#devicePairing.start()
+  }
+
+  startPairing(input = {}) {
+    this.#ensureReady()
+    return this.#devicePairing.startSession(input)
+  }
+
+  cancelPairing() {
+    this.#ensureReady()
+    return this.#devicePairing.cancelSession()
+  }
+
+  unpairDevice(input = {}) {
+    this.#ensureReady()
+    this.#devicePairing.unpair(input.publicKey)
+  }
+
+  pingPairedDevice(input = {}) {
+    this.#ensureReady()
+    return this.#devicePairing.ping(input.publicKey)
+  }
+
+  sendPairOffer(input = {}) {
+    this.#ensureReady()
+    return this.#devicePairing.sendOffer(input.publicKey, {
+      link: input.link,
+      size: input.size,
+    })
+  }
+
+  dismissPairOffer(input = {}) {
+    this.#ensureReady()
+    this.#devicePairing.dismissOffer(String(input.id || ''))
   }
 
   listChannels() {

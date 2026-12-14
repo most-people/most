@@ -532,3 +532,91 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Pair & send (PairPanel) */
+.pair-workspace {
+  width: 100%;
+  max-width: 720px;
+}
+
+.pair-subtitle,
+.pair-hint,
+.pair-empty,
+.pair-local {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.pair-subtitle {
+  margin-top: 6px;
+}
+
+.pair-local {
+  margin-bottom: 18px;
+}
+
+.pair-section {
+  margin-top: 28px;
+}
+
+.pair-section h2 {
+  margin-bottom: 12px;
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.pair-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.pair-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.pair-row-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pair-row-main strong {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.pair-row-main span,
+.pair-presence {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.pair-presence.is-online {
+  color: var(--success);
+}
+
+.pair-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pair-file-input {
+  display: none;
+}
+
+.pair-notice {
+  margin-top: 16px;
+  color: var(--success);
+  font-size: 13px;
+}

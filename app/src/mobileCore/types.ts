@@ -212,11 +212,50 @@ export type NodeState = {
   fallbackFrom?: string
 }
 
+/** Device pairing (docs/protocol/v2/connection.md §5). */
+export type PairSessionStatus =
+  'waiting' | 'success' | 'expired' | 'failed' | 'cancelled'
+
+export type PairSession = {
+  id: string
+  role: 'host' | 'join'
+  code: string
+  status: PairSessionStatus
+  expiresAt: string
+  remotePublicKey: string | null
+  errorCode: string | null
+}
+
+export type PairedDevice = {
+  publicKey: string
+  pairedAt: number
+  online: boolean
+}
+
+export type PairOffer = {
+  id: string
+  from: string
+  link: string
+  cid: string
+  fileName: string
+  size: number
+  receivedAt: number
+}
+
+export type PairingState = {
+  localPublicKey: string
+  session: PairSession | null
+  devices: PairedDevice[]
+  offers: PairOffer[]
+}
+
 export type MobileCoreSnapshot = {
   node: NodeState
   holdings: MobileHolding[]
   transfers: MobileTransfer[]
   p2pPing: P2PPing | null
+  /** Only the built-in node pairs devices; absent on a remote node. */
+  pairing?: PairingState | null
   logs: MobileLogEntry[]
   channels?: MobileChannel[]
   channelMessages?: Record<string, MobileChannelMessage[]>
@@ -344,6 +383,19 @@ export type MostBoxMobileCore = {
   sendChannelMessage?: (
     input: SendChannelMessageInput
   ) => Promise<MobileChannelMessage>
+  /** Device pairing; only the built-in node has it. */
+  startPairing?: (input: {
+    role: 'host' | 'join'
+    code?: string
+  }) => Promise<PairSession>
+  cancelPairing?: () => Promise<void>
+  unpairDevice?: (publicKey: string) => Promise<void>
+  pingPairedDevice?: (publicKey: string) => Promise<number>
+  sendPairOffer?: (
+    publicKey: string,
+    input: { link: string; size: number }
+  ) => Promise<void>
+  dismissPairOffer?: (id: string) => Promise<void>
   /** Account sync (docs/protocol/v2/chat.md §8): the signed-in account on this node. */
   registerAccountSync: (
     identity: MobileIdentity,
@@ -369,6 +421,19 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   signOut: () => Promise<void>
   getNodeHistory: () => NodeHistoryItem[]
   getAccountSync: () => Promise<AccountSyncInfo>
+  /** Device pairing; rejects when the active node cannot pair (remote). */
+  startPairing: (input: {
+    role: 'host' | 'join'
+    code?: string
+  }) => Promise<PairSession>
+  cancelPairing: () => Promise<void>
+  unpairDevice: (publicKey: string) => Promise<void>
+  pingPairedDevice: (publicKey: string) => Promise<number>
+  sendPairOffer: (
+    publicKey: string,
+    input: { link: string; size: number }
+  ) => Promise<void>
+  dismissPairOffer: (id: string) => Promise<void>
   setKeepAllFiles: (enabled: boolean) => Promise<void>
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>

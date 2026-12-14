@@ -13,6 +13,8 @@ import Hyperswarm from 'hyperswarm'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import b4a from 'b4a'
+import c from 'compact-encoding'
+import Protomux from 'protomux'
 import * as dagPb from '@ipld/dag-pb'
 import { UnixFS } from 'ipfs-unixfs'
 import { CID } from 'multiformats/cid'
@@ -64,6 +66,7 @@ import {
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { P2PPingManager } from './core/p2pPing.js'
+import { DevicePairing } from './core/devicePairing.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
@@ -327,6 +330,7 @@ export class MostBoxEngine extends EventEmitter {
 
   #chatSwarm = null
   #p2pPingManager = null
+  #devicePairing = null
 
   /**
    * 创建新的 MostBoxEngine 实例
@@ -744,6 +748,7 @@ export class MostBoxEngine extends EventEmitter {
       logConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
+      this.#devicePairing?.attach(conn)
       this.emit('connection', conn)
     })
 
@@ -779,6 +784,34 @@ export class MostBoxEngine extends EventEmitter {
       },
       onUpdate: ping => this.emit('p2p:ping', ping),
     })
+
+    // Device pairing (docs/protocol/v2/connection.md §5) on the file swarm.
+    const pairedDevicesPath = path.join(
+      this.#options.dataPath,
+      'paired-devices.json'
+    )
+    this.#devicePairing = new DevicePairing({
+      swarm: this.#swarm,
+      Protomux,
+      c,
+      b4a,
+      parseLink: link => {
+        const parsed = parseMostLink(link)
+        return parsed.errorCode ? null : parsed
+      },
+      load: () =>
+        readMetadataFile(pairedDevicesPath, { label: 'paired devices' }),
+      save: state => {
+        try {
+          writeMetadataFile(pairedDevicesPath, JSON.stringify(state, null, 2))
+        } catch (err) {
+          console.error('[MostBox] Failed to save paired devices:', err.message)
+          throw err
+        }
+      },
+      onUpdate: state => this.emit('pair:update', state),
+    })
+    this.#devicePairing.start()
 
     this.#chatSwarm.on('error', err => {
       if (
@@ -933,6 +966,9 @@ export class MostBoxEngine extends EventEmitter {
       this.#p2pPingManager = null
     }
 
+    this.#devicePairing?.destroy()
+    this.#devicePairing = null
+
     if (this.#swarm) {
       await this.#swarm.destroy()
       this.#swarm = null
@@ -1022,6 +1058,42 @@ export class MostBoxEngine extends EventEmitter {
   cancelP2PPing(id) {
     this.#ensureInitialized()
     return this.#p2pPingManager.cancel(id)
+  }
+
+  // Device pairing (docs/protocol/v2/connection.md §5).
+  getPairing() {
+    this.#ensureInitialized()
+    return this.#devicePairing.getState()
+  }
+
+  startPairing(input) {
+    this.#ensureInitialized()
+    return this.#devicePairing.startSession(input)
+  }
+
+  cancelPairing() {
+    this.#ensureInitialized()
+    return this.#devicePairing.cancelSession()
+  }
+
+  unpairDevice(publicKey) {
+    this.#ensureInitialized()
+    this.#devicePairing.unpair(publicKey)
+  }
+
+  pingPairedDevice(publicKey) {
+    this.#ensureInitialized()
+    return this.#devicePairing.ping(publicKey)
+  }
+
+  sendPairOffer(publicKey, input) {
+    this.#ensureInitialized()
+    return this.#devicePairing.sendOffer(publicKey, input)
+  }
+
+  dismissPairOffer(id) {
+    this.#ensureInitialized()
+    this.#devicePairing.dismissOffer(id)
   }
 
   /**

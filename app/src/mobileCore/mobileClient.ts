@@ -24,6 +24,7 @@ import type {
   StartP2PPingInput,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
+import { clonePairing } from './pairing'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
 import {
   buildNodeHistory,
@@ -446,6 +447,52 @@ export class MobileNodeClient implements MostBoxMobileClient {
     return this.#active.sendChannelMessage(input)
   }
 
+  // Device pairing: only the built-in node has it.
+  #pairing() {
+    const core = this.#active
+    if (!core.startPairing) {
+      throw new Error('Device pairing is unavailable on this node')
+    }
+    return core as Required<
+      Pick<
+        MostBoxMobileCore,
+        | 'startPairing'
+        | 'cancelPairing'
+        | 'unpairDevice'
+        | 'pingPairedDevice'
+        | 'sendPairOffer'
+        | 'dismissPairOffer'
+      >
+    >
+  }
+
+  async startPairing(input: { role: 'host' | 'join'; code?: string }) {
+    return this.#pairing().startPairing(input)
+  }
+
+  async cancelPairing() {
+    await this.#pairing().cancelPairing()
+  }
+
+  async unpairDevice(publicKey: string) {
+    await this.#pairing().unpairDevice(publicKey)
+  }
+
+  async pingPairedDevice(publicKey: string) {
+    return this.#pairing().pingPairedDevice(publicKey)
+  }
+
+  async sendPairOffer(
+    publicKey: string,
+    input: { link: string; size: number }
+  ) {
+    await this.#pairing().sendPairOffer(publicKey, input)
+  }
+
+  async dismissPairOffer(id: string) {
+    await this.#pairing().dismissPairOffer(id)
+  }
+
   getSnapshot() {
     return this.#clone(this.#snapshot)
   }
@@ -549,6 +596,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
             },
           }
         : null,
+      pairing: clonePairing(snapshot.pairing),
       logs: snapshot.logs.map(item => ({ ...item })),
     }
   }

@@ -434,6 +434,60 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
     })
   })
 
+  describe('device pairing API', () => {
+    it('creates, reads and cancels a pairing session on loopback', async () => {
+      const invalid = await fetch(`${baseUrl}/api/pair/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'join', code: '12345' }),
+      })
+      assert.strictEqual(invalid.status, 400)
+
+      const created = await fetch(`${baseUrl}/api/pair/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'host' }),
+      })
+      const createdData = await created.json()
+      assert.strictEqual(created.status, 202)
+      assert.match(createdData.session.code, /^\d{6}$/)
+      assert.strictEqual(createdData.session.status, 'waiting')
+
+      const state = await (await fetch(`${baseUrl}/api/pair`)).json()
+      assert.strictEqual(state.pairing.session.id, createdData.session.id)
+      assert.deepStrictEqual(state.pairing.devices, [])
+      assert.match(state.pairing.localPublicKey, /^[0-9a-f]{64}$/)
+
+      const cancelled = await fetch(`${baseUrl}/api/pair/session`, {
+        method: 'DELETE',
+      })
+      assert.strictEqual(cancelled.status, 200)
+      assert.strictEqual((await cancelled.json()).session.status, 'cancelled')
+
+      const missing = await fetch(
+        `${baseUrl}/api/pair/devices/${'0'.repeat(64)}`,
+        {
+          method: 'DELETE',
+        }
+      )
+      assert.strictEqual(missing.status, 404)
+    })
+
+    it('blocks remote invite users from pairing this node', async () => {
+      const { app } = createApp(engine, {
+        port: TEST_PORT + 32,
+        configStore,
+        nodeLogger,
+        remoteInvites: ['invite-ok'],
+      })
+      const res = await app.request('/api/pair', {
+        headers: { 'x-mostbox-invite': 'invite-ok' },
+      })
+      assert.strictEqual(res.status, 403)
+      assert.strictEqual((await res.json()).code, 'REMOTE_ADMIN_FORBIDDEN')
+    })
+  })
+
   describe('node daemon management API', () => {
     it('returns node status for the Web admin console', async () => {
       const res = await fetch(`${baseUrl}/api/node/status`)
@@ -684,11 +738,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 52)
+      assert.strictEqual(documentedOperations.length, 59)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        52
+        59
       )
       assert.ok(
         documentedOperations.every(
