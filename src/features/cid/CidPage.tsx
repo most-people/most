@@ -44,7 +44,7 @@ import {
 } from '~/lib/downloadTasks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { buildLoginHref } from '~/lib/loginRedirect'
+import { buildConnectHref, buildLoginHref } from '~/lib/accessRedirect'
 import { getApiErrorMessage, getApiErrorPayload } from '~server/src/utils/api'
 import { parseMostLink } from '~server/src/core/mostLink.js'
 
@@ -197,7 +197,6 @@ export default function CidPage() {
   const searchStr = useLocation({ select: location => location.searchStr })
   const hasBackend = useAppStore(s => s.hasBackend)
   const addToast = useAppStore(s => s.addToast)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const downloadTasksHydrated = useAppStore(s => s.downloadTasksHydrated)
   const activeDownloadTask = useAppStore(
     s => s.downloadTasks.find(task => task.cid === cid) ?? null
@@ -213,6 +212,9 @@ export default function CidPage() {
   const dismissDownloadOutcome = useAppStore(s => s.dismissDownloadOutcome)
   const userIdentity = useUserStore(s => s.identity)
   const navigate = useNavigate()
+  const openConnectPage = () => {
+    void navigate({ href: buildConnectHref() })
+  }
   const openLoginPage = () => {
     void navigate({ href: buildLoginHref() })
   }
@@ -599,7 +601,7 @@ export default function CidPage() {
     }
 
     if (hasBackend !== true) {
-      openConnectModal()
+      openConnectPage()
       return
     }
 
@@ -790,7 +792,7 @@ export default function CidPage() {
         }
         if (checkState.status === 'backend-missing') {
           return (
-            <button className="btn btn-primary" onClick={openConnectModal}>
+            <button className="btn btn-primary" onClick={openConnectPage}>
               <WifiOff size={16} />
               <span>{t('cid.connectAction')}</span>
             </button>
@@ -901,7 +903,7 @@ export default function CidPage() {
                   <button
                     type="button"
                     className="btn btn-primary cid-connect-remote-btn"
-                    onClick={openConnectModal}
+                    onClick={openConnectPage}
                   >
                     <Server size={17} />
                     {t('remote.title.connect')}

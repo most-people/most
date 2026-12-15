@@ -14,6 +14,7 @@ import { Route as AboutIndexRouteImport } from './routes/about/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
+import { Route as ConnectIndexRouteImport } from './routes/connect/index'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DownloadIndexRouteImport } from './routes/download/index'
 import { Route as FileIndexRouteImport } from './routes/file/index'
@@ -53,6 +54,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
   path: '/chat/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/chat/index.lazy').then((d) => d.Route))
+const ConnectIndexRoute = ConnectIndexRouteImport.update({
+  id: '/connect/',
+  path: '/connect/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/connect/index.lazy').then((d) => d.Route))
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/chat/': typeof ChatIndexRoute
+  '/connect/': typeof ConnectIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/chat': typeof ChatIndexRoute
+  '/connect': typeof ConnectIndexRoute
   '/docs': typeof DocsIndexRoute
   '/download': typeof DownloadIndexRoute
   '/file': typeof FileIndexRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/chat/': typeof ChatIndexRoute
+  '/connect/': typeof ConnectIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/chat/'
+    | '/connect/'
     | '/docs/'
     | '/download/'
     | '/file/'
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/chat'
+    | '/connect'
     | '/docs'
     | '/download'
     | '/file'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/chat/'
+    | '/connect/'
     | '/docs/'
     | '/download/'
     | '/file/'
@@ -261,6 +273,7 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AppIndexRoute: typeof AppIndexRoute
   ChatIndexRoute: typeof ChatIndexRoute
+  ConnectIndexRoute: typeof ConnectIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DownloadIndexRoute: typeof DownloadIndexRoute
   FileIndexRoute: typeof FileIndexRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat/'
       preLoaderRoute: typeof ChatIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect/': {
+      id: '/connect/'
+      path: '/connect'
+      fullPath: '/connect/'
+      preLoaderRoute: typeof ConnectIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -413,6 +433,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AppIndexRoute: AppIndexRoute,
   ChatIndexRoute: ChatIndexRoute,
+  ConnectIndexRoute: ConnectIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   DownloadIndexRoute: DownloadIndexRoute,
   FileIndexRoute: FileIndexRoute,

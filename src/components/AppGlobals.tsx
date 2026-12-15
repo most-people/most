@@ -4,7 +4,6 @@ import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { Toast } from '~/components/ui'
 import SeedUnlockModal from '~/components/SeedUnlockModal'
-import ConnectModal from '~/components/ConnectModal'
 import GlobalDownloadTasks from '~/features/cid/GlobalDownloadTasks'
 import { useAccountSyncAutoRegister } from '~/features/profile/useAccountSync'
 
@@ -46,8 +45,6 @@ export default function AppGlobals() {
       <GlobalDownloadTasks />
 
       <SeedUnlockModal />
-
-      <ConnectModal />
     </>
   )
 }

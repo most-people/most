@@ -4,6 +4,8 @@ import AppShell from '~/components/AppShell'
 import { AppTop } from '~/components/AppTop'
 import { PairPanel, type PairView } from '~/components/PairPanel'
 import { useI18n, type MessageKey } from '~/lib/i18n'
+import { useRequireNode } from '~/lib/accessRedirect'
+import { NodeCheckPending } from '~/components/NodeCheckPending'
 
 const views: { id: PairView; labelKey: MessageKey; icon: ReactNode }[] = [
   { id: 'pair', labelKey: 'pair.view.pair', icon: <Link2 size={18} /> },
@@ -18,7 +20,7 @@ function getHashView(): PairView {
   return window.location.hash === '#devices' ? 'devices' : 'pair'
 }
 
-export default function SendPage() {
+function SendPageContent() {
   const { t } = useI18n()
   const [view, setView] = useState<PairView>('pair')
 
@@ -67,4 +69,10 @@ export default function SendPage() {
       </div>
     </AppShell>
   )
+}
+
+export default function SendPage() {
+  const node = useRequireNode()
+  if (node === 'checking') return <NodeCheckPending />
+  return node === 'ready' ? <SendPageContent /> : null
 }

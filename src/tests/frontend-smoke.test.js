@@ -35,7 +35,8 @@ const SOURCE_PATHS = {
   downloadTasks: 'src/lib/downloadTasks.ts',
   appGlobals: 'src/components/AppGlobals.tsx',
   loginPage: 'src/features/login/LoginPage.tsx',
-  loginRedirect: 'src/lib/loginRedirect.ts',
+  accessRedirect: 'src/lib/accessRedirect.ts',
+  connectPage: 'src/features/connect/ConnectPage.tsx',
   appShell: 'src/components/AppShell.tsx',
   marketingHeader: 'src/components/MarketingHeader.tsx',
   marketingLayout: 'src/components/MarketingLayout.tsx',
@@ -149,16 +150,13 @@ describe('frontend smoke checks', () => {
   })
 
   it('only follows same-site login redirects', () => {
-    const source = readSource(SOURCE_PATHS.loginRedirect)
+    const source = readSource(SOURCE_PATHS.accessRedirect)
 
     assert.match(
       source,
       /!target\.startsWith\('\/'\) \|\| target\.startsWith\('\/\/'\)/
     )
-    assert.match(
-      readSource(SOURCE_PATHS.loginPage),
-      /safeLoginRedirect\(redirect\)/
-    )
+    assert.match(readSource(SOURCE_PATHS.loginPage), /safeRedirect\(redirect\)/)
   })
 
   it('keeps the documented frontend commands wired to package scripts', () => {
@@ -300,6 +298,7 @@ describe('frontend smoke checks', () => {
       '/chat/',
       '/chat/join/',
       '/chat/join/demo/',
+      '/connect/',
       '/download/',
       '/docs/',
       '/docs/mcp/',
@@ -461,7 +460,7 @@ describe('frontend smoke checks', () => {
       cidSource,
       /className="btn btn-primary cid-connect-remote-btn"/
     )
-    assert.match(cidSource, /onClick=\{openConnectModal\}/)
+    assert.match(cidSource, /onClick=\{openConnectPage\}/)
     assert.match(cidSource, /remote\.title\.connect/)
     assert.doesNotMatch(cidSource, /cid\.handoff\.action/)
     assert.match(cidSource, /const isDesktopClient = useIsDesktopClient\(\)/)

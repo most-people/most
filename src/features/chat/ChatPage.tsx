@@ -45,7 +45,13 @@ import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { buildLoginHref, useRequireLogin } from '~/lib/loginRedirect'
+import {
+  buildConnectHref,
+  buildLoginHref,
+  useRequireLogin,
+  useRequireNode,
+} from '~/lib/accessRedirect'
+import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { useDisclosure } from '~/hooks'
 import { useChannelMessages } from '~/hooks/useChannelMessages'
 import {
@@ -174,7 +180,6 @@ function ChatPageContent() {
     prefersDark
   )
   const addToast = useAppStore(s => s.addToast)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const userIdentity = useUserStore(s => s.identity)
   const [channels, setChannels] = useState<Channel[]>([])
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null)
@@ -1154,7 +1159,7 @@ function ChatPageContent() {
 
   function requireBackendReady() {
     if (isBackendReady) return true
-    openConnectModal()
+    void navigate({ href: buildConnectHref() })
     return false
   }
 
@@ -2972,8 +2977,10 @@ function ChatPageContent() {
 }
 
 function ChatPage() {
-  const signedIn = useRequireLogin()
-  return signedIn ? <ChatPageContent /> : null
+  const node = useRequireNode()
+  const signedIn = useRequireLogin(node === 'ready')
+  if (node === 'checking') return <NodeCheckPending />
+  return node === 'ready' && signedIn ? <ChatPageContent /> : null
 }
 
 export default ChatPage

@@ -7,6 +7,7 @@ export const requiredStaticRoutes = [
   '/chat/',
   '/chat/join/',
   '/chat/join/demo/',
+  '/connect/',
   '/download/',
   '/docs/',
   '/docs/mcp/',

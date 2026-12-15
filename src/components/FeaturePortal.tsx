@@ -67,7 +67,6 @@ function getPortalBackendStatus(hasBackend: boolean | null) {
 
 export default function FeaturePortal() {
   const hasBackend = useAppStore(s => s.hasBackend)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const { t } = useI18n()
   const isDesktopClient = useIsDesktopClient()
   const orderedFeatures = featureOrder
@@ -106,10 +105,10 @@ export default function FeaturePortal() {
                   {t('nav.downloadClient')}
                 </Link>
               )}
-              <button onClick={openConnectModal} className="btn btn-secondary">
+              <Link to="/connect/" className="btn btn-secondary">
                 <Server size={16} />
                 {t('portal.webConnectNode')}
-              </button>
+              </Link>
             </div>
             <div className="portal-hero-actions portal-hero-actions-secondary">
               <Link to="/admin/" className="btn btn-secondary">

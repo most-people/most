@@ -52,7 +52,7 @@ import {
 } from '~server/src/utils/api'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { buildLoginHref } from '~/lib/loginRedirect'
+import { buildLoginHref } from '~/lib/accessRedirect'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { ConfirmModal, SegmentedControl, SelectControl } from '~/components/ui'
 import { useI18n, type Locale, type MessageKey } from '~/lib/i18n'

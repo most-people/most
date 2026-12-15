@@ -1,4 +1,4 @@
-.login-page {
+.access-page {
   min-height: calc(100dvh - 64px - 80px);
   display: flex;
   align-items: flex-start;
@@ -6,24 +6,38 @@
   padding: var(--space-16) var(--space-4);
 }
 
-.login-page-card {
+.access-page-card {
   width: min(100%, 400px);
   padding: var(--space-8);
   border-radius: var(--radius-lg);
 }
 
-.login-page-title {
+.access-page-title {
   margin-bottom: var(--space-6);
   font-size: 22px;
   text-align: center;
 }
 
 @media (max-width: 768px) {
-  .login-page {
+  .access-page {
     padding: var(--space-8) var(--space-3);
   }
 
-  .login-page-card {
+  .access-page-card {
     padding: var(--space-6);
   }
+}
+
+.connect-page-card {
+  width: min(100%, 480px);
+}
+
+.node-check-pending {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: 14px;
 }

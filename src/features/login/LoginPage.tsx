@@ -9,7 +9,7 @@ import { MarketingLayout } from '~/components/MarketingLayout'
 import { useI18n } from '~/lib/i18n'
 import { shortAddress } from '~/lib/format'
 import { getCachedAvatar } from '~/lib/avatarCache'
-import { safeLoginRedirect } from '~/lib/loginRedirect'
+import { safeRedirect } from '~/lib/accessRedirect'
 
 export default function LoginPage() {
   const { t } = useI18n()
@@ -36,7 +36,7 @@ export default function LoginPage() {
   // Signed in (just now, or already when the page opened): go back.
   useEffect(() => {
     if (!identityReady || !signedIn) return
-    void navigate({ href: safeLoginRedirect(redirect), replace: true })
+    void navigate({ href: safeRedirect(redirect), replace: true })
   }, [identityReady, navigate, redirect, signedIn])
 
   const previewLabel = loginPreviewAddress
@@ -51,15 +51,15 @@ export default function LoginPage() {
 
   return (
     <MarketingLayout header={<MarketingHeader />}>
-      <section className="login-page">
+      <section className="access-page">
         <form
-          className="login-page-card ui-glass-surface"
+          className="access-page-card ui-glass-surface"
           onSubmit={event => {
             event.preventDefault()
             handleSubmit()
           }}
         >
-          <h1 className="login-page-title">{t('login.title')}</h1>
+          <h1 className="access-page-title">{t('login.title')}</h1>
           <div className="login-modal-body">
             <SafeImage
               className="login-avatar-preview"

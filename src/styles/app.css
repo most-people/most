@@ -1435,21 +1435,6 @@
   font-size: 13px;
 }
 
-/* === Connect Modal === */
-.connect-modal-header {
-  margin-bottom: 20px;
-}
-
-.connect-modal-close {
-  flex-shrink: 0;
-}
-
-.connect-modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 /* === Preview Text Container === */
 .preview-text-container {
   width: 90vw;

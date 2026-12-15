@@ -15,6 +15,8 @@ import { useI18n } from '~/lib/i18n'
 
 interface RemoteNodeConnectPanelProps {
   variant?: 'page' | 'drawer'
+  /** Called after a node connects successfully. */
+  onConnected?: () => void
 }
 
 interface RemoteNode {
@@ -38,6 +40,7 @@ function formatRemoteNodeHost(value: string) {
 
 export default function RemoteNodeConnectPanel({
   variant = 'page',
+  onConnected,
 }: RemoteNodeConnectPanelProps) {
   const checkBackend = useAppStore(s => s.checkBackend)
   const addToast = useAppStore(s => s.addToast)
@@ -104,6 +107,7 @@ export default function RemoteNodeConnectPanel({
         activeBackendUrl: nextUrl,
       })
       addToast(t('remote.connected'), 'success')
+      onConnected?.()
     } catch {
       addToast(t('remote.connectFailed'), 'error')
     } finally {

@@ -15,7 +15,7 @@ import { SafeImage } from '~/components/SafeImage'
 import { ModalOverlay } from '~/components/ui'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { buildLoginHref } from '~/lib/loginRedirect'
+import { buildLoginHref } from '~/lib/accessRedirect'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 import {
   normalizeLocalizedTag,

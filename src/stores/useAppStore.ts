@@ -44,11 +44,6 @@ interface AppState {
   addToast: (message: string, type?: string) => void
   removeToast: (id: number) => void
 
-  // Connect Modal
-  showConnectModal: boolean
-  openConnectModal: () => void
-  closeConnectModal: () => void
-
   // Background CID downloads
   downloadTasks: ActiveDownloadTask[]
   downloadTaskOutcomes: DownloadTaskOutcome[]
@@ -152,9 +147,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // Connect Modal
-  showConnectModal: false,
-  openConnectModal: () => set({ showConnectModal: true }),
-  closeConnectModal: () => set({ showConnectModal: false }),
 
   // Background CID downloads
   downloadTasks: [],
@@ -325,7 +317,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   resetAppState: () => {
     set({
       toasts: [],
-      showConnectModal: false,
       downloadTasks: [],
       downloadTaskOutcomes: [],
       downloadTasksHydrated: true,

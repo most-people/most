@@ -40,7 +40,13 @@ import {
 } from '~server/src/utils/api'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { buildLoginHref, useRequireLogin } from '~/lib/loginRedirect'
+import {
+  buildConnectHref,
+  buildLoginHref,
+  useRequireLogin,
+  useRequireNode,
+} from '~/lib/accessRedirect'
+import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { useDisclosure } from '~/hooks'
 import {
   fileApi,
@@ -112,7 +118,6 @@ function FilesPageContent() {
   const navigate = useNavigate()
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const activeDownloadCount = useAppStore(s => s.downloadTasks.length)
   const upsertDownloadTask = useAppStore(s => s.upsertDownloadTask)
   const loadDownloadTasks = useAppStore(s => s.loadDownloadTasks)
@@ -143,7 +148,7 @@ function FilesPageContent() {
   const { folders, files } = getItemsForPath(items, allFolders, currentPath)
   function requireBackendReady() {
     if (isBackendReady) return true
-    openConnectModal()
+    void navigate({ href: buildConnectHref() })
     return false
   }
 
@@ -1134,6 +1139,8 @@ function FilesPageContent() {
 }
 
 export default function App() {
-  const signedIn = useRequireLogin()
-  return signedIn ? <FilesPageContent /> : null
+  const node = useRequireNode()
+  const signedIn = useRequireLogin(node === 'ready')
+  if (node === 'checking') return <NodeCheckPending />
+  return node === 'ready' && signedIn ? <FilesPageContent /> : null
 }
