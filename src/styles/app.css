@@ -1666,11 +1666,17 @@
     bottom: 0;
     z-index: 300;
     transform: translateX(-100%);
-    transition: transform var(--transition);
+    /* Hidden while closed so keyboard focus and screen readers skip it;
+       visibility flips after the slide-out ends. */
+    visibility: hidden;
+    transition:
+      transform var(--transition),
+      visibility var(--transition);
     width: 240px;
 
     &.open {
       transform: translateX(0);
+      visibility: visible;
     }
   }
 
