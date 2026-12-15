@@ -49,6 +49,8 @@ interface AppShellProps {
   languageTheme?: LanguageToggleTheme
   defaultHide?: boolean
   hideAccountMenu?: boolean
+  /** On narrow screens, open the sidebar whenever this becomes true. */
+  openSidebarOnMobile?: boolean
   children: React.ReactNode
 }
 
@@ -61,6 +63,7 @@ export default function AppShell({
   languageTheme,
   defaultHide = false,
   hideAccountMenu = false,
+  openSidebarOnMobile = false,
   children,
 }: AppShellProps) {
   const [isSidebarOpen, sidebarCtl] = useDisclosure(false)
@@ -88,6 +91,11 @@ export default function AppShell({
     }
     previousDefaultHideRef.current = defaultHide
   }, [defaultHide, handleCloseSidebar])
+
+  const openMobileSidebar = sidebarCtl.open
+  useEffect(() => {
+    if (isMobile && openSidebarOnMobile) openMobileSidebar()
+  }, [isMobile, openSidebarOnMobile, openMobileSidebar])
 
   const handleToggleSidebar = () => {
     if (isMobile) {

@@ -2509,6 +2509,14 @@ function ChatPageContent() {
     <AppShell
       className={chatLayoutClassName}
       defaultHide={isInviteUser}
+      openSidebarOnMobile={
+        !isInviteUser &&
+        !activeChannel &&
+        !requestedChannelName &&
+        !(
+          typeof window !== 'undefined' && getRequestedChannelNameFromLocation()
+        )
+      }
       hideAccountMenu={isInviteUser}
       languageTheme={isInviteUser ? 'st' : undefined}
       sidebar={({ closeSidebar }) => (
