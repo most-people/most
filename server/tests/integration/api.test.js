@@ -655,11 +655,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 56)
+      assert.strictEqual(documentedOperations.length, 55)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        56
+        55
       )
       assert.ok(
         documentedOperations.every(
@@ -2470,7 +2470,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       })
       const data = await res.json()
       assert.strictEqual(res.status, 403)
-      assert.strictEqual(data.code, 'REMOTE_ADMIN_FORBIDDEN')
+      assert.strictEqual(data.code, 'ADMIN_LOOPBACK_REQUIRED')
     })
 
     it('requires a configured invite when the node is opened remotely', async () => {
@@ -2582,14 +2582,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.strictEqual(data.code, 'INVALID_INVITE')
     })
 
-    it('requires a claimed administrator for LAN management', async () => {
-      const lanConfigStore = createNodeConfigStore(
-        path.join(tmpDir, `lan-admin-${Date.now()}`)
-      )
+    it('keeps node administration loopback-only for LAN users', async () => {
       const { app } = createApp(engine, {
         port: TEST_PORT + 16,
         host: '0.0.0.0',
-        configStore: lanConfigStore,
+        configStore,
         nodeLogger,
       })
       const lanContext = {
@@ -2600,72 +2597,36 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         origin: 'http://192.168.31.171:1976',
       }
 
-      const accessBefore = await app.request(
+      const access = await app.request(
         '/api/admin/access',
         { headers: lanHeaders },
         lanContext
       )
-      const accessBeforeData = await accessBefore.json()
-      assert.strictEqual(accessBefore.status, 200)
-      assert.strictEqual(accessBeforeData.mode, 'lan')
-      assert.strictEqual(accessBeforeData.claimed, false)
-      assert.strictEqual(accessBeforeData.authorized, false)
+      const accessData = await access.json()
+      assert.strictEqual(access.status, 200)
+      assert.deepStrictEqual(accessData, { mode: 'lan', authorized: false })
 
-      const blocked = await app.request(
-        '/api/node/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      const blockedData = await blocked.json()
-      assert.strictEqual(blocked.status, 401)
-      assert.strictEqual(blockedData.code, 'ADMIN_LOGIN_REQUIRED')
+      for (const apiPath of ['/api/node/config', '/api/config']) {
+        const blocked = await requestAsWithContext(
+          TEST_IDENTITY,
+          app,
+          apiPath,
+          { headers: lanHeaders },
+          lanContext
+        )
+        const blockedData = await blocked.json()
+        assert.strictEqual(blocked.status, 403, apiPath)
+        assert.strictEqual(blockedData.code, 'ADMIN_LOOPBACK_REQUIRED')
+      }
 
       const claim = await requestAsWithContext(
         TEST_IDENTITY,
         app,
         '/api/admin/access',
-        {
-          method: 'POST',
-          headers: lanHeaders,
-        },
+        { method: 'POST', headers: lanHeaders },
         lanContext
       )
-      const claimData = await claim.json()
-      assert.strictEqual(claim.status, 200)
-      assert.strictEqual(claimData.authorized, true)
-      assert.strictEqual(
-        claimData.adminAddress,
-        TEST_IDENTITY.address.toLowerCase()
-      )
-
-      const allowed = await requestAsWithContext(
-        TEST_IDENTITY,
-        app,
-        '/api/node/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      assert.strictEqual(allowed.status, 200)
-
-      const legacyAllowed = await requestAsWithContext(
-        TEST_IDENTITY,
-        app,
-        '/api/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      assert.strictEqual(legacyAllowed.status, 200)
-
-      const wrongIdentity = await requestAsWithContext(
-        SECOND_IDENTITY,
-        app,
-        '/api/node/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      const wrongIdentityData = await wrongIdentity.json()
-      assert.strictEqual(wrongIdentity.status, 403)
-      assert.strictEqual(wrongIdentityData.code, 'ADMIN_FORBIDDEN')
+      assert.strictEqual(claim.status, 403)
     })
 
     it('does not trust spoofed LAN host headers', async () => {

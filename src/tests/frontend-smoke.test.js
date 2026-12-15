@@ -1436,7 +1436,7 @@ describe('frontend smoke checks', () => {
     assert.match(source, /admin\.seedStatus\.active/)
     assert.match(source, /admin\.seedStatus\.queued/)
     assert.match(source, /\/api\/admin\/access/)
-    assert.match(source, /claimAdminAccess/)
+    assert.doesNotMatch(source, /claimAdminAccess|api\.post<AdminAccess>/)
   })
 
   it('keeps MCP client credentials scoped and deletable in node admin', () => {

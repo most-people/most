@@ -175,9 +175,7 @@ interface AdminUserData {
 
 interface AdminAccess {
   mode: 'loopback' | 'lan' | 'remote'
-  claimed: boolean
   authorized: boolean
-  adminAddress: string
 }
 
 type McpScope =
@@ -607,7 +605,6 @@ export default function AdminPage() {
     void navigate({ href: buildLoginHref() })
   }
   const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null)
-  const [isClaimingAdmin, setIsClaimingAdmin] = useState(false)
   const [status, setStatus] = useState<NodeStatus | null>(EMPTY_STATUS)
   const [logs, setLogs] = useState<NodeLog[]>([])
   const [error, setError] = useState('')
@@ -689,6 +686,7 @@ export default function AdminPage() {
 
   const holdings = status?.holdings || EMPTY_HOLDINGS
   const isRemoteAdmin = adminAccess?.mode === 'remote'
+  const isLanAdmin = adminAccess?.mode === 'lan'
   const isAdminAuthorized = adminAccess?.authorized === true
   const userColumns = useMemo<ColumnDef<AdminTableFeatures, AdminUserData>[]>(
     () => [
@@ -1067,30 +1065,6 @@ export default function AdminPage() {
     }
   }
 
-  const claimAdminAccess = async () => {
-    if (!userIdentity) {
-      openLoginPage()
-      return
-    }
-
-    setIsClaimingAdmin(true)
-    try {
-      const result = await api.post<AdminAccess>('/api/admin/access').json()
-      setAdminAccess(result)
-      setError('')
-      addToast(t('admin.toast.accessClaimed'), 'success')
-    } catch (err) {
-      const message = await getApiErrorMessage(
-        err,
-        t('admin.error.claimAccess')
-      )
-      setError(message)
-      addToast(message, 'error')
-    } finally {
-      setIsClaimingAdmin(false)
-    }
-  }
-
   const saveConfig = async () => {
     if (!requireBackendReady()) return
     setIsSavingConfig(true)
@@ -1306,40 +1280,17 @@ export default function AdminPage() {
           </section>
         )}
 
-        {adminAccess?.mode === 'lan' && !adminAccess.authorized && (
-          <section className="admin-panel admin-warning admin-security-warning ui-glass-surface">
-            <ShieldCheck size={20} />
+        {isLanAdmin && (
+          <section className="admin-panel admin-error ui-glass-surface">
+            <AlertTriangle size={18} />
             <div>
-              <strong>
-                {adminAccess.claimed
-                  ? t('admin.access.ownerRequiredTitle')
-                  : t('admin.access.claimTitle')}
-              </strong>
-              <span>
-                {adminAccess.claimed
-                  ? t('admin.access.ownerRequiredDesc')
-                  : t('admin.access.claimDesc')}
-              </span>
-              <button
-                className="btn btn-primary"
-                onClick={userIdentity ? claimAdminAccess : openLoginPage}
-                disabled={
-                  isClaimingAdmin ||
-                  (adminAccess.claimed && Boolean(userIdentity))
-                }
-              >
-                <ShieldCheck size={16} />
-                {userIdentity
-                  ? adminAccess.claimed
-                    ? t('admin.access.wrongIdentity')
-                    : t('admin.access.claim')
-                  : t('admin.access.login')}
-              </button>
+              <h2>{t('admin.lanUnavailable.title')}</h2>
+              <p>{t('admin.lanUnavailable.desc')}</p>
             </div>
           </section>
         )}
 
-        {!isRemoteAdmin && error && (
+        {!isRemoteAdmin && !isLanAdmin && error && (
           <section className="admin-panel admin-error ui-glass-surface">
             <FileText size={20} />
             <span>{error}</span>

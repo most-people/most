@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { MAX_FILE_SIZE } from '../config.js'
-import { normalizeAddress } from '../core/shared.js'
 
 const DEFAULT_CONFIG_DIR_NAME = '.most-box'
 const DEFAULT_DATA_DIR_NAME = 'most-data'
@@ -33,7 +32,6 @@ export function getDefaultNodeConfig() {
     remoteInvites: [],
     relayPublicKey: '',
     bootstrap: [],
-    adminAddress: '',
   }
 }
 
@@ -64,7 +62,6 @@ export function normalizeNodeConfig(raw = {}) {
   )
   const bootstrap = normalizeBootstrap(rawNode.bootstrap)
   const host = normalizeHost(rawNode.host, defaults.host)
-  const adminAddress = normalizeAddress(rawNode.adminAddress)
   return {
     dataPath:
       typeof raw.dataPath === 'string'
@@ -77,7 +74,6 @@ export function normalizeNodeConfig(raw = {}) {
     remoteInvites,
     relayPublicKey,
     bootstrap,
-    adminAddress,
   }
 }
 
@@ -249,7 +245,7 @@ export function createNodeConfigStore(
     return getNodeConfig().dataPath || getDefaultDataPath()
   }
 
-  function buildSavedConfig(raw, patch = {}, adminAddressOverride) {
+  function buildSavedConfig(raw, patch = {}) {
     const current = normalizeNodeConfig(raw)
     const next = normalizeNodeConfig({
       ...raw,
@@ -277,10 +273,6 @@ export function createNodeConfigStore(
             : patch.relayPublicKey,
         bootstrap:
           patch.bootstrap === undefined ? current.bootstrap : patch.bootstrap,
-        adminAddress:
-          adminAddressOverride === undefined
-            ? current.adminAddress
-            : adminAddressOverride,
       },
     })
 
@@ -296,17 +288,16 @@ export function createNodeConfigStore(
         remoteInvites: next.remoteInvites,
         relayPublicKey: next.relayPublicKey,
         bootstrap: next.bootstrap,
-        adminAddress: next.adminAddress,
         updatedAt: new Date().toISOString(),
       },
     }
   }
 
-  function saveNodeConfigPatchInternal(patch = {}, adminAddressOverride) {
+  function saveNodeConfigPatchInternal(patch = {}) {
     try {
       return withConfigLock(() => {
         const raw = readRawConfig()
-        const saved = buildSavedConfig(raw, patch, adminAddressOverride)
+        const saved = buildSavedConfig(raw, patch)
         persistRawConfig(saved)
         return { success: true, config: normalizeNodeConfig(saved) }
       })
@@ -324,44 +315,6 @@ export function createNodeConfigStore(
     return saveNodeConfigPatchInternal(patch)
   }
 
-  function claimAdminAddress(addressInput) {
-    const address = normalizeAddress(addressInput)
-    if (!address) {
-      return { success: false, claimed: false, reason: 'INVALID_ADDRESS' }
-    }
-
-    try {
-      return withConfigLock(() => {
-        const raw = readRawConfig()
-        const current = normalizeNodeConfig(raw)
-        if (current.adminAddress) {
-          return {
-            success: true,
-            claimed: false,
-            adminAddress: current.adminAddress,
-          }
-        }
-
-        const saved = buildSavedConfig(raw, {}, address)
-        persistRawConfig(saved)
-        return {
-          success: true,
-          claimed: true,
-          config: normalizeNodeConfig(saved),
-          adminAddress: address,
-        }
-      })
-    } catch (err) {
-      console.error('[Config] Claim admin error:', err.message)
-      return {
-        success: false,
-        claimed: false,
-        reason: err.code || 'CONFIG_SAVE_FAILED',
-        adminAddress: getNodeConfig().adminAddress,
-      }
-    }
-  }
-
   return {
     configDir: resolvedConfigDir,
     configFile,
@@ -371,7 +324,6 @@ export function createNodeConfigStore(
     getNodeConfig,
     getDataPath,
     saveNodeConfigPatch,
-    claimAdminAddress,
   }
 }
 

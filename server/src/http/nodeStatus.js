@@ -70,7 +70,6 @@ export async function buildNodeStatus(
   const { remoteInvites } = config
   const publicConfig = { ...config }
   delete publicConfig.remoteInvites
-  delete publicConfig.adminAddress
   delete publicConfig.relayPublicKey
   const remoteInviteCount = remoteInvites.length
   const storage = await engine.getStorageStats()

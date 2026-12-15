@@ -142,13 +142,10 @@ const schemas = {
   SuccessResponse: successSchema,
   AdministrationAccess: {
     type: 'object',
-    required: ['mode', 'claimed', 'authorized', 'adminAddress'],
+    required: ['mode', 'authorized'],
     properties: {
       mode: { type: 'string', enum: ['loopback', 'lan', 'remote'] },
-      claimed: { type: 'boolean' },
       authorized: { type: 'boolean' },
-      adminAddress: { type: 'string' },
-      success: { type: 'boolean' },
     },
   },
   McpClient: {
@@ -1070,6 +1067,8 @@ export function createOpenApiSpec({
           tag: 'Administration',
           operationId: 'getAdministrationAccess',
           summary: 'Read node administration access state',
+          description:
+            'Node administration is available to loopback requests only.',
           responses: responses(
             {
               200: jsonResponse(
@@ -1078,25 +1077,6 @@ export function createOpenApiSpec({
               ),
             },
             [403]
-          ),
-        }),
-        post: operation({
-          tag: 'Administration',
-          operationId: 'claimAdministrationAccess',
-          summary: 'Claim LAN node administration',
-          description:
-            'The signed identity becomes the node administrator when no owner exists.',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          responses: responses(
-            {
-              200: jsonResponse(
-                'Administration access claimed',
-                ref('AdministrationAccess')
-              ),
-            },
-            [401, 403, 409, 500]
           ),
         }),
       },

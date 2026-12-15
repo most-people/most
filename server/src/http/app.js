@@ -179,61 +179,15 @@ export function createApp(engine, options = {}) {
           return
         }
 
-        if (accessMode === 'remote') {
+        // Node administration is for the person at this computer only.
+        if (accessMode !== 'loopback') {
           return c.json(
             {
-              error: 'Remote users cannot access node administration',
-              code: 'REMOTE_ADMIN_FORBIDDEN',
+              error: 'Node administration is limited to loopback requests',
+              code: 'ADMIN_LOOPBACK_REQUIRED',
             },
             403
           )
-        }
-
-        if (isAdminAccessApi(path) && c.req.method === 'POST') {
-          if (!c.get('userAddress')) {
-            return c.json(
-              {
-                error: 'Login required to claim node administration',
-                code: 'ADMIN_LOGIN_REQUIRED',
-              },
-              401
-            )
-          }
-          await next()
-          return
-        }
-
-        if (accessMode === 'lan') {
-          const userAddress = c.get('userAddress')
-          if (!userAddress) {
-            return c.json(
-              {
-                error: 'Node administrator login required',
-                code: 'ADMIN_LOGIN_REQUIRED',
-              },
-              401
-            )
-          }
-
-          const adminAddress = configStore.getNodeConfig().adminAddress
-          if (!adminAddress) {
-            return c.json(
-              {
-                error: 'Node administrator has not been claimed',
-                code: 'ADMIN_UNCLAIMED',
-              },
-              403
-            )
-          }
-          if (userAddress !== adminAddress) {
-            return c.json(
-              {
-                error: 'Node administration is owned by another identity',
-                code: 'ADMIN_FORBIDDEN',
-              },
-              403
-            )
-          }
         }
       }
 
@@ -471,7 +425,6 @@ export function createApp(engine, options = {}) {
   registerMcpRoutes(app, {
     engine,
     appPort,
-    configStore,
     mcpClientStore,
     appendNodeLog,
   })

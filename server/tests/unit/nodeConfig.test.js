@@ -14,8 +14,8 @@ import {
 } from '../../src/node/config.js'
 import { MAX_FILE_SIZE } from '../../src/config.js'
 
-const CONFIG_CLAIM_WORKER = fileURLToPath(
-  new URL('../fixtures/configClaimWorker.js', import.meta.url)
+const CONFIG_SAVE_WORKER = fileURLToPath(
+  new URL('../fixtures/configSaveWorker.js', import.meta.url)
 )
 
 function waitForWorkerMessage(child, expectedType, timeoutMs = 5_000) {
@@ -40,8 +40,8 @@ function waitForWorkerMessage(child, expectedType, timeoutMs = 5_000) {
   })
 }
 
-function createClaimWorker(configDir, address) {
-  return fork(CONFIG_CLAIM_WORKER, [configDir, address], {
+function createSaveWorker(configDir, maxFileSizeBytes) {
+  return fork(CONFIG_SAVE_WORKER, [configDir, String(maxFileSizeBytes)], {
     silent: true,
   })
 }
@@ -57,7 +57,6 @@ describe('normalizeNodeConfig', () => {
         remoteInvites: ['one', 'one', 'two'],
         relayPublicKey:
           ' AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA ',
-        adminAddress: '0x1111111111111111111111111111111111111111',
       },
     })
 
@@ -70,10 +69,6 @@ describe('normalizeNodeConfig', () => {
     assert.strictEqual(
       config.relayPublicKey,
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-    )
-    assert.strictEqual(
-      config.adminAddress,
-      '0x1111111111111111111111111111111111111111'
     )
   })
 
@@ -90,7 +85,6 @@ describe('normalizeNodeConfig', () => {
     assert.strictEqual(config.maxFileSizeBytes, MAX_FILE_SIZE)
     assert.deepStrictEqual(config.remoteInvites, [])
     assert.strictEqual(config.relayPublicKey, '')
-    assert.strictEqual(config.adminAddress, '')
   })
 
   it('rejects capacity values outside the safe integer range', () => {
@@ -172,36 +166,6 @@ describe('normalizeNodeConfig', () => {
       ])
       store.saveNodeConfigPatch({ bootstrap: [] })
       assert.deepStrictEqual(store.getNodeConfig().bootstrap, [])
-    } finally {
-      fs.rmSync(configDir, { recursive: true, force: true })
-    }
-  })
-
-  it('claims one administrator and preserves it across config patches', () => {
-    const configDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'most-node-admin-config-')
-    )
-    try {
-      const store = createNodeConfigStore(configDir)
-      const first = store.claimAdminAddress(
-        '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
-      )
-      assert.strictEqual(first.success, true)
-      assert.strictEqual(first.claimed, true)
-      assert.strictEqual(
-        first.adminAddress,
-        '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-      )
-
-      store.saveNodeConfigPatch({ maxFileSizeBytes: 123 })
-      assert.strictEqual(store.getNodeConfig().adminAddress, first.adminAddress)
-
-      const second = store.claimAdminAddress(
-        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
-      )
-      assert.strictEqual(second.success, true)
-      assert.strictEqual(second.claimed, false)
-      assert.strictEqual(second.adminAddress, first.adminAddress)
     } finally {
       fs.rmSync(configDir, { recursive: true, force: true })
     }
@@ -304,17 +268,12 @@ describe('normalizeNodeConfig', () => {
     }
   })
 
-  it('allows only one administrator claim across concurrent processes', async () => {
+  it('serializes config saves across concurrent processes', async () => {
     const configDir = fs.mkdtempSync(
       path.join(os.tmpdir(), 'most-node-config-multiprocess-')
     )
-    const addresses = Array.from(
-      { length: 6 },
-      (_, index) => `0x${String(index + 1).repeat(40)}`
-    )
-    const workers = addresses.map(address =>
-      createClaimWorker(configDir, address)
-    )
+    const sizes = Array.from({ length: 6 }, (_, index) => 1000 + index)
+    const workers = sizes.map(size => createSaveWorker(configDir, size))
 
     try {
       await Promise.all(
@@ -325,18 +284,16 @@ describe('normalizeNodeConfig', () => {
       )
       for (const worker of workers) worker.send({ type: 'start' })
       const messages = await Promise.all(results)
-      const claims = messages.map(message => message.result)
-      const winner = claims.find(result => result.claimed)
+      const saves = messages.map(message => message.result)
 
       assert.strictEqual(
-        claims.every(result => result.success),
+        saves.every(result => result.success),
         true
       )
-      assert.strictEqual(claims.filter(result => result.claimed).length, 1)
-      assert.ok(winner)
-      assert.strictEqual(
-        createNodeConfigStore(configDir).getNodeConfig().adminAddress,
-        winner.adminAddress
+      assert.ok(
+        sizes.includes(
+          createNodeConfigStore(configDir).getNodeConfig().maxFileSizeBytes
+        )
       )
       assert.strictEqual(fs.existsSync(`${configDir}/config.json.lock`), false)
     } finally {

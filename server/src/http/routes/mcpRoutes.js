@@ -11,44 +11,13 @@ const DEFAULT_MCP_SCOPES = [
 
 export function registerMcpRoutes(
   app,
-  { engine, appPort, configStore, mcpClientStore, appendNodeLog }
+  { engine, appPort, mcpClientStore, appendNodeLog }
 ) {
-  function requireMcpAdmin(c, { claim = false } = {}) {
-    const userAddress = c.get('userAddress')
-    const adminAddress = configStore.getNodeConfig().adminAddress
-    if (adminAddress && adminAddress !== userAddress) {
-      return c.json(
-        {
-          error: 'Node administration is owned by another identity',
-          code: 'ADMIN_FORBIDDEN',
-        },
-        403
-      )
-    }
-    if (!adminAddress && claim) {
-      const result = configStore.claimAdminAddress(userAddress)
-      if (!result.success) {
-        return c.json(
-          {
-            error: 'Failed to claim node administration',
-            code: result.reason,
-          },
-          500
-        )
-      }
-    }
-    return null
-  }
-
   app.get('/api/admin/mcp/clients', c => {
-    const denied = requireMcpAdmin(c)
-    if (denied) return denied
     return c.json({ clients: mcpClientStore.listClients() })
   })
 
   app.post('/api/admin/mcp/clients', async c => {
-    const denied = requireMcpAdmin(c, { claim: true })
-    if (denied) return denied
     try {
       const body = await c.req.json()
       const result = mcpClientStore.createClient({
@@ -81,8 +50,6 @@ export function registerMcpRoutes(
   })
 
   app.delete('/api/admin/mcp/clients/:id', c => {
-    const denied = requireMcpAdmin(c)
-    if (denied) return denied
     if (c.req.query('purge') === 'true') {
       const existing = mcpClientStore
         .listClients()

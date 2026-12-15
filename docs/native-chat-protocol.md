@@ -37,11 +37,11 @@ requirement; any secp256k1 identity can issue device certificates.
 
 The node classifies each request before checking credentials:
 
-| Mode       | When                                                                                                 | Invite                    | Account APIs below | Node administration                        |
-| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------- | ------------------ | ------------------------------------------ |
-| `loopback` | the socket peer is a loopback address and `Host` is a local name, without a foreign browser `Origin` | not required              | signature required | allowed without a signature                |
-| `lan`      | a private-network peer when the node trusts the private network                                      | not required              | signature required | only the claimed administrator's signature |
-| `remote`   | everything else                                                                                      | required on every request | signature required | refused (`REMOTE_ADMIN_FORBIDDEN`)         |
+| Mode       | When                                                                                                 | Invite                    | Account APIs below | Node administration                 |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------------- | ------------------ | ----------------------------------- |
+| `loopback` | the socket peer is a loopback address and `Host` is a local name, without a foreign browser `Origin` | not required              | signature required | allowed without a signature         |
+| `lan`      | a private-network peer when the node trusts the private network                                      | not required              | signature required | refused (`ADMIN_LOOPBACK_REQUIRED`) |
+| `remote`   | everything else                                                                                      | required on every request | signature required | refused (`ADMIN_LOOPBACK_REQUIRED`) |
 
 Account APIs are `/api/channels*`, `/api/files*` (except the public
 `GET /api/files/:cid/download`), `/api/publish`, `/api/download*`,

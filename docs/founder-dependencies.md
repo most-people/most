@@ -33,7 +33,7 @@ P2P 核心（`server/src`、`app/backend`）**没有**依赖创始人运营的�
 
 不需要修改的常量：`LINK_PARSE_BASE_URL = 'https://most.box/'`、`auth.js` 和 `identity.ts` 里用于路径规范化的 `most.box`、钱包盐 `/most.box/`、头像种子和证书域串。这些只是解析基准或协议、身份常量，不会发起网络请求。**修改它们会破坏身份与签名兼容**，不能当作“去官方化”处理。
 
-已确认不存在依赖的项：中继（默认空，`node.relayPublicKey` 可配置）、默认远程节点（只有用户手动填写）、Universal Links / App Links（只用 `most://` scheme）、expo-updates、远程推送、统计或崩溃 SDK、内置管理员（节点管理员由首次认领写入配置）。
+已确认不存在依赖的项：中继（默认空，`node.relayPublicKey` 可配置）、默认远程节点（只有用户手动填写）、Universal Links / App Links（只用 `most://` scheme）、expo-updates、远程推送、统计或崩溃 SDK、内置管理员（节点管理只对本机回环地址开放，没有管理员账号）。
 
 ## 二、构建与分发依赖
 
