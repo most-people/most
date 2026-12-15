@@ -98,19 +98,25 @@ export default function FeaturePortal() {
             </div>
             <h1 className="portal-hero-title">{t('common.brand')}</h1>
             <p className="portal-hero-subtitle">{t('portal.hero.subtitle')}</p>
-            <div className="portal-hero-actions">
-              {!isDesktopClient && (
+            {!isDesktopClient && (
+              <div className="portal-hero-actions">
                 <Link to="/download/" className="btn btn-primary">
                   <Download size={16} />
                   {t('nav.downloadClient')}
                 </Link>
-              )}
+              </div>
+            )}
+            <div
+              className={
+                isDesktopClient
+                  ? 'portal-hero-actions'
+                  : 'portal-hero-actions portal-hero-actions-secondary'
+              }
+            >
               <Link to="/connect/" className="btn btn-secondary">
                 <Server size={16} />
                 {t('portal.webConnectNode')}
               </Link>
-            </div>
-            <div className="portal-hero-actions portal-hero-actions-secondary">
               <Link to="/admin/" className="btn btn-secondary">
                 <HardDrive size={16} />
                 {t('portal.nodeAdmin')}
