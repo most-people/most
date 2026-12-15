@@ -811,6 +811,19 @@ export async function checkBackendConnectionTarget({
   return { ok: true, url: cleanedUrl }
 }
 
+// True when the page itself is served by a MostBox node (e.g. opened at the
+// node's own domain), so the connect form can offer that host.
+export async function detectSameOriginNode(signal) {
+  const origin = getSameOriginBackendUrl()
+  if (!origin || isLocalFrontendOrigin()) return false
+  try {
+    const result = await probeMostBoxEndpoint(origin, signal)
+    return result.ok
+  } catch {
+    return false
+  }
+}
+
 export async function detectLocalhostBackend() {
   try {
     const res = await fetch(`${LOCALHOST_BACKEND_URL}/api/node-id`, {

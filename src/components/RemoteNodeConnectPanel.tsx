@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, History, Server, Unplug } from 'lucide-react'
 import { useAppStore } from '~/stores/useAppStore'
 import {
   checkBackendConnectionTarget,
   clearBackendConnection,
   configureBackend,
+  detectSameOriginNode,
   getBackendConnectionCandidates,
   getBackendUrlExport,
   getRemoteInviteExport,
@@ -60,6 +61,16 @@ export default function RemoteNodeConnectPanel({
   const title = activeUrl ? t('remote.title.edit') : t('remote.title.connect')
   const hint = t('remote.hint')
   const isPage = variant === 'page'
+
+  useEffect(() => {
+    if (activeUrl) return
+    const controller = new AbortController()
+    void detectSameOriginNode(controller.signal).then(isNode => {
+      if (!isNode || controller.signal.aborted) return
+      setUrlInput(current => current || window.location.host)
+    })
+    return () => controller.abort()
+  }, [activeUrl])
 
   function refreshNodes() {
     setNodes(getNodeHistoryExport())
