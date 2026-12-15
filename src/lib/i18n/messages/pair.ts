@@ -5,7 +5,7 @@ export const zhCNPairMessages = {
   'pair.subtitle':
     '用一次性配对码把两台设备配对，之后双方在线时可以互相发文件。只传文件，不传文字。',
   'pair.localDevice': '本机',
-  'pair.host': '生成配对码',
+  'pair.host': '显示配对码',
   'pair.join': '输入配对码',
   'pair.role': '配对方式',
   'pair.code': '配对码',
@@ -50,7 +50,7 @@ export const zhTWPairMessages = {
   'pair.subtitle':
     '用一次性配對碼把兩台裝置配對，之後雙方在線時可以互相傳檔案。只傳檔案，不傳文字。',
   'pair.localDevice': '本機',
-  'pair.host': '產生配對碼',
+  'pair.host': '顯示配對碼',
   'pair.join': '輸入配對碼',
   'pair.role': '配對方式',
   'pair.code': '配對碼',
@@ -96,8 +96,8 @@ export const enPairMessages = {
   'pair.subtitle':
     'Pair two devices once with a one-time code. After that they can send each other files whenever both are online. Files only, no text.',
   'pair.localDevice': 'This device',
-  'pair.host': 'Create code',
-  'pair.join': 'Enter code',
+  'pair.host': 'Show a code',
+  'pair.join': 'Enter a code',
   'pair.role': 'Pairing',
   'pair.code': 'Pairing code',
   'pair.create': 'Create pairing code',
