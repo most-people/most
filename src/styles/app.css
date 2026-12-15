@@ -2148,3 +2148,28 @@
     transform: translateY(0);
   }
 }
+
+/* Phone search mode in the file library: the search field takes the whole
+   header until cancelled. */
+@media (max-width: 768px) {
+  .files-search-open .app-header {
+    flex-wrap: nowrap;
+
+    .header-left,
+    .header-right > :not(.search-box, .files-search-cancel) {
+      display: none;
+    }
+
+    .header-right {
+      flex: 1;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+    }
+  }
+}

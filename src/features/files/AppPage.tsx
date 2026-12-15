@@ -5,6 +5,7 @@ import {
   METADATA_REFRESH_WAIT_MS,
 } from '~/lib/burstDebounce'
 import { useNavigate } from '@tanstack/react-router'
+import { useMediaQuery } from '@mantine/hooks'
 import {
   Upload,
   Trash2,
@@ -119,6 +120,10 @@ function generateBreadcrumbs(currentPath, rootName) {
 
 function FilesPageContent() {
   const navigate = useNavigate()
+  // On phones the header has no room for a search field: it shows a search
+  // button, and searching takes over the header until cancelled.
+  const isMobile = useMediaQuery('(max-width: 768px)')
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)
   const activeDownloadCount = useAppStore(s => s.downloadTasks.length)
@@ -668,6 +673,11 @@ function FilesPageContent() {
     setCurrentView('all')
   }, [userIdentity?.address])
 
+  const closeMobileSearch = () => {
+    setSearchQuery('')
+    setIsMobileSearchOpen(false)
+  }
+
   const viewTitle =
     currentView === 'all' ? t('app.nav.local') : t('app.nav.favorites')
   const displayFiles =
@@ -698,6 +708,9 @@ function FilesPageContent() {
 
   return (
     <AppShell
+      className={
+        isMobile && isMobileSearchOpen ? 'files-search-open' : undefined
+      }
       sidebar={({ closeSidebar }) => (
         <>
           <AppTop onNavigate={closeSidebar} />
@@ -721,6 +734,7 @@ function FilesPageContent() {
                   setCurrentFolderId(null)
                   setSelectedIds([])
                   setSearchQuery('')
+                  setIsMobileSearchOpen(false)
                   closeSidebar()
                 }}
                 className={`sidebar-nav-btn ${currentView === item.id ? 'active' : ''}`}
@@ -735,25 +749,50 @@ function FilesPageContent() {
       headerTitle={<h2 className="header-title">{viewTitle}</h2>}
       headerRight={
         <>
-          <div className="search-box">
-            <Search size={14} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={t('app.search.placeholder')}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label={t('app.search.clear')}
-                title={t('app.search.clear')}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+          {isMobile && !isMobileSearchOpen ? (
+            <button
+              type="button"
+              onClick={() => setIsMobileSearchOpen(true)}
+              className="btn btn-icon"
+              aria-label={t('app.search.open')}
+              title={t('app.search.open')}
+            >
+              <Search size={16} />
+            </button>
+          ) : (
+            <div className="search-box">
+              <Search size={14} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape' && isMobile) closeMobileSearch()
+                }}
+                placeholder={t('app.search.placeholder')}
+                autoFocus={isMobile}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('app.search.clear')}
+                  title={t('app.search.clear')}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          )}
+          {isMobile && isMobileSearchOpen && (
+            <button
+              type="button"
+              onClick={closeMobileSearch}
+              className="btn btn-ghost files-search-cancel"
+            >
+              {t('common.cancel')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => transferPanel.open()}
