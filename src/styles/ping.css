@@ -415,25 +415,28 @@
   font-size: 13px;
 }
 
-.pair-header {
-  margin-bottom: 32px;
-}
-
-.pair-header .ping-title-wrap {
+/* Same frame as the Web3 page inside AppShell. */
+.send-page {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-8) var(--space-4);
+  display: flex;
+  flex-direction: column;
   align-items: center;
 }
 
-.pair-header .ping-title-icon {
-  margin-top: 0;
+.send-container {
+  width: 100%;
+  max-width: 720px;
 }
 
-.pair-header .ping-title {
-  margin-bottom: 0;
-}
-
-/* Below the icon row, flush with the content under it. */
 .pair-subtitle {
-  margin-top: 10px;
+  margin-bottom: 12px;
+}
+
+.pair-section.pair-offers {
+  margin-top: 0;
+  margin-bottom: 28px;
 }
 
 .pair-local {

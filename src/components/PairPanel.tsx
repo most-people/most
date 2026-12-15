@@ -66,7 +66,13 @@ function sessionStatusKey(session: PairSession): MessageKey {
   return `pair.status.${session.status}` as MessageKey
 }
 
-export function PairPanel() {
+export type PairView = 'pair' | 'devices'
+
+interface PairPanelProps {
+  view: PairView
+}
+
+export function PairPanel({ view }: PairPanelProps) {
   const { t } = useI18n()
   const [state, setState] = useState<PairingState | null>(null)
   const [role, setRole] = useState<PairRole>('host')
@@ -203,128 +209,8 @@ export function PairPanel() {
 
   return (
     <section className="pair-workspace">
-      <div className="pair-header">
-        <div className="ping-title-wrap">
-          <Link2 size={28} className="ping-title-icon" />
-          <h1 className="ping-title">{t('pair.title')}</h1>
-        </div>
-        <p className="pair-subtitle">{t('pair.subtitle')}</p>
-      </div>
-
-      {state?.localPublicKey ? (
-        <p className="pair-local">
-          {t('pair.localDevice')}{' '}
-          <code>{deviceLabel(state.localPublicKey)}</code>
-        </p>
-      ) : null}
-
-      <SegmentedControl<PairRole>
-        ariaLabel={t('pair.role')}
-        className="pair-role"
-        options={roleOptions}
-        value={role}
-        onChange={setRole}
-      />
-
-      <div className="pair-primary">
-        {role === 'host' ? (
-          session?.role === 'host' && waiting ? (
-            <>
-              <div className="pair-code" aria-label={t('pair.code')}>
-                {session.code}
-              </div>
-              <p className="pair-hint">{t('pair.codeHint')}</p>
-              <div className="pair-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => navigator.clipboard.writeText(session.code)}
-                >
-                  <Copy size={17} />
-                  {t('pair.copy')}
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy === 'session'}
-              onClick={() => start('host')}
-            >
-              <Link2 size={18} />
-              {t('pair.create')}
-            </button>
-          )
-        ) : (
-          <div className="pair-join">
-            <label htmlFor="pair-code-input">{t('pair.code')}</label>
-            <div className="pair-input-row">
-              <input
-                id="pair-code-input"
-                className="input pair-input"
-                inputMode="numeric"
-                maxLength={6}
-                pattern="\d{6}"
-                placeholder="000000"
-                readOnly={waiting}
-                value={code}
-                onChange={event =>
-                  setCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                }
-              />
-              <button
-                type="button"
-                className="btn btn-icon"
-                disabled={waiting}
-                onClick={pasteCode}
-                aria-label={t('pair.paste')}
-                title={t('pair.paste')}
-              >
-                <ClipboardPaste size={18} />
-              </button>
-            </div>
-            {!(session?.role === 'join' && waiting) ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy === 'session' || !/^\d{6}$/.test(code)}
-                onClick={() => start('join')}
-              >
-                <Link2 size={18} />
-                {t('pair.start')}
-              </button>
-            ) : null}
-          </div>
-        )}
-
-        {session && session.role === role ? (
-          <div className={`pair-status is-${session.status}`}>
-            {waiting ? <LoaderCircle size={21} className="ping-spin" /> : null}
-            <strong>
-              {t(sessionStatusKey(session))}
-              {session.status === 'success' && session.remotePublicKey
-                ? ` · ${deviceLabel(session.remotePublicKey)}`
-                : ''}
-            </strong>
-            {waiting ? <span>{remainingSeconds}s</span> : null}
-            {waiting ? (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={busy === 'session'}
-                onClick={cancel}
-              >
-                <X size={17} />
-                {t('pair.cancel')}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-
       {state && state.offers.length > 0 ? (
-        <div className="pair-section">
+        <div className="pair-section pair-offers">
           <h2>{t('pair.offers')}</h2>
           <ul className="pair-list">
             {state.offers.map(offer => (
@@ -363,83 +249,204 @@ export function PairPanel() {
         </div>
       ) : null}
 
-      <div className="pair-section">
-        <h2>{t('pair.devices')}</h2>
-        {state && state.devices.length === 0 ? (
-          <p className="pair-empty">{t('pair.devicesEmpty')}</p>
-        ) : null}
-        <ul className="pair-list">
-          {state?.devices.map(device => (
-            <li key={device.publicKey} className="pair-row">
-              <div className="pair-row-main">
-                <strong>
-                  <code>{deviceLabel(device.publicKey)}</code>
-                </strong>
-                <span
-                  className={`pair-presence${device.online ? ' is-online' : ''}`}
-                >
-                  {t(device.online ? 'pair.online' : 'pair.offline')}
-                </span>
-              </div>
-              <div className="pair-row-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={!device.online || Boolean(busy)}
-                  onClick={() => ping(device)}
-                >
-                  <Radio size={16} />
-                  {t('pair.ping')}
-                </button>
+      {view === 'pair' ? (
+        <>
+          <p className="pair-subtitle">{t('pair.subtitle')}</p>
+
+          {state?.localPublicKey ? (
+            <p className="pair-local">
+              {t('pair.localDevice')}{' '}
+              <code>{deviceLabel(state.localPublicKey)}</code>
+            </p>
+          ) : null}
+
+          <SegmentedControl<PairRole>
+            ariaLabel={t('pair.role')}
+            className="pair-role"
+            options={roleOptions}
+            value={role}
+            onChange={setRole}
+          />
+
+          <div className="pair-primary">
+            {role === 'host' ? (
+              session?.role === 'host' && waiting ? (
+                <>
+                  <div className="pair-code" aria-label={t('pair.code')}>
+                    {session.code}
+                  </div>
+                  <p className="pair-hint">{t('pair.codeHint')}</p>
+                  <div className="pair-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        navigator.clipboard.writeText(session.code)
+                      }
+                    >
+                      <Copy size={17} />
+                      {t('pair.copy')}
+                    </button>
+                  </div>
+                </>
+              ) : (
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={!device.online || Boolean(busy)}
-                  onClick={() =>
-                    fileInputs.current.get(device.publicKey)?.click()
-                  }
+                  disabled={busy === 'session'}
+                  onClick={() => start('host')}
                 >
-                  {busy === `send:${device.publicKey}` ? (
-                    <LoaderCircle size={16} className="ping-spin" />
-                  ) : (
-                    <Send size={16} />
-                  )}
-                  {t(
-                    busy === `send:${device.publicKey}`
-                      ? 'pair.sending'
-                      : 'pair.sendFile'
-                  )}
+                  <Link2 size={18} />
+                  {t('pair.create')}
                 </button>
-                <input
-                  type="file"
-                  className="pair-file-input"
-                  ref={element => {
-                    if (element) {
-                      fileInputs.current.set(device.publicKey, element)
-                    } else {
-                      fileInputs.current.delete(device.publicKey)
+              )
+            ) : (
+              <div className="pair-join">
+                <label htmlFor="pair-code-input">{t('pair.code')}</label>
+                <div className="pair-input-row">
+                  <input
+                    id="pair-code-input"
+                    className="input pair-input"
+                    inputMode="numeric"
+                    maxLength={6}
+                    pattern="\d{6}"
+                    placeholder="000000"
+                    readOnly={waiting}
+                    value={code}
+                    onChange={event =>
+                      setCode(event.target.value.replace(/\D/g, '').slice(0, 6))
                     }
-                  }}
-                  onChange={event => {
-                    const file = event.target.files?.[0]
-                    event.target.value = ''
-                    if (file) void sendFile(device, file)
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  disabled={Boolean(busy)}
-                  onClick={() => unpair(device)}
-                >
-                  <Unlink size={16} />
-                  {t('pair.unpair')}
-                </button>
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-icon"
+                    disabled={waiting}
+                    onClick={pasteCode}
+                    aria-label={t('pair.paste')}
+                    title={t('pair.paste')}
+                  >
+                    <ClipboardPaste size={18} />
+                  </button>
+                </div>
+                {!(session?.role === 'join' && waiting) ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy === 'session' || !/^\d{6}$/.test(code)}
+                    onClick={() => start('join')}
+                  >
+                    <Link2 size={18} />
+                    {t('pair.start')}
+                  </button>
+                ) : null}
               </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+            )}
+
+            {session && session.role === role ? (
+              <div className={`pair-status is-${session.status}`}>
+                {waiting ? (
+                  <LoaderCircle size={21} className="ping-spin" />
+                ) : null}
+                <strong>
+                  {t(sessionStatusKey(session))}
+                  {session.status === 'success' && session.remotePublicKey
+                    ? ` · ${deviceLabel(session.remotePublicKey)}`
+                    : ''}
+                </strong>
+                {waiting ? <span>{remainingSeconds}s</span> : null}
+                {waiting ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={busy === 'session'}
+                    onClick={cancel}
+                  >
+                    <X size={17} />
+                    {t('pair.cancel')}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </>
+      ) : (
+        <div className="pair-devices">
+          {state && state.devices.length === 0 ? (
+            <p className="pair-empty">{t('pair.devicesEmpty')}</p>
+          ) : null}
+          <ul className="pair-list">
+            {state?.devices.map(device => (
+              <li key={device.publicKey} className="pair-row">
+                <div className="pair-row-main">
+                  <strong>
+                    <code>{deviceLabel(device.publicKey)}</code>
+                  </strong>
+                  <span
+                    className={`pair-presence${device.online ? ' is-online' : ''}`}
+                  >
+                    {t(device.online ? 'pair.online' : 'pair.offline')}
+                  </span>
+                </div>
+                <div className="pair-row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={!device.online || Boolean(busy)}
+                    onClick={() => ping(device)}
+                  >
+                    <Radio size={16} />
+                    {t('pair.ping')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!device.online || Boolean(busy)}
+                    onClick={() =>
+                      fileInputs.current.get(device.publicKey)?.click()
+                    }
+                  >
+                    {busy === `send:${device.publicKey}` ? (
+                      <LoaderCircle size={16} className="ping-spin" />
+                    ) : (
+                      <Send size={16} />
+                    )}
+                    {t(
+                      busy === `send:${device.publicKey}`
+                        ? 'pair.sending'
+                        : 'pair.sendFile'
+                    )}
+                  </button>
+                  <input
+                    type="file"
+                    className="pair-file-input"
+                    ref={element => {
+                      if (element) {
+                        fileInputs.current.set(device.publicKey, element)
+                      } else {
+                        fileInputs.current.delete(device.publicKey)
+                      }
+                    }}
+                    onChange={event => {
+                      const file = event.target.files?.[0]
+                      event.target.value = ''
+                      if (file) void sendFile(device, file)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={Boolean(busy)}
+                    onClick={() => unpair(device)}
+                  >
+                    <Unlink size={16} />
+                    {t('pair.unpair')}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {notice ? <p className="pair-notice">{notice}</p> : null}
       {error ? <p className="pair-error">{error}</p> : null}
