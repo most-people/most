@@ -171,6 +171,16 @@
   }
 }
 
+/* Follow-up messages from the same sender sit close to the one before and
+   keep the avatar column empty. */
+.chat-message.grouped {
+  margin-top: -12px;
+}
+
+.chat-message.grouped .chat-avatar-wrap {
+  visibility: hidden;
+}
+
 .chat-system-message {
   align-self: center;
   max-width: min(82%, 420px);

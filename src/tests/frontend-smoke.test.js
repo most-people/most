@@ -1151,6 +1151,49 @@ describe('frontend smoke checks', () => {
     )
   })
 
+  it('groups consecutive chat messages from the same sender', async () => {
+    const { isMessageGroupContinuation, MESSAGE_GROUP_WINDOW_MS } =
+      await importBundledSource(SOURCE_PATHS.chatPageModel)
+    const base = new Date(2026, 11, 15, 12, 0, 0).getTime()
+    const a = { author: '0xAB', timestamp: base }
+
+    assert.equal(
+      isMessageGroupContinuation(a, { author: '0xab', timestamp: base + 1000 }),
+      true
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, {
+        author: '0xab',
+        timestamp: base + MESSAGE_GROUP_WINDOW_MS,
+      }),
+      true
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, {
+        author: '0xab',
+        timestamp: base + MESSAGE_GROUP_WINDOW_MS + 1,
+      }),
+      false
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, { author: '0xcd', timestamp: base + 1000 }),
+      false
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, { author: '0xab', timestamp: base - 1000 }),
+      false
+    )
+    assert.equal(isMessageGroupContinuation(undefined, a), false)
+    const lateNight = new Date(2026, 11, 15, 23, 59, 0).getTime()
+    assert.equal(
+      isMessageGroupContinuation(
+        { author: '0xab', timestamp: lateNight },
+        { author: '0xab', timestamp: lateNight + 2 * 60 * 1000 }
+      ),
+      false
+    )
+  })
+
   it('keeps chat page event and mention normalization in a testable model', async () => {
     const {
       dedupeChannels,

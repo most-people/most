@@ -132,6 +132,7 @@ import {
   getLatestUnreadMentionMessage,
   getMentionCandidateBaseName,
   getRequestedChannelNameFromLocation,
+  isMessageGroupContinuation,
   getSocketEventChannelKeys,
   hasAddressSuffix,
   normalizeMemberAddress,
@@ -2678,7 +2679,7 @@ function ChatPageContent() {
                 <p>{t('chat.empty.noMessages')}</p>
               </div>
             ) : (
-              channelMessages.map(msg => {
+              channelMessages.map((msg, index) => {
                 if (isChannelMemberJoinedSystemMessage(msg)) {
                   const displayAuthor = getMessageDisplayAuthor(msg)
                   return (
@@ -2713,6 +2714,16 @@ function ChatPageContent() {
                   (isSelf ? userIdentity.avatar : undefined)
                 const displayAuthor = getMessageDisplayAuthor(msg)
                 const displayTag = getMessageDisplayTag(msg)
+                const previousMessage = channelMessages[index - 1]
+                const nextMessage = channelMessages[index + 1]
+                const groupedWithPrevious =
+                  Boolean(previousMessage) &&
+                  !isChannelMemberJoinedSystemMessage(previousMessage) &&
+                  isMessageGroupContinuation(previousMessage, msg)
+                const groupedWithNext =
+                  Boolean(nextMessage) &&
+                  !isChannelMemberJoinedSystemMessage(nextMessage) &&
+                  isMessageGroupContinuation(msg, nextMessage)
 
                 return (
                   <ChatMessageItem
@@ -2725,6 +2736,8 @@ function ChatPageContent() {
                     authorTag={displayTag}
                     mentioned={!isSelf && isMessageMentioningCurrentUser(msg)}
                     time={formatMessageTime(msg.timestamp)}
+                    groupedWithPrevious={groupedWithPrevious}
+                    groupedWithNext={groupedWithNext}
                   >
                     {renderMessageBubble(msg)}
                   </ChatMessageItem>

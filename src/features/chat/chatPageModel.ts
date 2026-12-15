@@ -230,3 +230,22 @@ export function getBrowserAudioContextConstructor():
     }
   return audioWindow.AudioContext || audioWindow.webkitAudioContext
 }
+
+// Messages from the same sender within this window, on the same day, are
+// drawn as one group: avatar and name once, time once at the end.
+export const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000
+
+export function isMessageGroupContinuation(
+  previous: { author?: string; timestamp?: number | string } | undefined,
+  message: { author?: string; timestamp?: number | string }
+) {
+  if (!previous?.author || !message.author) return false
+  if (previous.author.toLowerCase() !== message.author.toLowerCase()) {
+    return false
+  }
+  const previousTime = new Date(previous.timestamp ?? NaN)
+  const messageTime = new Date(message.timestamp ?? NaN)
+  const gap = messageTime.getTime() - previousTime.getTime()
+  if (!(gap >= 0 && gap <= MESSAGE_GROUP_WINDOW_MS)) return false
+  return previousTime.toDateString() === messageTime.toDateString()
+}
