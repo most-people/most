@@ -405,9 +405,6 @@ function nodeLogMatchesFilter(log: NodeLog, filter: string) {
   return terms.some(term => text.includes(term))
 }
 
-const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const
-const HOLDINGS_ANCHOR_SETTLE_MS = 4000
-
 type SortState = false | 'asc' | 'desc'
 
 interface AdminDataTableProps<TData> {
@@ -693,34 +690,6 @@ export default function AdminPage() {
   const holdings = status?.holdings || EMPTY_HOLDINGS
   const isRemoteAdmin = adminAccess?.mode === 'remote'
   const isAdminAuthorized = adminAccess?.authorized === true
-
-  // The #holdings link from the file library: panels render after access is
-  // checked and keep growing as each list loads, so hold the anchor in view
-  // while the page settles, until the user scrolls or a few seconds pass.
-  useEffect(() => {
-    if (!isAdminAuthorized || window.location.hash !== '#holdings') return
-    const scrollToHoldings = () =>
-      document
-        .getElementById('holdings')
-        ?.scrollIntoView({ block: 'start', behavior: 'instant' })
-    const observer = new ResizeObserver(scrollToHoldings)
-    observer.observe(document.body)
-    const stop = () => {
-      observer.disconnect()
-      for (const event of USER_SCROLL_EVENTS) {
-        window.removeEventListener(event, stop)
-      }
-    }
-    for (const event of USER_SCROLL_EVENTS) {
-      window.addEventListener(event, stop, { passive: true })
-    }
-    const timer = window.setTimeout(stop, HOLDINGS_ANCHOR_SETTLE_MS)
-    scrollToHoldings()
-    return () => {
-      window.clearTimeout(timer)
-      stop()
-    }
-  }, [isAdminAuthorized])
   const userColumns = useMemo<ColumnDef<AdminTableFeatures, AdminUserData>[]>(
     () => [
       {
@@ -1832,10 +1801,7 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div
-                id="holdings"
-                className="admin-panel admin-span-2 ui-glass-surface"
-              >
+              <div className="admin-panel admin-span-2 ui-glass-surface">
                 <div className="admin-panel-header">
                   <div>
                     <h2>{t('admin.holdings.title')}</h2>

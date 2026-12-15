@@ -4,7 +4,7 @@ import {
   METADATA_REFRESH_MAX_WAIT_MS,
   METADATA_REFRESH_WAIT_MS,
 } from '~/lib/burstDebounce'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import {
   Upload,
   Trash2,
@@ -21,7 +21,6 @@ import {
   Save,
   ArrowRight,
   Loader2,
-  HardDrive,
 } from 'lucide-react'
 import AppShell from '~/components/AppShell'
 import {
@@ -730,15 +729,6 @@ function FilesPageContent() {
                 <span>{item.label}</span>
               </button>
             ))}
-            <Link
-              to="/admin/"
-              hash="holdings"
-              className="sidebar-nav-btn"
-              onClick={() => closeSidebar()}
-            >
-              <HardDrive size={18} />
-              <span>{t('app.nav.seeding')}</span>
-            </Link>
           </nav>
         </>
       )}
