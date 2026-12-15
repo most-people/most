@@ -1245,8 +1245,20 @@ function ChatPageContent() {
     }
   }, [])
 
+  // Jump straight to the latest message when a chat opens; a smooth scroll
+  // over the whole history gets cut short while the layout is still settling.
+  // New messages in the open chat still scroll smoothly.
+  const lastScrolledChannelKeyRef = useRef('')
   useEffect(() => {
-    channelMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const channelKey = activeChannel ? getChannelKey(activeChannel) : ''
+    const isNewChannel = channelKey !== lastScrolledChannelKeyRef.current
+    // Messages load after the chat switches; count it as opened only once
+    // they are on screen.
+    if (channelMessages.length > 0)
+      lastScrolledChannelKeyRef.current = channelKey
+    channelMessagesEndRef.current?.scrollIntoView({
+      behavior: isNewChannel ? 'auto' : 'smooth',
+    })
   }, [channelMessages])
 
   useEffect(() => {
