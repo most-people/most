@@ -2595,6 +2595,11 @@ function ChatPageContent() {
                   mentionPreview={formatChannelMentionPreviewText(
                     channelMentionUnreadPreview[getChannelKey(channel)]
                   )}
+                  lastActivity={
+                    channel.lastMessageAt
+                      ? formatMessageTime(channel.lastMessageAt)
+                      : ''
+                  }
                   title={getChannelTitle(channel)}
                   menuClassName={stActionMenuClassName}
                   onSelect={() => {
