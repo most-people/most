@@ -196,6 +196,7 @@ function ChatPageContent() {
     useState('')
   const [mentionSelectedIndex, setMentionSelectedIndex] = useState(-1)
   const [showOpenChannel, openChannelModal] = useDisclosure(false)
+  const lastGeneratedChatIdRef = useRef('')
   const [openChatDefaultValue, setOpenChatDefaultValue] = useState('')
   const [myPeerId, setMyPeerId] = useState('')
   const [isOpeningChannel, setIsOpeningChannel] = useState(false)
@@ -1738,9 +1739,47 @@ function ChatPageContent() {
     return getChannelNameValidationError(channelId)
   }
 
+  function parseOpenChatInput(value: string) {
+    return parseChatChannelInput(
+      value,
+      typeof window === 'undefined' ? undefined : window.location.origin
+    )
+  }
+
+  // What confirming the join dialog will do with this input: open a chat we
+  // already have, create the private chat we just generated, or join one.
+  function getOpenChatIntent(value: string) {
+    const channelId = parseOpenChatInput(value)
+    if (!channelId) return 'join'
+    if (channels.some(channel => getChannelId(channel) === channelId)) {
+      return 'open'
+    }
+    if (channelId === lastGeneratedChatIdRef.current) return 'create'
+    return isChannelCredential(channelId) ? 'join' : 'joinPublic'
+  }
+
+  function getOpenChatHint(value: string) {
+    const intent = getOpenChatIntent(value)
+    if (intent === 'open') return t('chat.open.hint.open')
+    if (intent === 'create') return t('chat.open.hint.create')
+    if (intent === 'joinPublic') return t('chat.open.hint.joinPublic')
+    return t('chat.open.hint.join')
+  }
+
+  function getOpenChatConfirmText(value: string) {
+    const intent = getOpenChatIntent(value)
+    return intent === 'open'
+      ? t('chat.open.confirm.open')
+      : intent === 'create'
+        ? t('chat.open.confirm.create')
+        : t('chat.open.confirm')
+  }
+
   function generateChannelId() {
     try {
-      return createRandomChannelId()
+      const channelId = createRandomChannelId()
+      lastGeneratedChatIdRef.current = channelId
+      return channelId
     } catch {
       addToast(t('chat.error.randomId'), 'error')
       return ''
@@ -2712,10 +2751,11 @@ function ChatPageContent() {
       {showOpenChannel && (
         <InputModal
           title={t('chat.joinChat')}
-          hint={t('chat.open.hint')}
+          hint={getOpenChatHint}
           placeholder={t('chat.open.placeholder')}
           defaultValue={openChatDefaultValue}
-          confirmText={t('chat.open.confirm')}
+          confirmText={getOpenChatConfirmText}
+          selectOnFocus
           validate={getOpenChannelValidationError}
           onGenerateValue={generateChannelId}
           generateValueLabel={t('chat.open.generateId')}

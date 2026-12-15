@@ -77,10 +77,16 @@ export const zhCNChatMessages = {
   'chat.select.desc': '从左侧边栏选择聊天，或按频道 ID 打开频道',
   'chat.openChannelList': '打开聊天列表',
   'chat.open.placeholder': '粘贴聊天 ID 或 /chat/# 分享链接',
-  'chat.open.hint':
-    '已有 ID 直接加入；自定义或随机 ID 创建聊天。\nID 规则：3–30 位，不区分大小写。\n可用字母、数字、下划线和连字符。\n知道 ID 即可收发消息。',
+  'chat.open.hint.create':
+    '已为你生成私密聊天 ID，点“创建”后把邀请链接发给对方。要加入已有聊天，直接把 ID 或邀请链接粘贴到这里。',
+  'chat.open.hint.join': '将加入这个私密聊天，拿到 ID 的人都能收发消息。',
+  'chat.open.hint.joinPublic':
+    '公开聊天：任何知道这个名称的人都能加入和阅读。名称 3–30 位，可用字母、数字、下划线和连字符，不区分大小写；没有人用过时会新建。',
+  'chat.open.hint.open': '你已在这个聊天中，点“打开”进入。',
   'chat.open.generateId': '生成随机高熵聊天 ID',
   'chat.open.confirm': '加入',
+  'chat.open.confirm.create': '创建',
+  'chat.open.confirm.open': '打开',
   'chat.open.opening': '加入中...',
   'chat.renameChannel': '设置聊天备注',
   'chat.remark.placeholder': '输入聊天备注',
@@ -198,10 +204,16 @@ export const zhTWChatMessages = {
   'chat.select.desc': '從左側邊欄選擇聊天，或按頻道 ID 開啟頻道',
   'chat.openChannelList': '開啟聊天列表',
   'chat.open.placeholder': '貼上聊天 ID 或 /chat/# 分享連結',
-  'chat.open.hint':
-    '既有 ID 直接加入；自訂或隨機 ID 建立聊天。\nID 規則：3–30 位，不區分大小寫。\n可用字母、數字、底線和連字號。\n知道 ID 即可收發訊息。',
+  'chat.open.hint.create':
+    '已為你產生私密聊天 ID，點「建立」後把邀請連結發給對方。要加入已有聊天，直接把 ID 或邀請連結貼到這裡。',
+  'chat.open.hint.join': '將加入這個私密聊天，拿到 ID 的人都能收發訊息。',
+  'chat.open.hint.joinPublic':
+    '公開聊天：任何知道這個名稱的人都能加入和閱讀。名稱 3–30 位，可用字母、數字、底線和連字號，不分大小寫；沒有人用過時會新建。',
+  'chat.open.hint.open': '你已在這個聊天中，點「開啟」進入。',
   'chat.open.generateId': '產生隨機高熵聊天 ID',
   'chat.open.confirm': '加入',
+  'chat.open.confirm.create': '建立',
+  'chat.open.confirm.open': '開啟',
   'chat.open.opening': '加入中...',
   'chat.renameChannel': '設定聊天備註',
   'chat.remark.placeholder': '輸入聊天備註',
@@ -320,10 +332,17 @@ export const enChatMessages = {
     'Choose a chat from the sidebar or open one by channel ID.',
   'chat.openChannelList': 'Open chat list',
   'chat.open.placeholder': 'Paste a chat ID or /chat/# share link',
-  'chat.open.hint':
-    'Use an existing ID to join, or a custom or random ID to create.\nID rules: 3–30 characters; case-insensitive.\nUse letters, numbers, underscores, or hyphens.\nAnyone with the ID can read and send messages.',
+  'chat.open.hint.create':
+    'A private chat ID has been generated for you. Tap Create, then send the invite link. To join an existing chat, paste its ID or invite link here.',
+  'chat.open.hint.join':
+    'You will join this private chat. Anyone with the ID can send and read messages.',
+  'chat.open.hint.joinPublic':
+    'Public chat: anyone who knows this name can join and read. Names are 3–30 letters, digits, underscores or hyphens, case-insensitive; a new chat is created if nobody has used it.',
+  'chat.open.hint.open': 'You are already in this chat. Tap Open to enter.',
   'chat.open.generateId': 'Generate random high-entropy chat ID',
   'chat.open.confirm': 'Join',
+  'chat.open.confirm.create': 'Create',
+  'chat.open.confirm.open': 'Open',
   'chat.open.opening': 'Joining...',
   'chat.renameChannel': 'Set chat remark',
   'chat.remark.placeholder': 'Enter chat remark',
