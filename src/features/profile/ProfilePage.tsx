@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  Check,
-  ChevronRight,
-  ExternalLink,
-  LogOut,
-  User,
-  X,
-} from 'lucide-react'
+import { Check, ChevronRight, LogOut, User, X } from 'lucide-react'
 import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
@@ -292,15 +285,6 @@ export default function ProfilePage() {
                   {shortAddress}
                 </code>
                 <CopyButton text={address} className="profile-hero-action" />
-                <a
-                  href={`https://debank.com/profile/${identity.address}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="profile-hero-action"
-                >
-                  {t('web3.action.view')}
-                  <ExternalLink size={12} />
-                </a>
               </div>
               {accountSync.available && accountSync.devices > 0 && (
                 <p
