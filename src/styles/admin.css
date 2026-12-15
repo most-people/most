@@ -926,3 +926,8 @@
   margin-top: 2px;
   overflow-wrap: anywhere;
 }
+
+/* Clear the sticky header when the file library links to #holdings. */
+#holdings {
+  scroll-margin-top: 112px;
+}
