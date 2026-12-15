@@ -21,10 +21,8 @@ import {
 import { buildCidSharePath } from '~/lib/shareLink'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import {
-  getApiErrorMessage,
-  getAuthenticatedWebSocketUrl,
-} from '~server/src/utils/api'
+import { getAuthenticatedWebSocketUrl } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { DOWNLOAD_TIMEOUT } from '~server/src/config.js'
 
 const DOWNLOAD_EVENTS = new Set([

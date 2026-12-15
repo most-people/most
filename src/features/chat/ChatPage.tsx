@@ -36,11 +36,8 @@ import { InputModal, ConfirmModal, ModalOverlay } from '~/components/ui'
 import OpenSidebarButton from '~/components/OpenSidebarButton'
 import { AppTop } from '~/components/AppTop'
 import { LogoIcon } from '~/components/icons/LogoIcon'
-import {
-  api,
-  getApiErrorMessage,
-  getApiRequestHeaders,
-} from '~server/src/utils/api'
+import { api, getApiRequestHeaders } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'

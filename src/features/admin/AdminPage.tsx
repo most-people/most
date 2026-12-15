@@ -45,11 +45,8 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  api,
-  getApiErrorMessage,
-  getAuthenticatedWebSocketUrl,
-} from '~server/src/utils/api'
+import { api, getAuthenticatedWebSocketUrl } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { buildLoginHref } from '~/lib/accessRedirect'

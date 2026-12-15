@@ -14,7 +14,8 @@ import { SegmentedControl } from '~/components/ui'
 import { fileApi } from '~/lib/fileApi'
 import { formatBytes } from '~/lib/format'
 import { useI18n, type MessageKey } from '~/lib/i18n'
-import { api, getApiErrorMessage } from '~server/src/utils/api'
+import { api } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 
 type PairRole = 'host' | 'join'
 type PairSessionStatus =

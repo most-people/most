@@ -34,10 +34,10 @@ import FilePreviewOverlay from '~/components/FilePreviewOverlay'
 import { MoveModal } from '~/components/MoveModal'
 import { ModalOverlay, ConfirmModal, InputModal } from '~/components/ui'
 import {
-  getApiErrorMessage,
   getApiRequestHeaders,
   getAuthenticatedWebSocketUrl,
 } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import {

@@ -31,7 +31,8 @@ import {
   loadRecentCustomAvatar,
   saveRecentCustomAvatar,
 } from '~/lib/recentCustomAvatar'
-import { api, getApiErrorMessage } from '~server/src/utils/api'
+import { api } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import {
   getDefaultAvatarValue,
   isDefaultAvatarValue,

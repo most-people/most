@@ -45,7 +45,8 @@ import {
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { buildConnectHref, buildLoginHref } from '~/lib/accessRedirect'
-import { getApiErrorMessage, getApiErrorPayload } from '~server/src/utils/api'
+import { getApiErrorPayload } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { parseMostLink } from '~server/src/core/mostLink.js'
 
 type CheckStatus =
