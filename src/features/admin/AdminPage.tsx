@@ -546,7 +546,6 @@ function AdminDataTable<TData>({
                         className="admin-table-sort"
                         type="button"
                         onClick={header.column.getToggleSortingHandler()}
-                        aria-label={sortTitle}
                         title={sortTitle}
                       >
                         <span>
