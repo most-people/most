@@ -1,57 +1,81 @@
 import { Avatar, Style } from '@dicebear/core'
+import landscapeDefinition from '@dicebear/styles/landscape.json' with { type: 'json' }
+import loreleiDefinition from '@dicebear/styles/lorelei.json' with { type: 'json' }
+import jonnaDefinition from '@dicebear/styles/jonna.json' with { type: 'json' }
+import jonnaKidsDefinition from '@dicebear/styles/jonna-kids.json' with { type: 'json' }
 import planetsDefinition from '@dicebear/styles/planets.json' with { type: 'json' }
+import wavesDefinition from '@dicebear/styles/waves.json' with { type: 'json' }
 
-export const defaultAvatarIds = [
-  'sweater-cat',
-  'meadow',
-  'underwater',
-  'starlight',
-  'flower-cat',
-  'cat-and-bird',
-]
+// Style avatars are stored as `<style>:<seed>` and drawn locally, so
+// profiles carry no image bytes and no third-party URL. All styles are CC0.
+const addressStyle = new Style(planetsDefinition)
 
-function normalizeDefaultAvatarId(id) {
-  const value = typeof id === 'string' ? id.trim() : ''
-  if (defaultAvatarIds.includes(value)) return value
-  return ''
+const styleDefinitions = {
+  lorelei: loreleiDefinition,
+  jonna: jonnaDefinition,
+  'jonna-kids': jonnaKidsDefinition,
+  waves: wavesDefinition,
+  landscape: landscapeDefinition,
 }
 
-export function getDefaultAvatarValue(id) {
-  return getDefaultAvatarPath(normalizeDefaultAvatarId(id) || id)
+export const avatarStyles = Object.keys(styleDefinitions)
+
+const styles = new Map()
+// The seed is free text so users can edit it: an address, a random hex
+// string from the dice button, or anything else within the charset.
+const RANDOM_AVATAR_PATTERN = /^([a-z-]+):([0-9A-Za-z_-]{1,64})$/
+
+function createStyleAvatar(style, seed) {
+  let instance = styles.get(style)
+  if (!instance) {
+    instance = new Style(styleDefinitions[style])
+    styles.set(style, instance)
+  }
+  return new Avatar(instance, { seed }).toDataUri()
 }
 
-export function getDefaultAvatarPath(id) {
-  return `/avatars/default/${id}.jpg`
+function parseRandomAvatar(avatar) {
+  if (typeof avatar !== 'string') return null
+  const match = RANDOM_AVATAR_PATTERN.exec(avatar.trim())
+  if (!match || !Object.hasOwn(styleDefinitions, match[1])) return null
+  return { style: match[1], seed: match[2] }
 }
 
-function getDefaultAvatarId(avatar) {
-  if (typeof avatar !== 'string') return ''
-  const value = avatar.trim()
-  const match = /^\/avatars\/default\/([^/]+)\.jpg$/.exec(value)
-  return normalizeDefaultAvatarId(match?.[1] || '')
+export function getStyleAvatarSeed(avatar) {
+  return parseRandomAvatar(avatar)?.seed || ''
 }
 
-export function isDefaultAvatarValue(avatar) {
-  return Boolean(getDefaultAvatarId(avatar))
+export function getRandomAvatarStyle(avatar) {
+  return parseRandomAvatar(avatar)?.style || ''
 }
 
-export function normalizeDefaultAvatarValue(avatar) {
-  const id = getDefaultAvatarId(avatar)
-  return id ? getDefaultAvatarPath(id) : ''
+export function isRandomAvatarValue(avatar) {
+  return Boolean(parseRandomAvatar(avatar))
+}
+
+export function createStyleAvatarValue(style, seed) {
+  const value = `${style}:${String(seed || '')}`
+  if (!parseRandomAvatar(value)) {
+    throw new Error(`Invalid avatar style or seed: ${value}`)
+  }
+  return value
+}
+
+export function createRandomAvatarValue(style = avatarStyles[0]) {
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  const seed = Array.from(bytes, byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
+  return createStyleAvatarValue(style, seed)
 }
 
 export function createAddressAvatar(address) {
-  const avatar = new Avatar(new Style(planetsDefinition), {
-    seed: 'most.box@' + address,
-  })
-  return avatar.toDataUri()
+  return new Avatar(addressStyle, { seed: 'most.box@' + address }).toDataUri()
 }
 
 export function generateAvatar(address, avatar) {
-  const defaultAvatarId = getDefaultAvatarId(avatar)
-  if (defaultAvatarId) {
-    return getDefaultAvatarPath(defaultAvatarId)
-  }
+  const random = parseRandomAvatar(avatar)
+  if (random) return createStyleAvatar(random.style, random.seed)
   if (avatar) return avatar
   if (!address) return '/avatar.png'
   return createAddressAvatar(address)

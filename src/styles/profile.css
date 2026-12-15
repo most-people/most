@@ -500,6 +500,34 @@
     0 0 0 4px var(--accent);
 }
 
+.profile-avatar-option.is-shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.profile-avatar-option.is-shuffle:hover {
+  color: var(--accent);
+}
+
+.profile-avatar-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.profile-avatar-style img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+}
+
+.profile-avatar-style.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .profile-avatar-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

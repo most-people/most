@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Check, ChevronRight, LogOut, User, X } from 'lucide-react'
+import { Check, ChevronRight, Dices, LogOut, User, X } from 'lucide-react'
 import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
@@ -28,9 +28,12 @@ import {
 import { api } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
 import {
-  getDefaultAvatarValue,
-  isDefaultAvatarValue,
-  normalizeDefaultAvatarValue,
+  avatarStyles,
+  createRandomAvatarValue,
+  createStyleAvatarValue,
+  getRandomAvatarStyle,
+  getStyleAvatarSeed,
+  isRandomAvatarValue,
 } from '~server/src/utils/avatar.js'
 
 type AvatarOption = {
@@ -38,28 +41,26 @@ type AvatarOption = {
   labelKey: MessageKey
 }
 
-const profileDefaultAvatarIds = [
-  'sweater-cat',
-  'meadow',
-  'underwater',
-  'starlight',
-  'flower-cat',
-  'cat-and-bird',
-]
+const avatarStyleOptions = avatarStyles.map(style => ({
+  style,
+  labelKey: `profile.avatarStyle.${style}` as MessageKey,
+}))
 
-const avatarOptions: AvatarOption[] = [
-  {
-    value: '',
-    labelKey: 'profile.avatar.address',
-  },
-  ...profileDefaultAvatarIds.map(id => ({
-    value: getDefaultAvatarValue(id),
-    labelKey: `profile.avatar.${id}` as MessageKey,
-  })),
-]
+// Style thumbnails show the avatar a click would pick (same seed), so cache
+// them by value instead of redrawing every style on each render.
+const stylePreviews = new Map<string, string>()
+
+function getStylePreview(value: string) {
+  let preview = stylePreviews.get(value)
+  if (!preview) {
+    preview = getCachedAvatar('', value)
+    stylePreviews.set(value, preview)
+  }
+  return preview
+}
 
 function isSupportedAvatarValue(value: string) {
-  if (isDefaultAvatarValue(value)) return true
+  if (isRandomAvatarValue(value)) return true
   try {
     const url = new URL(value)
     return url.protocol === 'http:' || url.protocol === 'https:'
@@ -84,6 +85,9 @@ export default function ProfilePage() {
   // Last custom avatar URL (localStorage, cleared on logout), so picking a
   // built-in avatar keeps the "custom" option to switch back.
   const [recentCustomAvatar, setRecentCustomAvatar] = useState('')
+  const [avatarStyle, setAvatarStyle] = useState(
+    () => getRandomAvatarStyle(identity?.avatar) || avatarStyles[0]
+  )
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const accountSync = useAccountSync()
   const header = <MarketingHeader />
@@ -96,19 +100,19 @@ export default function ProfilePage() {
       return
     }
     setDisplayNameDraft(identity.displayName || identity.username)
-    const avatar =
-      normalizeDefaultAvatarValue(identity.avatar) || identity.avatar || ''
+    const avatar = identity.avatar || ''
+    const isCustom = Boolean(avatar) && !isRandomAvatarValue(avatar)
+    const style = getRandomAvatarStyle(avatar)
+    if (style) setAvatarStyle(style)
     setAvatarUrlDraft(avatar)
     setAvatarUrlError('')
-    if (avatar && !isDefaultAvatarValue(avatar)) {
+    if (isCustom) {
       saveRecentCustomAvatar(avatar)
       setRecentCustomAvatar(avatar)
     } else {
       const stored = loadRecentCustomAvatar()
       setRecentCustomAvatar(
-        stored &&
-          !isDefaultAvatarValue(stored) &&
-          isSupportedAvatarValue(stored)
+        stored && !isRandomAvatarValue(stored) && isSupportedAvatarValue(stored)
           ? stored
           : ''
       )
@@ -154,21 +158,28 @@ export default function ProfilePage() {
     )
   }
 
-  const activeAvatar =
-    normalizeDefaultAvatarValue(identity.avatar) || identity.avatar || ''
+  const activeAvatar = identity.avatar || ''
   const address = identity.address.toLowerCase()
+  // Style buttons keep the current seed and only swap the style; without a
+  // style avatar they start from the address tail. Only the dice reseeds.
+  const styleSeed = getStyleAvatarSeed(activeAvatar) || address.slice(-16)
+  const activeIsRandom = isRandomAvatarValue(activeAvatar)
+  const draftAvatar = avatarUrlDraft.trim()
   const customAvatarValue =
-    activeAvatar && !isDefaultAvatarValue(activeAvatar)
-      ? activeAvatar
-      : recentCustomAvatar
-  const customAvatarOption = {
-    value: customAvatarValue,
-    labelKey: 'profile.avatar.custom' as MessageKey,
-  }
-  const displayedAvatarOptions = [
-    avatarOptions[0],
-    ...(customAvatarValue ? [customAvatarOption] : []),
-    ...avatarOptions.slice(1),
+    activeAvatar && !activeIsRandom ? activeAvatar : recentCustomAvatar
+  const displayedAvatarOptions: AvatarOption[] = [
+    { value: '', labelKey: 'profile.avatar.address' },
+    ...(customAvatarValue
+      ? [
+          {
+            value: customAvatarValue,
+            labelKey: 'profile.avatar.custom' as const,
+          },
+        ]
+      : []),
+    ...(activeIsRandom
+      ? [{ value: activeAvatar, labelKey: 'profile.avatar.random' as const }]
+      : []),
   ]
   const avatarSrc = getCachedAvatar(identity.address, identity.avatar)
   const displayTag = selectLocalizedTag(identity.tag, locale)
@@ -177,7 +188,7 @@ export default function ProfilePage() {
   const savedTag = selectExactLocalizedTag(identity.tag, locale)
   const profileDirty =
     displayNameDraft.trim() !== savedDisplayName || tagDraft.trim() !== savedTag
-  const canSaveAvatarUrl = avatarUrlDraft.trim().length > 0
+  const canSaveAvatarUrl = draftAvatar !== activeAvatar
   async function saveBackendProfile(nextIdentity) {
     if (hasBackend !== true) return
     try {
@@ -209,7 +220,6 @@ export default function ProfilePage() {
     setUserIdentity(nextIdentity)
     void saveBackendProfile(nextIdentity)
     setAvatarUrlError('')
-    addToast(t('profile.toast.avatarUpdated'), 'success')
   }
 
   function handleSaveProfile() {
@@ -249,7 +259,7 @@ export default function ProfilePage() {
       return
     }
     if (!isSupportedAvatarValue(nextUrl)) {
-      setAvatarUrlError(t('nav.avatarUrlInvalid'))
+      setAvatarUrlError(t('profile.error.avatarInvalid'))
       return
     }
     updateAvatar(nextUrl)
@@ -345,6 +355,43 @@ export default function ProfilePage() {
                               <Check size={10} strokeWidth={3} />
                             </span>
                           )}
+                        </button>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      className="profile-avatar-option is-shuffle"
+                      onClick={() =>
+                        updateAvatar(createRandomAvatarValue(avatarStyle))
+                      }
+                      aria-label={t('profile.avatar.shuffle')}
+                      title={t('profile.avatar.shuffle')}
+                    >
+                      <Dices size={20} />
+                    </button>
+                  </div>
+                  <div className="profile-avatar-styles">
+                    {avatarStyleOptions.map(option => {
+                      const selected = avatarStyle === option.style
+                      const value = createStyleAvatarValue(
+                        option.style,
+                        styleSeed
+                      )
+                      return (
+                        <button
+                          key={option.style}
+                          type="button"
+                          className={[
+                            'btn btn-secondary btn-sm profile-avatar-style',
+                            selected ? 'selected' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onClick={() => updateAvatar(value)}
+                          aria-pressed={selected}
+                        >
+                          <img src={getStylePreview(value)} alt="" />
+                          {t(option.labelKey)}
                         </button>
                       )
                     })}

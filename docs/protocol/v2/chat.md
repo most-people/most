@@ -154,6 +154,14 @@ API 可将 `body.id` 投影成 `clientMessageId`、`ts` 投影成 `timestamp`；
 
 `authorName` 最多 50 个 UTF-16 代码单元，空时显示地址前十字符；`avatar` 最多 4096 字符。`authorTag` 是最多 16 个语言标签或 `default` 到文本的映射，每项最多 50 个 Unicode 码点。
 
+`avatar` 按下列顺序解释，图案均在本地绘制，不为头像发起网络请求（第 3 种除外）：
+
+1. 空：地址头像，DiceBear `planets` 风格，种子为 `most.box@` 加作者地址。
+2. 匹配 `^(lorelei|jonna|jonna-kids|waves|landscape):[0-9A-Za-z_-]{1,64}$`：风格头像，用冒号前的同名 DiceBear 风格、以冒号后的文本为种子绘制。参考客户端在用户点选风格时以小写地址末 16 位为种子，掷骰时用 16 位随机十六进制，用户也可手动填写种子。
+3. 其他：按图片 URL 加载；加载失败时由实现降级显示。
+
+风格名单是固定登记项，两端参考实现（`server/src/utils/avatar.js`、`app/src/ui/styleAvatar.ts`）与本节同步修改。不认识的风格值按第 3 种处理，所以增删风格不影响验签，只影响显示。同一风格和种子在不同 DiceBear 主版本上可能画出不同图案，实现固定使用 DiceBear 11。
+
 节点接受客户端写入时要求可选字段已是规范形式且 author 等于认证账号。读取远端合法签名文本时，不合规范的可选字段只隐藏，不拒绝整个文本；未知字段保留用于验签，不参与显示。移动未实现的 mentions 不参与显示，不能因此丢弃合法消息。
 
 ### 6.4 附件
