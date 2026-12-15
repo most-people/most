@@ -39,6 +39,7 @@ import {
   getAuthenticatedWebSocketUrl,
 } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
+import { api } from '~server/src/utils/api'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import {
@@ -623,6 +624,29 @@ function FilesPageContent() {
     }
   }, [hasBackend, userIdentity?.address])
 
+  // Seeding details live in node admin and list every user's files, so only
+  // the node's administrator gets the shortcut.
+  const [isNodeAdmin, setIsNodeAdmin] = useState(false)
+  useEffect(() => {
+    if (!hasBackend) {
+      setIsNodeAdmin(false)
+      return
+    }
+    let cancelled = false
+    api
+      .get<{ authorized: boolean }>('/api/admin/access')
+      .json()
+      .then(access => {
+        if (!cancelled) setIsNodeAdmin(access.authorized === true)
+      })
+      .catch(() => {
+        if (!cancelled) setIsNodeAdmin(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hasBackend, userIdentity?.address])
+
   useEffect(() => {
     let cancelled = false
 
@@ -730,15 +754,17 @@ function FilesPageContent() {
                 <span>{item.label}</span>
               </button>
             ))}
-            <Link
-              to="/admin/"
-              hash="holdings"
-              className="sidebar-nav-btn"
-              onClick={() => closeSidebar()}
-            >
-              <HardDrive size={18} />
-              <span>{t('app.nav.seeding')}</span>
-            </Link>
+            {isNodeAdmin && (
+              <Link
+                to="/admin/"
+                hash="holdings"
+                className="sidebar-nav-btn"
+                onClick={() => closeSidebar()}
+              >
+                <HardDrive size={18} />
+                <span>{t('app.nav.seeding')}</span>
+              </Link>
+            )}
           </nav>
         </>
       )}
