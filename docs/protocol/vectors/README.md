@@ -25,18 +25,14 @@ account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs d
 
 ## 基础工具与历史夹具
 
-| 文件                                     | 仍可使用的范围                         | 不能据此实现的部分                         |
-| ---------------------------------------- | -------------------------------------- | ------------------------------------------ |
-| [cid.json](cid.json)                     | UnixFS CID 黄金样本                    | topic 是旧摘要 topic，当前用 v2/file.json  |
-| [links.json](links.json)                 | most:// 解析与生成的共同用例           | 三处实现按同一宽松规则解析                 |
-| [node.json](node.json)                   | 节点 secret 到文件与聊天 swarm 公钥    | 两端相同                                   |
-| [account-sync.json](account-sync.json)   | 账号同步 topic、ma://1 信封与合并      | 同步密钥/topic 必须用当前派生              |
-| [channels.json](channels.json)           | 旧频道工具回归                         | 两个旧 topic 不是现行协议                  |
-| [file-transfer.json](file-transfer.json) | 旧 drive 命名和载荷回归                | 不使用旧 want 或旧 drive 名建立新连接      |
-| [account.json](account.json)             | Web3 工具箱钱包派生回归                | 不是当前聊天身份或同步密钥                 |
-| [chat.json](chat.json)                   | 切帧、hello 分帧、附件、提及等工具回归 | 未签名条目和分端旧排序期望不是当前历史规则 |
-
-v2/channel.json 的 `legacyChannels` 只记录 `H("channel/legacy", 输入)` 这一派生的原始输出，**不表示**按[频道密钥](../v2/channel-keys.md) §3.1 识别时这些输入属于旧频道：两个样例（含数字 0、1、8、9 的 26 字符串与 `general`）实际都会被识别为公开频道。识别结果以同一文件的 `handles` 为准。
+| 文件                                   | 仍可使用的范围                         | 不能据此实现的部分                         |
+| -------------------------------------- | -------------------------------------- | ------------------------------------------ |
+| [cid.json](cid.json)                   | UnixFS CID 黄金样本                    | topic 是旧摘要 topic，当前用 v2/file.json  |
+| [links.json](links.json)               | most:// 解析与生成的共同用例           | 三处实现按同一宽松规则解析                 |
+| [node.json](node.json)                 | 节点 secret 到文件与聊天 swarm 公钥    | 两端相同                                   |
+| [account-sync.json](account-sync.json) | 账号同步 topic、ma://1 信封与合并      | 同步密钥/topic 必须用当前派生              |
+| [account.json](account.json)           | Web3 工具箱钱包派生回归                | 不是当前聊天身份或同步密钥                 |
+| [chat.json](chat.json)                 | 切帧、hello 分帧、附件、提及等工具回归 | 未签名条目和分端旧排序期望不是当前历史规则 |
 
 历史向量不能作为接受未签名内容、降级协议或恢复旧 topic 的理由。chat.json 的 history 按 desktop/mobile 分列的是旧工具期望；当前历史按签名正文 author/id 去重与统一排序。
 

@@ -194,17 +194,6 @@ async function withMockedDateNow(timestamp, action) {
   }
 }
 
-function toChannelCandidate(channel) {
-  return {
-    channelId: channel.channelId || channel.name,
-    channelKey: channel.channelKey || channel.key,
-    type: channel.type,
-    createdAt: channel.createdAt,
-    lastMessageAt: channel.lastMessageAt,
-    writerCoreKeys: channel.writerCoreKeys,
-  }
-}
-
 describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-engine-test-'))
   const uid = Math.random().toString(36).slice(2, 8)
@@ -474,75 +463,6 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         if (firstEngine) await firstEngine.stop().catch(() => {})
         if (recoveredEngine) await recoveredEngine.stop().catch(() => {})
         fs.rmSync(recoveryTmpDir, { recursive: true, force: true })
-      }
-    })
-
-    it('migrates legacy trash metadata into permanent deletion on start', async () => {
-      const legacyTmpDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'most-legacy-trash-migration-')
-      )
-      const dataPath = path.join(legacyTmpDir, 'data')
-      const publishedPath = path.join(dataPath, 'published-files.json')
-      const trashPath = path.join(dataPath, 'trash-files.json')
-      let setupEngine
-      let migratedEngine
-
-      try {
-        setupEngine = new MostBoxEngine({ dataPath, disableNetwork: true })
-        await setupEngine.start()
-        const stale = await setupEngine.publishFile(
-          Buffer.from('legacy trash stale'),
-          'legacy-stale.txt'
-        )
-        const active = await setupEngine.publishFile(
-          Buffer.from('legacy trash active'),
-          'legacy-active.txt'
-        )
-        await setupEngine.stop()
-        setupEngine = null
-
-        const published = JSON.parse(fs.readFileSync(publishedPath, 'utf-8'))
-        const localRecords = published.__local__
-        const staleRecord = localRecords.find(file => file.cid === stale.cid)
-        const activeRecord = localRecords.find(file => file.cid === active.cid)
-        published.__local__ = localRecords.filter(
-          file => file.cid !== stale.cid
-        )
-        fs.writeFileSync(
-          publishedPath,
-          JSON.stringify(published, null, 2),
-          'utf-8'
-        )
-        fs.writeFileSync(
-          trashPath,
-          JSON.stringify({ __local__: [staleRecord, activeRecord] }, null, 2),
-          'utf-8'
-        )
-
-        migratedEngine = new MostBoxEngine({ dataPath, disableNetwork: true })
-        await migratedEngine.start()
-
-        assert.strictEqual(fs.existsSync(trashPath), false)
-        assert.ok(
-          !migratedEngine
-            .listHoldings()
-            .some(holding => holding.cid === stale.cid)
-        )
-        assert.ok(
-          migratedEngine
-            .listHoldings()
-            .some(holding => holding.cid === active.cid)
-        )
-        await assert.rejects(
-          migratedEngine.readFileRaw(stale.cid),
-          /File not found/
-        )
-        const raw = await migratedEngine.readFileRaw(active.cid)
-        assert.strictEqual(raw.buffer.toString(), 'legacy trash active')
-      } finally {
-        if (setupEngine) await setupEngine.stop().catch(() => {})
-        if (migratedEngine) await migratedEngine.stop().catch(() => {})
-        fs.rmSync(legacyTmpDir, { recursive: true, force: true })
       }
     })
 
@@ -5565,12 +5485,9 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
   })
 
   describe('joinChannel()', () => {
-    it('joins an existing channel by candidate identity', async () => {
+    it('joins an existing channel by handle', async () => {
       const created = await engine.createChannel(`join-${uid}`, 'group')
-      const joined = await engine.joinChannel(
-        `join-${uid}`,
-        toChannelCandidate(created)
-      )
+      const joined = await engine.joinChannel(`join-${uid}`)
       assert.strictEqual(joined.name, `join-${uid}`)
       assert.strictEqual(joined.key, created.key)
 
@@ -5578,7 +5495,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       assert.ok(channels.find(c => c.name === `join-${uid}`))
     })
 
-    it('keeps one channel record when create and candidate join race', async () => {
+    it('keeps one channel record when create and join race', async () => {
       const channelId = `race-join-${uid}`
       const owner = `0x${'1'.repeat(40)}`
       const member = `0x${'2'.repeat(40)}`
@@ -5588,11 +5505,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
           ownerAddress: owner,
           remark: 'Support group',
         }),
-        engine.joinChannel(
-          channelId,
-          { channelId, channelKey: channelId },
-          { ownerAddress: member }
-        ),
+        engine.joinChannel(channelId, { ownerAddress: member }),
       ])
 
       const channelKey = resolveChannelHandle(channelId).channelKey
@@ -5613,7 +5526,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
-    it('creates a new channel when no candidate is supplied', async () => {
+    it('creates a new channel when it was not created before', async () => {
       const joined = await engine.joinChannel(`new-join-${uid}`)
       assert.strictEqual(joined.name, `new-join-${uid}`)
       assert.ok(joined.channelKey)
@@ -5700,10 +5613,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         await joinEngine.start()
         const channelName = `remote-join-${uid}`
         const created = await engine.createChannel(channelName)
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
 
         assert.strictEqual(joined.name, channelName)
         assert.strictEqual(joined.key, created.key)
@@ -5773,8 +5683,8 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
         await sendTestMessage(firstEngine, first.channelKey, 'from first')
         await sendTestMessage(secondEngine, second.channelKey, 'from second')
-        await firstEngine.joinChannel(channelName, toChannelCandidate(second))
-        await secondEngine.joinChannel(channelName, toChannelCandidate(first))
+        await firstEngine.joinChannel(channelName)
+        await secondEngine.joinChannel(channelName)
 
         replication = firstEngine.replicateWith(secondEngine)
         await waitForChannelMessage(
@@ -6011,12 +5921,9 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         const created = await sourceEngine.createChannel(channelName)
         await sendTestMessage(sourceEngine, created.channelKey, 'from source')
 
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
         await sendTestMessage(joinEngine, joined.channelKey, 'from joiner')
-        await sourceEngine.joinChannel(channelName, toChannelCandidate(joined))
+        await sourceEngine.joinChannel(channelName)
 
         replication = sourceEngine.replicateWith(joinEngine)
         await waitForChannelMessage(
@@ -6068,14 +5975,14 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         await sourceEngine.start()
         await joinEngine.start()
 
-        const created = await sourceEngine.createChannel(channelName)
+        await sourceEngine.createChannel(channelName)
         await sendTestMessage(
           sourceEngine,
           channelName,
           'before joiner restart',
           { authorName: 'Source' }
         )
-        await joinEngine.joinChannel(channelName, toChannelCandidate(created))
+        await joinEngine.joinChannel(channelName)
         replication = sourceEngine.replicateWith(joinEngine)
         await waitForChannelMessage(
           joinEngine,
@@ -6111,7 +6018,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       const restartDataPath = path.join(restartTmpDir, 'data')
       fs.mkdirSync(restartDataPath, { recursive: true })
       const channelName = `join-restart-${uid}`
-      const created = await engine.createChannel(channelName)
+      await engine.createChannel(channelName)
       let joinedKey
       let joinedWriterKey
       let joinEngine = new MostBoxEngine({
@@ -6121,10 +6028,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
       try {
         await joinEngine.start()
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
         joinedKey = joined.key
         joinedWriterKey = joined.localWriterCoreKey
         await sendTestMessage(joinEngine, channelName, 'before restart', {
@@ -6175,10 +6079,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
       try {
         await joinEngine.start()
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
         joinedWriterKey = joined.localWriterCoreKey
         await joinEngine.stop()
 

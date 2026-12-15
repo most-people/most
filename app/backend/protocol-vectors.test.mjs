@@ -22,8 +22,6 @@ import {
 import {
   buildChannelHelloMessages,
   consumeChannelFrames,
-  generateChannelChatDiscoveryKey,
-  generateChannelDiscoveryKey,
   normalizeChannelAttachment,
   sortChannelMessages,
 } from './channel-protocol.mjs'
@@ -119,21 +117,6 @@ describe('protocol vectors (mobile core)', () => {
         ),
         item.have,
         item.name
-      )
-    }
-  })
-
-  it('derives channel topics and verifies channel proofs', () => {
-    const vectors = readVectors('channels.json')
-    const hex = value => b4a.toString(value, 'hex')
-    for (const item of vectors.topics) {
-      assert.equal(
-        hex(generateChannelDiscoveryKey(item.channelId)),
-        item.replication
-      )
-      assert.equal(
-        hex(generateChannelChatDiscoveryKey(item.channelId)),
-        item.chat
       )
     }
   })

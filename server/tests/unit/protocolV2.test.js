@@ -32,7 +32,6 @@ import {
   createChannelProof,
   decodeChannelCredential,
   encodeChannelCredential,
-  legacyChannelKey,
   normalizePublicChannelName,
   publicChannelKey,
   resolveChannelHandle,
@@ -140,7 +139,7 @@ describe('protocol v2 channel keys (desktop)', () => {
     }
   })
 
-  it('derives public, legacy and writer keys', () => {
+  it('derives public and writer keys', () => {
     for (const item of vectors.publicChannels) {
       assert.equal(normalizePublicChannelName(item.name), item.normalized)
       assert.equal(hex(publicChannelKey(item.name)), item.key)
@@ -148,9 +147,6 @@ describe('protocol v2 channel keys (desktop)', () => {
     for (const name of vectors.invalidPublicNames) {
       assert.equal(normalizePublicChannelName(name), '', name)
       assert.throws(() => publicChannelKey(name), TypeError)
-    }
-    for (const item of vectors.legacyChannels) {
-      assert.equal(hex(legacyChannelKey(item.v1ChannelId)), item.key)
     }
     for (const item of vectors.channels) {
       for (const writer of item.writers) {

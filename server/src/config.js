@@ -56,6 +56,5 @@ export const SWARM_BOOTSTRAP = [
   '138.68.147.8@node3.hyperdht.org:49737',
 ]
 
-export const CHANNEL_NAME_PREFIX = 'most-box-room-'
 export const CHANNEL_MESSAGE_LIMIT = 100
 export const MAX_MESSAGE_LENGTH = 10000

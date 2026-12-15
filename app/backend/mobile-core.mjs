@@ -7,7 +7,6 @@ import Hyperdrive from 'hyperdrive'
 import Hyperswarm from 'hyperswarm'
 import { importer } from 'ipfs-unixfs-importer'
 import { CID } from 'multiformats/cid'
-import { snapshotLocalChannelArchive } from '../../server/src/core/localChannelArchive.js'
 import {
   countConnectionPaths,
   logConnectionPath,
@@ -201,17 +200,11 @@ function fileExists(filePath) {
 
 // This node's secret (channel-keys §6.1): it names the node's own CID drives
 // and writer cores; losing it equals losing that data, so it lives with the
-// store. Before 0.8.0 the file was called `cid-drive-secret`; it is renamed
-// in place with the same content.
+// store.
 const NODE_SECRET_FILE = 'node-secret'
-const LEGACY_NODE_SECRET_FILE = 'cid-drive-secret'
 
 function loadOrCreateNodeSecret(storagePath) {
   const filePath = path.join(storagePath, NODE_SECRET_FILE)
-  const legacyPath = path.join(storagePath, LEGACY_NODE_SECRET_FILE)
-  if (!fs.existsSync(filePath) && fs.existsSync(legacyPath)) {
-    fs.renameSync(legacyPath, filePath)
-  }
   try {
     const existing = b4a.from(fs.readFileSync(filePath, 'utf8').trim(), 'hex')
     if (existing.byteLength === 32) return existing
@@ -1076,9 +1069,7 @@ export class MobileP2PCore {
       throw new Error('Channel runtime is not initialized')
     }
 
-    const allMessages = channel.legacyWriterCoreKeys
-      ? JSON.parse(fs.readFileSync(this.#archivePath(channel), 'utf8'))
-      : []
+    const allMessages = []
     for (const [coreKeyHex, core] of coresMap) {
       for (let i = 0; i < core.length; i++) {
         try {
@@ -1731,25 +1722,7 @@ export class MobileP2PCore {
     }
   }
 
-  #archivePath(channel) {
-    return path.join(
-      this.#storagePath,
-      `legacy-history-${channel.channelKey}.json`
-    )
-  }
-
   async #openChannelRuntime(channel) {
-    if (
-      channel.legacyWriterCoreKeys &&
-      !fs.existsSync(this.#archivePath(channel))
-    ) {
-      await snapshotLocalChannelArchive(
-        channel,
-        key =>
-          this.#store.get({ key: b4a.from(key, 'hex'), valueEncoding: 'json' }),
-        data => atomicWrite(this.#archivePath(channel), data)
-      )
-    }
     const existingMap = this.#channelCores.get(channel.channelKey)
     if (
       channel.localWriterCoreKey &&
@@ -1840,10 +1813,7 @@ export class MobileP2PCore {
 
   async #mergeChannelWriterCoreKeys(channel, writerCoreKeys = []) {
     const nextKeys = uniqueStrings(writerCoreKeys)
-      .filter(
-        key =>
-          HEX_64_REGEX.test(key) && !channel.legacyWriterCoreKeys?.includes(key)
-      )
+      .filter(key => HEX_64_REGEX.test(key))
       .slice(0, MAX_HELLO_WRITER_CORE_KEYS)
     if (nextKeys.length === 0) return false
 
@@ -3756,7 +3726,9 @@ export class MobileP2PCore {
       if (!fs.existsSync(filePath)) return []
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
       if (!Array.isArray(parsed)) return []
-      return parsed.map(record => normalizeChannelRecord(record))
+      return parsed
+        .map(record => normalizeChannelRecord(record))
+        .filter(Boolean)
     } catch (err) {
       this.#log('warn', `Failed to load channels: ${err.message}`)
       return []

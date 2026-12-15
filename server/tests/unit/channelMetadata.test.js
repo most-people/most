@@ -14,7 +14,6 @@ import {
 import {
   channelIdFromKey,
   encodeChannelCredential,
-  resolveChannelHandle,
 } from '../../src/core/channelKeysV2.js'
 
 function withTempDir(run) {
@@ -42,27 +41,17 @@ describe('channel metadata', () => {
     })
   })
 
-  it('migrates v1 records to v2 channel keys and drops invalid records', () => {
+  it('keeps v2 records and drops records without a matching secret key', () => {
     withTempDir(directory => {
-      const team = resolveChannelHandle('team-room')
-      const legacyId = 'aaisem2ekvthpcezvk54zxpo74'
-      const legacy = resolveChannelHandle(legacyId)
       const v2Key = Buffer.alloc(32, 7)
       fs.writeFileSync(
         getChannelsMetadataPath(directory),
         JSON.stringify([
           {
-            channelId: ' Team-Room ',
+            channelId: 'team-room',
             channelKey: 'team-room',
-            writerId: 'writer',
             localWriterCoreKey: 'local-core',
-            writerCoreKeys: [' remote-core ', 'remote-core', ''],
-          },
-          {
-            channelId: legacyId,
-            channelKey: legacyId,
-            writerId: 'writer',
-            localWriterCoreKey: 'old-core',
+            writerCoreKeys: ['remote-core'],
           },
           {
             channelId: encodeChannelCredential(v2Key),
@@ -71,43 +60,18 @@ describe('channel metadata', () => {
             kind: 'private',
             writerGeneration: 2,
             localWriterCoreKey: 'v2-core',
-            writerCoreKeys: ['v2-core'],
+            writerCoreKeys: [' v2-core ', 'v2-core', ''],
           },
           {
             channelId: 'mismatch',
             channelKey: 'f'.repeat(64),
             secretKey: v2Key.toString('hex'),
           },
-          { channelId: 'has.dot', channelKey: 'has.dot' },
           null,
         ])
       )
 
       assert.deepEqual(loadChannelsMetadata(directory), [
-        {
-          channelId: 'team-room',
-          channelKey: team.channelKey,
-          name: 'team-room',
-          secretKey: team.key.toString('hex'),
-          kind: 'public',
-          writerGeneration: 0,
-          localWriterCoreKey: '',
-          writerCoreKeys: [],
-          legacyOwners: [],
-          legacyWriterCoreKeys: ['remote-core', 'local-core'],
-        },
-        {
-          channelId: legacyId,
-          channelKey: legacy.channelKey,
-          name: legacyId,
-          secretKey: legacy.key.toString('hex'),
-          kind: 'legacy',
-          writerGeneration: 0,
-          localWriterCoreKey: '',
-          writerCoreKeys: [],
-          legacyOwners: [],
-          legacyWriterCoreKeys: ['old-core'],
-        },
         {
           channelId: encodeChannelCredential(v2Key),
           channelKey: channelIdFromKey(v2Key),
@@ -117,94 +81,6 @@ describe('channel metadata', () => {
           writerGeneration: 2,
           localWriterCoreKey: 'v2-core',
           writerCoreKeys: ['v2-core'],
-        },
-      ])
-    })
-  })
-
-  it('merges duplicate records of the same channel key', () => {
-    withTempDir(directory => {
-      const support = resolveChannelHandle('support-room')
-      fs.writeFileSync(
-        getChannelsMetadataPath(directory),
-        JSON.stringify([
-          {
-            channelId: 'support-room',
-            channelKey: 'support-room',
-            writerId: 'writer-a',
-            localWriterCoreKey: 'core-a',
-            writerCoreKeys: ['core-a'],
-            createdAt: '2026-10-07T05:41:14.636Z',
-            lastMessageAt: '2026-10-07T05:41:35.791Z',
-            members: [
-              {
-                address: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-                displayName: 'Owner',
-              },
-            ],
-            remarks: {
-              '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': 'UID:46116',
-            },
-          },
-          {
-            channelId: 'support-room',
-            channelKey: 'support-room',
-            writerId: 'writer-b',
-            localWriterCoreKey: 'core-b',
-            writerCoreKeys: ['core-b', 'core-c'],
-            createdAt: '2026-10-07T05:41:14.825Z',
-            lastMessageAt: '',
-            members: [
-              {
-                address: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-                displayName: 'Duplicate',
-              },
-              {
-                address: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-                displayName: 'Agent',
-              },
-            ],
-            remarks: {
-              '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': 'other',
-              '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': 'Agent remark',
-            },
-            pinnedBy: { '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': true },
-          },
-        ])
-      )
-
-      assert.deepEqual(loadChannelsMetadata(directory), [
-        {
-          channelId: 'support-room',
-          channelKey: support.channelKey,
-          name: 'support-room',
-          secretKey: support.key.toString('hex'),
-          kind: 'public',
-          writerGeneration: 0,
-          localWriterCoreKey: '',
-          writerCoreKeys: [],
-          legacyOwners: [
-            '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-            '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-          ],
-          legacyWriterCoreKeys: ['core-a', 'core-b', 'core-c'],
-          createdAt: '2026-10-07T05:41:14.636Z',
-          lastMessageAt: '2026-10-07T05:41:35.791Z',
-          members: [
-            {
-              address: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-              displayName: 'Owner',
-            },
-            {
-              address: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-              displayName: 'Agent',
-            },
-          ],
-          remarks: {
-            '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': 'UID:46116',
-            '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': 'Agent remark',
-          },
-          pinnedBy: { '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': true },
         },
       ])
     })

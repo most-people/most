@@ -28,7 +28,6 @@ vectors = {
     'H': [
         {'purpose': 'topic/file', 'parts': [{'hex': digest.hex()}], 'output': H('topic/file', digest)},
         {'purpose': 'channel/public', 'parts': [{'utf8': 'general'}], 'output': H('channel/public', b'general')},
-        {'purpose': 'channel/legacy', 'parts': [{'utf8': 'a2b3c4d5e6f7g8h9i0j1k2l3m4'}], 'output': H('channel/legacy', b'a2b3c4d5e6f7g8h9i0j1k2l3m4')},
         {'purpose': 'topic/file', 'parts': [], 'output': H('topic/file')},
     ],
     'MAC': [

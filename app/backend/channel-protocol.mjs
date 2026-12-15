@@ -1,11 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import b4a from 'b4a'
 import { CID } from 'multiformats/cid'
 import { shortAddress } from '../shared/format-address.mjs'
-import { channelIdFromKey, resolveChannelHandle } from './channel-keys-v2.mjs'
+import { channelIdFromKey } from './channel-keys-v2.mjs'
 
 export const CHANNELS_FILE = 'mobile-channels.json'
-export const CHANNEL_NAME_PREFIX = 'most-box-room-'
 export const CHANNEL_MESSAGE_LIMIT = 100
 export const CHANNEL_PRESENCE_HEARTBEAT_MS = 15 * 1000
 export const CHANNEL_PRESENCE_TIMEOUT_MS = 45 * 1000
@@ -322,20 +321,6 @@ export function normalizeChannelAttachment(input = {}) {
   return attachment
 }
 
-export function generateChannelDiscoveryKey(channelKey) {
-  const normalizedChannelKey = normalizeChannelKey(channelKey)
-  return createHash('sha256')
-    .update(`${CHANNEL_NAME_PREFIX}channel:${normalizedChannelKey}`)
-    .digest()
-}
-
-export function generateChannelChatDiscoveryKey(channelKey) {
-  const normalizedChannelKey = normalizeChannelKey(channelKey)
-  return createHash('sha256')
-    .update(`${CHANNEL_NAME_PREFIX}channel:${normalizedChannelKey}:chat`)
-    .digest()
-}
-
 /**
  * New v2 channel record from a resolved channel handle (channel-keys-v2.mjs
  * resolveChannelHandle). `channelId` is the handle shown and shared locally;
@@ -361,9 +346,8 @@ export function createChannelRecord(resolved, type = 'public', options = {}) {
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
 
 /**
- * Loads a persisted record. v2 records are checked against their secret key;
- * v1 records (no secretKey) are migrated by resolving the old ID as a handle,
- * keeping their writer cores readable. Returns null for invalid records.
+ * Loads a persisted record, checked against its secret key. Returns null for
+ * invalid records.
  */
 export function normalizeChannelRecord(record = {}) {
   const writerCoreKeys = uniqueStrings(
@@ -382,37 +366,24 @@ export function normalizeChannelRecord(record = {}) {
   }
 
   if (
-    typeof record.secretKey === 'string' &&
-    HEX_64_REGEX.test(record.secretKey)
-  ) {
-    const channelKey = channelIdFromKey(b4a.from(record.secretKey, 'hex'))
-    const channelId = String(record.channelId || '').trim()
-    if (record.channelKey !== channelKey || !channelId) return null
-    return {
-      ...common,
-      channelId,
-      channelKey,
-      secretKey: record.secretKey,
-      kind: String(record.kind || 'private'),
-      writerGeneration: Number.isInteger(record.writerGeneration)
-        ? record.writerGeneration
-        : 0,
-      localWriterCoreKey: String(record.localWriterCoreKey || '').trim(),
-      ...(Array.isArray(record.legacyWriterCoreKeys)
-        ? { legacyWriterCoreKeys: record.legacyWriterCoreKeys }
-        : {}),
-      writerCoreKeys: uniqueStrings([
-        ...writerCoreKeys,
-        record.localWriterCoreKey,
-      ]),
-    }
-  }
-
-  const resolved = resolveChannelHandle(record.channelId)
-  if (!resolved) return null
+    typeof record.secretKey !== 'string' ||
+    !HEX_64_REGEX.test(record.secretKey)
+  )
+    return null
+  const channelKey = channelIdFromKey(b4a.from(record.secretKey, 'hex'))
+  const channelId = String(record.channelId || '').trim()
+  if (record.channelKey !== channelKey || !channelId) return null
   return {
-    ...createChannelRecord(resolved, common.type, common),
-    legacyWriterCoreKeys: uniqueStrings([
+    ...common,
+    channelId,
+    channelKey,
+    secretKey: record.secretKey,
+    kind: String(record.kind || 'private'),
+    writerGeneration: Number.isInteger(record.writerGeneration)
+      ? record.writerGeneration
+      : 0,
+    localWriterCoreKey: String(record.localWriterCoreKey || '').trim(),
+    writerCoreKeys: uniqueStrings([
       ...writerCoreKeys,
       record.localWriterCoreKey,
     ]),
@@ -455,7 +426,7 @@ export function sortChannelMessages(
   const unique = []
 
   for (const message of ordered) {
-    if (!message || !['message', 'legacy'].includes(message.type)) continue
+    if (!message || message.type !== 'message') continue
     const attachmentLink = message.attachment?.link || ''
     const author =
       normalizeChannelPresenceAddress(message.author) || message.author

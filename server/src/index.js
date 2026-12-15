@@ -25,7 +25,6 @@ import path from 'node:path'
 import { Duplex, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import { snapshotLocalChannelArchive } from './core/localChannelArchive.js'
 import {
   calculateCid,
   calculateDirectoryCid,
@@ -121,11 +120,7 @@ import {
 } from './core/ownerMetadata.js'
 import { getSyncTimestamp, getNextSyncTimestamp } from './core/syncTimestamp.js'
 import { createOfflineSwarm } from './node/offlineSwarm.js'
-import {
-  METADATA_BACKUP_SUFFIX,
-  readMetadataFile,
-  writeMetadataFile,
-} from './node/metadataFile.js'
+import { readMetadataFile, writeMetadataFile } from './node/metadataFile.js'
 import {
   getChannelConfigPath,
   getChannelsMetadataPath,
@@ -836,8 +831,6 @@ export class MostBoxEngine extends EventEmitter {
         })
       }
 
-      await this.#migrateLegacyTrashMetadata()
-
       this.#channels = loadChannelsMetadata(this.#options.dataPath)
       this.#invalidateChannelTopicMap()
       console.log(`[MostBox] Loaded ${this.#channels.length} channels`)
@@ -854,9 +847,6 @@ export class MostBoxEngine extends EventEmitter {
           )
         }
       }
-
-      // Persist v1 records migrated to v2 channel keys on load.
-      this.#saveChannelsMetadata()
 
       this.#accountMetadata = this.#loadAccountMetadata()
 
@@ -4116,10 +4106,9 @@ export class MostBoxEngine extends EventEmitter {
   }
 
   /**
-   * 加入频道：v2 中频道句柄（凭证、旧 ID 或公开名）即频道，加入与创建相同。
-   * `_candidate` 为 v1 遗留参数，忽略。
+   * 加入频道：频道句柄（凭证或公开名）即频道，加入与创建相同。
    */
-  async joinChannel(handleInput, _candidate = null, options = {}) {
+  async joinChannel(handleInput, options = {}) {
     return this.createChannel(handleInput, options.type || 'group', options)
   }
 
@@ -4327,7 +4316,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const { limit = CHANNEL_MESSAGE_LIMIT, offset = 0 } = options
 
-    const unique = await this.#visibleHistory(channel, options.ownerAddress)
+    const unique = await this.#readChannelHistory(channel)
     const total = unique.length
     const start = Math.max(0, total - offset - limit)
     const end = total - offset
@@ -4343,7 +4332,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#ensureInitialized()
     this.#assertChannelMember(channelKeyInput, options.ownerAddress)
     const channel = this.#resolveChannel(channelKeyInput, options.ownerAddress)
-    const entries = await this.#visibleHistory(channel, options.ownerAddress)
+    const entries = await this.#readChannelHistory(channel)
     const page = paginateChannelHistory(entries, channel.channelKey, options)
     return {
       messages: page.messages.map(({ _coreKey, _index, ...message }) =>
@@ -4359,23 +4348,6 @@ export class MostBoxEngine extends EventEmitter {
    */
   #decodeChannelEntry(entry, channelKey) {
     return readSignedEntry(entry, channelKey)
-  }
-
-  async #visibleHistory(channel, ownerAddress) {
-    const signed = await this.#readChannelHistory(channel)
-    if (!channel.legacyOwners?.includes(normalizeOwnerAddress(ownerAddress)))
-      return signed
-    const archive = JSON.parse(
-      await fs.promises.readFile(this.#archivePath(channel), 'utf8')
-    )
-    return signed.concat(archive).sort(compareChannelHistoryEntries)
-  }
-
-  #archivePath(channel) {
-    return path.join(
-      this.#options.dataPath,
-      `legacy-history-${channel.channelKey}.json`
-    )
   }
 
   async #readChannelHistory(channel, { strict = false } = {}) {
@@ -4699,17 +4671,6 @@ export class MostBoxEngine extends EventEmitter {
   }
 
   async #openChannelRuntime(channel) {
-    if (
-      channel.legacyWriterCoreKeys &&
-      !fs.existsSync(this.#archivePath(channel))
-    ) {
-      await snapshotLocalChannelArchive(
-        channel,
-        key =>
-          this.#store.get({ key: b4a.from(key, 'hex'), valueEncoding: 'json' }),
-        data => writeMetadataFile(this.#archivePath(channel), data)
-      )
-    }
     const ns = this.#store.namespace(`channel-${channel.channelKey}`)
     const previousLocalWriterCoreKey = channel.localWriterCoreKey || ''
     const generation = Number.isInteger(channel.writerGeneration)
@@ -4762,27 +4723,10 @@ export class MostBoxEngine extends EventEmitter {
       this.#saveChannelsMetadata()
       this.#broadcastChannelHello()
     }
-    await this.#clearUnreadableLastMessageAt(channel)
-  }
-
-  // An upgraded channel keeps its v1 lastMessageAt even when none of its v1
-  // blocks were on this node. With nothing readable it is an empty chat, so it
-  // auto-folds; a message that arrives later sets lastMessageAt again.
-  async #clearUnreadableLastMessageAt(channel) {
-    if (!channel.legacyWriterCoreKeys || !channel.lastMessageAt) return
-    const archive = JSON.parse(
-      await fs.promises.readFile(this.#archivePath(channel), 'utf8')
-    )
-    if (archive.length > 0) return
-    if ((await this.#readChannelHistory(channel)).length > 0) return
-    channel.lastMessageAt = ''
-    this.#saveChannelsMetadata()
   }
 
   async #mergeChannelWriterCoreKeys(channel, writerCoreKeys = []) {
-    const nextKeys = uniqueStrings(writerCoreKeys).filter(
-      key => !channel.legacyWriterCoreKeys?.includes(key)
-    )
+    const nextKeys = uniqueStrings(writerCoreKeys)
     if (nextKeys.length === 0) return false
 
     const previous = new Set(channel.writerCoreKeys || [])
@@ -5658,9 +5602,7 @@ export class MostBoxEngine extends EventEmitter {
     } else {
       const nextKeys = uniqueStrings([
         ...(channel.writerCoreKeys || []),
-        ...(record.writerCoreKeys || []).filter(
-          key => !channel.legacyWriterCoreKeys?.includes(key)
-        ),
+        ...(record.writerCoreKeys || []),
       ])
       if (nextKeys.length !== (channel.writerCoreKeys || []).length) {
         channel.writerCoreKeys = nextKeys
@@ -6661,10 +6603,6 @@ export class MostBoxEngine extends EventEmitter {
     return path.join(this.#options.dataPath, 'node-holdings.json')
   }
 
-  #getTrashMetadataPath() {
-    return path.join(this.#options.dataPath, 'trash-files.json')
-  }
-
   #getAccountMetadataPath() {
     return path.join(this.#options.dataPath, 'account-metadata.json')
   }
@@ -6728,53 +6666,6 @@ export class MostBoxEngine extends EventEmitter {
       this.#getHoldingsMetadataPath(),
       JSON.stringify(this.#holdings, null, 2)
     )
-  }
-
-  #loadTrashMetadata() {
-    return readMetadataFile(this.#getTrashMetadataPath(), {
-      label: 'trash',
-      fallback: () => ({}),
-      parse: data => parseMetadataBuckets(data, 'trash'),
-    })
-  }
-
-  async #migrateLegacyTrashMetadata() {
-    const trashPath = this.#getTrashMetadataPath()
-    const backupPath = `${trashPath}${METADATA_BACKUP_SUFFIX}`
-    if (!fs.existsSync(trashPath) && !fs.existsSync(backupPath)) return
-
-    const trashBuckets = this.#loadTrashMetadata()
-    const trashCount = this.#countBucketRecords(trashBuckets)
-    console.log(`[MostBox] Migrating ${trashCount} legacy trash files`)
-
-    try {
-      for (const [ownerAddress, files] of Object.entries(trashBuckets)) {
-        for (const file of files) {
-          const fileRecord = cloneMetadataRecord(file, ownerAddress)
-          const affectedCids = await this.#collectFileRecordCids(fileRecord, {
-            ownerAddress: fileRecord.ownerAddress,
-          })
-          await this.#cleanupUnreferencedCids(affectedCids)
-        }
-      }
-    } catch (err) {
-      console.warn(
-        '[MostBox] Failed to migrate legacy trash metadata; will retry on next start:',
-        err.message
-      )
-      return
-    }
-
-    try {
-      fs.rmSync(trashPath, { force: true })
-      fs.rmSync(backupPath, { force: true })
-      console.log('[MostBox] Removed legacy trash metadata')
-    } catch (err) {
-      console.warn(
-        '[MostBox] Failed to remove legacy trash metadata; will retry on next start:',
-        err.message
-      )
-    }
   }
 
   #loadAccountMetadata() {

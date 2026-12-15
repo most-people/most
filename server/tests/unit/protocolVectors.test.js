@@ -28,10 +28,7 @@ import {
   parseSessionFeatures,
   sharedFeatures,
 } from '../../src/core/channelSession.js'
-import {
-  generateChannelChatDiscoveryKey,
-  generateChannelDiscoveryKey,
-} from '../../src/core/channelIdentity.js'
+import {} from '../../src/core/channelIdentity.js'
 import { buildChannelHelloMessages } from '../../src/core/channelHello.js'
 import { consumeChannelFrames } from '../../src/core/channelFrames.js'
 import { normalizeChannelAttachment } from '../../src/core/channelAttachment.js'
@@ -162,21 +159,6 @@ describe('protocol vectors (desktop)', () => {
     }
     for (const item of vectors.build) {
       assert.equal(buildMostLink(item.cid, item.fileName), item.link)
-    }
-  })
-
-  it('derives channel topics and verifies channel proofs', () => {
-    const vectors = readVectors('channels.json')
-    for (const item of vectors.topics) {
-      const hex = value => b4a.toString(value, 'hex')
-      assert.equal(
-        hex(generateChannelDiscoveryKey(item.channelId)),
-        item.replication
-      )
-      assert.equal(
-        hex(generateChannelChatDiscoveryKey(item.channelId)),
-        item.chat
-      )
     }
   })
 

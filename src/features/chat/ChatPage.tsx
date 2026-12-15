@@ -859,8 +859,6 @@ function ChatPage() {
     const membersByAuthor = new Map<string, DisplayedChannelMemberProfile>()
 
     channelMessages.forEach((message, index) => {
-      // Old-history snapshots share the placeholder author 'legacy'.
-      if (message.type === 'legacy') return
       const address = String(message.author || '').trim()
       if (!address) return
       const key = address.toLowerCase()
@@ -2622,21 +2620,6 @@ function ChatPage() {
               </div>
             ) : (
               channelMessages.map(msg => {
-                if (msg.type === 'legacy') {
-                  // Old v1 snapshot text: plain bubble, never parsed as an attachment.
-                  return (
-                    <ChatMessageItem
-                      key={msg.id}
-                      variant="other"
-                      avatarSrc={getCachedAvatar(msg.authorName)}
-                      author={msg.authorName || ''}
-                      time={formatMessageTime(msg.timestamp)}
-                      timeNote={t('chat.message.unsigned')}
-                    >
-                      <ChatTextBubble>{msg.content}</ChatTextBubble>
-                    </ChatMessageItem>
-                  )
-                }
                 if (isChannelMemberJoinedSystemMessage(msg)) {
                   const displayAuthor = getMessageDisplayAuthor(msg)
                   return (

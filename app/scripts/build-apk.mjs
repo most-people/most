@@ -66,7 +66,6 @@ const packageSource = buildAppBundle
       'release',
       'app-release.apk'
     )
-const legacyApkTarget = path.join(outputDir, 'mostbox-android-release.apk')
 const packageTarget = path.join(
   outputDir,
   buildEmulatorApk
@@ -326,10 +325,6 @@ if (!fs.existsSync(packageSource)) {
 verifySignedReleasePackage(packageSource)
 
 fs.mkdirSync(outputDir, { recursive: true })
-if (!buildAppBundle) {
-  safeRm(legacyApkTarget)
-  safeRm(`${legacyApkTarget}.sha256.txt`)
-}
 fs.copyFileSync(packageSource, packageTarget)
 const packageSizeBytes = fs.statSync(packageTarget).size
 const packageSizeMiB = packageSizeBytes / 1024 / 1024

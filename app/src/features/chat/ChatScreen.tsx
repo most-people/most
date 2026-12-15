@@ -1878,42 +1878,6 @@ export function ChatScreen({
               }
               contentContainerStyle={styles.messages}
               renderItem={({ item, index }) => {
-                if (item.type === 'legacy') {
-                  // Old v1 snapshot text: plain bubble, never parsed as an attachment.
-                  return (
-                    <View>
-                      {shouldShowMessageTime(
-                        item,
-                        visibleMessages[index + 1]
-                      ) ? (
-                        <Text style={styles.timestamp}>
-                          {formatMessageTime(item.timestamp!)}
-                        </Text>
-                      ) : null}
-                      <View style={styles.messageRow}>
-                        <ChatAvatar address={item.authorName} />
-                        <View style={styles.messageBody}>
-                          <Text numberOfLines={1} style={styles.author}>
-                            {item.authorName}
-                            <Text style={styles.unsignedNote}>
-                              {' · '}
-                              {t('chat.message.unsigned')}
-                            </Text>
-                          </Text>
-                          <View style={styles.message}>
-                            <View
-                              style={[
-                                styles.bubbleTail,
-                                styles.bubbleTailOther,
-                              ]}
-                            />
-                            <Text style={styles.content}>{item.content}</Text>
-                          </View>
-                        </View>
-                      </View>
-                    </View>
-                  )
-                }
                 const mine = isOwnChatMessage(
                   item,
                   identity?.address || snapshot.node.userAddress || ''
@@ -2805,8 +2769,6 @@ function chatStyles(
     fileTailOther: { borderRightColor: colors.surfaceSolid },
     fileTailMine: { borderLeftColor: colors.surfaceSolid },
     author: { color: colors.textMuted, fontSize: 12, marginBottom: 1 },
-    // Unsigned v1 history: small and low contrast, bubble unchanged.
-    unsignedNote: { fontSize: 10, opacity: 0.7 },
     fileMessage: { backgroundColor: colors.surfaceSolid, width: 240 },
     imageMessage: {
       backgroundColor: 'transparent',

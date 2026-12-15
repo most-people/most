@@ -159,10 +159,10 @@ test('parses subscribe acknowledgements and channel message WebSocket frames', (
   )
 })
 
-test('invalid peer retry ids do not collapse distinct legacy history or live messages', () => {
+test('invalid peer retry ids do not collapse distinct history or live messages', () => {
   for (const invalid of ['not-a-uuid', 123, { id: 'untrusted' }]) {
     const originals = [1, 2].map(timestamp => ({
-      content: `legacy-${timestamp}`,
+      content: `message-${timestamp}`,
       author: AUTHOR,
       authorName: 'Alice',
       timestamp,

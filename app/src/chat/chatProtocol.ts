@@ -231,7 +231,7 @@ export function getChatMessageKey(message: ChatMessage) {
     return `client:${author}:${message.clientMessageId}`
   }
   if (message.id) return `id:${message.id}`
-  return `legacy:${message.author}:${message.timestamp || ''}:${message.content}`
+  return `fallback:${message.author}:${message.timestamp || ''}:${message.content}`
 }
 
 export function getChatMessageTimestamp(message: ChatMessage) {

@@ -702,33 +702,6 @@ describe('mobile file downloads', () => {
     assert.equal(available.transfer.status, 'completed')
   })
 
-  it('renames the pre-0.8.0 cid-drive-secret to node-secret unchanged', async t => {
-    const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mostbox-mobile-node-secret-')
-    )
-    const core = new MobileP2PCore({
-      storagePath,
-      createSwarm: createRecordingSwarmFactory([]),
-    })
-    t.after(async () => {
-      await core.stop()
-      await fs.rm(storagePath, { recursive: true, force: true })
-    })
-    // A 0.7.0 data directory: the store exists and the secret has its old
-    // name (a fresh store would wipe unknown files, so start once first).
-    await core.start()
-    await core.stop()
-    const secret = 'ab'.repeat(32)
-    await fs.rm(path.join(storagePath, 'node-secret'))
-    await fs.writeFile(path.join(storagePath, 'cid-drive-secret'), secret)
-    await core.start()
-    assert.equal(
-      (await fs.readFile(path.join(storagePath, 'node-secret'), 'utf8')).trim(),
-      secret
-    )
-    await assert.rejects(fs.access(path.join(storagePath, 'cid-drive-secret')))
-  })
-
   it('recognizes complete zero-byte files after restart', async t => {
     const storagePath = await fs.mkdtemp(
       path.join(os.tmpdir(), 'mostbox-mobile-empty-file-')
@@ -1666,35 +1639,14 @@ describe('mobile channel connection scoping', () => {
 })
 
 describe('mobile channel metadata management', () => {
-  it('reads v1 text from local storage without advertising the old writer', async t => {
+  it('drops channel records without a secret key and still starts', async t => {
     const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mobile-old-chat-')
+      path.join(os.tmpdir(), 'mobile-keyless-channel-')
     )
-    const store = new Corestore(storagePath, {
-      primaryKey: b4a.alloc(32).fill(GLOBAL_SHARED_SEED_STRING),
-      unsafe: true,
-    })
-    const name = 'old-chat-room'
-    const writer = store
-      .namespace('channel-' + name)
-      .get({ name: 'v1-writer', valueEncoding: 'json' })
-    await writer.append({
-      type: 'message',
-      timestamp: 123,
-      author: 'old-author',
-      content: 'offline history',
-    })
-    const key = writer.key.toString('hex')
-    await store.close()
     await fs.writeFile(
       path.join(storagePath, CHANNELS_FILE),
       JSON.stringify([
-        {
-          channelId: name,
-          channelKey: name,
-          localWriterCoreKey: key,
-          writerCoreKeys: [key],
-        },
+        { channelId: 'old-chat-room', channelKey: 'old-chat-room' },
       ])
     )
     const core = new MobileP2PCore({
@@ -1706,15 +1658,7 @@ describe('mobile channel metadata management', () => {
       await fs.rm(storagePath, { recursive: true, force: true })
     })
     await core.start()
-    const [message] = await core.getChannelMessages(name)
-    assert.equal(message.type, 'legacy')
-    assert.equal(message.content, 'offline history')
-    await core.setChannelRemark({ channelName: name, remark: 'keep' })
-    const [persisted] = JSON.parse(
-      await fs.readFile(path.join(storagePath, CHANNELS_FILE), 'utf8')
-    )
-    assert.deepEqual(persisted.writerCoreKeys, [persisted.localWriterCoreKey])
-    assert.notEqual(persisted.localWriterCoreKey, key)
+    assert.deepEqual(core.listChannels(), [])
   })
   it('loads earlier history without replacing the latest conversation preview', async t => {
     const storagePath = await fs.mkdtemp(

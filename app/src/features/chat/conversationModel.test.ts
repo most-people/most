@@ -64,10 +64,9 @@ test('channel remarks preserve identity and pinned channels sort before ordinary
 test('channels show and share the handle people type, never a private credential', () => {
   const publicId = 'a'.repeat(64)
   const credential = 'b'.repeat(52)
-  const [pub, priv, v1] = getJoinedChannels([
+  const [pub, priv] = getJoinedChannels([
     { channelKey: publicId, channelId: 'general', public: true },
     { channelKey: 'c'.repeat(64), channelId: credential },
-    { channelKey: 'd'.repeat(64), channelId: 'pwnr2dwtmdixjzrd5xpwoh2yfe' },
   ])
   assert.equal(pub.name, publicId)
   assert.equal(channelLabel(pub), 'general')
@@ -77,7 +76,6 @@ test('channels show and share the handle people type, never a private credential
   // The credential joins the channel, so it is shared but never shown.
   assert.equal(channelLabel(priv), 'c'.repeat(64))
   assert.equal(channelShareText(priv), `#${credential}`)
-  assert.equal(channelLabel(v1), 'pwnr2dwtmdixjzrd5xpwoh2yfe')
   // Without a handle the public ID is all there is.
   assert.equal(channelShareText({ name: publicId, handle: '' }), `#${publicId}`)
 })

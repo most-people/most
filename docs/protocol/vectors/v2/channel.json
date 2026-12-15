@@ -106,16 +106,6 @@
     "has space",
     ""
   ],
-  "legacyChannels": [
-    {
-      "v1ChannelId": "a2b3c4d5e6f7g8h9i0j1k2l3m4",
-      "key": "8674288070b2232542e79f27db69c0406326a14254efa24f44e5c03fffcdfb05"
-    },
-    {
-      "v1ChannelId": "general",
-      "key": "de52a8b021da418f5cbd625aca6ba482a43ad3fdc1ddf2bfb221ee4159e5f65f"
-    }
-  ],
   "handles": [
     {
       "input": "aaaqeayeaudaocajbifqydiob4ibceqtcqkrmfyydenbwha5dypq",
@@ -148,9 +138,9 @@
       "input": "aaisem2ekvthpcezvk54zxpo74",
       "result": {
         "handle": "aaisem2ekvthpcezvk54zxpo74",
-        "kind": "legacy",
-        "key": "25915339021b6dac75a9efba2b967b1f0973149a589d205cbb5851681ec68c32",
-        "channelKey": "a4350feb7ce44405859584a6294c46e3c6e7b3b80be0b3b41ebbca575d50da35"
+        "kind": "public",
+        "key": "af9367b2e3d359b8cab3412be0eb3c546f01dce1f3d83a66855eb4b6f2be99d0",
+        "channelKey": "203389e35d9292bdb8a0cf322970b81d35cc37584712f547dc365cbff516ca38"
       }
     },
     {

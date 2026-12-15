@@ -77,7 +77,7 @@ channel and all memberships persist.
 Channel objects in responses use these names, which differ from the P2P
 specification: `channelId` and `name` are the **handle** as entered, while
 `channelKey` and `key` are the 64-hex public channel ID that the P2P protocol
-calls `channelId`. They also carry `kind` (`private`, `public` or `legacy`),
+calls `channelId`. They also carry `kind` (`private` or `public`),
 `public`, `coreKey`/`localWriterCoreKey` (this node's writer core key),
 `writerCoreKeys`, `peerCount`, `createdAt` (when this node joined),
 `lastMessageAt` (`""` before any message), `remark`, `pinned` and `folded`.
@@ -129,8 +129,7 @@ signed body to normalize it.
 Clients merge responses, live events and history by channel, author and id.
 Current P2P readers also deduplicate `(author, id)` and keep the earliest entry
 by the shared ordering rule. This is not cross-node consensus or proof that a
-recipient received the message. Version-specific unsigned local snapshots are
-read-only and follow [the migration boundary](protocol/v2/channel-keys.md#7-迁移d7).
+recipient received the message.
 
 To update member details, send `{signed}` to
 `POST /api/channels/:name/member-profile` with a `kind: "profile"` body.
