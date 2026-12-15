@@ -15,6 +15,7 @@ import { signedPayload } from '../shared/chat-signing.mjs'
 import { signBody, verifySignedEnvelope } from './chat-signatures-v2.mjs'
 import {
   buildSignedEntry,
+  readSignedMessageEntry,
   readSignedProfileEntry,
   signedProfileError,
 } from './channel-signed-entry.mjs'
@@ -210,6 +211,27 @@ describe('protocol v2 signatures (mobile core)', () => {
       ),
       null
     )
+  })
+
+  it('reads a canonical message avatar and hides a noncanonical one', () => {
+    const { envelope } = vectors.valid.find(
+      item => item.envelope.body.kind === 'message'
+    )
+    const read = avatar => {
+      const body = { ...envelope.body, avatar }
+      const signed = { ...envelope, body, sig: signBody(body, secretKey) }
+      return readSignedMessageEntry(
+        buildSignedEntry(signed, body.createdAt),
+        body.channelId
+      )
+    }
+    assert.equal(
+      read('jonna:58a01484e4f893d4').avatar,
+      'jonna:58a01484e4f893d4'
+    )
+    assert.equal(read(' jonna:58a01484e4f893d4').avatar, undefined)
+    assert.equal(read('x'.repeat(4097)).avatar, undefined)
+    assert.ok(read(' jonna:58a01484e4f893d4'))
   })
 
   it('rejects tampered or misattributed envelopes', () => {
