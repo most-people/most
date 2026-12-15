@@ -141,21 +141,6 @@
   max-width: 600px;
 }
 
-.ping-reference {
-  margin-top: 6px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.ping-reference a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.ping-reference a:hover {
-  text-decoration: underline;
-}
-
 .ping-refresh-btn {
   width: 40px;
   height: 40px;
@@ -213,10 +198,15 @@
 /* === Card === */
 
 .ping-card {
+  --glass-bg: #f2f2f7;
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+[data-theme='dark'] .ping-card {
+  --glass-bg: #2c2c2e;
 }
 
 .ping-card-top {
@@ -226,7 +216,7 @@
 }
 
 .ping-card-icon {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -297,6 +287,10 @@
 .ping-status-label.is-error,
 .ping-latency.is-error {
   color: var(--danger);
+}
+
+.ping-latency.is-warning {
+  color: var(--warning);
 }
 
 .ping-latency.is-muted {
