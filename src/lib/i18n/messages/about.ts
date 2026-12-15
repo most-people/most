@@ -6,7 +6,7 @@ export const zhCNAboutMessages = {
   'about.hero.title': '文件离开发布者，也能继续传下去',
   'about.hero.desc':
     '发布文件，分享一条 most:// 链接。收到文件的人完成校验后会成为新的种子，只要仍有人在线，下一位就能继续下载。',
-  'about.cta.download': '下载客户端',
+  'about.cta.download': '下载',
   'about.cta.files': '打开文件库',
   'about.flow.kicker': '一次分享，一条清楚的路径',
   'about.flow.title': '从链接到新的种子',
@@ -69,7 +69,7 @@ export const zhTWAboutMessages = {
   'about.hero.title': '檔案離開發佈者，也能繼續傳下去',
   'about.hero.desc':
     '發佈檔案，分享一條 most:// 連結。收到檔案的人完成校驗後會成為新的種子，只要仍有人在線，下一位就能繼續下載。',
-  'about.cta.download': '下載客戶端',
+  'about.cta.download': '下載',
   'about.cta.files': '開啟檔案庫',
   'about.flow.kicker': '一次分享，一條清楚的路徑',
   'about.flow.title': '從連結到新的種子',
@@ -132,7 +132,7 @@ export const enAboutMessages = {
   'about.hero.title': 'Files can keep moving after the publisher leaves.',
   'about.hero.desc':
     'Publish a file and share a most:// link. After recipients verify the download, they become new seeders. As long as someone remains online, the next person can download it.',
-  'about.cta.download': 'Download the app',
+  'about.cta.download': 'Download',
   'about.cta.files': 'Open files',
   'about.flow.kicker': 'One share, one clear path',
   'about.flow.title': 'From a link to a new seeder',

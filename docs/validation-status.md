@@ -6,13 +6,13 @@
 
 负责人决定墨盒先做“配对快传”、群以后再说（固定配对、一次性码、不传文字、桌面一起做、双向、不限数量）。规范见[连接](protocol/v2/connection.md) §4（`most-pair/1`），向量 `docs/protocol/vectors/v2/pairing.json` 由不导入实现的独立脚本（只用 `node:crypto`）算出。代码为 `pre` `63eed73` 加本节改动（随本节一起提交），Windows 11，Node 26，只用本机 hyperdht testnet 与本机自建引导。
 
-- 实现：桌面引擎与移动核心共用 `server/src/core/devicePairing.js`；桌面 HTTP `/api/pair*`（与 ping 一样不做权限限制，任何能访问该节点的客户端都可使用；OpenAPI 59 个操作）与网页“连通性测试 → 配对快传”；移动“发现 → 配对快传”，收到的文件走常规收文件确认（商店版 `.1` 规则与 CID 校验照旧）。
+- 实现：桌面引擎与移动核心共用 `server/src/core/devicePairing.js`；桌面 HTTP `/api/pair*`（与 ping 一样不做权限限制，任何能访问该节点的客户端都可使用；OpenAPI 59 个操作）与网页 `/send/`（快传）；移动“发现 → 配对快传”，收到的文件走常规收文件确认（商店版 `.1` 规则与 CID 校验照旧）。
 - 通过：`npm test` 810/810（含新增单元测试 9 项、两台桌面引擎的集成测试、配对 API 测试 2 项）；`npm run test:cross-core` 14/14（新增 `scripts/pairing-cross-core.test.js`：桌面出码、移动入码配对，双向 ping，双向发邀约并按链接下载校验，移动重启后自动重连，移动解除配对后桌面同步删除）；`npm run test:protocol` 13/13；`app` `npm test` 164 + 137；`npm run lint`、`typecheck`、`typecheck:strict-router`、`app` `typecheck` 无错误；`app` `npm run bundle:android` 打包成功。
 - 真 daemon（`server/cli.js`，本机自建引导）经 HTTP 与一个无界面桌面引擎配对：约 1 秒配对成功，ping 往返 1 ms，收到对方的文件邀约，`paired-devices.json` 已写入。
 - 安全边界（规范 §4.1）：6 位码可由 DHT 上的 topic 离线穷举，10 分钟内抢先者可完成配对；未用 PAKE。
 - 网页面板（browser-skill 驱动 Chrome，真 daemon + 本机自建引导 + 无界面桌面引擎）：网页出码、对方入码约 1 秒配对成功并显示在线，“测试”往返 1 ms；对方发来的邀约显示在“收到的文件”，点“接收”后下载完成并记入 holding；网页“发送文件”选文件后对方收到并下载校验一致；“解除配对”确认后两端列表都清空。
 - 模拟器（`MostBox_API36_x86_64`，`npm run build:emulator` 全功能 x86_64 包，SHA-256 `a514efffc00ac024cb3093d216f12c58d51306b48a1a05012957436fa10014aa`）与本机真 daemon 经公网 DHT 互通（连接路径 direct）：手机“发现 → 配对快传”出码、网页入码约 8 秒配对成功；手机“测试”往返 2 ms；网页发文件，手机点“接收”弹出常规“确认接收”，确认后显示“文件已通过 CID 校验并开始前台做种”；手机经系统文件选择器发文件，网页接收后记入 holding；强制停止手机应用后桌面约 9 秒显示离线，重新打开约 4 秒自动重连（未重新输码）；手机“解除配对”确认后桌面列表约 1 秒内清空。
-- 2026-12-15 跟进：P2P Ping 与配对快传重复，已整体移除（桌面、移动、远程节点客户端、HTTP API、规范 connection §4 与向量；`p2p-ping/*` 标签登记为已停用），配对规范改为 connection §4；功能改名“快传”（英文 Quick send），网页放在 `/ping/` 的“快传”页签（`/ping/#pair` 直接打开），首页改为四张同等大小、各自配色的卡片（快传、聊天、文件、Web3）；配对接口不再按管理接口处理。重跑：`npm test` 796/796（减少的是 P2P Ping 测试），`test:protocol` 13/13，`test:cross-core` 14/14，`app` `npm test` 164 + 133，lint、三项类型检查、`bundle:android`、网页构建均通过。
+- 2026-12-15 跟进：P2P Ping 与配对快传重复，已整体移除（桌面、移动、远程节点客户端、HTTP API、规范 connection §4 与向量；`p2p-ping/*` 标签登记为已停用），配对规范改为 connection §4；功能改名“快传”（英文 Quick send），网页放在 `/ping/` 的“快传”页签（`/ping/#pair` 直接打开；同日已拆为独立页面 `/send/`，`/ping/` 只保留网络连通性），首页改为四张同等大小、各自配色的卡片（快传、聊天、文件、Web3）；配对接口不再按管理接口处理。重跑：`npm test` 796/796（减少的是 P2P Ping 测试），`test:protocol` 13/13，`test:cross-core` 14/14，`app` `npm test` 164 + 133，lint、三项类型检查、`bundle:android`、网页构建均通过。
 - 未覆盖：墨盒（`inkbox`）配置的包与商店版包（本次模拟器包是全功能版，配对界面与入口相同）；真机与跨网络（蜂窝、跨 NAT）；iOS；墨盒备案材料是否需要变更由合规私有仓库跟进。
 
 ## 2026-12-12：网页上的账号同步（本机两节点，手动驱动浏览器）

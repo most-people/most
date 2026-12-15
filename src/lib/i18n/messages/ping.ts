@@ -14,8 +14,6 @@ export const zhCNPingMessages = {
   'ping.category.ai': 'AI',
   'ping.category.social': '社交',
   'ping.category.messaging': '通信',
-  'ping.mode.label': '连通性测试类型',
-  'ping.mode.internet': '互联网',
 } as const
 
 export const zhTWPingMessages = {
@@ -34,8 +32,6 @@ export const zhTWPingMessages = {
   'ping.category.ai': 'AI',
   'ping.category.social': '社交',
   'ping.category.messaging': '通訊',
-  'ping.mode.label': '連通性測試類型',
-  'ping.mode.internet': '網際網路',
 } as const
 
 export const enPingMessages = {
@@ -55,6 +51,4 @@ export const enPingMessages = {
   'ping.category.ai': 'AI',
   'ping.category.social': 'Social',
   'ping.category.messaging': 'Messaging',
-  'ping.mode.label': 'Connectivity test type',
-  'ping.mode.internet': 'Internet',
 } as const

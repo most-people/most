@@ -1,5 +1,6 @@
 export const zhCNPairMessages = {
-  'ping.mode.pair': '快传',
+  'pair.meta.title': 'MostBox - 快传',
+  'pair.meta.desc': '用一次性配对码配对两台设备，双方在线时互相发文件',
   'pair.title': '快传',
   'pair.subtitle':
     '用一次性配对码把两台设备配对，之后双方在线时可以互相发文件。只传文件，不传文字。',
@@ -42,7 +43,8 @@ export const zhCNPairMessages = {
 } as const
 
 export const zhTWPairMessages = {
-  'ping.mode.pair': '快傳',
+  'pair.meta.title': 'MostBox - 快傳',
+  'pair.meta.desc': '用一次性配對碼配對兩台裝置，雙方在線時互相傳檔案',
   'pair.title': '快傳',
   'pair.subtitle':
     '用一次性配對碼把兩台裝置配對，之後雙方在線時可以互相傳檔案。只傳檔案，不傳文字。',
@@ -85,7 +87,9 @@ export const zhTWPairMessages = {
 } as const
 
 export const enPairMessages = {
-  'ping.mode.pair': 'Quick send',
+  'pair.meta.title': 'MostBox - Quick send',
+  'pair.meta.desc':
+    'Pair two devices with a one-time code and send files while both are online',
   'pair.title': 'Quick send',
   'pair.subtitle':
     'Pair two devices once with a one-time code. After that they can send each other files whenever both are online. Files only, no text.',

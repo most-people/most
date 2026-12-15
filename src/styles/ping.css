@@ -8,11 +8,6 @@
   padding: 40px 24px 80px;
 }
 
-.ping-mode-control {
-  width: min(100%, 360px);
-  margin-bottom: 34px;
-}
-
 .ping-internet-panel {
   width: 100%;
 }
@@ -392,7 +387,6 @@
     padding: 24px 16px 60px;
   }
 
-  .ping-mode-control,
   .pair-role {
     width: 100%;
   }
@@ -421,12 +415,34 @@
   font-size: 13px;
 }
 
+.pair-header {
+  margin-bottom: 32px;
+}
+
+.pair-header .ping-title-wrap {
+  align-items: center;
+}
+
+.pair-header .ping-title-icon {
+  margin-top: 0;
+}
+
+.pair-header .ping-title {
+  margin-bottom: 0;
+}
+
+/* Below the icon row, flush with the content under it. */
 .pair-subtitle {
-  margin-top: 6px;
+  margin-top: 10px;
 }
 
 .pair-local {
   margin-bottom: 18px;
+}
+
+.pair-local code,
+.pair-row code {
+  font-family: var(--font-mono);
 }
 
 .pair-section {

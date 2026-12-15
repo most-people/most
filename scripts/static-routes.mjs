@@ -13,6 +13,7 @@ export const requiredStaticRoutes = [
   '/docs/api/',
   '/ping/',
   '/profile/',
+  '/send/',
   '/web3/',
 ]
 

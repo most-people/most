@@ -93,6 +93,10 @@
   margin-top: 28px;
 }
 
+.portal-hero-actions-secondary {
+  margin-top: 10px;
+}
+
 .portal-node-status {
   display: inline-flex;
   min-height: 28px;
@@ -153,6 +157,26 @@
 .portal-feature-card.web3 {
   border-color: color-mix(in srgb, var(--feature-color) 40%, transparent);
   background: color-mix(in srgb, var(--feature-color) 8%, transparent);
+}
+
+/* On black the tint turns muddy: a neutral lift with a softer hued edge. */
+[data-theme='dark'] .portal-feature-card.pair,
+[data-theme='dark'] .portal-feature-card.chat,
+[data-theme='dark'] .portal-feature-card.app,
+[data-theme='dark'] .portal-feature-card.web3 {
+  border-color: color-mix(in srgb, var(--feature-color) 26%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--feature-color) 4%,
+    rgba(255, 255, 255, 0.035)
+  );
+}
+
+[data-theme='dark'] .portal-feature-card.pair:hover,
+[data-theme='dark'] .portal-feature-card.chat:hover,
+[data-theme='dark'] .portal-feature-card.app:hover,
+[data-theme='dark'] .portal-feature-card.web3:hover {
+  border-color: color-mix(in srgb, var(--feature-color) 50%, transparent);
 }
 
 .portal-feature-card .portal-feature-card-icon {

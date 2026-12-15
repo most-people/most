@@ -6,7 +6,7 @@
 [![Node.js version](https://img.shields.io/badge/node-%3E%3D24-brightgreen)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[下载客户端](https://most.box/download) · [在线入口](https://most.box) · [开发与发行路线](docs/roadmap.md) · [文档入口](docs/README.md) · [验收指南](docs/acceptance.md) · [P2P 风险红线](docs/p2p-risk-boundaries.md) · [ST 邀请集成](docs/st-chat-join-integration.md) · [参与贡献](CONTRIBUTING.md) · [问题讨论](https://github.com/most-people/most/discussions)
+[下载](https://most.box/download) · [在线入口](https://most.box) · [开发与发行路线](docs/roadmap.md) · [文档入口](docs/README.md) · [验收指南](docs/acceptance.md) · [P2P 风险红线](docs/p2p-risk-boundaries.md) · [ST 邀请集成](docs/st-chat-join-integration.md) · [参与贡献](CONTRIBUTING.md) · [问题讨论](https://github.com/most-people/most/discussions)
 
 **长期目标：成为能脱离创始人长期存在的公共协议。** 第三方能够依据公开规范实现兼容节点，自行运行基础设施，并接手维护与分发；官方服务不可用时，已有群体仍能通信，新节点仍能加入。该目标尚未完成整体验收，见[长期方案](docs/decentralization-plan.md)与[验证状态](docs/validation-status.md)。
 
@@ -59,7 +59,7 @@ MostBox 以去中心化 P2P 频道聊天为核心。用户加入频道交换消�
 
 ### 方式一：桌面客户端（推荐）与 Android App
 
-前往 [MostBox 下载页](https://Most.Box/download) 下载客户端，支持 Windows、macOS、Linux 和 Android。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
+前往 [MostBox 下载页](https://Most.Box/download) 下载，支持 Windows、macOS、Linux 和 Android。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
 
 ### iOS / Android
 

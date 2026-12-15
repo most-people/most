@@ -14,7 +14,7 @@ import { useIsDesktopClient } from '~/hooks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 
-type InternalRoutePath = '/ping/' | '/file/' | '/chat/' | '/web3/'
+type InternalRoutePath = '/send/' | '/file/' | '/chat/' | '/web3/'
 
 interface FeatureDef {
   id: string
@@ -22,7 +22,6 @@ interface FeatureDef {
   descKey: MessageKey
   icon: React.ReactNode
   path: InternalRoutePath
-  hash?: string
 }
 
 const features: FeatureDef[] = [
@@ -31,8 +30,7 @@ const features: FeatureDef[] = [
     titleKey: 'portal.feature.pair.title',
     descKey: 'portal.feature.pair.desc',
     icon: <Link2 size={28} />,
-    path: '/ping/',
-    hash: 'pair',
+    path: '/send/',
   },
   {
     id: 'app',
@@ -112,6 +110,8 @@ export default function FeaturePortal() {
                 <Server size={16} />
                 {t('portal.webConnectNode')}
               </button>
+            </div>
+            <div className="portal-hero-actions portal-hero-actions-secondary">
               <Link to="/admin/" className="btn btn-secondary">
                 <HardDrive size={16} />
                 {t('portal.nodeAdmin')}
@@ -124,7 +124,6 @@ export default function FeaturePortal() {
               <Link
                 key={f.id}
                 to={f.path}
-                hash={f.hash}
                 className={`portal-feature-card ui-glass-surface ui-glass-surface-subtle ui-glass-surface-interactive ${f.id}`}
               >
                 <div className="portal-feature-card-head">

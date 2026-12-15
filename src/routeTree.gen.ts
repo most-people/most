@@ -19,6 +19,7 @@ import { Route as DownloadIndexRouteImport } from './routes/download/index'
 import { Route as FileIndexRouteImport } from './routes/file/index'
 import { Route as PingIndexRouteImport } from './routes/ping/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as SendIndexRouteImport } from './routes/send/index'
 import { Route as Web3IndexRouteImport } from './routes/web3/index'
 import { Route as ChatJoinIndexRouteImport } from './routes/chat/join/index'
 import { Route as CidCidIndexRouteImport } from './routes/cid/$cid/index'
@@ -78,6 +79,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/profile/index.lazy').then((d) => d.Route))
+const SendIndexRoute = SendIndexRouteImport.update({
+  id: '/send/',
+  path: '/send/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/send/index.lazy').then((d) => d.Route))
 const Web3IndexRoute = Web3IndexRouteImport.update({
   id: '/web3/',
   path: '/web3/',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/file/': typeof FileIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
+  '/send/': typeof SendIndexRoute
   '/web3/': typeof Web3IndexRoute
   '/chat/join/': typeof ChatJoinIndexRoute
   '/cid/$cid/': typeof CidCidIndexRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/file': typeof FileIndexRoute
   '/ping': typeof PingIndexRoute
   '/profile': typeof ProfileIndexRoute
+  '/send': typeof SendIndexRoute
   '/web3': typeof Web3IndexRoute
   '/chat/join': typeof ChatJoinIndexRoute
   '/cid/$cid': typeof CidCidIndexRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/file/': typeof FileIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
+  '/send/': typeof SendIndexRoute
   '/web3/': typeof Web3IndexRoute
   '/chat/join/': typeof ChatJoinIndexRoute
   '/cid/$cid/': typeof CidCidIndexRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/file/'
     | '/ping/'
     | '/profile/'
+    | '/send/'
     | '/web3/'
     | '/chat/join/'
     | '/cid/$cid/'
@@ -205,6 +215,7 @@ export interface FileRouteTypes {
     | '/file'
     | '/ping'
     | '/profile'
+    | '/send'
     | '/web3'
     | '/chat/join'
     | '/cid/$cid'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/file/'
     | '/ping/'
     | '/profile/'
+    | '/send/'
     | '/web3/'
     | '/chat/join/'
     | '/cid/$cid/'
@@ -242,6 +254,7 @@ export interface RootRouteChildren {
   FileIndexRoute: typeof FileIndexRoute
   PingIndexRoute: typeof PingIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
+  SendIndexRoute: typeof SendIndexRoute
   Web3IndexRoute: typeof Web3IndexRoute
   ChatJoinIndexRoute: typeof ChatJoinIndexRoute
   CidCidIndexRoute: typeof CidCidIndexRoute
@@ -322,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/send/': {
+      id: '/send/'
+      path: '/send'
+      fullPath: '/send/'
+      preLoaderRoute: typeof SendIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/web3/': {
       id: '/web3/'
       path: '/web3'
@@ -378,6 +398,7 @@ const rootRouteChildren: RootRouteChildren = {
   FileIndexRoute: FileIndexRoute,
   PingIndexRoute: PingIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
+  SendIndexRoute: SendIndexRoute,
   Web3IndexRoute: Web3IndexRoute,
   ChatJoinIndexRoute: ChatJoinIndexRoute,
   CidCidIndexRoute: CidCidIndexRoute,

@@ -288,6 +288,7 @@ describe('frontend smoke checks', () => {
       '/docs/api/',
       '/ping/',
       '/profile/',
+      '/send/',
       '/web3/',
     ])
     assert.ok(!routes.some(route => route.includes('$')))

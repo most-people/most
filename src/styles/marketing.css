@@ -41,6 +41,11 @@
   backdrop-filter: var(--blur-xl);
 }
 
+/* Match the black page instead of a grey band. */
+[data-theme='dark'] .mkt-nav {
+  background: rgba(0, 0, 0, 0.72);
+}
+
 .mkt-nav-inner {
   display: flex;
   align-items: center;

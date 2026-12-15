@@ -203,14 +203,12 @@ export function PairPanel() {
 
   return (
     <section className="pair-workspace">
-      <div className="ping-header">
+      <div className="pair-header">
         <div className="ping-title-wrap">
           <Link2 size={28} className="ping-title-icon" />
-          <div>
-            <h1 className="ping-title">{t('pair.title')}</h1>
-            <p className="pair-subtitle">{t('pair.subtitle')}</p>
-          </div>
+          <h1 className="ping-title">{t('pair.title')}</h1>
         </div>
+        <p className="pair-subtitle">{t('pair.subtitle')}</p>
       </div>
 
       {state?.localPublicKey ? (
