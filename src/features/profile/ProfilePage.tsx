@@ -25,6 +25,7 @@ import {
 import { ProfileAppearanceSettings } from '~/features/profile/ProfileAppearanceSettings'
 import { ProfileCollapsible } from '~/features/profile/ProfileCollapsible'
 import { ProfileAccountSyncPanel } from '~/features/profile/ProfileAccountSyncPanel'
+import { useAccountSync } from '~/features/profile/useAccountSync'
 import { ProfileDeviceCertPanel } from '~/features/profile/ProfileDeviceCertPanel'
 import { getCachedAvatar } from '~/lib/avatarCache'
 import {
@@ -91,6 +92,7 @@ export default function ProfilePage() {
   // built-in avatar keeps the "custom" option to switch back.
   const [recentCustomAvatar, setRecentCustomAvatar] = useState('')
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const accountSync = useAccountSync()
   const header = <MarketingHeader />
 
   useEffect(() => {
@@ -300,6 +302,19 @@ export default function ProfilePage() {
                   <ExternalLink size={12} />
                 </a>
               </div>
+              {accountSync.available && accountSync.devices > 0 && (
+                <p
+                  className={
+                    accountSync.devices > 1
+                      ? 'profile-hero-devices'
+                      : 'profile-hero-devices is-warning'
+                  }
+                >
+                  {accountSync.devices > 1
+                    ? t('profile.sync.devices', { count: accountSync.devices })
+                    : t('profile.sync.onlyDevice')}
+                </p>
+              )}
             </div>
           </header>
 
@@ -458,7 +473,7 @@ export default function ProfilePage() {
           </ProfileCollapsible>
 
           <ProfileCollapsible title={t('profile.section.accountGroup')}>
-            <ProfileAccountSyncPanel />
+            <ProfileAccountSyncPanel sync={accountSync} />
             <ProfileDeviceCertPanel />
           </ProfileCollapsible>
 

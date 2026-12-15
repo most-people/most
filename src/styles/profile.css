@@ -764,3 +764,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+.profile-hero-devices {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.profile-hero-devices.is-warning {
+  color: var(--danger);
+}

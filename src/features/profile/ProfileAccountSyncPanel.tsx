@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import { useI18n } from '~/lib/i18n'
-import { useAccountSync } from '~/features/profile/useAccountSync'
+import type { useAccountSync } from '~/features/profile/useAccountSync'
 import { useAppStore } from '~/stores/useAppStore'
 
-export function ProfileAccountSyncPanel() {
+interface ProfileAccountSyncPanelProps {
+  sync: ReturnType<typeof useAccountSync>
+}
+
+export function ProfileAccountSyncPanel({
+  sync,
+}: ProfileAccountSyncPanelProps) {
   const { t } = useI18n()
-  const sync = useAccountSync()
   const hasBackend = useAppStore(s => s.hasBackend)
   const [saving, setSaving] = useState(false)
 
