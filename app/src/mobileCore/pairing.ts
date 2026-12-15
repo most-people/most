@@ -1,6 +1,6 @@
 import type { PairingState } from './types'
 
-/** Copy of the device pairing state (docs/protocol/v2/connection.md §5). */
+/** Copy of the device pairing state (docs/protocol/v2/connection.md §4). */
 export function clonePairing(
   pairing: PairingState | null | undefined
 ): PairingState | null {

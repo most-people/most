@@ -27,7 +27,6 @@ import {
   normalizeChannelAttachment,
   sortChannelMessages,
 } from './channel-protocol.mjs'
-import { deriveP2PPingTopic, encodeP2PPingFrame } from './p2p-ping.mjs'
 import { createRandomChannelId } from './protocol.mjs'
 import nacl from 'tweetnacl'
 import {
@@ -135,27 +134,6 @@ describe('protocol vectors (mobile core)', () => {
       assert.equal(
         hex(generateChannelChatDiscoveryKey(item.channelId)),
         item.chat
-      )
-    }
-  })
-
-  it('derives the P2P Ping topic and frames', () => {
-    const vectors = readVectors('v2/p2p-ping.json')
-    for (const [direction, topic] of Object.entries(vectors.topics)) {
-      assert.equal(
-        b4a.toString(deriveP2PPingTopic(vectors.code, direction), 'hex'),
-        topic
-      )
-    }
-    for (const [type, frame] of Object.entries(vectors.frames)) {
-      assert.equal(
-        encodeP2PPingFrame(
-          vectors.code,
-          vectors.direction,
-          type,
-          vectors.nonce
-        ),
-        `${frame}\n`
       )
     }
   })

@@ -372,8 +372,8 @@ describe('mobile durable transfer history', () => {
   })
 })
 
-describe('mobile P2P Ping snapshot and RPC events', () => {
-  it('passes an opt-in relay public key and bootstrap to data, chat, and ping swarms', async t => {
+describe('mobile swarm options', () => {
+  it('passes an opt-in relay public key and bootstrap to data and chat swarms', async t => {
     const storagePath = await fs.mkdtemp(
       path.join(os.tmpdir(), 'mostbox-mobile-relay-config-')
     )
@@ -396,67 +396,9 @@ describe('mobile P2P Ping snapshot and RPC events', () => {
     assert.equal(swarms.length, 2)
     assert.equal(swarms[0].createOptions.relayThrough, relayThrough)
     assert.equal(swarms[1].createOptions.relayThrough, relayThrough)
-
-    await core.startP2PPing({ role: 'host' })
-    await waitFor(() => swarms.length === 4, 'relay ping swarms to start')
-    assert.equal(swarms[2].createOptions.relayThrough, relayThrough)
-    assert.equal(swarms[3].createOptions.relayThrough, relayThrough)
     for (const swarm of swarms) {
       assert.deepEqual(swarm.createOptions.bootstrap, bootstrap)
     }
-  })
-
-  it('starts, reports, resets, and destroys both direction swarms', async t => {
-    const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mostbox-mobile-p2p-ping-')
-    )
-    const swarms = []
-    const events = []
-    const core = new MobileP2PCore({
-      storagePath,
-      createSwarm: createRecordingSwarmFactory(swarms),
-      send: (type, payload) => events.push({ type, payload }),
-    })
-
-    t.after(async () => {
-      await core.stop()
-      await fs.rm(storagePath, { recursive: true, force: true })
-    })
-
-    await core.start()
-    assert.equal(swarms.length, 2)
-    assert.equal(core.getSnapshot().p2pPing, null)
-
-    const ping = await core.startP2PPing({ role: 'host' })
-    assert.match(ping.code, /^\d{6}$/)
-    await waitFor(
-      () => core.getSnapshot().p2pPing?.status === 'waiting',
-      'P2P Ping to start waiting'
-    )
-    assert.equal(swarms.length, 4)
-    assert.deepEqual(swarms[2].joins[0].options, {
-      server: false,
-      client: true,
-    })
-    assert.deepEqual(swarms[3].joins[0].options, {
-      server: true,
-      client: false,
-    })
-    assert.equal(core.getP2PPing({ id: ping.id }).id, ping.id)
-    assert.equal(events.at(-1).type, 'p2p.ping.status')
-    assert.equal(events.at(-1).payload.snapshot.p2pPing.id, ping.id)
-
-    const cancelled = core.cancelP2PPing({ id: ping.id })
-    assert.equal(cancelled, null)
-    await waitFor(
-      () => swarms[2].destroyed && swarms[3].destroyed,
-      'temporary Ping swarm cleanup'
-    )
-    assert.equal(core.getSnapshot().p2pPing, null)
-
-    const next = await core.startP2PPing({ role: 'host' })
-    assert.notEqual(next.id, ping.id)
-    assert.equal(swarms.length, 6)
   })
 })
 

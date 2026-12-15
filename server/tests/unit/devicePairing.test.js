@@ -1,4 +1,4 @@
-// Device pairing, most-pair/1 (docs/protocol/v2/connection.md §5).
+// Device pairing, most-pair/1 (docs/protocol/v2/connection.md §4).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

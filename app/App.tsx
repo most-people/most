@@ -65,7 +65,6 @@ import { MeScreen } from './src/features/node/MeScreen'
 import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
 import { NodeConnectionPanel } from './src/features/node/NodeConnectionPanel'
-import { P2PPingScreen } from './src/features/node/P2PPingScreen'
 import { PairScreen } from './src/features/node/PairScreen'
 import { TransfersScreen } from './src/features/transfers/TransfersScreen'
 import {
@@ -291,9 +290,7 @@ function MostBoxApp() {
     getInitialRootTab(defaultRootTab)
   )
   const [chatDetailRoute, setChatDetailRoute] = useState(isChatDetailRoute)
-  const [discoverRoute, setDiscoverRoute] = useState<
-    'home' | 'p2pPing' | 'pair'
-  >('home')
+  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'pair'>('home')
   const [joinedChannels, setJoinedChannels] = useState<JoinedChannel[]>([])
   const [filesView, setFilesView] = useState<'contacts' | 'library'>(
     PRODUCT_PROFILE.features.chat ? 'contacts' : 'library'
@@ -595,16 +592,7 @@ function MostBoxApp() {
     }
   }
 
-  const handleStartP2PPing = (role: 'host' | 'join', code?: string) => {
-    if (!isNodeOnline) {
-      return Promise.reject(new Error(t('app.core.notReadyBody')))
-    }
-    return core.startP2PPing({ role, code })
-  }
-
-  const handleCancelP2PPing = (id?: string) => core.cancelP2PPing({ id })
-
-  // Device pairing (docs/protocol/v2/connection.md §5): offer a published
+  // Device pairing (docs/protocol/v2/connection.md §4): offer a published
   // file to a paired device; a received offer opens the usual receive flow,
   // so the store build's .1 rule and CID check apply.
   const handleStartPairing = (role: 'host' | 'join', code?: string) => {
@@ -1295,7 +1283,7 @@ function MostBoxApp() {
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
     : isDiscoverChild
-      ? t(discoverRoute === 'pair' ? 'pair.title' : 'p2pPing.title')
+      ? t('pair.title')
       : isFilesLibrary
         ? t('nav.files')
         : t(TAB_LABEL_KEYS[activeTab])
@@ -1459,14 +1447,7 @@ function MostBoxApp() {
               activeTab !== 'explore' ? styles.tabPanelHidden : null,
             ]}
           >
-            {discoverRoute === 'p2pPing' ? (
-              <P2PPingScreen
-                ping={currentSnapshot.p2pPing}
-                ready={isNodeOnline}
-                onStart={handleStartP2PPing}
-                onCancel={handleCancelP2PPing}
-              />
-            ) : discoverRoute === 'pair' ? (
+            {discoverRoute === 'pair' ? (
               <PairScreen
                 pairing={currentSnapshot.pairing || null}
                 ready={isNodeOnline}
@@ -1489,7 +1470,6 @@ function MostBoxApp() {
                 onOpenFiles={openFileLibrary}
                 onOpenTransfers={openTransfers}
                 onOpenNode={openNodeStatus}
-                onOpenP2PPing={() => setDiscoverRoute('p2pPing')}
                 onOpenPair={
                   isRemote ? undefined : () => setDiscoverRoute('pair')
                 }

@@ -6,6 +6,9 @@ export const zhCNPortalMessages = {
     '安装、打开、加入频道，让设备直接参与 P2P 网络；聊天、文件传输和 Web3 工具各自独立。',
   'portal.webConnectNode': '连接节点',
   'portal.nodeAdmin': '节点管理',
+  'portal.feature.pair.title': '快传',
+  'portal.feature.pair.desc':
+    '两台设备输一次配对码，之后在线就能直接互发文件，不经过服务器。',
   'portal.feature.app.title': '文件',
   'portal.feature.app.desc': '发布 most:// 链接，下载后校验 CID 并继续做种。',
   'portal.feature.chat.title': '聊天',
@@ -22,6 +25,9 @@ export const zhTWPortalMessages = {
     '安裝、開啟、加入頻道，讓裝置直接參與 P2P 網路；聊天、檔案傳輸和 Web3 工具各自獨立。',
   'portal.webConnectNode': '連線節點',
   'portal.nodeAdmin': '節點管理',
+  'portal.feature.pair.title': '快傳',
+  'portal.feature.pair.desc':
+    '兩台裝置輸入一次配對碼，之後在線就能直接互傳檔案，不經過伺服器。',
   'portal.feature.app.title': '檔案',
   'portal.feature.app.desc': '發布 most:// 連結，下載後校驗 CID 並繼續做種。',
   'portal.feature.chat.title': '聊天',
@@ -38,6 +44,9 @@ export const enPortalMessages = {
     'Install it, open it, share a link, and let your device participate directly in the P2P network.',
   'portal.webConnectNode': 'Connect node',
   'portal.nodeAdmin': 'Node admin',
+  'portal.feature.pair.title': 'Quick send',
+  'portal.feature.pair.desc':
+    'Enter a pairing code once; after that, send files straight between your devices whenever both are online, with no server in between.',
   'portal.feature.app.title': 'Files',
   'portal.feature.app.desc':
     'Publish most:// links, verify CID, and keep seeding.',

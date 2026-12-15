@@ -1,9 +1,6 @@
 export const COMMANDS = Object.freeze({
   NODE_START: 'node.start',
   NODE_STOP: 'node.stop',
-  P2P_PING_START: 'p2p.ping.start',
-  P2P_PING_CANCEL: 'p2p.ping.cancel',
-  P2P_PING_STATUS: 'p2p.ping.status',
   PAIR_START: 'pair.start',
   PAIR_CANCEL: 'pair.cancel',
   PAIR_UNPAIR: 'pair.unpair',
@@ -42,7 +39,6 @@ export const EVENTS = Object.freeze({
   DEV_SCRYPT_BENCHMARK_RESULT: 'dev.scrypt.benchmark.result',
   IDENTITY_DERIVED: 'identity.derived',
   NODE_READY: 'node.ready',
-  P2P_PING_STATUS: 'p2p.ping.status',
   PAIR_RESULT: 'pair.result',
   NETWORK_STATUS: 'network.status',
   SEED_STATUS: 'seed.status',

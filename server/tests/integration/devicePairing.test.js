@@ -1,5 +1,5 @@
 // Device pairing between two desktop engines on a local DHT testnet
-// (docs/protocol/v2/connection.md §5): pair with the code, ping, offer a
+// (docs/protocol/v2/connection.md §4): pair with the code, ping, offer a
 // file, download it by the offered link, and reconnect after a restart.
 import { it } from 'node:test'
 import assert from 'node:assert/strict'

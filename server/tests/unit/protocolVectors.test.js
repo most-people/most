@@ -42,10 +42,6 @@ import {
   normalizeClientMessageId,
 } from '../../src/core/channelMessage.js'
 import { compareChannelHistoryEntries } from '../../src/core/channelHistory.js'
-import {
-  deriveP2PPingTopic,
-  encodeP2PPingFrame,
-} from '../../src/core/p2pPing.js'
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
   compareAccountEntries,
@@ -180,27 +176,6 @@ describe('protocol vectors (desktop)', () => {
       assert.equal(
         hex(generateChannelChatDiscoveryKey(item.channelId)),
         item.chat
-      )
-    }
-  })
-
-  it('derives the P2P Ping topic and frames', () => {
-    const vectors = readVectors('v2/p2p-ping.json')
-    for (const [direction, topic] of Object.entries(vectors.topics)) {
-      assert.equal(
-        b4a.toString(deriveP2PPingTopic(vectors.code, direction), 'hex'),
-        topic
-      )
-    }
-    for (const [type, frame] of Object.entries(vectors.frames)) {
-      assert.equal(
-        encodeP2PPingFrame(
-          vectors.code,
-          vectors.direction,
-          type,
-          vectors.nonce
-        ),
-        `${frame}\n`
       )
     }
   })

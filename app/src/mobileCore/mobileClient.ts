@@ -1,7 +1,6 @@
 import type {
   AccountSyncInfo,
   CancelDownloadInput,
-  CancelP2PPingInput,
   CoreListener,
   DeleteHoldingInput,
   DownloadLinkInput,
@@ -21,7 +20,6 @@ import type {
   ChannelPresenceInput,
   RemoteNodeConfig,
   ShareFolderInput,
-  StartP2PPingInput,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
 import { clonePairing } from './pairing'
@@ -325,10 +323,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
     }
   }
 
-  startP2PPing(input: StartP2PPingInput) {
-    return this.#active.startP2PPing(input)
-  }
-
   runNativeScryptBenchmark() {
     return this.#local.runNativeScryptBenchmark()
   }
@@ -349,10 +343,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   setRelayPublicKey(relayPublicKey: string) {
     return saveRelayPublicKey(relayPublicKey)
-  }
-
-  cancelP2PPing(input: CancelP2PPingInput = {}) {
-    return this.#active.cancelP2PPing(input)
   }
 
   publishFile(input: PublishFileInput) {
@@ -587,15 +577,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
           items.map(item => ({ ...item })),
         ])
       ),
-      p2pPing: snapshot.p2pPing
-        ? {
-            ...snapshot.p2pPing,
-            directions: {
-              hostToJoin: { ...snapshot.p2pPing.directions.hostToJoin },
-              joinToHost: { ...snapshot.p2pPing.directions.joinToHost },
-            },
-          }
-        : null,
       pairing: clonePairing(snapshot.pairing),
       logs: snapshot.logs.map(item => ({ ...item })),
     }

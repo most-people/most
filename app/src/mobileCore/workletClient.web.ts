@@ -2,7 +2,6 @@ import { deriveChatSeedJs } from '../remoteNode/chatIdentity'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
-  CancelP2PPingInput,
   CoreListener,
   DeleteHoldingInput,
   DeleteHoldingResult,
@@ -14,8 +13,6 @@ import type {
   PublishFileInput,
   ShareFolderInput,
   ShareFolderResult,
-  P2PPing,
-  StartP2PPingInput,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
@@ -51,7 +48,6 @@ export class BareWorkletMostBoxCore {
       },
       holdings: [],
       transfers: [],
-      p2pPing: null,
       logs: [],
     }
   }
@@ -65,16 +61,6 @@ export class BareWorkletMostBoxCore {
   async stop() {
     this.#snapshot.node.status = 'idle'
     this.#emit()
-  }
-
-  async startP2PPing(_input: StartP2PPingInput): Promise<P2PPing> {
-    throw createRemoteRequiredError()
-  }
-
-  async cancelP2PPing(
-    _input: CancelP2PPingInput = {}
-  ): Promise<P2PPing | null> {
-    throw createRemoteRequiredError()
   }
 
   async publishFile(_input: PublishFileInput): Promise<MobileTransfer> {
@@ -127,7 +113,6 @@ export class BareWorkletMostBoxCore {
       node: { ...this.#snapshot.node },
       holdings: [],
       transfers: [],
-      p2pPing: null,
       logs: [],
     }
   }

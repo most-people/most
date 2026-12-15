@@ -1,6 +1,5 @@
-// Device pairing (docs/protocol/v2/connection.md §5). Pairing belongs to this
-// node's own device: routePolicy.isAdminApi keeps it to loopback and the LAN
-// node administrator.
+// Device pairing (docs/protocol/v2/connection.md §4). Not an admin API: any
+// client that can reach this node may pair, ping and send offers.
 import { ValidationError } from '../../utils/errors.js'
 import { errorJson } from '../errors.js'
 

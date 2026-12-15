@@ -44,7 +44,7 @@ export function getRootBackAction(input: {
   transfersOpen?: boolean
   filesLibraryOpen?: boolean
   languageModalOpen: boolean
-  discoverRoute: 'home' | 'p2pPing' | 'pair'
+  discoverRoute: 'home' | 'pair'
 }): RootBackAction {
   if (input.languageModalOpen) return 'closeLanguage'
   if (input.downloadModalOpen) return 'closeReceive'

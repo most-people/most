@@ -47,8 +47,6 @@ export function isAdminApi(path) {
     path === '/api/node/holdings' ||
     path === '/api/node/policy' ||
     path === '/api/node/logs' ||
-    path === '/api/pair' ||
-    path.startsWith('/api/pair/') ||
     path === '/api/shutdown'
   )
 }

@@ -222,21 +222,21 @@ export function PairPanel() {
 
       <SegmentedControl<PairRole>
         ariaLabel={t('pair.role')}
-        className="p2p-ping-role"
+        className="pair-role"
         options={roleOptions}
         value={role}
         onChange={setRole}
       />
 
-      <div className="p2p-ping-primary">
+      <div className="pair-primary">
         {role === 'host' ? (
           session?.role === 'host' && waiting ? (
             <>
-              <div className="p2p-ping-code" aria-label={t('pair.code')}>
+              <div className="pair-code" aria-label={t('pair.code')}>
                 {session.code}
               </div>
               <p className="pair-hint">{t('pair.codeHint')}</p>
-              <div className="p2p-ping-actions">
+              <div className="pair-actions">
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -259,12 +259,12 @@ export function PairPanel() {
             </button>
           )
         ) : (
-          <div className="p2p-ping-join">
+          <div className="pair-join">
             <label htmlFor="pair-code-input">{t('pair.code')}</label>
-            <div className="p2p-ping-input-row">
+            <div className="pair-input-row">
               <input
                 id="pair-code-input"
-                className="input p2p-ping-input"
+                className="input pair-input"
                 inputMode="numeric"
                 maxLength={6}
                 pattern="\d{6}"
@@ -301,7 +301,7 @@ export function PairPanel() {
         )}
 
         {session && session.role === role ? (
-          <div className={`p2p-ping-status is-${session.status}`}>
+          <div className={`pair-status is-${session.status}`}>
             {waiting ? <LoaderCircle size={21} className="ping-spin" /> : null}
             <strong>
               {t(sessionStatusKey(session))}
@@ -444,7 +444,7 @@ export function PairPanel() {
       </div>
 
       {notice ? <p className="pair-notice">{notice}</p> : null}
-      {error ? <p className="p2p-ping-error">{error}</p> : null}
+      {error ? <p className="pair-error">{error}</p> : null}
     </section>
   )
 }

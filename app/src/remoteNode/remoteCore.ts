@@ -6,7 +6,6 @@ import { buildMostLink, parseMostLink } from '../mobileCore/protocol'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
-  CancelP2PPingInput,
   CoreListener,
   DeleteHoldingInput,
   DeleteHoldingResult,
@@ -20,10 +19,8 @@ import type {
   MobileTransfer,
   MostBoxMobileCore,
   PublishFileInput,
-  P2PPing,
   ShareFolderInput,
   ShareFolderResult,
-  StartP2PPingInput,
 } from '../mobileCore/types'
 import {
   buildAuthenticatedWebSocketUrl,
@@ -45,14 +42,6 @@ import {
 const REQUEST_TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 15 * 60_000
 const FILE_READ_CHUNK_BYTES = 256 * 1024
-const TERMINAL_PING_STATUSES = new Set([
-  'success',
-  'partial',
-  'failed',
-  'cancelled',
-  'expired',
-])
-
 type DownloadWaiter = {
   cid: string
   resolve: (transfer: MobileTransfer) => void
@@ -88,7 +77,6 @@ function createInitialSnapshot(config: RemoteNodeConfig): MobileCoreSnapshot {
     },
     holdings: [],
     transfers: [],
-    p2pPing: null,
     logs: [],
   }
 }
@@ -111,7 +99,6 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
   #downloadWaiters = new Map<string, DownloadWaiter>()
   #pendingDownloadEvents = new Map<string, PendingDownloadEvent>()
   #activeRemoteTaskIds = new Set<string>()
-  #pingPollTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(config: RemoteNodeConfig, identity: MobileIdentity | null) {
     this.#config = config
@@ -183,8 +170,6 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     this.#started = false
     if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer)
     this.#reconnectTimer = null
-    if (this.#pingPollTimer) clearTimeout(this.#pingPollTimer)
-    this.#pingPollTimer = null
     this.#socket?.close()
     this.#socket = null
     for (const [taskId, waiter] of this.#downloadWaiters) {
@@ -199,42 +184,6 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     this.#snapshot.node.status = 'idle'
     this.#snapshot.node.peerCount = 0
     this.#emit()
-  }
-
-  async startP2PPing(input: StartP2PPingInput) {
-    await this.#ensureStarted()
-    const response = asRecord(
-      await this.#requestJson('POST', '/api/p2p/ping', input)
-    )
-    const ping = asRecord(response).ping
-    if (!ping || typeof ping !== 'object') {
-      throw createRemoteError(
-        'Remote node returned an invalid Ping',
-        'REMOTE_INVALID_RESPONSE'
-      )
-    }
-    this.#snapshot.p2pPing = ping as P2PPing
-    this.#emit()
-    this.#schedulePingPoll(this.#snapshot.p2pPing.id)
-    return this.#snapshot.p2pPing
-  }
-
-  async cancelP2PPing(input: CancelP2PPingInput = {}) {
-    const id = input.id || this.#snapshot.p2pPing?.id
-    if (!id) return null
-    const response = asRecord(
-      await this.#requestJson(
-        'DELETE',
-        `/api/p2p/ping/${encodeURIComponent(id)}`
-      )
-    )
-    const ping = asRecord(response).ping
-    this.#snapshot.p2pPing =
-      ping && typeof ping === 'object' ? (ping as P2PPing) : null
-    if (this.#pingPollTimer) clearTimeout(this.#pingPollTimer)
-    this.#pingPollTimer = null
-    this.#emit()
-    return this.#snapshot.p2pPing
   }
 
   async publishFile(input: PublishFileInput) {
@@ -886,34 +835,6 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     }
   }
 
-  #schedulePingPoll(id: string) {
-    if (this.#pingPollTimer) clearTimeout(this.#pingPollTimer)
-    const poll = async () => {
-      if (!this.#started) return
-      try {
-        const response = asRecord(
-          await this.#requestJson(
-            'GET',
-            `/api/p2p/ping/${encodeURIComponent(id)}`
-          )
-        )
-        const ping = asRecord(response).ping
-        if (!ping || typeof ping !== 'object') return
-        this.#snapshot.p2pPing = ping as P2PPing
-        this.#emit()
-        if (!TERMINAL_PING_STATUSES.has(this.#snapshot.p2pPing.status)) {
-          this.#pingPollTimer = setTimeout(poll, 500)
-        }
-      } catch (error) {
-        this.#pushLog(
-          'warn',
-          error instanceof Error ? error.message : 'Failed to refresh Ping'
-        )
-      }
-    }
-    this.#pingPollTimer = setTimeout(poll, 500)
-  }
-
   async #calculateFileCid(fileUri: string, size: number) {
     async function* chunks() {
       for (
@@ -951,15 +872,6 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       node: { ...this.#snapshot.node },
       holdings: this.#snapshot.holdings.map(item => ({ ...item })),
       transfers: this.#snapshot.transfers.map(item => ({ ...item })),
-      p2pPing: this.#snapshot.p2pPing
-        ? {
-            ...this.#snapshot.p2pPing,
-            directions: {
-              hostToJoin: { ...this.#snapshot.p2pPing.directions.hostToJoin },
-              joinToHost: { ...this.#snapshot.p2pPing.directions.joinToHost },
-            },
-          }
-        : null,
       logs: this.#snapshot.logs.map(item => ({ ...item })),
     }
   }

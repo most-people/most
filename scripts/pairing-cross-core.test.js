@@ -1,5 +1,5 @@
 // Device pairing between the desktop engine and the mobile built-in core
-// (docs/protocol/v2/connection.md §5): the phone pairs with the desktop's
+// (docs/protocol/v2/connection.md §4): the phone pairs with the desktop's
 // code, files are offered and received in both directions, the pairing
 // survives a restart of the phone, and unpairing reaches the other side.
 // Local hyperdht testnet only.

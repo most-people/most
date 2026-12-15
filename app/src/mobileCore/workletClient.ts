@@ -29,9 +29,6 @@ import type {
   PublishFileInput,
   ShareFolderInput,
   ShareFolderResult,
-  P2PPing,
-  StartP2PPingInput,
-  CancelP2PPingInput,
   NativeScryptRun,
   MobileIdentity,
   AccountSyncStatus,
@@ -75,7 +72,6 @@ function createInitialSnapshot(storagePath: string): MobileCoreSnapshot {
     channels: [],
     channelMessages: {},
     channelPresence: {},
-    p2pPing: null,
     logs: [],
   }
 }
@@ -104,9 +100,6 @@ function isSnapshot(value: unknown): value is MobileCoreSnapshot {
       typeof record.channelMessages === 'object') &&
     (record.channelPresence === undefined ||
       typeof record.channelPresence === 'object') &&
-    (record.p2pPing === undefined ||
-      record.p2pPing === null ||
-      isP2PPing(record.p2pPing)) &&
     (record.pairing === undefined ||
       record.pairing === null ||
       isPairingState(record.pairing)) &&
@@ -132,30 +125,6 @@ function isTransfer(value: unknown): value is MobileTransfer {
     typeof record.fileName === 'string' &&
     typeof record.progress === 'number' &&
     typeof record.message === 'string'
-  )
-}
-
-function isP2PPing(value: unknown): value is P2PPing {
-  const record = asRecord(value)
-  const directions = asRecord(record.directions)
-  return (
-    typeof record.id === 'string' &&
-    (record.role === 'host' || record.role === 'join') &&
-    typeof record.code === 'string' &&
-    typeof record.status === 'string' &&
-    typeof record.phase === 'string' &&
-    isP2PPingDirection(directions.hostToJoin) &&
-    isP2PPingDirection(directions.joinToHost)
-  )
-}
-
-function isP2PPingDirection(value: unknown) {
-  const record = asRecord(value)
-  return (
-    (record.direction === 'hostToJoin' || record.direction === 'joinToHost') &&
-    (record.initiatorRole === 'host' || record.initiatorRole === 'join') &&
-    typeof record.status === 'string' &&
-    typeof record.phase === 'string'
   )
 }
 
@@ -252,13 +221,6 @@ function extractTransfer(payload: unknown) {
   if (isTransfer(record.transfer)) return record.transfer
   if (isTransfer(payload)) return payload
   throw new Error('P2P core returned an invalid transfer payload')
-}
-
-function extractP2PPing(payload: unknown): P2PPing | null {
-  const record = asRecord(payload)
-  const ping = record.ping === null ? null : record.ping || payload
-  if (ping === null || isP2PPing(ping)) return ping
-  throw new Error('P2P core returned an invalid Ping payload')
 }
 
 function extractExportResult(payload: unknown) {
@@ -360,19 +322,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     }
   }
 
-  async startP2PPing(input: StartP2PPingInput): Promise<P2PPing> {
-    await this.#ensureStarted()
-    const result = await this.#request(
-      COMMANDS.P2P_PING_START,
-      input,
-      [EVENTS.P2P_PING_STATUS],
-      10000
-    )
-    const ping = extractP2PPing(result)
-    if (!ping) throw new Error('P2P core did not create a Ping')
-    return ping
-  }
-
   /** v2 chat identity seed (0x-hex), derived natively in the Bare backend. */
   async deriveChatSeed(username: string, password: string): Promise<string> {
     await this.#ensureStarted()
@@ -449,17 +398,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       600000
     )) as { runs?: NativeScryptRun[] }
     return Array.isArray(result?.runs) ? result.runs : []
-  }
-
-  async cancelP2PPing(input: CancelP2PPingInput = {}): Promise<P2PPing | null> {
-    await this.#ensureStarted()
-    const result = await this.#request(
-      COMMANDS.P2P_PING_CANCEL,
-      input,
-      [EVENTS.P2P_PING_STATUS],
-      10000
-    )
-    return extractP2PPing(result)
   }
 
   async publishFile(input: PublishFileInput): Promise<MobileTransfer> {
@@ -669,7 +607,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     )
   }
 
-  // Device pairing (docs/protocol/v2/connection.md §5).
+  // Device pairing (docs/protocol/v2/connection.md §4).
   async #pair(type: string, payload: Record<string, unknown> = {}) {
     await this.#ensureStarted()
     const result = asRecord(
@@ -869,19 +807,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
           ([key, items]) => [key, items.map(item => ({ ...item }))]
         )
       ),
-      p2pPing: this.#snapshot.p2pPing
-        ? {
-            ...this.#snapshot.p2pPing,
-            directions: {
-              hostToJoin: {
-                ...this.#snapshot.p2pPing.directions.hostToJoin,
-              },
-              joinToHost: {
-                ...this.#snapshot.p2pPing.directions.joinToHost,
-              },
-            },
-          }
-        : null,
       pairing: clonePairing(this.#snapshot.pairing),
       logs: this.#snapshot.logs.map(log => ({ ...log })),
     }

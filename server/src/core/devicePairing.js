@@ -1,4 +1,4 @@
-// Device pairing, most-pair/1 (docs/protocol/v2/connection.md §5): two
+// Device pairing, most-pair/1 (docs/protocol/v2/connection.md §4): two
 // devices pair once with a one-time 6-digit code and from then on find each
 // other by their file swarm public keys. Paired devices exchange only fixed
 // frames: ping/pong, file offers (a most:// link and its size) and unpair.

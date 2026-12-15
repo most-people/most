@@ -351,89 +351,6 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
     })
   })
 
-  describe('P2P Ping API', () => {
-    it('creates, reads, cancels, and validates a six-digit Ping', async () => {
-      const invalid = await fetch(`${baseUrl}/api/p2p/ping`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'join', code: '12345' }),
-      })
-      assert.strictEqual(invalid.status, 400)
-
-      const created = await fetch(`${baseUrl}/api/p2p/ping`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'host' }),
-      })
-      const createdData = await created.json()
-      assert.strictEqual(created.status, 202)
-      assert.match(createdData.ping.code, /^\d{6}$/)
-      assert.strictEqual(typeof createdData.ping.code, 'string')
-      assert.deepStrictEqual(Object.keys(createdData.ping.directions).sort(), [
-        'hostToJoin',
-        'joinToHost',
-      ])
-
-      const conflict = await fetch(`${baseUrl}/api/p2p/ping`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'host' }),
-      })
-      assert.strictEqual(conflict.status, 409)
-
-      const status = await fetch(
-        `${baseUrl}/api/p2p/ping/${createdData.ping.id}`
-      )
-      const statusData = await status.json()
-      assert.strictEqual(status.status, 200)
-      assert.strictEqual(statusData.ping.id, createdData.ping.id)
-
-      const cancelled = await fetch(
-        `${baseUrl}/api/p2p/ping/${createdData.ping.id}`,
-        { method: 'DELETE' }
-      )
-      const cancelledData = await cancelled.json()
-      assert.strictEqual(cancelled.status, 200)
-      assert.strictEqual(cancelledData.ping.status, 'cancelled')
-      assert.strictEqual(cancelledData.ping.errorCode, 'CANCELLED')
-
-      const missing = await fetch(`${baseUrl}/api/p2p/ping/missing`)
-      assert.strictEqual(missing.status, 404)
-    })
-
-    it('allows P2P Ping through remote management mode', async () => {
-      const { app } = createApp(engine, {
-        port: TEST_PORT + 31,
-        configStore,
-        nodeLogger,
-        remoteInvites: ['invite-ok'],
-      })
-      const remoteHeaders = {
-        'Content-Type': 'application/json',
-        'x-mostbox-invite': 'invite-ok',
-      }
-      const created = await app.request('/api/p2p/ping', {
-        method: 'POST',
-        headers: remoteHeaders,
-        body: JSON.stringify({ role: 'host' }),
-      })
-      const createdData = await created.json()
-      assert.strictEqual(created.status, 202)
-
-      const status = await app.request(`/api/p2p/ping/${createdData.ping.id}`, {
-        headers: remoteHeaders,
-      })
-      assert.strictEqual(status.status, 200)
-
-      const cancelled = await app.request(
-        `/api/p2p/ping/${createdData.ping.id}`,
-        { method: 'DELETE', headers: remoteHeaders }
-      )
-      assert.strictEqual(cancelled.status, 200)
-      assert.strictEqual((await cancelled.json()).ping.status, 'cancelled')
-    })
-  })
-
   describe('device pairing API', () => {
     it('creates, reads and cancels a pairing session on loopback', async () => {
       const invalid = await fetch(`${baseUrl}/api/pair/session`, {
@@ -473,7 +390,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.strictEqual(missing.status, 404)
     })
 
-    it('blocks remote invite users from pairing this node', async () => {
+    it('lets remote invite users pair like ping (not an admin API)', async () => {
       const { app } = createApp(engine, {
         port: TEST_PORT + 32,
         configStore,
@@ -483,8 +400,8 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       const res = await app.request('/api/pair', {
         headers: { 'x-mostbox-invite': 'invite-ok' },
       })
-      assert.strictEqual(res.status, 403)
-      assert.strictEqual((await res.json()).code, 'REMOTE_ADMIN_FORBIDDEN')
+      assert.strictEqual(res.status, 200)
+      assert.ok((await res.json()).pairing)
     })
   })
 
@@ -738,11 +655,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 59)
+      assert.strictEqual(documentedOperations.length, 56)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        59
+        56
       )
       assert.ok(
         documentedOperations.every(

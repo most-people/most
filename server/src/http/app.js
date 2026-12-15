@@ -36,7 +36,6 @@ import { registerChannelRoutes } from './routes/channelRoutes.js'
 import { registerFileRoutes } from './routes/fileRoutes.js'
 import { registerNodeRoutes } from './routes/nodeRoutes.js'
 import { registerMcpRoutes } from './routes/mcpRoutes.js'
-import { registerP2PPingRoutes } from './routes/p2pPingRoutes.js'
 import { registerPairRoutes } from './routes/pairRoutes.js'
 import { registerSeedRoutes } from './routes/seedRoutes.js'
 import { createDownloadTaskRegistry } from './downloadTasks.js'
@@ -477,7 +476,6 @@ export function createApp(engine, options = {}) {
     appendNodeLog,
   })
   registerSeedRoutes(app, { engine, appendNodeLog, broadcastNodeStatus })
-  registerP2PPingRoutes(app, { engine })
   registerPairRoutes(app, { engine })
   registerFileRoutes(app, {
     engine,

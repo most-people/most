@@ -22,21 +22,19 @@
 | ----- | -------------------------------------------------------------------------------------- | ----------------------------------- |
 | 文件  | 由持久节点 secret 派生（connection §2.1）；用于文件与 core 复制                        | Corestore 复制与 `most-cid-drive/3` |
 | 聊天  | 由同一 secret 派生（connection §2.2）；用于频道授权、hello、在线状态、语音和账号 hello | 换行分隔 JSON                       |
-| Ping  | 诊断会话临时创建，按方向分开                                                           | 独立 Ping 帧                        |
 
 两个长期 swarm 的本地参数为 `maxPeers: 64`、`firewall: () => false`、`connectionKeepAlive: 5000`、`randomPunchInterval: 20000`、`handshakeTimeout: 120000`。接受连接不等于授予频道权限。同一对端可在两个 swarm 中分别建立连接；文件公钥和聊天公钥不能混用。
 
 ## 3. Topic
 
-| 用途       | 派生                                                              | swarm | 加入时机                      |
-| ---------- | ----------------------------------------------------------------- | ----- | ----------------------------- |
-| 文件       | `H("topic/file", digest)`                                         | 文件  | 发布、下载、做种恢复          |
-| 频道复制   | `H("topic/channel-replication", K)`                               | 文件  | 加入或恢复频道                |
-| 频道聊天   | `H("topic/channel-chat", K)`                                      | 聊天  | 加入或恢复频道                |
-| 账号复制   | `H("topic/account-sync", syncKey)`                                | 文件  | 账号在本节点登录              |
-| 账号 hello | `H("topic/account-sync-chat", syncKey)`                           | 聊天  | 同上                          |
-| Ping       | `H("p2p-ping/topic", UTF8(code) ‖ 0x00 ‖ UTF8(direction) ‖ 0x00)` | Ping  | 诊断会话期间                  |
-| 设备配对   | `H("pair/topic", UTF8(code) ‖ 0x00)`                              | 文件  | 配对会话期间（connection §5） |
+| 用途       | 派生                                    | swarm | 加入时机                      |
+| ---------- | --------------------------------------- | ----- | ----------------------------- |
+| 文件       | `H("topic/file", digest)`               | 文件  | 发布、下载、做种恢复          |
+| 频道复制   | `H("topic/channel-replication", K)`     | 文件  | 加入或恢复频道                |
+| 频道聊天   | `H("topic/channel-chat", K)`            | 聊天  | 加入或恢复频道                |
+| 账号复制   | `H("topic/account-sync", syncKey)`      | 文件  | 账号在本节点登录              |
+| 账号 hello | `H("topic/account-sync-chat", syncKey)` | 聊天  | 同上                          |
+| 设备配对   | `H("pair/topic", UTF8(code) ‖ 0x00)`    | 文件  | 配对会话期间（connection §4） |
 
 ### 3.1 文件
 
@@ -52,11 +50,7 @@
 
 ### 3.4 向量
 
-现行 topic 向量分别位于 `../vectors/v2/file.json`、`channel.json`、`chat-identity.json`、`p2p-ping.json`、`pairing.json`。分类与旧夹具限制见 [向量索引](../vectors/README.md)。
-
-### 3.5 Ping
-
-`code` 为六位数字字符串，`direction` 为 `hostToJoin` 或 `joinToHost`。每个方向一端只做 client、另一端只做 server；会话、证明和帧见 [连接](connection.md) §4。
+现行 topic 向量分别位于 `../vectors/v2/file.json`、`channel.json`、`chat-identity.json`、`pairing.json`。分类与旧夹具限制见 [向量索引](../vectors/README.md)。
 
 ## 4. 重新查找
 
@@ -72,7 +66,7 @@ MostBox 移动 App 的内置节点可在「诊断」中填写中继公钥，下�
 
 ## 6. 实现位置
 
-桌面：`server/src/config.js`、`server/src/index.js`、`server/src/node/accountSync.js`、`server/src/node/config.js`。移动：`app/backend/mobile-core.mjs`、`app/backend/channel-keys-v2.mjs`、`app/backend/p2p-ping.mjs`。上游发现与打洞报文按 [连接](connection.md) §1 所列协议实现。
+桌面：`server/src/config.js`、`server/src/index.js`、`server/src/node/accountSync.js`、`server/src/node/config.js`。移动：`app/backend/mobile-core.mjs`、`app/backend/channel-keys-v2.mjs`。上游发现与打洞报文按 [连接](connection.md) §1 所列协议实现。
 
 ---
 

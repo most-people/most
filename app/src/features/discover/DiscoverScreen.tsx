@@ -8,7 +8,6 @@ import {
   ListChecks,
   MessageCircle,
   Network,
-  RadioTower,
 } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -21,7 +20,6 @@ type DiscoverScreenProps = {
   onOpenFiles: () => void
   onOpenTransfers: () => void
   onOpenNode: () => void
-  onOpenP2PPing: () => void
   /** Absent when the node cannot pair devices (a remote node). */
   onOpenPair?: () => void
 }
@@ -33,7 +31,6 @@ export function DiscoverScreen({
   onOpenFiles,
   onOpenTransfers,
   onOpenNode,
-  onOpenP2PPing,
   onOpenPair,
 }: DiscoverScreenProps) {
   const { t } = useI18n()
@@ -54,12 +51,6 @@ export function DiscoverScreen({
           },
         ]
       : []),
-    {
-      title: t('p2pPing.title'),
-      hint: t('p2pPing.entry'),
-      Icon: RadioTower,
-      onPress: onOpenP2PPing,
-    },
     ...(PRODUCT_PROFILE.features.chat
       ? [
           {

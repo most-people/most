@@ -54,7 +54,6 @@ import {
   resolveChannelHandle,
   verifyChannelProof,
 } from './channel-keys-v2.mjs'
-import { P2PPingManager } from './p2p-ping.mjs'
 import { DevicePairing } from '../../server/src/core/devicePairing.js'
 import {
   SIGNED_TS_FUTURE_LIMIT_MS,
@@ -610,8 +609,6 @@ export class MobileP2PCore {
   #createSwarm
   #relayThrough = null
   #bootstrap = SWARM_BOOTSTRAP
-  #p2pPingManager = null
-  #p2pPing = null
   #devicePairing = null
   #node = {
     status: 'idle',
@@ -660,16 +657,6 @@ export class MobileP2PCore {
       channelPresence: this.#snapshotChannelPresence(),
       logs: this.#logs.map(log => ({ ...log })),
       pairing: this.#devicePairing?.getState() || null,
-      p2pPing: this.#p2pPing
-        ? {
-            ...this.#p2pPing,
-            directions: Object.fromEntries(
-              Object.entries(this.#p2pPing.directions || {}).map(
-                ([direction, result]) => [direction, { ...result }]
-              )
-            ),
-          }
-        : null,
     }
   }
 
@@ -751,26 +738,6 @@ export class MobileP2PCore {
     this.#chatSwarm.on('error', err => {
       const message = err && err.message ? err.message : 'Chat swarm error'
       this.#log('warn', message)
-    })
-
-    this.#p2pPingManager = new P2PPingManager({
-      createSwarm: this.#createSwarm,
-      swarmOptions: {
-        maxPeers: 4,
-        bootstrap: this.#bootstrap,
-        firewall: () => false,
-        connectionKeepAlive: 5000,
-        randomPunchInterval: 20000,
-        handshakeTimeout: CONNECTION_TIMEOUT,
-        relayThrough: this.#relayThrough,
-      },
-      onUpdate: ping => {
-        this.#p2pPing = ping
-        this.#send('p2p.ping.status', {
-          ping,
-          snapshot: this.getSnapshot(),
-        })
-      },
     })
 
     this.#startDevicePairing()
@@ -858,11 +825,6 @@ export class MobileP2PCore {
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
 
-    if (this.#p2pPingManager) {
-      await this.#p2pPingManager.destroy()
-      this.#p2pPingManager = null
-    }
-    this.#p2pPing = null
     this.#devicePairing?.destroy()
     this.#devicePairing = null
 
@@ -929,26 +891,7 @@ export class MobileP2PCore {
     return this.getSnapshot().holdings
   }
 
-  async startP2PPing(input = {}) {
-    this.#ensureReady()
-    return this.#p2pPingManager.start(input)
-  }
-
-  getP2PPing(input = {}) {
-    this.#ensureReady()
-    const id = String(input.id || '')
-    return id ? this.#p2pPingManager.get(id) : this.#p2pPing
-  }
-
-  cancelP2PPing(input = {}) {
-    this.#ensureReady()
-    const id = String(input.id || this.#p2pPing?.id || '')
-    if (id) this.#p2pPingManager.cancel(id)
-    this.#p2pPing = null
-    return null
-  }
-
-  // ---- Device pairing (docs/protocol/v2/connection.md §5) ----
+  // ---- Device pairing (docs/protocol/v2/connection.md §4) ----
 
   #startDevicePairing() {
     const filePath = path.join(this.#storagePath, PAIRED_DEVICES_FILE)

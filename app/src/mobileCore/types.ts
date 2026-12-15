@@ -47,61 +47,6 @@ export type AccountSyncInfo = {
 
 export type AccountSyncStatus = Omit<AccountSyncInfo, 'available'>
 
-export type P2PPingRole = 'host' | 'join'
-
-export type P2PPingDirectionName = 'hostToJoin' | 'joinToHost'
-
-export type P2PPingStatus =
-  | 'preparing'
-  | 'waiting'
-  | 'discovering'
-  | 'connecting'
-  | 'verifying'
-  | 'success'
-  | 'partial'
-  | 'failed'
-  | 'cancelled'
-  | 'expired'
-
-export type P2PPingErrorCode =
-  | 'ANNOUNCE_FAILED'
-  | 'PEER_NOT_FOUND'
-  | 'CONNECTION_FAILED'
-  | 'PING_FAILED'
-  | 'TIMEOUT'
-  | 'CANCELLED'
-
-export type P2PPingDirection = {
-  direction: P2PPingDirectionName
-  initiatorRole: P2PPingRole
-  status: Exclude<P2PPingStatus, 'partial'>
-  phase: Exclude<P2PPingStatus, 'partial'>
-  elapsedMs: number | null
-  discoveredPeers: number
-  localPeerKey: string | null
-  remotePeerKey: string | null
-  errorCode: P2PPingErrorCode | null
-  errorMessage: string | null
-}
-
-export type P2PPing = {
-  id: string
-  role: P2PPingRole
-  code: string
-  status: P2PPingStatus
-  phase: P2PPingStatus
-  createdAt: string
-  expiresAt: string
-  completedAt: string | null
-  elapsedMs: number | null
-  discoveredPeers: number
-  localPeerKey: string | null
-  remotePeerKey: string | null
-  errorCode: P2PPingErrorCode | null
-  errorMessage: string | null
-  directions: Record<P2PPingDirectionName, P2PPingDirection>
-}
-
 export type MobileHolding = {
   cid: string
   fileName: string
@@ -212,7 +157,7 @@ export type NodeState = {
   fallbackFrom?: string
 }
 
-/** Device pairing (docs/protocol/v2/connection.md §5). */
+/** Device pairing (docs/protocol/v2/connection.md §4). */
 export type PairSessionStatus =
   'waiting' | 'success' | 'expired' | 'failed' | 'cancelled'
 
@@ -253,22 +198,12 @@ export type MobileCoreSnapshot = {
   node: NodeState
   holdings: MobileHolding[]
   transfers: MobileTransfer[]
-  p2pPing: P2PPing | null
   /** Only the built-in node pairs devices; absent on a remote node. */
   pairing?: PairingState | null
   logs: MobileLogEntry[]
   channels?: MobileChannel[]
   channelMessages?: Record<string, MobileChannelMessage[]>
   channelPresence?: Record<string, MobileChannelPresence[]>
-}
-
-export type StartP2PPingInput = {
-  role: P2PPingRole
-  code?: string
-}
-
-export type CancelP2PPingInput = {
-  id?: string
 }
 
 export type PublishFileInput = {
@@ -356,8 +291,6 @@ export type CoreListener = (snapshot: MobileCoreSnapshot) => void
 export type MostBoxMobileCore = {
   start: () => Promise<void>
   stop: () => Promise<void>
-  startP2PPing: (input: StartP2PPingInput) => Promise<P2PPing>
-  cancelP2PPing: (input?: CancelP2PPingInput) => Promise<P2PPing | null>
   publishFile: (input: PublishFileInput) => Promise<MobileTransfer>
   shareFolder: (input: ShareFolderInput) => Promise<ShareFolderResult>
   downloadLink: (input: DownloadLinkInput) => Promise<MobileTransfer>

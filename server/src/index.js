@@ -65,7 +65,6 @@ import {
   sharedFeatures,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
-import { P2PPingManager } from './core/p2pPing.js'
 import { DevicePairing } from './core/devicePairing.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
@@ -329,7 +328,6 @@ export class MostBoxEngine extends EventEmitter {
   #accountMetadata = { profiles: {} }
 
   #chatSwarm = null
-  #p2pPingManager = null
   #devicePairing = null
 
   /**
@@ -363,7 +361,6 @@ export class MostBoxEngine extends EventEmitter {
       disableNetwork: options.disableNetwork === true,
       relayThrough: options.relayThrough || null,
       bootstrap: options.bootstrap || SWARM_BOOTSTRAP,
-      createP2PPingSwarm: options.createP2PPingSwarm,
     }
     this.#channelPresence = new ChannelPresenceManager({
       emitPresence: event => this.emit('channel:presence', event),
@@ -766,26 +763,7 @@ export class MostBoxEngine extends EventEmitter {
       })
     }
 
-    this.#p2pPingManager = new P2PPingManager({
-      createSwarm:
-        this.#options.createP2PPingSwarm ||
-        (swarmOptions =>
-          this.#options.disableNetwork
-            ? createOfflineSwarm()
-            : new Hyperswarm(swarmOptions)),
-      swarmOptions: {
-        maxPeers: 4,
-        bootstrap: this.#options.bootstrap,
-        firewall: () => false,
-        connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
-        randomPunchInterval: SWARM_RANDOM_PUNCH_INTERVAL,
-        handshakeTimeout: CONNECTION_TIMEOUT,
-        relayThrough: this.#options.relayThrough,
-      },
-      onUpdate: ping => this.emit('p2p:ping', ping),
-    })
-
-    // Device pairing (docs/protocol/v2/connection.md §5) on the file swarm.
+    // Device pairing (docs/protocol/v2/connection.md §4) on the file swarm.
     const pairedDevicesPath = path.join(
       this.#options.dataPath,
       'paired-devices.json'
@@ -925,8 +903,7 @@ export class MostBoxEngine extends EventEmitter {
       !this.#initialized &&
       !this.#store &&
       !this.#swarm &&
-      !this.#chatSwarm &&
-      !this.#p2pPingManager
+      !this.#chatSwarm
     ) {
       return
     }
@@ -959,11 +936,6 @@ export class MostBoxEngine extends EventEmitter {
     if (this.#accountSync) {
       await this.#accountSync.stop()
       this.#accountSync = null
-    }
-
-    if (this.#p2pPingManager) {
-      await this.#p2pPingManager.destroy()
-      this.#p2pPingManager = null
     }
 
     this.#devicePairing?.destroy()
@@ -1045,22 +1017,7 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  startP2PPing(input) {
-    this.#ensureInitialized()
-    return this.#p2pPingManager.start(input)
-  }
-
-  getP2PPing(id) {
-    this.#ensureInitialized()
-    return this.#p2pPingManager.get(id)
-  }
-
-  cancelP2PPing(id) {
-    this.#ensureInitialized()
-    return this.#p2pPingManager.cancel(id)
-  }
-
-  // Device pairing (docs/protocol/v2/connection.md §5).
+  // Device pairing (docs/protocol/v2/connection.md §4).
   getPairing() {
     this.#ensureInitialized()
     return this.#devicePairing.getState()

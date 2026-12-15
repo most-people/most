@@ -13,21 +13,16 @@
   margin-bottom: 34px;
 }
 
-.ping-internet-panel,
-.p2p-ping-workspace {
+.ping-internet-panel {
   width: 100%;
 }
 
-.p2p-ping-workspace {
-  max-width: 720px;
-}
-
-.p2p-ping-role {
+.pair-role {
   width: min(100%, 420px);
   margin-bottom: 30px;
 }
 
-.p2p-ping-primary {
+.pair-primary {
   min-height: 150px;
   display: flex;
   flex-direction: column;
@@ -38,7 +33,7 @@
   border-bottom: 1px solid var(--border-color);
 }
 
-.p2p-ping-code {
+.pair-code {
   color: var(--text-primary);
   font-size: 52px;
   font-weight: 700;
@@ -47,32 +42,32 @@
   line-height: 1;
 }
 
-.p2p-ping-actions {
+.pair-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.p2p-ping-join {
+.pair-join {
   max-width: 420px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.p2p-ping-join label {
+.pair-join label {
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
 }
 
-.p2p-ping-input-row {
+.pair-input-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   gap: 8px;
 }
 
-.p2p-ping-input {
+.pair-input {
   height: 54px;
   font-size: 28px;
   font-weight: 700;
@@ -81,14 +76,7 @@
   text-align: center;
 }
 
-.p2p-ping-result {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding-top: 26px;
-}
-
-.p2p-ping-status {
+.pair-status {
   min-height: 32px;
   display: flex;
   align-items: center;
@@ -96,139 +84,30 @@
   color: var(--accent);
 }
 
-.p2p-ping-status strong {
+.pair-status strong {
   flex: 1;
   color: var(--text-primary);
   font-size: 16px;
 }
 
-.p2p-ping-status span {
+.pair-status span {
   color: var(--text-secondary);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.p2p-ping-status.is-success {
+.pair-status.is-success {
   color: var(--success);
 }
 
-.p2p-ping-status.is-partial {
-  color: var(--warning);
-}
-
-.p2p-ping-status.is-failed,
-.p2p-ping-status.is-expired {
+.pair-status.is-failed,
+.pair-status.is-expired {
   color: var(--danger);
 }
 
-.p2p-ping-directions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.p2p-ping-direction {
-  min-width: 0;
-  min-height: 92px;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-primary);
-}
-
-.p2p-ping-direction-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.p2p-ping-direction-title strong {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-primary);
-}
-
-.p2p-ping-direction-title span {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.p2p-ping-direction.is-success .p2p-ping-direction-title {
-  color: var(--success);
-}
-
-.p2p-ping-direction.is-failed .p2p-ping-direction-title,
-.p2p-ping-direction.is-expired .p2p-ping-direction-title {
-  color: var(--danger);
-}
-
-.p2p-ping-direction-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.p2p-ping-direction code {
-  display: block;
-  margin-top: 8px;
-  overflow-wrap: anywhere;
-  color: var(--danger);
-  font-size: 11px;
-}
-
-.p2p-ping-details {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 24px;
-  margin: 0;
-}
-
-.p2p-ping-details > div {
-  min-width: 0;
-}
-
-.p2p-ping-details dt {
-  margin-bottom: 4px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.p2p-ping-details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.p2p-ping-details .is-error {
-  grid-column: 1 / -1;
-}
-
-.p2p-ping-details .is-error dd,
-.p2p-ping-error {
-  color: var(--danger);
-}
-
-.p2p-ping-cancel {
-  align-self: flex-start;
-  color: var(--danger);
-}
-
-.p2p-ping-cancel.is-reset {
-  color: var(--accent);
-}
-
-.p2p-ping-error {
+.pair-error {
   margin-top: 16px;
+  color: var(--danger);
   font-size: 13px;
 }
 
@@ -514,22 +393,17 @@
   }
 
   .ping-mode-control,
-  .p2p-ping-role {
+  .pair-role {
     width: 100%;
   }
 
-  .p2p-ping-code {
+  .pair-code {
     font-size: 42px;
     text-align: center;
   }
 
-  .p2p-ping-actions .btn {
+  .pair-actions .btn {
     flex: 1 1 calc(50% - 5px);
-  }
-
-  .p2p-ping-directions,
-  .p2p-ping-details {
-    grid-template-columns: 1fr;
   }
 }
 

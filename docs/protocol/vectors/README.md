@@ -19,8 +19,7 @@
 | [v2/account-address.json](v2/account-address.json) | chatSeed → BIP39 助记词 → 账号地址        | [用户签名](../v2/signatures.md) §7.2          |
 | [v2/presence.json](v2/presence.json)               | 已签名在线状态                            | [聊天](../v2/chat.md) §7                      |
 | [v2/voice.json](v2/voice.json)                     | 已签名语音与定向路由                      | [语音](../v2/voice.md)                        |
-| [v2/p2p-ping.json](v2/p2p-ping.json)               | 现行 Ping topic 和 version: 3 帧          | [连接](../v2/connection.md) §4                |
-| [v2/pairing.json](v2/pairing.json)                 | 设备配对 topic、证明与帧                  | [连接](../v2/connection.md) §5                |
+| [v2/pairing.json](v2/pairing.json)                 | 设备配对 topic、证明与帧                  | [连接](../v2/connection.md) §4                |
 
 account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs docs/protocol/vectors/v2/account-address.json` 只用上游 ethers 生成，输入取自 chat-identity.json。writer-core.json 由 `node scripts/protocol-vectors/v2_writer_core.mjs docs/protocol/vectors/v2/writer-core.json` 只用上游 hypercore 生成，输入取自 channel.json。v2 派生和签名向量由不依赖生产核心的 Python 脚本生成：`python scripts/protocol-vectors/v2_<名字>.py docs/protocol/vectors/v2/<名字>.json`，使用标准库，Ed25519 使用通过 RFC 8032 自检的参考算法；并非每个夹具都有同名生成脚本，实际以 `scripts/protocol-vectors/` 为准。修改后统一运行格式化及相应两端回归。独立生成向量不等于第三方节点互通验收。
 
@@ -34,7 +33,6 @@ account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs d
 | [account-sync.json](account-sync.json)   | 账号同步 topic、ma://1 信封与合并      | 同步密钥/topic 必须用当前派生              |
 | [channels.json](channels.json)           | 旧频道工具回归                         | 两个旧 topic 不是现行协议                  |
 | [file-transfer.json](file-transfer.json) | 旧 drive 命名和载荷回归                | 不使用旧 want 或旧 drive 名建立新连接      |
-| [p2p-ping.json](p2p-ping.json)           | 旧 Ping 回归                           | 当前 Ping 使用 v2/p2p-ping.json            |
 | [account.json](account.json)             | Web3 工具箱钱包派生回归                | 不是当前聊天身份或同步密钥                 |
 | [chat.json](chat.json)                   | 切帧、hello 分帧、附件、提及等工具回归 | 未签名条目和分端旧排序期望不是当前历史规则 |
 

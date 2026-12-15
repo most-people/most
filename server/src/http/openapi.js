@@ -400,148 +400,6 @@ const schemas = {
       holdings: { type: 'array', items: ref('NodeHolding') },
     },
   },
-  P2PPingDirection: {
-    type: 'object',
-    required: [
-      'direction',
-      'initiatorRole',
-      'status',
-      'phase',
-      'discoveredPeers',
-    ],
-    properties: {
-      direction: {
-        type: 'string',
-        enum: ['hostToJoin', 'joinToHost'],
-      },
-      initiatorRole: { type: 'string', enum: ['host', 'join'] },
-      status: {
-        type: 'string',
-        enum: [
-          'preparing',
-          'waiting',
-          'discovering',
-          'connecting',
-          'verifying',
-          'success',
-          'failed',
-          'cancelled',
-          'expired',
-        ],
-      },
-      phase: { type: 'string' },
-      elapsedMs: { oneOf: [{ type: 'integer', minimum: 0 }, { type: 'null' }] },
-      discoveredPeers: { type: 'integer', minimum: 0 },
-      localPeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      remotePeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      errorCode: {
-        oneOf: [
-          {
-            type: 'string',
-            enum: [
-              'ANNOUNCE_FAILED',
-              'PEER_NOT_FOUND',
-              'CONNECTION_FAILED',
-              'PING_FAILED',
-              'TIMEOUT',
-              'CANCELLED',
-            ],
-          },
-          { type: 'null' },
-        ],
-      },
-      errorMessage: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-    },
-  },
-  P2PPing: {
-    type: 'object',
-    required: [
-      'id',
-      'role',
-      'code',
-      'status',
-      'phase',
-      'createdAt',
-      'expiresAt',
-      'discoveredPeers',
-      'directions',
-    ],
-    properties: {
-      id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
-      role: { type: 'string', enum: ['host', 'join'] },
-      code: { type: 'string', pattern: '^\\d{6}$' },
-      status: {
-        type: 'string',
-        enum: [
-          'preparing',
-          'waiting',
-          'discovering',
-          'connecting',
-          'verifying',
-          'success',
-          'partial',
-          'failed',
-          'cancelled',
-          'expired',
-        ],
-      },
-      phase: { type: 'string' },
-      createdAt: { type: 'string', format: 'date-time' },
-      expiresAt: { type: 'string', format: 'date-time' },
-      completedAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      elapsedMs: { oneOf: [{ type: 'integer', minimum: 0 }, { type: 'null' }] },
-      discoveredPeers: { type: 'integer', minimum: 0 },
-      localPeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      remotePeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      errorCode: {
-        oneOf: [
-          {
-            type: 'string',
-            enum: [
-              'ANNOUNCE_FAILED',
-              'PEER_NOT_FOUND',
-              'CONNECTION_FAILED',
-              'PING_FAILED',
-              'TIMEOUT',
-              'CANCELLED',
-            ],
-          },
-          { type: 'null' },
-        ],
-      },
-      errorMessage: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      directions: {
-        type: 'object',
-        required: ['hostToJoin', 'joinToHost'],
-        properties: {
-          hostToJoin: ref('P2PPingDirection'),
-          joinToHost: ref('P2PPingDirection'),
-        },
-        additionalProperties: false,
-      },
-    },
-  },
-  P2PPingStartRequest: {
-    type: 'object',
-    required: ['role'],
-    properties: {
-      role: { type: 'string', enum: ['host', 'join'] },
-      code: { type: 'string', pattern: '^\\d{6}$' },
-    },
-    additionalProperties: false,
-  },
-  P2PPingResponse: {
-    allOf: [
-      successSchema,
-      {
-        type: 'object',
-        required: ['ping'],
-        properties: { ping: ref('P2PPing') },
-      },
-    ],
-  },
   PairSession: {
     type: 'object',
     required: ['id', 'role', 'code', 'status', 'expiresAt'],
@@ -1596,49 +1454,6 @@ export function createOpenApiSpec({
           ),
         }),
       },
-      '/api/p2p/ping': {
-        post: operation({
-          tag: 'Node',
-          operationId: 'startP2PPing',
-          summary: 'Start a temporary direct peer-to-peer connectivity test',
-          description:
-            'Available on loopback and to the LAN node administrator. Remote management requests are rejected.',
-          sideEffect: 'write',
-          security: localAdminSecurity,
-          requestBody: jsonRequest(ref('P2PPingStartRequest')),
-          responses: responses(
-            {
-              202: jsonResponse('P2P Ping accepted', ref('P2PPingResponse')),
-            },
-            [400, 401, 403, 409, 500]
-          ),
-        }),
-      },
-      '/api/p2p/ping/{id}': {
-        get: operation({
-          tag: 'Node',
-          operationId: 'getP2PPing',
-          summary: 'Read a P2P Ping stage and result',
-          security: localAdminSecurity,
-          parameters: [pathParameter('id', 'P2P Ping identifier.')],
-          responses: responses(
-            { 200: jsonResponse('P2P Ping status', ref('P2PPingResponse')) },
-            [401, 403, 404, 500]
-          ),
-        }),
-        delete: operation({
-          tag: 'Node',
-          operationId: 'cancelP2PPing',
-          summary: 'Cancel a P2P Ping and release its temporary swarm',
-          sideEffect: 'write',
-          security: localAdminSecurity,
-          parameters: [pathParameter('id', 'P2P Ping identifier.')],
-          responses: responses(
-            { 200: jsonResponse('P2P Ping cancelled', ref('P2PPingResponse')) },
-            [401, 403, 404, 500]
-          ),
-        }),
-      },
       '/api/pair': {
         get: operation({
           tag: 'Node',
@@ -1646,11 +1461,10 @@ export function createOpenApiSpec({
           summary:
             'Read paired devices, the pairing session and received file offers',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
-          security: localAdminSecurity,
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           responses: responses(
             { 200: jsonResponse('Pairing state', ref('PairingResponse')) },
-            [401, 403, 500]
+            [500]
           ),
         }),
       },
@@ -1660,9 +1474,8 @@ export function createOpenApiSpec({
           operationId: 'startPairing',
           summary: 'Create a one-time pairing code or join with one',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           sideEffect: 'write',
-          security: localAdminSecurity,
           requestBody: jsonRequest(ref('PairSessionStartRequest')),
           responses: responses(
             {
@@ -1671,7 +1484,7 @@ export function createOpenApiSpec({
                 ref('PairSessionResponse')
               ),
             },
-            [400, 401, 403, 500]
+            [400, 500]
           ),
         }),
         delete: operation({
@@ -1679,9 +1492,8 @@ export function createOpenApiSpec({
           operationId: 'cancelPairing',
           summary: 'Cancel the pairing session',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           sideEffect: 'write',
-          security: localAdminSecurity,
           responses: responses(
             {
               200: jsonResponse(
@@ -1689,7 +1501,7 @@ export function createOpenApiSpec({
                 ref('PairSessionResponse')
               ),
             },
-            [401, 403, 500]
+            [500]
           ),
         }),
       },
@@ -1699,15 +1511,14 @@ export function createOpenApiSpec({
           operationId: 'unpairDevice',
           summary: 'Unpair a device',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           sideEffect: 'write',
-          security: localAdminSecurity,
           parameters: [
             pathParameter('key', 'Paired device file swarm public key (hex).'),
           ],
           responses: responses(
             { 200: jsonResponse('Device unpaired', successSchema) },
-            [401, 403, 404, 500]
+            [404, 500]
           ),
         }),
       },
@@ -1717,14 +1528,13 @@ export function createOpenApiSpec({
           operationId: 'pingPairedDevice',
           summary: 'Send a fixed ping to an online paired device',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
-          security: localAdminSecurity,
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           parameters: [
             pathParameter('key', 'Paired device file swarm public key (hex).'),
           ],
           responses: responses(
             { 200: jsonResponse('Round-trip time', ref('PairPingResponse')) },
-            [401, 403, 404, 409, 500]
+            [404, 409, 500]
           ),
         }),
       },
@@ -1734,9 +1544,8 @@ export function createOpenApiSpec({
           operationId: 'sendPairOffer',
           summary: 'Offer a published file to an online paired device',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           sideEffect: 'write',
-          security: localAdminSecurity,
           parameters: [
             pathParameter('key', 'Paired device file swarm public key (hex).'),
           ],
@@ -1746,7 +1555,7 @@ export function createOpenApiSpec({
           }),
           responses: responses(
             { 201: jsonResponse('Offer sent', ref('PairOfferResponse')) },
-            [400, 401, 403, 404, 409, 500]
+            [400, 404, 409, 500]
           ),
         }),
       },
@@ -1757,13 +1566,12 @@ export function createOpenApiSpec({
           summary:
             'Remove a received file offer after accepting or ignoring it',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §5). Available on loopback and to the LAN node administrator; remote requests are rejected.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
           sideEffect: 'write',
-          security: localAdminSecurity,
           parameters: [pathParameter('id', 'File offer identifier.')],
           responses: responses(
             { 200: jsonResponse('Offer removed', successSchema) },
-            [401, 403, 500]
+            [500]
           ),
         }),
       },

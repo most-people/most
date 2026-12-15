@@ -19,7 +19,6 @@ function snapshotWithStatus(
         message: '',
       },
     ],
-    p2pPing: null,
     logs: [],
   }
 }

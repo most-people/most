@@ -1,8 +1,8 @@
 export const pairMessages = {
   'pair.title': {
-    'zh-CN': '配对快传',
-    'zh-TW': '配對快傳',
-    en: 'Pair & send',
+    'zh-CN': '快传',
+    'zh-TW': '快傳',
+    en: 'Quick send',
   },
   'pair.entry': {
     'zh-CN': '和另一台设备配对一次，之后在线时直接互发文件',

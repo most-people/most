@@ -130,8 +130,33 @@
   color: var(--text-primary);
 }
 
+/* Each feature card has its own hue: icon, border and a light tint. */
+.portal-feature-card.pair {
+  --feature-color: #4f7df3;
+}
+
 .portal-feature-card.chat {
-  grid-column: span 2;
+  --feature-color: #22a06b;
+}
+
+.portal-feature-card.app {
+  --feature-color: #e8833a;
+}
+
+.portal-feature-card.web3 {
+  --feature-color: #a35ee0;
+}
+
+.portal-feature-card.pair,
+.portal-feature-card.chat,
+.portal-feature-card.app,
+.portal-feature-card.web3 {
+  border-color: color-mix(in srgb, var(--feature-color) 40%, transparent);
+  background: color-mix(in srgb, var(--feature-color) 8%, transparent);
+}
+
+.portal-feature-card .portal-feature-card-icon {
+  color: var(--feature-color, var(--accent));
 }
 
 .portal-feature-card-head {
@@ -243,9 +268,5 @@
 
   .portal-feature-grid {
     grid-template-columns: 1fr;
-  }
-
-  .portal-feature-card.chat {
-    grid-column: auto;
   }
 }

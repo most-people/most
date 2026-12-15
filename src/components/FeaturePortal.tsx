@@ -5,6 +5,7 @@ import {
   Download,
   FolderOpen,
   HardDrive,
+  Link2,
   MessagesSquare,
   Server,
   Wallet,
@@ -13,7 +14,7 @@ import { useIsDesktopClient } from '~/hooks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 
-type InternalRoutePath = '/file/' | '/chat/' | '/web3/'
+type InternalRoutePath = '/ping/' | '/file/' | '/chat/' | '/web3/'
 
 interface FeatureDef {
   id: string
@@ -21,9 +22,18 @@ interface FeatureDef {
   descKey: MessageKey
   icon: React.ReactNode
   path: InternalRoutePath
+  hash?: string
 }
 
 const features: FeatureDef[] = [
+  {
+    id: 'pair',
+    titleKey: 'portal.feature.pair.title',
+    descKey: 'portal.feature.pair.desc',
+    icon: <Link2 size={28} />,
+    path: '/ping/',
+    hash: 'pair',
+  },
   {
     id: 'app',
     titleKey: 'portal.feature.app.title',
@@ -47,7 +57,7 @@ const features: FeatureDef[] = [
   },
 ]
 
-const featureOrder = ['chat', 'app', 'web3']
+const featureOrder = ['pair', 'chat', 'app', 'web3']
 
 type PortalBackendStatus = 'checking' | 'connected' | 'disconnected'
 
@@ -114,6 +124,7 @@ export default function FeaturePortal() {
               <Link
                 key={f.id}
                 to={f.path}
+                hash={f.hash}
                 className={`portal-feature-card ui-glass-surface ui-glass-surface-subtle ui-glass-surface-interactive ${f.id}`}
               >
                 <div className="portal-feature-card-head">
