@@ -64,6 +64,9 @@ import {
 } from '~/lib/shareLink'
 import { getFolderShareState } from '~/lib/folderShare'
 
+// Short uploads finish before this; only open the transfer panel for slow ones.
+const TRANSFER_PANEL_OPEN_DELAY_MS = 800
+
 function parseName(fullPath) {
   return parseAppFileName(fullPath)
 }
@@ -134,6 +137,13 @@ function FilesPageContent() {
   const [downloadLinkError, setDownloadLinkError] = useState('')
   const [transfers, setTransfers] = useState([])
   const [isTransferPanelOpen, transferPanel] = useDisclosure(false)
+  const transferPanelAutoOpenedRef = useRef(false)
+
+  useEffect(() => {
+    if (transfers.length > 0 || !transferPanelAutoOpenedRef.current) return
+    transferPanelAutoOpenedRef.current = false
+    transferPanel.close()
+  }, [transfers.length])
   const [searchQuery, setSearchQuery] = useState('')
   const [isMoveModalOpen, moveModal] = useDisclosure(false)
   const [confirmModal, setConfirmModal] = useState(null)
@@ -327,6 +337,12 @@ function FilesPageContent() {
     if (!requireBackendReady()) return
     const prefix = currentPath ? currentPath + '/' : ''
     const newTransfers = []
+    let uploadsDone = false
+    const openPanelTimer = setTimeout(() => {
+      if (uploadsDone || newTransfers.length === 0) return
+      transferPanelAutoOpenedRef.current = true
+      transferPanel.open()
+    }, TRANSFER_PANEL_OPEN_DELAY_MS)
     const publishPolicy = await fileApi.getNodePolicy().catch(() => null)
 
     for (const file of Array.from(files)) {
@@ -355,10 +371,6 @@ function FilesPageContent() {
       newTransfers.push(transfer)
       setTransfers(prev => [...prev, transfer])
 
-      if (newTransfers.length > 0) {
-        transferPanel.open()
-      }
-
       try {
         const result = await fileApi.publishFile(file, fileName)
         if (result.alreadyExists) {
@@ -379,6 +391,7 @@ function FilesPageContent() {
                 : t
             )
           )
+          addToast(t('app.uploadAdded', { fileName: file.name }), 'success')
         }
       } catch (err) {
         setTransfers(prev =>
@@ -393,6 +406,9 @@ function FilesPageContent() {
         addToast(message, 'error')
       }
     }
+
+    uploadsDone = true
+    clearTimeout(openPanelTimer)
 
     setTimeout(() => {
       setTransfers(prev =>
