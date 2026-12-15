@@ -4,7 +4,8 @@
 // kind:id. Shared by the desktop engine and the mobile core, so this file
 // imports only node: builtins and relative paths. The caller passes the
 // packages: `b4a`, tweetnacl's `secretbox`, and how to load and save state.
-import { randomBytes } from 'node:crypto'
+// Namespace import for the Vite dev server; see protocolV2.js.
+import * as nodeCrypto from 'node:crypto'
 import { H } from './protocolV2.js'
 import { freshLookup } from './topicRefresh.js'
 
@@ -137,7 +138,7 @@ function normalizeEntry(input) {
 /** chat.md §8.1 envelope; `secretbox` is tweetnacl's (XSalsa20-Poly1305). */
 export function sealAccountEntry(entry, syncKey, secretbox) {
   const normalized = normalizeEntry(entry)
-  const nonce = new Uint8Array(randomBytes(secretbox.nonceLength))
+  const nonce = new Uint8Array(nodeCrypto.randomBytes(secretbox.nonceLength))
   const sealed = secretbox(
     utf8Encoder.encode(JSON.stringify(normalized)),
     nonce,
@@ -496,7 +497,8 @@ export class AccountSyncLog {
   async #activate(address, record) {
     // The Corestore primary key is shared, so a fixed name would give every
     // device the same core. A per-device nonce keeps each log single-writer.
-    const deviceNonce = record.deviceNonce || bytesToHex(randomBytes(16))
+    const deviceNonce =
+      record.deviceNonce || bytesToHex(nodeCrypto.randomBytes(16))
     const namespace = this.#store.namespace(`account-sync-${address}`)
     const localCore = namespace.get({
       name: `log-${deviceNonce}`,
