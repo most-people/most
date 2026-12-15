@@ -1,8 +1,9 @@
 export const zhCNIdentityMessages = {
   'login.title': '登录',
+  'login.meta.title': '登录 | MostBox',
   'login.username.placeholder': '用户名',
   'login.password.placeholder': '密码',
-  'login.preview': '登录',
+  'login.preview': '下一步',
   'login.previewed': '检查地址',
   'login.loading': '登录中',
   'login.error.credentialsRequired': '请输入用户名和密码',
@@ -30,9 +31,10 @@ export const zhCNIdentityMessages = {
 
 export const zhTWIdentityMessages = {
   'login.title': '登入',
+  'login.meta.title': '登入 | MostBox',
   'login.username.placeholder': '使用者名稱',
   'login.password.placeholder': '密碼',
-  'login.preview': '登入',
+  'login.preview': '下一步',
   'login.previewed': '檢查地址',
   'login.loading': '登入中',
   'login.error.credentialsRequired': '請輸入使用者名稱和密碼',
@@ -60,9 +62,10 @@ export const zhTWIdentityMessages = {
 
 export const enIdentityMessages = {
   'login.title': 'Sign in',
+  'login.meta.title': 'Sign in | MostBox',
   'login.username.placeholder': 'Username',
   'login.password.placeholder': 'Password',
-  'login.preview': 'Sign in',
+  'login.preview': 'Next',
   'login.previewed': 'Check address',
   'login.loading': 'Signing in',
   'login.error.credentialsRequired': 'Enter a username and password',

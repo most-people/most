@@ -1,0 +1,29 @@
+.login-page {
+  min-height: calc(100dvh - 64px - 80px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--space-16) var(--space-4);
+}
+
+.login-page-card {
+  width: min(100%, 400px);
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+}
+
+.login-page-title {
+  margin-bottom: var(--space-6);
+  font-size: 22px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .login-page {
+    padding: var(--space-8) var(--space-3);
+  }
+
+  .login-page-card {
+    padding: var(--space-6);
+  }
+}

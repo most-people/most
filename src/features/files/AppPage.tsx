@@ -40,6 +40,7 @@ import {
 } from '~server/src/utils/api'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import { buildLoginHref, useRequireLogin } from '~/lib/loginRedirect'
 import { useDisclosure } from '~/hooks'
 import {
   fileApi,
@@ -107,7 +108,7 @@ function generateBreadcrumbs(currentPath, rootName) {
   ]
 }
 
-export default function App() {
+function FilesPageContent() {
   const navigate = useNavigate()
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)
@@ -116,7 +117,6 @@ export default function App() {
   const upsertDownloadTask = useAppStore(s => s.upsertDownloadTask)
   const loadDownloadTasks = useAppStore(s => s.loadDownloadTasks)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
   const [items, setItems] = useState([])
   const [isFileListLoading, setIsFileListLoading] = useState(true)
   const [currentFolderId, setCurrentFolderId] = useState(null)
@@ -149,7 +149,7 @@ export default function App() {
 
   function requireLogin() {
     if (userIdentity) return true
-    openLoginModal()
+    void navigate({ href: buildLoginHref() })
     return false
   }
 
@@ -315,8 +315,8 @@ export default function App() {
 
   const processFiles = async (files: FileList | File[]) => {
     if (!userIdentity) {
-      openLoginModal()
       addToast(t('app.toast.signInBeforePublish'), 'warning')
+      void navigate({ href: buildLoginHref() })
       return
     }
     if (!requireBackendReady()) return
@@ -1131,4 +1131,9 @@ export default function App() {
       )}
     </AppShell>
   )
+}
+
+export default function App() {
+  const signedIn = useRequireLogin()
+  return signedIn ? <FilesPageContent /> : null
 }

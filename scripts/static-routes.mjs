@@ -12,6 +12,7 @@ export const requiredStaticRoutes = [
   '/docs/mcp/',
   '/docs/api/',
   '/ping/',
+  '/login/',
   '/profile/',
   '/send/',
   '/web3/',

@@ -34,7 +34,8 @@ const SOURCE_PATHS = {
   globalDownloads: 'src/features/cid/GlobalDownloadTasks.tsx',
   downloadTasks: 'src/lib/downloadTasks.ts',
   appGlobals: 'src/components/AppGlobals.tsx',
-  userLoginModal: 'src/components/UserLoginModal.tsx',
+  loginPage: 'src/features/login/LoginPage.tsx',
+  loginRedirect: 'src/lib/loginRedirect.ts',
   appShell: 'src/components/AppShell.tsx',
   marketingHeader: 'src/components/MarketingHeader.tsx',
   marketingLayout: 'src/components/MarketingLayout.tsx',
@@ -135,11 +136,28 @@ function getStaticRoutes() {
 
 describe('frontend smoke checks', () => {
   it('reveals login confirmation only after identity preview', () => {
-    const loginModalSource = readSource(SOURCE_PATHS.userLoginModal)
+    const loginPageSource = readSource(SOURCE_PATHS.loginPage)
 
     assert.match(
-      loginModalSource,
-      /\{hasPreviewedAvatar && \([\s\S]*type="submit"[\s\S]*\)\}/
+      loginPageSource,
+      /\{hasPreviewedAvatar \? \([\s\S]*common\.confirm[\s\S]*\) : \(/
+    )
+    assert.match(
+      loginPageSource,
+      /if \(hasPreviewedAvatar\) void loginUser\(\)\s+else void previewLoginIdentity\(\)/
+    )
+  })
+
+  it('only follows same-site login redirects', () => {
+    const source = readSource(SOURCE_PATHS.loginRedirect)
+
+    assert.match(
+      source,
+      /!target\.startsWith\('\/'\) \|\| target\.startsWith\('\/\/'\)/
+    )
+    assert.match(
+      readSource(SOURCE_PATHS.loginPage),
+      /safeLoginRedirect\(redirect\)/
     )
   })
 
@@ -287,6 +305,7 @@ describe('frontend smoke checks', () => {
       '/docs/mcp/',
       '/docs/api/',
       '/ping/',
+      '/login/',
       '/profile/',
       '/send/',
       '/web3/',
@@ -1399,7 +1418,7 @@ describe('frontend smoke checks', () => {
     )
     assert.match(
       source,
-      /const createMcpClient = async \(\) => \{[\s\S]*if \(!userIdentity\) \{[\s\S]*openLoginModal\(\)[\s\S]*return/
+      /const createMcpClient = async \(\) => \{[\s\S]*if \(!userIdentity\) \{[\s\S]*openLoginPage\(\)[\s\S]*return/
     )
     assert.match(
       source,

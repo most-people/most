@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '@mantine/hooks'
+import { useNavigate } from '@tanstack/react-router'
 import {
   ChevronRight,
   MessagesSquare,
@@ -44,6 +45,7 @@ import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import { buildLoginHref, useRequireLogin } from '~/lib/loginRedirect'
 import { useDisclosure } from '~/hooks'
 import { useChannelMessages } from '~/hooks/useChannelMessages'
 import {
@@ -162,7 +164,8 @@ function randomUuid() {
   return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`
 }
 
-function ChatPage() {
+function ChatPageContent() {
+  const navigate = useNavigate()
   const hasBackend = useAppStore(s => s.hasBackend)
   const appearance = useAppStore(s => s.appearance)
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
@@ -173,7 +176,6 @@ function ChatPage() {
   const addToast = useAppStore(s => s.addToast)
   const openConnectModal = useAppStore(s => s.openConnectModal)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
   const [channels, setChannels] = useState<Channel[]>([])
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null)
   const [requestedChannelName, setRequestedChannelName] = useState('')
@@ -254,7 +256,6 @@ function ChatPage() {
   const activeChannelNameRef = useRef('')
   const autoJoinChannelAttemptsRef = useRef(new Set<string>())
   const previousBackendReadyRef = useRef(false)
-  const autoLoginPromptedChannelsRef = useRef(new Set<string>())
   const notificationAudioContextRef = useRef<AudioContext | null>(null)
   const notificationAudioUnlockedRef = useRef(false)
   const lastNotificationSoundAtRef = useRef(0)
@@ -1159,7 +1160,7 @@ function ChatPage() {
 
   function requireLogin() {
     if (userIdentity) return true
-    openLoginModal()
+    void navigate({ href: buildLoginHref() })
     return false
   }
 
@@ -1304,15 +1305,7 @@ function ChatPage() {
   useEffect(() => {
     if (!requestedChannelName) return
 
-    if (!userIdentity) {
-      if (!autoLoginPromptedChannelsRef.current.has(requestedChannelName)) {
-        autoLoginPromptedChannelsRef.current.add(requestedChannelName)
-        openLoginModal()
-      }
-      return
-    }
-
-    if (!isBackendReady || !hasLoadedChannels) return
+    if (!userIdentity || !isBackendReady || !hasLoadedChannels) return
 
     const found =
       channels.find(c => getChannelKey(c) === requestedChannelName) ||
@@ -2976,6 +2969,11 @@ function ChatPage() {
       )}
     </AppShell>
   )
+}
+
+function ChatPage() {
+  const signedIn = useRequireLogin()
+  return signedIn ? <ChatPageContent /> : null
 }
 
 export default ChatPage

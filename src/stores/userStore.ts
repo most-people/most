@@ -62,7 +62,8 @@ interface UserState {
   identity: UserIdentity | null
   wallet?: UserIdentity
   firstPath: string
-  showLoginModal: boolean
+  /** True once initializeUser has read the stored identity. */
+  identityReady: boolean
   loginUsername: string
   loginPassword: string
   showPassword: boolean
@@ -77,8 +78,7 @@ interface UserState {
   unlockReason: '' | 'renew'
   setFirstPath: (path: string) => void
   initializeUser: () => void
-  openLoginModal: () => void
-  closeLoginModal: () => void
+  resetLoginForm: () => void
   setLoginUsername: (username: string) => void
   setLoginPassword: (password: string) => void
   togglePassword: () => void
@@ -208,7 +208,7 @@ export const useUserStore = create<UserState>((set, get) => ({
   identity: null,
   wallet: undefined,
   firstPath: '',
-  showLoginModal: false,
+  identityReady: false,
   loginUsername: '',
   loginPassword: '',
   showPassword: false,
@@ -231,7 +231,12 @@ export const useUserStore = create<UserState>((set, get) => ({
     if (!identity) {
       clearIdentity()
     }
-    set({ identity, wallet: identity || undefined, seed: null })
+    set({
+      identity,
+      wallet: identity || undefined,
+      seed: null,
+      identityReady: true,
+    })
     if (identity) void get().renewDeviceCertIfNeeded()
     if (!certCheckTimer && typeof window !== 'undefined') {
       certCheckTimer = setInterval(() => {
@@ -240,12 +245,8 @@ export const useUserStore = create<UserState>((set, get) => ({
     }
   },
 
-  openLoginModal: () => {
-    set({ showLoginModal: true, loginError: '' })
-  },
-
-  closeLoginModal: () => {
-    set({ showLoginModal: false, ...resetLoginForm() })
+  resetLoginForm: () => {
+    set(resetLoginForm())
   },
 
   setLoginUsername: username => {
@@ -312,7 +313,6 @@ export const useUserStore = create<UserState>((set, get) => ({
         identity,
         wallet: identity,
         seed: danger,
-        showLoginModal: false,
         ...resetLoginForm(),
       })
       return identity

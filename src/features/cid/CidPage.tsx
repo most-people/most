@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from '@tanstack/react-router'
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+} from '@tanstack/react-router'
 import { QRCodeCanvas } from 'qrcode.react'
 import {
   AlertTriangle,
@@ -39,6 +44,7 @@ import {
 } from '~/lib/downloadTasks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import { buildLoginHref } from '~/lib/loginRedirect'
 import { getApiErrorMessage, getApiErrorPayload } from '~server/src/utils/api'
 import { parseMostLink } from '~server/src/core/mostLink.js'
 
@@ -206,7 +212,10 @@ export default function CidPage() {
   )
   const dismissDownloadOutcome = useAppStore(s => s.dismissDownloadOutcome)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
+  const navigate = useNavigate()
+  const openLoginPage = () => {
+    void navigate({ href: buildLoginHref() })
+  }
   const { copy: copyWebShareLink, copied: webShareLinkCopied } = useClipboard({
     timeout: 2000,
   })
@@ -585,7 +594,7 @@ export default function CidPage() {
 
   const handleStartDownload = async () => {
     if (!userIdentity) {
-      openLoginModal()
+      openLoginPage()
       return
     }
 
@@ -773,7 +782,7 @@ export default function CidPage() {
       case 'check':
         if (checkState.status === 'login-required') {
           return (
-            <button className="btn btn-primary" onClick={openLoginModal}>
+            <button className="btn btn-primary" onClick={openLoginPage}>
               <LogIn size={16} />
               <span>{t('cid.loginAction')}</span>
             </button>

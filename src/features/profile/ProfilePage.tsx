@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import {
   Check,
   ChevronRight,
@@ -15,6 +15,7 @@ import { SafeImage } from '~/components/SafeImage'
 import { ModalOverlay } from '~/components/ui'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import { buildLoginHref } from '~/lib/loginRedirect'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 import {
   normalizeLocalizedTag,
@@ -77,7 +78,7 @@ export default function ProfilePage() {
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)
   const identity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
+  const navigate = useNavigate()
   const setUserIdentity = useUserStore(s => s.setUserIdentity)
   const logoutUser = useUserStore(s => s.logoutUser)
   const [displayNameDraft, setDisplayNameDraft] = useState('')
@@ -144,7 +145,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={openLoginModal}
+                onClick={() => void navigate({ href: buildLoginHref() })}
               >
                 <User size={16} />
                 {t('account.signIn')}

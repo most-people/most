@@ -44,7 +44,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import {
   api,
   getApiErrorMessage,
@@ -52,6 +52,7 @@ import {
 } from '~server/src/utils/api'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import { buildLoginHref } from '~/lib/loginRedirect'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { ConfirmModal, SegmentedControl, SelectControl } from '~/components/ui'
 import { useI18n, type Locale, type MessageKey } from '~/lib/i18n'
@@ -605,7 +606,10 @@ export default function AdminPage() {
   const hasBackend = useAppStore(s => s.hasBackend)
   const addToast = useAppStore(s => s.addToast)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
+  const navigate = useNavigate()
+  const openLoginPage = () => {
+    void navigate({ href: buildLoginHref() })
+  }
   const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null)
   const [isClaimingAdmin, setIsClaimingAdmin] = useState(false)
   const [status, setStatus] = useState<NodeStatus | null>(EMPTY_STATUS)
@@ -991,7 +995,7 @@ export default function AdminPage() {
 
   const createMcpClient = async () => {
     if (!userIdentity) {
-      openLoginModal()
+      openLoginPage()
       return
     }
     if (!requireBackendReady()) return
@@ -1069,7 +1073,7 @@ export default function AdminPage() {
 
   const claimAdminAccess = async () => {
     if (!userIdentity) {
-      openLoginModal()
+      openLoginPage()
       return
     }
 
@@ -1322,9 +1326,7 @@ export default function AdminPage() {
               </span>
               <button
                 className="btn btn-primary"
-                onClick={
-                  userIdentity ? claimAdminAccess : () => openLoginModal()
-                }
+                onClick={userIdentity ? claimAdminAccess : openLoginPage}
                 disabled={
                   isClaimingAdmin ||
                   (adminAccess.claimed && Boolean(userIdentity))
@@ -1726,7 +1728,7 @@ export default function AdminPage() {
                     <button
                       className="btn btn-primary"
                       type="button"
-                      onClick={openLoginModal}
+                      onClick={openLoginPage}
                     >
                       <LogIn size={16} />
                       {t('admin.access.login')}

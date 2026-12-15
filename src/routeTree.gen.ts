@@ -17,6 +17,7 @@ import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DownloadIndexRouteImport } from './routes/download/index'
 import { Route as FileIndexRouteImport } from './routes/file/index'
+import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as PingIndexRouteImport } from './routes/ping/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as SendIndexRouteImport } from './routes/send/index'
@@ -69,6 +70,11 @@ const FileIndexRoute = FileIndexRouteImport.update({
   path: '/file/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/file/index.lazy').then((d) => d.Route))
+const LoginIndexRoute = LoginIndexRouteImport.update({
+  id: '/login/',
+  path: '/login/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/login/index.lazy').then((d) => d.Route))
 const PingIndexRoute = PingIndexRouteImport.update({
   id: '/ping/',
   path: '/ping/',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
+  '/login/': typeof LoginIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/send/': typeof SendIndexRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/docs': typeof DocsIndexRoute
   '/download': typeof DownloadIndexRoute
   '/file': typeof FileIndexRoute
+  '/login': typeof LoginIndexRoute
   '/ping': typeof PingIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/send': typeof SendIndexRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
+  '/login/': typeof LoginIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/send/': typeof SendIndexRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/download/'
     | '/file/'
+    | '/login/'
     | '/ping/'
     | '/profile/'
     | '/send/'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/docs'
     | '/download'
     | '/file'
+    | '/login'
     | '/ping'
     | '/profile'
     | '/send'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/download/'
     | '/file/'
+    | '/login/'
     | '/ping/'
     | '/profile/'
     | '/send/'
@@ -252,6 +264,7 @@ export interface RootRouteChildren {
   DocsIndexRoute: typeof DocsIndexRoute
   DownloadIndexRoute: typeof DownloadIndexRoute
   FileIndexRoute: typeof FileIndexRoute
+  LoginIndexRoute: typeof LoginIndexRoute
   PingIndexRoute: typeof PingIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   SendIndexRoute: typeof SendIndexRoute
@@ -319,6 +332,13 @@ declare module '@tanstack/react-router' {
       path: '/file'
       fullPath: '/file/'
       preLoaderRoute: typeof FileIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login/': {
+      id: '/login/'
+      path: '/login'
+      fullPath: '/login/'
+      preLoaderRoute: typeof LoginIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ping/': {
@@ -396,6 +416,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocsIndexRoute: DocsIndexRoute,
   DownloadIndexRoute: DownloadIndexRoute,
   FileIndexRoute: FileIndexRoute,
+  LoginIndexRoute: LoginIndexRoute,
   PingIndexRoute: PingIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   SendIndexRoute: SendIndexRoute,
