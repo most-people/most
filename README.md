@@ -6,7 +6,7 @@
 [![Node.js version](https://img.shields.io/badge/node-%3E%3D24-brightgreen)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[下载](https://most.box/download) · [在线入口](https://most.box) · [开发与发行路线](docs/roadmap.md) · [文档入口](docs/README.md) · [验收指南](docs/acceptance.md) · [P2P 风险红线](docs/p2p-risk-boundaries.md) · [ST 邀请集成](docs/st-chat-join-integration.md) · [参与贡献](CONTRIBUTING.md) · [问题讨论](https://github.com/most-people/most/discussions)
+[下载](https://most.box/download) · [在线入口](https://most.box) · [X](https://x.com/MostBoxApp) · [开发与发行路线](docs/roadmap.md) · [文档入口](docs/README.md) · [验收指南](docs/acceptance.md) · [P2P 风险红线](docs/p2p-risk-boundaries.md) · [ST 邀请集成](docs/st-chat-join-integration.md) · [参与贡献](CONTRIBUTING.md) · [问题讨论](https://github.com/most-people/most/discussions)
 
 **长期目标：成为能脱离创始人长期存在的公共协议。** 第三方能够依据公开规范实现兼容节点，自行运行基础设施，并接手维护与分发；官方服务不可用时，已有群体仍能通信，新节点仍能加入。该目标尚未完成整体验收，见[长期方案](docs/decentralization-plan.md)与[验证状态](docs/validation-status.md)。
 
