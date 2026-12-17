@@ -164,7 +164,7 @@
 .sidebar-toggle-static-logo {
   width: 32px;
   height: 32px;
-  color: var(--accent);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;

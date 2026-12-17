@@ -1,12 +1,17 @@
 <svg
   width="512"
   height="512"
-  viewBox="0 0 24 24"
+  viewBox="0 0 200 200"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
 >
-  <rect x="2" y="2" width="8" height="8" rx="2" fill="#5e6ad2" opacity="0.4" />
-  <rect x="14" y="2" width="8" height="8" rx="2" fill="#5e6ad2" opacity="0.7" />
-  <rect x="2" y="14" width="8" height="8" rx="2" fill="#5e6ad2" opacity="0.7" />
-  <rect x="14" y="14" width="8" height="8" rx="2" fill="#5e6ad2" />
+  <rect width="200" height="200" rx="45" fill="#1D1D1F" />
+  <path
+    d="M22 164Q60 116 68 36L100 128L132 36Q140 116 178 164"
+    transform="translate(34 34) scale(0.66)"
+    stroke="#FFFFFF"
+    stroke-width="26"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 </svg>

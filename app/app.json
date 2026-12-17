@@ -20,7 +20,7 @@
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon-foreground.png",
-        "backgroundColor": "#FFFFFF"
+        "backgroundColor": "#1D1D1F"
       },
       "package": "most.box",
       "permissions": [

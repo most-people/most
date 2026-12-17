@@ -1161,7 +1161,7 @@
 }
 
 .st-chat-layout .sidebar-toggle-static-logo {
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .st-chat-layout .btn,
