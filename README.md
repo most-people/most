@@ -131,10 +131,6 @@ MOSTBOX_ALLOWED_ORIGINS='https://most.box,https://web.example.com' npm run serve
 
 该配置同时用于 HTTP 和 WebSocket 的来源检查，修改后需要重启 daemon。生产部署请在服务进程或容器的环境变量中设置；来源白名单不替代远程访问所需的邀请码和请求签名。
 
-## MCP（AI 客户端）
-
-启动 daemon 后，在 `/admin/` 的“MCP 客户端”中创建凭证，再连接本机回环端点 `http://127.0.0.1:1976/mcp`。客户端配置、scope、授权目录与安全边界统一见 [MCP 文档](docs/mcp.md#使用入口)。
-
 ## 项目结构
 
 前端源码集中在 `src/`：
@@ -286,10 +282,6 @@ mostbox.example.com {
 
 6. **网络连通性测试**
    - 内置 Ping 工具检测 P2P 网络状态
-
-7. **受控 MCP 接入**
-   - Codex、Claude Desktop 和 VS Code 可读取节点与文件元数据，并按 scope 发布或下载
-   - 本地文件发布受目录白名单约束，下载仍执行 CID 校验并在成功后默认做种
 
 ## 常见问题
 

@@ -2,7 +2,6 @@ import '~/styles/about.css'
 
 import type { LucideIcon } from 'lucide-react'
 import {
-  Bot,
   CheckCircle2,
   Code2,
   Download,
@@ -77,11 +76,6 @@ const toolboxItems: StoryItem[] = [
     icon: MessagesSquare,
     titleKey: 'about.toolbox.chat.title',
     bodyKey: 'about.toolbox.chat.body',
-  },
-  {
-    icon: Bot,
-    titleKey: 'about.toolbox.mcp.title',
-    bodyKey: 'about.toolbox.mcp.body',
   },
   {
     icon: Wallet,

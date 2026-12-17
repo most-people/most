@@ -43,12 +43,9 @@ export const zhCNAboutMessages = {
   'about.toolbox.kicker': '独立工具箱',
   'about.toolbox.title': '需要时打开，不成为分享文件的门槛',
   'about.toolbox.intro':
-    'MostBox 以去中心化频道聊天为核心，文件传输、MCP 和 Web3 保持清晰边界。',
+    'MostBox 以去中心化频道聊天为核心，文件传输和 Web3 保持清晰边界。',
   'about.toolbox.chat.title': '聊天',
   'about.toolbox.chat.body': '以 P2P 频道提供私域沟通、多人语音和文件附件。',
-  'about.toolbox.mcp.title': 'MCP（AI 客户端）',
-  'about.toolbox.mcp.body':
-    '通过受限、可过期的本机凭证，让 AI 客户端读取节点状态并调用文件能力。',
   'about.toolbox.web3.title': 'Web3 工具箱',
   'about.toolbox.web3.body':
     '本地账户、签名和钱包工具独立存在，不参与文件发现、校验或做种。',
@@ -110,12 +107,9 @@ export const zhTWAboutMessages = {
   'about.toolbox.kicker': '獨立工具箱',
   'about.toolbox.title': '需要時開啟，不成為分享檔案的門檻',
   'about.toolbox.intro':
-    'MostBox 以去中心化頻道聊天為核心，檔案傳輸、MCP 和 Web3 保持清晰邊界。',
+    'MostBox 以去中心化頻道聊天為核心，檔案傳輸和 Web3 保持清晰邊界。',
   'about.toolbox.chat.title': '聊天',
   'about.toolbox.chat.body': '以 P2P 頻道提供私域溝通、多人語音和檔案附件。',
-  'about.toolbox.mcp.title': 'MCP（AI 客戶端）',
-  'about.toolbox.mcp.body':
-    '透過受限、可過期的本機憑證，讓 AI 客戶端讀取節點狀態並調用檔案能力。',
   'about.toolbox.web3.title': 'Web3 工具箱',
   'about.toolbox.web3.body':
     '本機帳戶、簽名和錢包工具獨立存在，不參與檔案發現、校驗或做種。',
@@ -179,13 +173,10 @@ export const enAboutMessages = {
   'about.toolbox.title':
     'Open tools when needed, never as a sharing prerequisite.',
   'about.toolbox.intro':
-    'MostBox is centered on decentralized channel chat, with clear boundaries around file transfer, MCP, and Web3.',
+    'MostBox is centered on decentralized channel chat, with clear boundaries around file transfer and Web3.',
   'about.toolbox.chat.title': 'Chat',
   'about.toolbox.chat.body':
     'P2P channels support private conversations, group voice, and file attachments.',
-  'about.toolbox.mcp.title': 'MCP for AI clients',
-  'about.toolbox.mcp.body':
-    'Limited, expiring local credentials let AI clients read node status and use file capabilities.',
   'about.toolbox.web3.title': 'Web3 toolbox',
   'about.toolbox.web3.body':
     'Local accounts, signatures, and wallet tools remain separate from file discovery, verification, and seeding.',

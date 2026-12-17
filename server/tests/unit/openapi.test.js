@@ -18,11 +18,11 @@ describe('MostBox OpenAPI contract', () => {
   })
   const operations = listOpenApiOperations(spec)
 
-  it('describes the 55 stable operations with unique ids and known tags', () => {
+  it('describes the 50 stable operations with unique ids and known tags', () => {
     assert.equal(spec.openapi, '3.1.0')
     assert.equal(spec.info.version, 'test-version')
     assert.deepEqual(spec.servers, [{ url: 'http://localhost:1976' }])
-    assert.equal(operations.length, 55)
+    assert.equal(operations.length, 50)
 
     const operationIds = operations.map(item => item.operation.operationId)
     assert.equal(new Set(operationIds).size, operationIds.length)
@@ -63,8 +63,6 @@ describe('MostBox OpenAPI contract', () => {
 
   it('documents request bodies for all body-bearing stable routes', () => {
     const expected = new Set([
-      'createMcpClient',
-      'publishMcpLocalFile',
       'updateNodeConfig',
       'updateNodePolicy',
       'evaluateNodePolicy',
@@ -128,7 +126,6 @@ describe('MostBox OpenAPI contract', () => {
     assert.deepEqual(confirmations, [
       'clearNodeLogs',
       'leaveChannel',
-      'removeMcpClient',
       'updateNodeConfig',
     ])
     assert.ok(
@@ -138,22 +135,11 @@ describe('MostBox OpenAPI contract', () => {
     )
   })
 
-  it('keeps user, MCP, and public file security distinct', () => {
+  it('keeps user and public file security distinct', () => {
     assert.deepEqual(spec.paths['/api/files'].get.security, [
       { MostBoxSignature: [] },
     ])
-    assert.deepEqual(spec.paths['/api/mcp/me'].get.security, [
-      { McpBearer: [] },
-    ])
     assert.deepEqual(spec.paths['/api/files/{cid}/download'].get.security, [])
-  })
-
-  it('documents the enforced MCP client expiration limit', () => {
-    assert.equal(
-      spec.components.schemas.McpClientCreateRequest.properties.expiresInDays
-        .maximum,
-      365
-    )
   })
 
   it('documents file seeding fields used by remote clients', () => {
@@ -166,12 +152,9 @@ describe('MostBox OpenAPI contract', () => {
 
   it('matches concrete request paths back to their operation metadata', () => {
     assert.equal(
-      findOpenApiOperation(
-        spec,
-        'DELETE',
-        '/api/admin/mcp/clients/client-id?purge=true'
-      ).operation.operationId,
-      'removeMcpClient'
+      findOpenApiOperation(spec, 'DELETE', '/api/files/some-cid?force=true')
+        .operation.operationId,
+      'deleteFile'
     )
     assert.equal(
       findOpenApiOperation(spec, 'GET', '/api/channels/general/messages')
@@ -185,6 +168,6 @@ describe('MostBox OpenAPI contract', () => {
     const daemonSpec = buildOpenApiSpec(4242)
     assert.equal(daemonSpec.info.version, getPackageVersion())
     assert.deepEqual(daemonSpec.servers, [{ url: 'http://localhost:4242' }])
-    assert.equal(listOpenApiOperations(daemonSpec).length, 55)
+    assert.equal(listOpenApiOperations(daemonSpec).length, 50)
   })
 })

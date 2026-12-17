@@ -1,5 +1,3 @@
-import { MCP_CLIENT_MAX_EXPIRES_IN_DAYS } from '../mcp/constants.js'
-
 const JSON_CONTENT_TYPE = 'application/json'
 
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
@@ -111,7 +109,6 @@ function operation({
 
 const signedSecurity = [{ MostBoxSignature: [] }]
 const localAdminSecurity = [{ MostBoxSignature: [] }, {}]
-const mcpSecurity = [{ McpBearer: [] }]
 
 const successSchema = {
   type: 'object',
@@ -146,104 +143,6 @@ const schemas = {
     properties: {
       mode: { type: 'string', enum: ['loopback', 'lan', 'remote'] },
       authorized: { type: 'boolean' },
-    },
-  },
-  McpClient: {
-    type: 'object',
-    required: [
-      'id',
-      'name',
-      'ownerAddress',
-      'scopes',
-      'allowedRoots',
-      'createdAt',
-      'active',
-    ],
-    properties: {
-      id: { type: 'string', format: 'uuid' },
-      name: { type: 'string' },
-      ownerAddress: { type: 'string' },
-      scopes: { type: 'array', items: { type: 'string' } },
-      allowedRoots: { type: 'array', items: { type: 'string' } },
-      createdAt: { type: 'string', format: 'date-time' },
-      expiresAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      lastUsedAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      revokedAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      active: { type: 'boolean' },
-    },
-  },
-  McpClientCreateRequest: {
-    type: 'object',
-    required: ['name'],
-    properties: {
-      name: { type: 'string', minLength: 1, maxLength: 100 },
-      scopes: {
-        type: 'array',
-        minItems: 1,
-        uniqueItems: true,
-        items: {
-          type: 'string',
-          enum: [
-            'node:read',
-            'files:read',
-            'files:publish',
-            'files:download',
-            'downloads:cancel',
-          ],
-        },
-      },
-      allowedRoots: { type: 'array', items: { type: 'string' } },
-      expiresInDays: {
-        type: 'integer',
-        minimum: 1,
-        maximum: MCP_CLIENT_MAX_EXPIRES_IN_DAYS,
-      },
-    },
-  },
-  McpClientList: {
-    type: 'object',
-    required: ['clients'],
-    properties: {
-      clients: { type: 'array', items: ref('McpClient') },
-    },
-  },
-  McpCredential: {
-    allOf: [
-      successSchema,
-      {
-        type: 'object',
-        required: ['client', 'token', 'endpoint'],
-        properties: {
-          client: ref('McpClient'),
-          token: {
-            type: 'string',
-            description: 'Plaintext token returned once at creation time.',
-          },
-          endpoint: { type: 'string', format: 'uri' },
-        },
-      },
-    ],
-  },
-  McpPrincipal: {
-    type: 'object',
-    required: ['client'],
-    properties: { client: ref('McpClient') },
-  },
-  McpPublishRequest: {
-    type: 'object',
-    required: ['path'],
-    properties: {
-      path: {
-        type: 'string',
-        description: 'Absolute daemon-host path under an allowed root.',
-      },
-      fileName: { type: 'string', minLength: 1, maxLength: 255 },
     },
   },
   NodeConfig: {
@@ -1004,15 +903,11 @@ export function createOpenApiSpec({
       title: 'MostBox Node Daemon API',
       version,
       description:
-        'HTTP control surface for a MostBox node. User routes use a per-request MostBox signature. MCP API routes use a scoped bearer token and only accept loopback requests. Remote nodes additionally require x-mostbox-invite.',
+        'HTTP control surface for a MostBox node. User routes use a per-request MostBox signature. Remote nodes additionally require x-mostbox-invite.',
     },
     servers: [{ url: String(serverUrl).replace(/\/+$/, '') }],
     tags: [
       { name: 'Administration', description: 'Local node administration.' },
-      {
-        name: 'MCP',
-        description: 'Scoped MCP client administration and bridge APIs.',
-      },
       {
         name: 'Node',
         description: 'Node status, configuration, policy, and diagnostics.',
@@ -1044,13 +939,6 @@ export function createOpenApiSpec({
           description:
             'Per-request value: device-cert,timestamp,signature. The documentation page generates it from the signed-in MostBox identity.',
         },
-        McpBearer: {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'MostBox MCP token',
-          description:
-            'Scoped token created in the local node administration page.',
-        },
         RemoteInvite: {
           type: 'apiKey',
           in: 'header',
@@ -1077,113 +965,6 @@ export function createOpenApiSpec({
               ),
             },
             [403]
-          ),
-        }),
-      },
-      '/api/admin/mcp/clients': {
-        get: operation({
-          tag: 'MCP',
-          operationId: 'listMcpClients',
-          summary: 'List MCP clients without token secrets',
-          security: signedSecurity,
-          responses: responses(
-            {
-              200: jsonResponse('MCP client list', ref('McpClientList')),
-            },
-            [401, 403]
-          ),
-        }),
-        post: operation({
-          tag: 'MCP',
-          operationId: 'createMcpClient',
-          summary: 'Create a scoped MCP client',
-          description: 'The plaintext token is returned exactly once.',
-          sideEffect: 'write',
-          security: signedSecurity,
-          requestBody: jsonRequest(ref('McpClientCreateRequest'), {
-            name: 'Codex',
-            scopes: ['node:read', 'files:read'],
-            expiresInDays: 30,
-          }),
-          responses: responses(
-            {
-              201: jsonResponse(
-                'Created MCP client credential',
-                ref('McpCredential')
-              ),
-            },
-            [400, 401, 403, 500]
-          ),
-        }),
-      },
-      '/api/admin/mcp/clients/{id}': {
-        delete: operation({
-          tag: 'MCP',
-          operationId: 'removeMcpClient',
-          summary: 'Revoke or permanently delete an MCP client',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          parameters: [
-            {
-              ...pathParameter('id', 'MCP client UUID.'),
-              schema: { type: 'string', format: 'uuid' },
-            },
-            queryParameter(
-              'purge',
-              { type: 'boolean', default: false },
-              'Permanently delete the client record instead of revoking it.'
-            ),
-          ],
-          responses: responses(
-            {
-              200: jsonResponse('Revoked or deleted MCP client', {
-                allOf: [
-                  successSchema,
-                  {
-                    type: 'object',
-                    properties: {
-                      deleted: { type: 'boolean' },
-                      client: ref('McpClient'),
-                    },
-                  },
-                ],
-              }),
-            },
-            [401, 403, 404, 500]
-          ),
-        }),
-      },
-      '/api/mcp/me': {
-        get: operation({
-          tag: 'MCP',
-          operationId: 'getMcpPrincipal',
-          summary: 'Read the authenticated MCP principal',
-          security: mcpSecurity,
-          responses: responses(
-            {
-              200: jsonResponse('MCP client principal', ref('McpPrincipal')),
-            },
-            [401, 403]
-          ),
-        }),
-      },
-      '/api/mcp/publish-local': {
-        post: operation({
-          tag: 'MCP',
-          operationId: 'publishMcpLocalFile',
-          summary: 'Publish a file from an MCP allowed directory',
-          sideEffect: 'write',
-          security: mcpSecurity,
-          requestBody: jsonRequest(ref('McpPublishRequest')),
-          responses: responses(
-            {
-              200: jsonResponse(
-                'Published CID and most:// link',
-                ref('PublishResult')
-              ),
-            },
-            [400, 401, 403, 413, 500]
           ),
         }),
       },

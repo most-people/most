@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** the MCP server is gone. The daemon no longer serves `/mcp`, `/api/mcp/*` or `/api/admin/mcp/clients`, `most-box mcp` is no longer a command, and the node admin page and `/docs/mcp/` no longer exist. Automation should use the HTTP API described by `/api/openapi.json`. Existing MCP client records in the node config directory are no longer read and can be deleted.
+
 ### Changed
 
 - **Breaking for nodes used from the official web pages:** the daemon no longer trusts `https://most.box` and `https://pre.most.box` by default. A node that serves those pages (including a desktop daemon opened from them) must list them in `MOSTBOX_ALLOWED_ORIGINS`, for example `MOSTBOX_ALLOWED_ORIGINS=https://most.box`. Only local origins stay in the default list, so a domain that changes hands is not trusted by existing nodes.

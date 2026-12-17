@@ -30,7 +30,6 @@
 | 文件独立签名的设计理由               | [CID drive 设计理由](cid-drive-protocol.md)                    |
 | 身份标签与成员资料契约               | [聊天身份标签](chat-mentions-and-identity-design.md)           |
 | 第三方邀请接入                       | [ST 邀请集成](st-chat-join-integration.md)                     |
-| MCP 接口                             | [MCP](mcp.md)                                                  |
 | 产品风险边界                         | [P2P 风险红线](p2p-risk-boundaries.md)                         |
 | 生产事故记录                         | [2026-12-17 节点接口超时](incidents/2026-12-17-node-stall.md)  |
 

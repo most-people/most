@@ -16,7 +16,6 @@
       "chat": true,
       "voice": true,
       "remoteNode": true,
-      "mcp": true,
       "web3": true,
       "backgroundSeeding": true,
       "relay": true
@@ -40,7 +39,6 @@
       "chat": false,
       "voice": false,
       "remoteNode": false,
-      "mcp": false,
       "web3": false,
       "backgroundSeeding": false,
       "relay": false

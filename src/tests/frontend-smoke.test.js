@@ -301,8 +301,6 @@ describe('frontend smoke checks', () => {
       '/connect/',
       '/download/',
       '/docs/',
-      '/docs/mcp/',
-      '/docs/api/',
       '/ping/',
       '/login/',
       '/profile/',
@@ -1439,69 +1437,19 @@ describe('frontend smoke checks', () => {
     assert.doesNotMatch(source, /claimAdminAccess|api\.post<AdminAccess>/)
   })
 
-  it('keeps MCP client credentials scoped and deletable in node admin', () => {
-    const source = readSource(SOURCE_PATHS.admin)
-    const adminCss = readSource('src/styles/admin.css')
-    const adminMessages = readSource('src/lib/i18n/messages/admin.ts')
-
-    assert.match(source, /\/api\/admin\/mcp\/clients/)
-    assert.match(source, /createMcpClient/)
-    assert.match(source, /deleteMcpClient/)
-    assert.match(source, /\?purge=true/)
-    assert.match(source, /<ConfirmModal/)
-    assert.doesNotMatch(source, /admin\.action\.revokeMcpClient/)
-    assert.match(source, /files:publish/)
-    assert.match(source, /allowedRoots/)
-    assert.match(source, /createdMcpCredential\.token/)
-    assert.match(source, /admin\.mcp\.credentialOnce/)
-    assert.match(
-      source,
-      /const loadMcpClients = async \(\) => \{[\s\S]*if \(!userIdentity\) \{[\s\S]*setMcpClients\(\[\]\)[\s\S]*return/
-    )
-    assert.match(
-      source,
-      /const createMcpClient = async \(\) => \{[\s\S]*if \(!userIdentity\) \{[\s\S]*openLoginPage\(\)[\s\S]*return/
-    )
-    assert.match(
-      source,
-      /\{!userIdentity && \([\s\S]*admin\.access\.login[\s\S]*admin\.action\.createMcpClient/
-    )
-    assert.match(source, /<LogIn size=\{16\} \/>/)
-    assert.match(
-      source,
-      /onClick=\{createMcpClient\}[\s\S]*disabled=\{[\s\S]*!userIdentity \|\|/
-    )
-    assert.match(
-      adminCss,
-      /\.admin-mcp-actions \{[\s\S]*margin-top: var\(--space-4\)/
-    )
-    assert.match(adminMessages, /'创建 MCP 密钥'/)
-    assert.match(adminMessages, /'Create MCP key'/)
-    assert.match(adminMessages, /admin\.action\.deleteMcpClient/)
-    assert.match(source, /format\('YYYY-MM-DD HH:mm'\)/)
-    assert.match(source, /aria-label=\{t\('admin\.action\.deleteMcpClient'\)\}/)
-    assert.match(source, /<Trash2 size=\{16\} \/>/)
-    assert.doesNotMatch(source, /<Ban size=\{16\}/)
-  })
-
-  it('ships the public MCP and OpenAPI documentation center', () => {
+  it('ships the public OpenAPI documentation center', () => {
     const docsSource = readSource(SOURCE_PATHS.docs)
     const referenceSource = readSource(SOURCE_PATHS.openApiReference)
     const requestSource = readSource(SOURCE_PATHS.openApiRequest)
     const coreMessages = readSource('src/lib/i18n/messages/core.ts')
     const docsMessages = readSource('src/lib/i18n/messages/docs.ts')
 
-    assert.match(docsSource, /mostbox:\/\/node\/status/)
-    assert.match(docsSource, /mostbox_publish_local_file/)
-    assert.match(docsSource, /MOSTBOX_MCP_TOKEN/)
-    assert.match(docsSource, /<CopyButton/)
     assert.match(docsSource, /<ClientOnly/)
-    assert.match(docsSource, /to="\/docs\/mcp\/"/)
-    assert.match(docsSource, /to="\/docs\/api\/"/)
+    assert.match(docsSource, /<OpenApiGuide \/>/)
     assert.equal(
       docsSource.match(/<MarketingLayout header=\{<MarketingHeader \/>\}>/g)
         ?.length,
-      2
+      1
     )
     assert.doesNotMatch(docsSource, /SegmentedControl/)
     assert.doesNotMatch(docsSource, /\/docs\/\?tab=/)

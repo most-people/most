@@ -22,36 +22,29 @@ import {
   ArrowUp,
   ArrowUpDown,
   AlertTriangle,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   Clipboard,
-  Copy,
   Database,
   Download,
   FileText,
   HardDrive,
-  KeyRound,
-  LogIn,
   RefreshCw,
   Save,
   Server,
   ShieldCheck,
   Trash2,
   Wifi,
-  X,
 } from 'lucide-react'
-import { Link, useNavigate } from '@tanstack/react-router'
 import { api, getAuthenticatedWebSocketUrl } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { buildLoginHref } from '~/lib/accessRedirect'
 import { MarketingHeader } from '~/components/MarketingHeader'
-import { ConfirmModal, SegmentedControl, SelectControl } from '~/components/ui'
+import { SegmentedControl, SelectControl } from '~/components/ui'
 import { useI18n, type Locale, type MessageKey } from '~/lib/i18n'
 import { formatBytes, shortAddress } from '~/lib/format'
 import {
@@ -178,32 +171,6 @@ interface AdminAccess {
   authorized: boolean
 }
 
-type McpScope =
-  | 'node:read'
-  | 'files:read'
-  | 'files:publish'
-  | 'files:download'
-  | 'downloads:cancel'
-
-interface McpClientRecord {
-  id: string
-  name: string
-  ownerAddress: string
-  scopes: McpScope[]
-  allowedRoots: string[]
-  createdAt: string
-  expiresAt: string | null
-  lastUsedAt: string | null
-  revokedAt: string | null
-  active: boolean
-}
-
-interface CreatedMcpCredential {
-  client: McpClientRecord
-  token: string
-  endpoint: string
-}
-
 const EMPTY_STATUS: NodeStatus | null = null
 const EMPTY_HOLDINGS: NodeHolding[] = []
 const LOG_LIMIT = 300
@@ -213,20 +180,6 @@ const MAX_FILE_SIZE_UNIT_OPTIONS = [
   { value: 'MB', label: 'MB' },
   { value: 'GiB', label: 'GiB' },
 ] satisfies Array<{ value: StorageLimitUnit; label: string }>
-const MCP_SCOPE_OPTIONS = [
-  { value: 'node:read', labelKey: 'admin.mcp.scope.nodeRead' },
-  { value: 'files:read', labelKey: 'admin.mcp.scope.filesRead' },
-  { value: 'files:publish', labelKey: 'admin.mcp.scope.filesPublish' },
-  { value: 'files:download', labelKey: 'admin.mcp.scope.filesDownload' },
-  { value: 'downloads:cancel', labelKey: 'admin.mcp.scope.downloadsCancel' },
-] satisfies Array<{ value: McpScope; labelKey: MessageKey }>
-const DEFAULT_MCP_SCOPES: McpScope[] = [
-  'node:read',
-  'files:read',
-  'files:download',
-  'downloads:cancel',
-]
-
 type AdminTranslate = (
   key: MessageKey,
   params?: Record<string, string | number>
@@ -258,17 +211,6 @@ function parseInviteText(value: string) {
     new Set(
       String(value || '')
         .split(/[\n,]/)
-        .map(item => item.trim())
-        .filter(Boolean)
-    )
-  )
-}
-
-function parsePathText(value: string) {
-  return Array.from(
-    new Set(
-      String(value || '')
-        .split('\n')
         .map(item => item.trim())
         .filter(Boolean)
     )
@@ -324,14 +266,6 @@ function formatRecentTime(
   if (time.isAfter(dayjs())) return t('admin.time.justNow')
   const dayjsLocale = getDayjsLocale(locale)
   return time.locale(dayjsLocale).from(dayjs().locale(dayjsLocale))
-}
-
-function formatDateTime(value: string | null | undefined, t: AdminTranslate) {
-  if (!value) return t('admin.time.never')
-  const time = dayjs(value)
-  return time.isValid()
-    ? time.format('YYYY-MM-DD HH:mm')
-    : t('admin.time.never')
 }
 
 const SEED_STATUS_HELP = [
@@ -600,10 +534,6 @@ export default function AdminPage() {
   const hasBackend = useAppStore(s => s.hasBackend)
   const addToast = useAppStore(s => s.addToast)
   const userIdentity = useUserStore(s => s.identity)
-  const navigate = useNavigate()
-  const openLoginPage = () => {
-    void navigate({ href: buildLoginHref() })
-  }
   const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null)
   const [status, setStatus] = useState<NodeStatus | null>(EMPTY_STATUS)
   const [logs, setLogs] = useState<NodeLog[]>([])
@@ -631,19 +561,6 @@ export default function AdminPage() {
   })
   const [users, setUsers] = useState<AdminUserData[]>([])
   const [isClearingUser, setIsClearingUser] = useState('')
-  const [mcpClients, setMcpClients] = useState<McpClientRecord[]>([])
-  const [isCreatingMcpClient, setIsCreatingMcpClient] = useState(false)
-  const [deletingMcpClientId, setDeletingMcpClientId] = useState('')
-  const [mcpClientToDelete, setMcpClientToDelete] =
-    useState<McpClientRecord | null>(null)
-  const [createdMcpCredential, setCreatedMcpCredential] =
-    useState<CreatedMcpCredential | null>(null)
-  const [mcpForm, setMcpForm] = useState({
-    name: '',
-    expiresInDays: '90',
-    allowedRoots: '',
-    scopes: DEFAULT_MCP_SCOPES,
-  })
   const [configForm, setConfigForm] = useState({
     dataPath: '',
     capacityGiB: '100',
@@ -957,100 +874,6 @@ export default function AdminPage() {
     } catch {}
   }
 
-  const loadMcpClients = async () => {
-    if (!userIdentity) {
-      setMcpClients([])
-      setCreatedMcpCredential(null)
-      return
-    }
-    if (!isBackendReady || !isAdminAuthorized) return
-    try {
-      const result = await api
-        .get<{ clients: McpClientRecord[] }>('/api/admin/mcp/clients')
-        .json()
-      setMcpClients(result.clients || [])
-    } catch (err) {
-      const message = await getApiErrorMessage(
-        err,
-        t('admin.error.readMcpClients')
-      )
-      addToast(message, 'error')
-    }
-  }
-
-  const toggleMcpScope = (scope: McpScope) => {
-    setMcpForm(prev => ({
-      ...prev,
-      scopes: prev.scopes.includes(scope)
-        ? prev.scopes.filter(item => item !== scope)
-        : [...prev.scopes, scope],
-    }))
-  }
-
-  const createMcpClient = async () => {
-    if (!userIdentity) {
-      openLoginPage()
-      return
-    }
-    if (!requireBackendReady()) return
-    setIsCreatingMcpClient(true)
-    try {
-      const result = await api
-        .post<CreatedMcpCredential & { success: boolean }>(
-          '/api/admin/mcp/clients',
-          {
-            json: {
-              name: mcpForm.name,
-              scopes: mcpForm.scopes,
-              allowedRoots: mcpForm.scopes.includes('files:publish')
-                ? parsePathText(mcpForm.allowedRoots)
-                : [],
-              expiresInDays: Number(mcpForm.expiresInDays),
-            },
-          }
-        )
-        .json()
-      setCreatedMcpCredential(result)
-      setMcpForm(prev => ({ ...prev, name: '' }))
-      await loadMcpClients()
-      addToast(t('admin.toast.mcpClientCreated'), 'success')
-    } catch (err) {
-      const message = await getApiErrorMessage(
-        err,
-        t('admin.error.createMcpClient')
-      )
-      addToast(message, 'error')
-    } finally {
-      setIsCreatingMcpClient(false)
-    }
-  }
-
-  const deleteMcpClient = async (client: McpClientRecord) => {
-    setMcpClientToDelete(null)
-    setDeletingMcpClientId(client.id)
-    try {
-      await api.delete(`/api/admin/mcp/clients/${client.id}?purge=true`).json()
-      if (createdMcpCredential?.client.id === client.id) {
-        setCreatedMcpCredential(null)
-      }
-      await loadMcpClients()
-      addToast(t('admin.toast.mcpClientDeleted'), 'success')
-    } catch (err) {
-      const message = await getApiErrorMessage(
-        err,
-        t('admin.error.deleteMcpClient')
-      )
-      addToast(message, 'error')
-    } finally {
-      setDeletingMcpClientId('')
-    }
-  }
-
-  const copyMcpValue = async (value: string) => {
-    await navigator.clipboard.writeText(value)
-    addToast(t('admin.toast.mcpValueCopied'), 'success')
-  }
-
   const loadAdminAccess = async () => {
     if (!isBackendReady) return null
     try {
@@ -1195,7 +1018,6 @@ export default function AdminPage() {
     loadStatus()
     loadLogs()
     loadUsers()
-    loadMcpClients()
 
     let ws: WebSocket | null = null
     let cancelled = false
@@ -1527,234 +1349,6 @@ export default function AdminPage() {
               <div className="admin-panel admin-span-2 ui-glass-surface">
                 <div className="admin-panel-header">
                   <div>
-                    <h2>{t('admin.mcp.title')}</h2>
-                  </div>
-                  <div className="admin-panel-actions">
-                    <Link to="/docs/mcp/" className="btn btn-secondary">
-                      <BookOpen size={16} />
-                      {t('docs.nav.openMcp')}
-                    </Link>
-                    <KeyRound size={18} />
-                  </div>
-                </div>
-
-                {createdMcpCredential && (
-                  <div className="admin-mcp-credential">
-                    <div className="admin-mcp-credential-header">
-                      <div>
-                        <strong>{t('admin.mcp.credentialTitle')}</strong>
-                        <span>{t('admin.mcp.credentialOnce')}</span>
-                      </div>
-                      <button
-                        className="btn btn-icon"
-                        type="button"
-                        onClick={() => setCreatedMcpCredential(null)}
-                        aria-label={t('admin.mcp.dismissCredential')}
-                        title={t('admin.mcp.dismissCredential')}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                    <div className="admin-mcp-value-row">
-                      <div>
-                        <span>{t('admin.mcp.endpoint')}</span>
-                        <code translate="no">
-                          {createdMcpCredential.endpoint}
-                        </code>
-                      </div>
-                      <button
-                        className="btn btn-icon"
-                        type="button"
-                        onClick={() =>
-                          copyMcpValue(createdMcpCredential.endpoint)
-                        }
-                        aria-label={t('admin.action.copy')}
-                        title={t('admin.action.copy')}
-                      >
-                        <Copy size={16} />
-                      </button>
-                    </div>
-                    <div className="admin-mcp-value-row">
-                      <div>
-                        <span>{t('admin.mcp.token')}</span>
-                        <code translate="no">{createdMcpCredential.token}</code>
-                      </div>
-                      <button
-                        className="btn btn-icon"
-                        type="button"
-                        onClick={() => copyMcpValue(createdMcpCredential.token)}
-                        aria-label={t('admin.action.copy')}
-                        title={t('admin.action.copy')}
-                      >
-                        <Copy size={16} />
-                      </button>
-                    </div>
-                    <div className="admin-mcp-value-row">
-                      <div>
-                        <span>{t('admin.mcp.stdioCommand')}</span>
-                        <code translate="no">npx most-box mcp</code>
-                      </div>
-                      <button
-                        className="btn btn-icon"
-                        type="button"
-                        onClick={() => copyMcpValue('npx most-box mcp')}
-                        aria-label={t('admin.action.copy')}
-                        title={t('admin.action.copy')}
-                      >
-                        <Copy size={16} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="admin-mcp-form">
-                  <label className="admin-field">
-                    <span>{t('admin.mcp.clientName')}</span>
-                    <input
-                      className="input"
-                      value={mcpForm.name}
-                      maxLength={80}
-                      placeholder={t('admin.mcp.clientNamePlaceholder')}
-                      onChange={event =>
-                        setMcpForm(prev => ({
-                          ...prev,
-                          name: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label className="admin-field">
-                    <span>{t('admin.mcp.expiresInDays')}</span>
-                    <input
-                      className="input"
-                      type="number"
-                      min="1"
-                      max="365"
-                      step="1"
-                      value={mcpForm.expiresInDays}
-                      onChange={event =>
-                        setMcpForm(prev => ({
-                          ...prev,
-                          expiresInDays: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                  <fieldset className="admin-mcp-scopes">
-                    <legend>{t('admin.mcp.scopes')}</legend>
-                    <div className="admin-mcp-scope-grid">
-                      {MCP_SCOPE_OPTIONS.map(option => (
-                        <label className="admin-mcp-scope" key={option.value}>
-                          <input
-                            type="checkbox"
-                            checked={mcpForm.scopes.includes(option.value)}
-                            onChange={() => toggleMcpScope(option.value)}
-                          />
-                          <span>{t(option.labelKey)}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <label className="admin-field admin-mcp-roots">
-                    <span>{t('admin.mcp.allowedRoots')}</span>
-                    <textarea
-                      className="input admin-textarea"
-                      value={mcpForm.allowedRoots}
-                      placeholder={t('admin.mcp.allowedRootsPlaceholder')}
-                      onChange={event =>
-                        setMcpForm(prev => ({
-                          ...prev,
-                          allowedRoots: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-                <div className="admin-mcp-actions">
-                  {!userIdentity && (
-                    <button
-                      className="btn btn-primary"
-                      type="button"
-                      onClick={openLoginPage}
-                    >
-                      <LogIn size={16} />
-                      {t('admin.access.login')}
-                    </button>
-                  )}
-                  <button
-                    className="btn btn-primary"
-                    type="button"
-                    onClick={createMcpClient}
-                    disabled={
-                      !userIdentity ||
-                      isCreatingMcpClient ||
-                      !mcpForm.name.trim() ||
-                      mcpForm.scopes.length === 0 ||
-                      !Number.isInteger(Number(mcpForm.expiresInDays)) ||
-                      Number(mcpForm.expiresInDays) < 1 ||
-                      Number(mcpForm.expiresInDays) > 365 ||
-                      (mcpForm.scopes.includes('files:publish') &&
-                        parsePathText(mcpForm.allowedRoots).length === 0)
-                    }
-                  >
-                    <KeyRound size={16} />
-                    {t('admin.action.createMcpClient')}
-                  </button>
-                </div>
-
-                <div className="admin-mcp-client-list">
-                  <h3>{t('admin.mcp.clients')}</h3>
-                  {mcpClients.length === 0 ? (
-                    <p className="admin-mcp-empty">{t('admin.mcp.empty')}</p>
-                  ) : (
-                    mcpClients.map(client => {
-                      const statusKey: MessageKey = client.revokedAt
-                        ? 'admin.mcp.statusRevoked'
-                        : client.active
-                          ? 'admin.mcp.statusActive'
-                          : 'admin.mcp.statusExpired'
-                      return (
-                        <div className="admin-mcp-client-row" key={client.id}>
-                          <div className="admin-mcp-client-main">
-                            <div className="admin-mcp-client-name">
-                              <strong>{client.name}</strong>
-                              <span
-                                className={`admin-seed-pill ${client.active ? 'active' : ''}`}
-                              >
-                                {t(statusKey)}
-                              </span>
-                            </div>
-                            <code translate="no">
-                              {client.scopes.join(', ')}
-                            </code>
-                            <span>
-                              {t('admin.mcp.expiresAt')}:{' '}
-                              {formatDateTime(client.expiresAt, t)}
-                              {' · '}
-                              {t('admin.mcp.lastUsed')}:{' '}
-                              {formatRecentTime(client.lastUsedAt, t, locale)}
-                            </span>
-                          </div>
-                          <button
-                            className="btn btn-icon btn-danger"
-                            type="button"
-                            onClick={() => setMcpClientToDelete(client)}
-                            disabled={deletingMcpClientId === client.id}
-                            aria-label={t('admin.action.deleteMcpClient')}
-                            title={t('admin.action.deleteMcpClient')}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      )
-                    })
-                  )}
-                </div>
-              </div>
-
-              <div className="admin-panel admin-span-2 ui-glass-surface">
-                <div className="admin-panel-header">
-                  <div>
                     <h2>{t('admin.holdings.title')}</h2>
                   </div>
                   <HardDrive size={18} />
@@ -1843,18 +1437,6 @@ export default function AdminPage() {
           </>
         )}
       </main>
-      {mcpClientToDelete && (
-        <ConfirmModal
-          title={t('admin.action.deleteMcpClient')}
-          message={t('admin.confirm.deleteMcpClient', {
-            name: mcpClientToDelete.name,
-          })}
-          confirmText={t('admin.action.deleteMcpClient')}
-          danger
-          onConfirm={() => deleteMcpClient(mcpClientToDelete)}
-          onClose={() => setMcpClientToDelete(null)}
-        />
-      )}
     </>
   )
 }

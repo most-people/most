@@ -10,8 +10,6 @@ export const requiredStaticRoutes = [
   '/connect/',
   '/download/',
   '/docs/',
-  '/docs/mcp/',
-  '/docs/api/',
   '/ping/',
   '/login/',
   '/profile/',
