@@ -140,6 +140,10 @@
   justify-content: flex-start;
 }
 
+.profile-row.is-stacked > .profile-row-label {
+  padding-top: 0;
+}
+
 .profile-row.is-field {
   grid-template-columns: 140px minmax(0, 1fr);
   gap: var(--space-4);
@@ -304,7 +308,6 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
-  padding: var(--space-5);
 }
 
 .profile-appearance-option {
@@ -642,6 +645,21 @@
   border-top: 1px solid var(--glass-border);
 }
 
+/* Subheadings inside a section match the field labels: not bold. */
+.profile-collapsible-body .profile-row-text h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.profile-collapsible-body .profile-row-text h3 + p {
+  margin-top: 6px;
+}
+
+.profile-language-options {
+  display: flex;
+  justify-content: center;
+}
+
 /* ---------- Sign out ---------- */
 
 .profile-logout {
@@ -763,7 +781,6 @@
 
   .profile-appearance-options {
     gap: var(--space-3);
-    padding: var(--space-4);
   }
 
   .profile-avatar-option {
