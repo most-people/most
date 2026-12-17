@@ -36,6 +36,10 @@ export const zhCNAboutMessages = {
   'about.difference.people.title': '可用性来自在线的人',
   'about.difference.people.body':
     '发布者退出后，只要下载者仍在线做种，文件就能继续传播。',
+  'about.logo.kicker': '标志的寓意',
+  'about.logo.title': '人人为我，我为人人',
+  'about.logo.body':
+    'MostBox 的标志是两个“人”字一笔连成的 M：Most，绝大多数人。两个人并肩、彼此支撑——你下载时，别人在线为你做种；你校验完成后，也继续为下一个人做种。',
   'about.toolbox.kicker': '独立工具箱',
   'about.toolbox.title': '需要时打开，不成为分享文件的门槛',
   'about.toolbox.intro':
@@ -99,6 +103,10 @@ export const zhTWAboutMessages = {
   'about.difference.people.title': '可用性來自在線的人',
   'about.difference.people.body':
     '發佈者退出後，只要下載者仍在線做種，檔案就能繼續傳播。',
+  'about.logo.kicker': '標誌的寓意',
+  'about.logo.title': '人人為我，我為人人',
+  'about.logo.body':
+    'MostBox 的標誌是兩個「人」字一筆連成的 M：Most，絕大多數人。兩個人並肩、彼此支撐——你下載時，別人在線為你做種；你校驗完成後，也繼續為下一個人做種。',
   'about.toolbox.kicker': '獨立工具箱',
   'about.toolbox.title': '需要時開啟，不成為分享檔案的門檻',
   'about.toolbox.intro':
@@ -163,6 +171,10 @@ export const enAboutMessages = {
   'about.difference.people.title': 'Availability comes from people online',
   'about.difference.people.body':
     'After the publisher leaves, the file keeps moving as long as a recipient remains online and seeds it.',
+  'about.logo.kicker': 'What the logo means',
+  'about.logo.title': 'All for one, one for all.',
+  'about.logo.body':
+    'The MostBox logo is two strokes of the Chinese character for person (人), drawn as one line that forms an M: Most, as in most people. Two people stand side by side and hold each other up. When you download, others online seed for you; once your copy is verified, you keep seeding for the next person.',
   'about.toolbox.kicker': 'Independent toolbox',
   'about.toolbox.title':
     'Open tools when needed, never as a sharing prerequisite.',

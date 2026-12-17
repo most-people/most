@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 
+import { LogoIcon } from '~/components/icons/LogoIcon'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
 import { useIsDesktopClient } from '~/hooks'
@@ -90,10 +91,8 @@ const toolboxItems: StoryItem[] = [
 ]
 
 const relatedProjects: RelatedProject[] = [
-  { name: 'Jami', href: 'https://jami.net/' },
   { name: 'Keet', href: 'https://keet.io/' },
-  { name: 'Briar', href: 'https://briarproject.org/' },
-  { name: 'RetroShare', href: 'https://retroshare.cc/' },
+  { name: 'bitchat', href: 'https://bitchat.free/' },
 ]
 
 export default function AboutPage() {
@@ -183,6 +182,19 @@ export default function AboutPage() {
                   </article>
                 )
               })}
+            </div>
+          </div>
+        </section>
+
+        <section className="about-logo-band">
+          <div className="about-container about-logo-layout">
+            <div className="about-logo-mark" aria-hidden="true">
+              <LogoIcon size={72} />
+            </div>
+            <div className="about-logo-copy">
+              <p className="about-kicker">{t('about.logo.kicker')}</p>
+              <h2>{t('about.logo.title')}</h2>
+              <p>{t('about.logo.body')}</p>
             </div>
           </div>
         </section>
