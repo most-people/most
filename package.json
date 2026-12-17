@@ -1,6 +1,6 @@
 {
   "name": "most-box",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "MostBox - decentralized P2P chat and file transfer",
   "type": "module",
   "engines": {

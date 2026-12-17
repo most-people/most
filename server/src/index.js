@@ -272,6 +272,8 @@ const ACCOUNT_SYNC_RECONCILE_DELAY = 400
 // "Keep all my files": how long to wait before trying files whose seeds
 // were offline again.
 const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
+// 只改了 lastMessageAt 时，合并到这个间隔内最多写一次 channels.json。
+const CHANNEL_ACTIVITY_SAVE_DELAY = 2000
 
 export class MostBoxEngine extends EventEmitter {
   #store = null
@@ -319,6 +321,9 @@ export class MostBoxEngine extends EventEmitter {
   #keepAllFilesRun = null
   #keepAllFilesAgain = false
   #accountSyncTimer = null
+  #accountSyncDirtyAll = false
+  #accountSyncDirty = new Set()
+  #channelActivitySaveTimer = null
 
   #accountMetadata = { profiles: {} }
 
@@ -918,6 +923,12 @@ export class MostBoxEngine extends EventEmitter {
     this.#activePublishes.clear()
     this.#seedStates.clear()
     this.#holdingResumeTask = null
+
+    if (this.#channelActivitySaveTimer) {
+      try {
+        this.#saveChannelsMetadata([])
+      } catch {}
+    }
 
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
@@ -2804,12 +2815,32 @@ export class MostBoxEngine extends EventEmitter {
     return this.#accountSyncQueue
   }
 
-  #scheduleAccountSyncReconcile() {
-    if (!this.#accountSync?.hasAccounts() || this.#accountSyncTimer) return
+  /**
+   * 安排账号同步对账。`addresses` 为可能变化的账号；省略时对账全部账号。
+   * 每个账号对账要扫描全部频道，账号和频道都多时代价很高，所以只对账被改动的账号，
+   * 不影响同步记录的改动（如 lastMessageAt、writerCoreKeys）传空数组。
+   */
+  #scheduleAccountSyncReconcile(addresses) {
+    if (!this.#accountSync?.hasAccounts()) return
+    if (addresses === undefined) {
+      this.#accountSyncDirtyAll = true
+    } else {
+      for (const address of addresses) {
+        const normalized = normalizeOwnerAddress(address)
+        if (normalized) this.#accountSyncDirty.add(normalized)
+      }
+    }
+    if (this.#accountSyncTimer) return
+    if (!this.#accountSyncDirtyAll && this.#accountSyncDirty.size === 0) return
     this.#accountSyncTimer = setTimeout(() => {
       this.#accountSyncTimer = null
+      const targets = this.#accountSyncDirtyAll
+        ? this.#accountSync?.addresses() || []
+        : [...this.#accountSyncDirty]
+      this.#accountSyncDirtyAll = false
+      this.#accountSyncDirty.clear()
       this.#enqueueAccountSync(async () => {
-        for (const address of this.#accountSync?.addresses() || []) {
+        for (const address of targets) {
           await this.#reconcileAccountSync(address)
         }
       })
@@ -4099,7 +4130,7 @@ export class MostBoxEngine extends EventEmitter {
     const memberChanged = this.#upsertChannelMember(existing, options)
     if (memberChanged) {
       existing.syncUpdatedAt = getNextSyncTimestamp(existing.syncUpdatedAt)
-      this.#saveChannelsMetadata()
+      this.#saveChannelsMetadata([options.ownerAddress])
       this.#broadcastChannelHello()
     }
     return this.#formatChannelForResponse(existing, options.ownerAddress)
@@ -4130,13 +4161,18 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     if (ownerAddress && Array.isArray(channel.members)) {
+      const memberCount = channel.members.length
       channel.members = channel.members.filter(
         member => normalizeOwnerAddress(member?.address) !== ownerAddress
       )
+      if (memberCount > 0 && channel.members.length === memberCount) {
+        // 本来就不是成员：没有变化，不写盘。
+        return this.listChannels({ ownerAddress })
+      }
       const syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
       channel.syncUpdatedAt = syncUpdatedAt
       if (channel.members.length > 0) {
-        this.#saveChannelsMetadata()
+        this.#saveChannelsMetadata([ownerAddress])
         return this.listChannels({ ownerAddress })
       }
     }
@@ -4189,7 +4225,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#channelPeers.delete(channel.channelKey)
     this.#channels.splice(index, 1)
     this.#invalidateChannelTopicMap()
-    this.#saveChannelsMetadata()
+    this.#saveChannelsMetadata(ownerAddress ? [ownerAddress] : undefined)
 
     console.log(`[MostBox] Left channel: ${channel.channelKey}`)
     this.emit('channel:left', {
@@ -4216,6 +4252,8 @@ export class MostBoxEngine extends EventEmitter {
       throw new Error('备注最多 50 个字符')
     }
 
+    if ((channel.remarks?.[ownerAddress] || '') === trimmed) return trimmed
+
     if (!channel.remarks) {
       channel.remarks = {}
     }
@@ -4227,7 +4265,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
-    this.#saveChannelsMetadata()
+    this.#saveChannelsMetadata([ownerAddress])
     return trimmed
   }
 
@@ -4241,6 +4279,10 @@ export class MostBoxEngine extends EventEmitter {
     const channel = this.#resolveChannel(channelKeyInput, ownerAddress)
     this.#assertChannelMember(channel.channelKey, ownerAddress)
 
+    if (Boolean(channel.pinnedBy?.[ownerAddress]) === Boolean(pinned)) {
+      return Boolean(pinned)
+    }
+
     if (!channel.pinnedBy) {
       channel.pinnedBy = {}
     }
@@ -4252,7 +4294,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
-    this.#saveChannelsMetadata()
+    this.#saveChannelsMetadata([ownerAddress])
     return Boolean(channel.pinnedBy[ownerAddress])
   }
 
@@ -4270,13 +4312,17 @@ export class MostBoxEngine extends EventEmitter {
     const channel = this.#resolveChannel(channelKeyInput, ownerAddress)
     this.#assertChannelMember(channel.channelKey, ownerAddress)
 
+    if (channel.foldedBy?.[ownerAddress] === Boolean(folded)) {
+      return Boolean(folded)
+    }
+
     if (!channel.foldedBy) {
       channel.foldedBy = {}
     }
     channel.foldedBy[ownerAddress] = Boolean(folded)
 
     channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
-    this.#saveChannelsMetadata()
+    this.#saveChannelsMetadata([ownerAddress])
     return channel.foldedBy[ownerAddress]
   }
 
@@ -4452,7 +4498,7 @@ export class MostBoxEngine extends EventEmitter {
         ...(hasOwnProperty(body, 'avatar') ? { avatar: body.avatar } : {}),
       })
     ) {
-      this.#saveChannelsMetadata()
+      this.#saveChannelsMetadata([body.author])
     }
 
     const entry = buildSignedEntry(
@@ -4462,7 +4508,7 @@ export class MostBoxEngine extends EventEmitter {
     await this.#appendLocalChannelEntry(channel, entry)
     const message = readSignedMessageEntry(entry, channel.channelKey)
     channel.lastMessageAt = new Date(message.timestamp).toISOString()
-    this.#saveChannelsMetadata()
+    this.#scheduleChannelActivitySave()
     return this.#normalizeChannelMessageForResponse(channel.channelKey, message)
   }
 
@@ -4665,7 +4711,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#invalidateChannelTopicMap()
     await this.#openChannelRuntime(channelInfo)
     await this.#joinChannelDiscoveryTopics(channelInfo)
-    this.#saveChannelsMetadata()
+    this.#saveChannelsMetadata(ownerAddress ? [ownerAddress] : [])
     this.#broadcastChannelHello()
     return channelInfo
   }
@@ -4720,7 +4766,7 @@ export class MostBoxEngine extends EventEmitter {
       }
     }
     if (localWriterChanged) {
-      this.#saveChannelsMetadata()
+      this.#saveChannelsMetadata([])
       this.#broadcastChannelHello()
     }
   }
@@ -4743,7 +4789,7 @@ export class MostBoxEngine extends EventEmitter {
     }
     if (changed) {
       channel.writerCoreKeys = [...previous]
-      this.#saveChannelsMetadata()
+      this.#saveChannelsMetadata([])
     }
     for (const writerCoreKey of remoteKeysToOpen) {
       await this.#openRemoteChannelCore(channel.channelKey, writerCoreKey)
@@ -5084,7 +5130,7 @@ export class MostBoxEngine extends EventEmitter {
       if (changed) {
         channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
         if (options.save !== false) {
-          this.#saveChannelsMetadata()
+          this.#saveChannelsMetadata([profile.address])
         }
         if (options.broadcast !== false) {
           this.#broadcastChannelHello()
@@ -5118,17 +5164,18 @@ export class MostBoxEngine extends EventEmitter {
 
   #applyChannelMemberProfileEntries(channel, entries, options = {}) {
     if (!channel || !Array.isArray(entries)) return false
-    let changed = false
+    const changedAddresses = []
     for (const entry of entries) {
       const result = this.#applyChannelMemberProfileEvent(channel, entry, {
         save: false,
         broadcast: false,
       })
-      changed = Boolean(result?.changed) || changed
+      if (result?.changed) changedAddresses.push(result.member.address)
     }
+    const changed = changedAddresses.length > 0
     if (changed && options.save !== false) {
       channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
-      this.#saveChannelsMetadata()
+      this.#saveChannelsMetadata(changedAddresses)
       if (options.broadcast !== false) {
         this.#broadcastChannelHello()
       }
@@ -6706,13 +6753,33 @@ export class MostBoxEngine extends EventEmitter {
     this.#scheduleAccountSyncReconcile()
   }
 
-  #saveChannelsMetadata() {
+  /** @param {string[]} [accounts] 同步记录可能变化的账号，省略为全部，见 #scheduleAccountSyncReconcile */
+  #saveChannelsMetadata(accounts) {
+    clearTimeout(this.#channelActivitySaveTimer)
+    this.#channelActivitySaveTimer = null
     this.#saveMetadataFile(
       'channels',
       getChannelsMetadataPath(this.#options.dataPath),
       serializeChannelsMetadata(this.#channels)
     )
-    this.#scheduleAccountSyncReconcile()
+    this.#scheduleAccountSyncReconcile(accounts)
+  }
+
+  /**
+   * 只改了 lastMessageAt（每条消息都会改）时合并写入：channels.json 很大时每条消息
+   * 全量写一次会长时间阻塞主线程。消息本身已在 Hypercore 中；进程被强杀时最多丢失
+   * 这段时间内的 lastMessageAt，影响列表排序，下一条消息到来时更新。
+   * 其他 #saveChannelsMetadata 调用会顺带写入并取消待写，stop() 时补写。
+   */
+  #scheduleChannelActivitySave() {
+    if (this.#channelActivitySaveTimer) return
+    this.#channelActivitySaveTimer = setTimeout(() => {
+      this.#channelActivitySaveTimer = null
+      try {
+        this.#saveChannelsMetadata([])
+      } catch {}
+    }, CHANNEL_ACTIVITY_SAVE_DELAY)
+    this.#channelActivitySaveTimer.unref?.()
   }
 
   #channelSecretKey(channelKey) {
@@ -6925,7 +6992,7 @@ export class MostBoxEngine extends EventEmitter {
                 const currentTime = Date.parse(channel.lastMessageAt || '') || 0
                 if (entryTime > currentTime) {
                   channel.lastMessageAt = new Date(entryTime).toISOString()
-                  this.#saveChannelsMetadata()
+                  this.#scheduleChannelActivitySave()
                 }
               }
               this.emit('channel:message', {
@@ -6989,7 +7056,7 @@ export class MostBoxEngine extends EventEmitter {
           ...(channel.writerCoreKeys || []),
           normalizedCoreKey,
         ])
-        this.#saveChannelsMetadata()
+        this.#saveChannelsMetadata([])
       }
       if (channel) {
         this.emit('channel:sync:available', {

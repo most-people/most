@@ -20,6 +20,16 @@ All notable changes to MostBox are documented in this file.
 
 - Keep failed P2P discovery candidates in backoff and prioritize first connection attempts over unproven retries, preventing stale DHT records from starving an available seed. Apply the same guarded dependency patch to desktop and mobile builds, and clear discarded queue state when the swarm resumes.
 
+## [0.8.5] - 2026-12-17
+
+Protocol and data format are unchanged from 0.8.2; nodes upgrade in place.
+
+### Fixed
+
+- Busy nodes with many synced accounts and channels no longer stall: requests such as `/api/remote/capabilities` timed out because every chat message, remark or leave re-checked account sync for all accounts on the main thread. Only the accounts whose synced records changed are checked now, and messages no longer trigger account sync at all. On a copy at production scale (167 accounts, 2,736 channels) CPU use under a support-bot load fell from 85% to 25% of one core.
+- Saving the time of the latest message is batched to at most one channel metadata write every 2 seconds instead of one full write per message; other changes are still written immediately, and stopping the node writes any pending time.
+- Setting the same remark, pin or fold again, or leaving a channel already left, no longer rewrites the channel metadata.
+
 ## [0.8.4] - 2026-11-22
 
 ### Added

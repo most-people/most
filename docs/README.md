@@ -32,5 +32,6 @@
 | 第三方邀请接入                       | [ST 邀请集成](st-chat-join-integration.md)                     |
 | MCP 接口                             | [MCP](mcp.md)                                                  |
 | 产品风险边界                         | [P2P 风险红线](p2p-risk-boundaries.md)                         |
+| 生产事故记录                         | [2026-12-17 节点接口超时](incidents/2026-12-17-node-stall.md)  |
 
 阶段流水账、旧 V0.5.0 封版资料和过期商店表单已删除；历史可通过 Git 查询。当前验证摘要保留真实失败和未覆盖项，避免把历史单次通过当作当前版本保证。

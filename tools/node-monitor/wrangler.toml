@@ -1,0 +1,15 @@
+name = "mostbox-node-monitor"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# 每 30 分钟检测一次（UTC）
+[triggers]
+crons = ["*/30 * * * *"]
+
+# 收件地址须是已验证的 Email Routing 目标地址，在 secret ALERT_TO 中配置
+[[send_email]]
+name = "MAILER"
+
+[observability]
+enabled = true
