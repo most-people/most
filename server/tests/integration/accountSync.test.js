@@ -314,3 +314,67 @@ describe('engine account state sync', () => {
     )
   })
 })
+
+describe('engine account sync reconcile scope', () => {
+  const OTHER_ADDRESS = `0x${'cd'.repeat(20)}`
+  const settle = () => new Promise(resolve => setTimeout(resolve, 700))
+
+  async function trackedEngine(t) {
+    const fx = await fixture(t)
+    const engine = await fx.engine()
+    await engine.registerAccountSync(ADDRESS, syncKey)
+    await engine.registerAccountSync(OTHER_ADDRESS, otherKey)
+    const created = await engine.createChannel('scope-room', 'group', {
+      ownerAddress: ADDRESS,
+      displayName: 'Alice',
+    })
+    await settle()
+    const exported = []
+    const exportUserData = engine.exportUserData.bind(engine)
+    engine.exportUserData = address => {
+      exported.push(address)
+      return exportUserData(address)
+    }
+    return { engine, created, exported }
+  }
+
+  it('reconciles only the account whose channel settings changed', async t => {
+    const { engine, created, exported } = await trackedEngine(t)
+    engine.setChannelRemark(created.channelKey, 'work', {
+      ownerAddress: ADDRESS,
+    })
+    await settle()
+    assert.deepEqual(exported, [ADDRESS])
+  })
+
+  it('skips saving and reconciling when a setting is unchanged', async t => {
+    const { engine, created, exported } = await trackedEngine(t)
+    const options = { ownerAddress: ADDRESS }
+    engine.setChannelRemark(created.channelKey, 'work', options)
+    engine.setChannelPinned(created.channelKey, true, options)
+    engine.setChannelFolded(created.channelKey, true, options)
+    await settle()
+    exported.length = 0
+
+    assert.equal(
+      engine.setChannelRemark(created.channelKey, ' work ', options),
+      'work'
+    )
+    assert.equal(
+      engine.setChannelPinned(created.channelKey, true, options),
+      true
+    )
+    assert.equal(
+      engine.setChannelFolded(created.channelKey, true, options),
+      true
+    )
+    await settle()
+    assert.deepEqual(exported, [])
+    const channel = engine
+      .listChannels(options)
+      .find(item => item.channelKey === created.channelKey)
+    assert.equal(channel.remark, 'work')
+    assert.equal(channel.pinned, true)
+    assert.equal(channel.folded, true)
+  })
+})
