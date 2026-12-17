@@ -190,6 +190,15 @@ describe('engine account state sync', () => {
     first.setChannelRemark(created.channelKey, 'work', {
       ownerAddress: ADDRESS,
     })
+    // 等第一台设备先发布带备注的记录，第二台的记录才一定更新（后写者胜出）。
+    // 否则第一台的延迟对账可能晚于第二台，第二台的记录在合并中落败，下面永远等不到。
+    await waitFor(
+      () =>
+        first
+          .listAccountSyncEntries(ADDRESS, { kind: 'channel' })
+          .some(entry => entry.data?.remark === 'work'),
+      'the first device to publish its remark'
+    )
     await second.createChannel('shared-room', 'group', {
       ownerAddress: ADDRESS,
       displayName: 'Alice',
