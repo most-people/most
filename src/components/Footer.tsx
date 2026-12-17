@@ -54,6 +54,14 @@ export function Footer() {
                 {t(link.labelKey)}
               </Link>
             ))}
+            <a
+              href="https://x.com/MostBoxApp"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="MostBox on X"
+            >
+              X
+            </a>
           </div>
           <span className="mkt-footer-copy">
             © {new Date().getFullYear()} MOST PEOPLE · MIT License
