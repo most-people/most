@@ -59,11 +59,11 @@ MostBox 以去中心化 P2P 频道聊天为核心。用户加入频道交换消�
 
 ### 方式一：桌面客户端（推荐）与 Android App
 
-前往 [MostBox 下载页](https://Most.Box/download) 下载，支持 Windows、macOS、Linux 和 Android。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
+前往 [MostBox 下载页](https://Most.Box/download) 下载 Windows、macOS、Linux 桌面端；Android 与 iOS 分别从 [Google Play](https://play.google.com/store/apps/details?id=most.box) 和 [App Store](https://apps.apple.com/app/id6843857137) 安装。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
 
 ### iOS / Android
 
-iOS / Android 使用共享 React Native UI 和 Bare Worklet P2P 核心。当前先开发全功能版，包含本机与远程节点、身份、频道聊天、文件传输及独立工具，再按目标渠道适配商店版。海外 Android `most.box / 0.8.4` 已在 [Google Play](https://play.google.com/store/apps/details?id=most.box) 上架；中国大陆 Android 包名为 `most.people`（`inkbox` 配置），2026-11-26 已生成永久签名候选包并完成小文件前台接力烟测，完整合规与商店验收仍待完成。开发流程见 [Android 验收](docs/mobile-android-alpha.md)与[iOS 验收](docs/mobile-ios-feasibility.md)，功能完成情况和验证限制见[验证状态](docs/validation-status.md)。
+iOS / Android 使用共享 React Native UI 和 Bare Worklet P2P 核心。当前先开发全功能版，包含本机与远程节点、身份、频道聊天、文件传输及独立工具，再按目标渠道适配商店版。海外 Android `most.box / 0.8.4` 已在 [Google Play](https://play.google.com/store/apps/details?id=most.box) 上架，海外 iOS `most.box` 已在 [App Store](https://apps.apple.com/app/id6843857137) 上架（中国大陆区与法国暂未供应）；中国大陆 Android 包名为 `most.people`（`inkbox` 配置），2026-11-26 已生成永久签名候选包并完成小文件前台接力烟测，完整合规与商店验收仍待完成。开发流程见 [Android 验收](docs/mobile-android-alpha.md)与[iOS 验收](docs/mobile-ios-feasibility.md)，功能完成情况和验证限制见[验证状态](docs/validation-status.md)。
 
 移动端工程入口以 `app/` 子包为准，Android 与 iOS 共享 React Native UI 和 Bare Worklet P2P 核心。仓库根目录不提供 `android:start`、`android:test` 或 `android:build` 包装脚本，本地开发、测试和打包命令统一在子包目录执行：
 

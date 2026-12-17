@@ -58,17 +58,17 @@ export const zhCNDownloadMessages = {
   'download.platform.matchedSystem': '已匹配你的设备',
   'download.platform.otherPlatforms': '其他可下载客户端',
   'download.platform.mobilePlatforms': '移动端',
-  'download.platform.comingSoon': '敬请期待',
+  'download.platform.storeAction': '前往 {store}',
   'download.platform.unavailable': '暂无',
   'download.platform.unmatchedDesc':
     '未能可靠识别当前设备，请从下方手动选择可用客户端。',
   'download.platform.unavailableDesc':
     '当前设备暂无可用安装包，请从下方查看其他平台。',
   'download.platform.ios.name': 'iOS',
-  'download.platform.ios.desc': 'iOS 客户端正在上架中，目前功能仍在完善。',
+  'download.platform.ios.desc': '已在 App Store 上架，中国大陆区暂未上架。',
   'download.platform.android.name': '安卓',
   'download.platform.android.desc':
-    'Android 客户端正在上架中，目前功能仍在完善。',
+    '已在 Google Play 上架，中国大陆应用商店版本仍在准备中。',
 } as const
 
 export const zhTWDownloadMessages = {
@@ -131,17 +131,17 @@ export const zhTWDownloadMessages = {
   'download.platform.matchedSystem': '已匹配你的裝置',
   'download.platform.otherPlatforms': '其他可下載用戶端',
   'download.platform.mobilePlatforms': '行動端',
-  'download.platform.comingSoon': '敬請期待',
+  'download.platform.storeAction': '前往 {store}',
   'download.platform.unavailable': '暫無',
   'download.platform.unmatchedDesc':
     '未能可靠識別目前裝置，請從下方手動選擇可用用戶端。',
   'download.platform.unavailableDesc':
     '目前裝置暫無可用安裝包，請從下方查看其他平臺。',
   'download.platform.ios.name': 'iOS',
-  'download.platform.ios.desc': 'iOS 用戶端正在上架中，目前功能仍在完善。',
+  'download.platform.ios.desc': '已在 App Store 上架，中國大陸區暫未上架。',
   'download.platform.android.name': 'Android',
   'download.platform.android.desc':
-    'Android 用戶端正在上架中，目前功能仍在完善。',
+    '已在 Google Play 上架，中國大陸應用商店版本仍在準備中。',
 } as const
 
 export const enDownloadMessages = {
@@ -205,7 +205,7 @@ export const enDownloadMessages = {
   'download.platform.matchedSystem': 'Matched to your device',
   'download.platform.otherPlatforms': 'Other downloads',
   'download.platform.mobilePlatforms': 'Mobile',
-  'download.platform.comingSoon': 'Coming soon',
+  'download.platform.storeAction': 'Get it on {store}',
   'download.platform.unavailable': 'Unavailable',
   'download.platform.unmatchedDesc':
     'This device could not be identified reliably. Choose an available client below.',
@@ -213,8 +213,8 @@ export const enDownloadMessages = {
     'No installer is available for this device. See the other platforms below.',
   'download.platform.ios.name': 'iOS',
   'download.platform.ios.desc':
-    'The iOS client is being prepared for release and is still under development.',
+    'Available on the App Store; not yet available in mainland China.',
   'download.platform.android.name': 'Android',
   'download.platform.android.desc':
-    'The Android client is being prepared for release and is still under development.',
+    'Available on Google Play; a mainland China app store version is still in preparation.',
 } as const
