@@ -13,7 +13,7 @@
 - `dht.stats.punches`、`dht.stats.relaying` 是全局计数，多个连接并发时无法对应到具体连接。
 - 同一连接的路径会变化：先中继、后打洞成功。只记录建立时刻会漏掉切换。
 
-版本：桌面 `hyperdht@6.29.6`、`udx-native@1.19.2`；移动 `hyperdht@6.32.0`、`udx-native@1.20.7`。两端都要覆盖。
+版本：桌面与移动均为 `hyperdht@6.37.0`、`udx-native@1.22.3`。两端都要覆盖。
 
 ## 2. 目标与非目标
 
@@ -63,7 +63,7 @@ stream.mostPath = 'holepunch'
 stream.emit('most-path', { path: 'holepunch', from: 'relay' })
 ```
 
-- 补丁只赋值和发事件，不改控制流；按版本白名单（桌面 6.29.6、移动 6.32.0）应用，未知版本安装失败并提示重新核对，与 hyperswarm 补丁一致。
+- 补丁只赋值和发事件，不改控制流；按版本白名单（桌面与移动均为 6.37.0）应用，未知版本安装失败并提示重新核对，与 hyperswarm 补丁一致。
 - `server.js` 中服务端在 `onsocket` 之前可能已经通过中继建立 `encryptedSocket`（见源码“Handles the case where onsocket is never called”注释），因此标注点要放在 `encryptedSocket` 创建处和 `onsocket` 两处。
 - 补丁写入[连接](protocol/v2/connection.md) §1.1 的上游补丁表，注明“不影响线上字节，独立实现不需要”。
 - 回归：补丁单测（源码替换命中、版本白名单）+ 第 5 节的路径实验。
@@ -112,7 +112,7 @@ stream.emit('most-path', { path: 'holepunch', from: 'relay' })
 
 2026-12-02 已实现（分支 `feat/data-custody`）：
 
-- `scripts/patch-hyperdht-runtime.mjs`：postinstall 给桌面 `hyperdht@6.29.6` 与移动 `hyperdht@6.32.0` 打补丁，未知版本或源码不符时安装失败；只赋值 `mostPath` 并发 `most-path` 事件。客户端在 `onsocket` 开头标注，保证 Hyperswarm 发出 `connection` 时已有路径。测试：`server/tests/unit/hyperdhtPatch.test.js`。
+- `scripts/patch-hyperdht-runtime.mjs`：postinstall 给桌面与移动的 `hyperdht@6.37.0` 打补丁，未知版本或源码不符时安装失败；只赋值 `mostPath` 并发 `most-path` 事件。客户端在 `onsocket` 开头标注，保证 Hyperswarm 发出 `connection` 时已有路径。测试：`server/tests/unit/hyperdhtPatch.test.js`。
 - `server/src/core/connectionPath.js`（桌面与移动共用）：计数与日志（公钥前 8 位、路径、切换）。`/api/node/status` 与 `GET /api/network-status` 返回 `network.paths`；Web 管理台连接卡片、App「节点 → 诊断」显示各路径数量。连接列表逐条展示尚未做。
 - `scripts/relay-churn.js`：每次下载完成记录下载方连接的路径计数（`done.paths`），汇总输出 `pathsAtDone`。引擎不报告字节来自哪条连接，所以是“完成时的连接路径”，不是“供数连接的路径”。
 - Dockerfile 补齐 postinstall 需要的全部补丁脚本（原先缺 hyperswarm 补丁脚本，`npm ci` 会失败），由 `docker-packaging.test.js` 检查。

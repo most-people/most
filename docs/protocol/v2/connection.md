@@ -8,15 +8,15 @@
 
 | 层         | 协议                                                               | 桌面版本 | 移动版本 | 上游                                                    |
 | ---------- | ------------------------------------------------------------------ | -------- | -------- | ------------------------------------------------------- |
-| 发现与打洞 | HyperDHT                                                           | 6.29.6   | 6.32.0   | https://github.com/holepunchto/hyperdht                 |
-| 连接握手   | Noise `IK`，曲线 ed25519（`noise-curve-ed`）                       | 4.2.0    | 4.2.0    | https://github.com/holepunchto/noise-handshake          |
-| 加密流     | `@hyperswarm/secret-stream`（libsodium secretstream）              | 6.9.1    | 6.9.1    | https://github.com/holepunchto/hyperswarm-secret-stream |
-| 连接管理   | Hyperswarm                                                         | 4.17.2   | 4.17.0   | https://github.com/holepunchto/hyperswarm               |
-| 通道复用   | Protomux                                                           | 3.10.1   | 3.11.0   | https://github.com/holepunchto/protomux                 |
-| 消息编码   | compact-encoding                                                   | 2.19.2   | 3.2.0    | https://github.com/holepunchto/compact-encoding         |
-| 复制       | Hypercore（Protomux 协议 `hypercore/alpha`，按 discoveryKey 配对） | 11.39.6  | 11.39.6  | https://github.com/holepunchto/hypercore                |
-| 存储与命名 | Corestore                                                          | 7.13.0   | 7.12.0   | https://github.com/holepunchto/corestore                |
-| 文件系统   | Hyperdrive                                                         | 13.3.4   | 13.3.3   | https://github.com/holepunchto/hyperdrive               |
+| 发现与打洞 | HyperDHT                                                           | 6.37.0   | 6.37.0   | https://github.com/holepunchto/hyperdht                 |
+| 连接握手   | Noise `IK`，曲线 ed25519（`noise-curve-ed`）                       | 4.2.1    | 4.2.1    | https://github.com/holepunchto/noise-handshake          |
+| 加密流     | `@hyperswarm/secret-stream`（libsodium secretstream）              | 6.9.2    | 6.9.2    | https://github.com/holepunchto/hyperswarm-secret-stream |
+| 连接管理   | Hyperswarm                                                         | 4.17.2   | 4.17.2   | https://github.com/holepunchto/hyperswarm               |
+| 通道复用   | Protomux                                                           | 3.13.1   | 3.13.1   | https://github.com/holepunchto/protomux                 |
+| 消息编码   | compact-encoding                                                   | 3.7.1    | 3.7.1    | https://github.com/holepunchto/compact-encoding         |
+| 复制       | Hypercore（Protomux 协议 `hypercore/alpha`，按 discoveryKey 配对） | 11.42.2  | 11.42.2  | https://github.com/holepunchto/hypercore                |
+| 存储与命名 | Corestore                                                          | 7.16.1   | 7.16.1   | https://github.com/holepunchto/corestore                |
+| 文件系统   | Hyperdrive                                                         | 13.3.4   | 13.3.4   | https://github.com/holepunchto/hyperdrive               |
 
 版本取自 `node_modules/<包>/package.json` 与 `app/node_modules/<包>/package.json`（2026-12-02）。两端版本不同；桌面引擎 ↔ 移动核心的双向下载由 `npm run test:cross-core`（Node 宿主、本地 DHT testnet）覆盖，见 [验证状态](../../validation-status.md)。本仓库用到的 compact-encoding 编码（`fixed32`、`fixed64`）在 2.x 与 3.x 中都是不带长度前缀的原始字节。
 
@@ -29,7 +29,7 @@
 | 补丁                                                                      | 作用                                                                                                                                          | 对互通的影响                                                                                                                      |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Hyperswarm 4.17.0 / 4.17.2 发现重试                                       | 修正 peer 在重新发现时被重置、丢弃队列后无法重新入队的本地状态问题                                                                            | 不改变线上字节；未打补丁时只是连接重试更差                                                                                        |
-| HyperDHT 6.29.6 / 6.32.0 连接路径标注                                     | 在加密流上记录本端看到的连接路径（`mostPath`），仅供诊断，见[连接路径设计](../../connection-path-design.md)；已向上游提交 PR #334，合入后移除 | 不改变控制流和线上字节；独立实现不需要                                                                                            |
+| HyperDHT 6.37.0 连接路径标注                                              | 在加密流上记录本端看到的连接路径（`mostPath`），仅供诊断，见[连接路径设计](../../connection-path-design.md)；已向上游提交 PR #334，合入后移除 | 不改变控制流和线上字节；独立实现不需要                                                                                            |
 | protons-runtime 7.x / 8.x 的 uint64 编码（`ipfs-unixfs-importer` 的依赖） | 把 `LongBits` 的高低 32 位按无符号处理                                                                                                        | **影响 ≥ 2 GiB 文件的 CID**：未打补丁时 UnixFS 中的文件大小被写错，CID 与 kubo 和参考实现不一致。见 [标识符](identifiers.md) §1.1 |
 
 Hyperswarm 4.x 中 `conn` 本身就是加密双工流，直接读写，不调用 `conn.openStream()`。

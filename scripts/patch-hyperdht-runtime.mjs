@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Desktop and Bare (mobile) versions whose connect/server flow was reviewed.
 // Revalidate the decision points before accepting another release.
-export const SUPPORTED_HYPERDHT_VERSIONS = ['6.29.6', '6.32.0']
+export const SUPPORTED_HYPERDHT_VERSIONS = ['6.37.0']
 
 const MARK_FUNCTION =
   '\n// MostBox: connection path diagnostics (scripts/patch-hyperdht-runtime.mjs)\n' +
@@ -35,11 +35,14 @@ const CONNECT_REPLACEMENTS = [
       "      c.mostPathHint = 'open'\n" +
       '      c.onsocket(socket, addr.port, addr.host)\n',
   ],
-  // Client, LAN branch: the next onsocket uses the peer's local address.
+  // Client, LAN branch: the LAN shortcut races the hole punch and only the
+  // winner reaches onsocket, so the hint is set where the LAN ping succeeded.
   [
-    '      const addr = Holepuncher.matchAddress(myAddresses, serverAddresses) || serverAddresses[0]\n',
-    '      const addr = Holepuncher.matchAddress(myAddresses, serverAddresses) || serverAddresses[0]\n' +
-      "      c.mostPathHint = 'lan'\n",
+    '        if (isDone(c)) return\n' +
+      '        c.onsocket(socket, addr.port, addr.host)\n',
+    '        if (isDone(c)) return\n' +
+      "        c.mostPathHint = 'lan'\n" +
+      '        c.onsocket(socket, addr.port, addr.host)\n',
   ],
   // Client, our hole punch succeeded.
   [
@@ -80,9 +83,9 @@ const CONNECT_REPLACEMENTS = [
 const SERVER_REPLACEMENTS = [
   // Server, upgrade of a relayed stream to a direct socket.
   [
-    '          if (remoteChanging) remoteChanging.catch(safetyCatch)\n' +
+    '          confirmDirectUpgrade(hs, rawStream, remoteChanging)\n' +
       '        } else {\n',
-    '          if (remoteChanging) remoteChanging.catch(safetyCatch)\n' +
+    '          confirmDirectUpgrade(hs, rawStream, remoteChanging)\n' +
       "          mostMarkPath(hs.encryptedSocket, hs.mostPathHint || 'direct')\n" +
       '        } else {\n',
   ],
@@ -106,11 +109,10 @@ const SERVER_REPLACEMENTS = [
   ],
   // Server, LAN branch: the client will connect to our local address.
   [
+    '        if (addr) {\n' + '          hs.lanPending = true\n',
     '        if (addr) {\n' +
-      '          hs.prepunching = setTimeout(onabort, HANDSHAKE_INITIAL_TIMEOUT)\n',
-    '        if (addr) {\n' +
-      "          hs.mostPathHint = 'lan'\n" +
-      '          hs.prepunching = setTimeout(onabort, HANDSHAKE_INITIAL_TIMEOUT)\n',
+      '          hs.lanPending = true\n' +
+      "          hs.mostPathHint = 'lan'\n",
   ],
   // Server is publicly reachable; the client connects to that address.
   [
@@ -118,19 +120,22 @@ const SERVER_REPLACEMENTS = [
     '    if (ourRemoteAddr || this._neverPunch) {\n' +
       "      if (ourRemoteAddr) hs.mostPathHint = 'open'\n",
   ],
-  // Server, our hole punch succeeded.
+  // Server, our hole punch succeeded. The puncher is also set up for the LAN
+  // prepunch; if the punch wins it replaces the LAN hint.
   [
-    '    hs.puncher.onconnect = hs.onsocket\n',
-    '    hs.puncher.onconnect = (socket, port, host) => {\n' +
-      "      hs.mostPathHint = 'holepunch'\n" +
-      '      hs.onsocket(socket, port, host)\n' +
-      '    }\n',
+    '  hs.puncher.onconnect = hs.onsocket\n',
+    '  hs.puncher.onconnect = (socket, port, host) => {\n' +
+      "    hs.mostPathHint = 'holepunch'\n" +
+      '    hs.onsocket(socket, port, host)\n' +
+      '  }\n',
   ],
   // Server, relay paired.
   [
-    '        hs.encryptedSocket = this.createSecretStream(false, hs.rawStream, { handshake: h })\n\n' +
+    '          keepAlive: this.dht.connectionKeepAlive\n' +
+      '        })\n\n' +
       '        this.onconnection(hs.encryptedSocket)\n',
-    '        hs.encryptedSocket = this.createSecretStream(false, hs.rawStream, { handshake: h })\n' +
+    '          keepAlive: this.dht.connectionKeepAlive\n' +
+      '        })\n' +
       "        mostMarkPath(hs.encryptedSocket, 'relay')\n\n" +
       '        this.onconnection(hs.encryptedSocket)\n',
   ],
