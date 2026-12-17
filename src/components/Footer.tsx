@@ -59,21 +59,36 @@ export function Footer() {
             © {new Date().getFullYear()} MOST PEOPLE · MIT License
           </span>
           <div className="mkt-footer-meta">
-            <span
-              className={`mkt-footer-node-status ${backendStatus}`}
-              aria-label={backendStatusAriaLabel}
-            >
-              <span
-                className={`status-dot ${backendStatus}`}
-                aria-hidden="true"
-              />
-              <span
-                className="mkt-footer-node-status-label"
-                translate={connectedNodeHost ? 'no' : undefined}
+            {backendStatus === 'disconnected' ? (
+              <Link
+                to="/connect/"
+                className={`mkt-footer-node-status ${backendStatus}`}
               >
-                {backendStatusLabel}
+                <span
+                  className={`status-dot ${backendStatus}`}
+                  aria-hidden="true"
+                />
+                <span className="mkt-footer-node-status-label">
+                  {backendStatusLabel}
+                </span>
+              </Link>
+            ) : (
+              <span
+                className={`mkt-footer-node-status ${backendStatus}`}
+                aria-label={backendStatusAriaLabel}
+              >
+                <span
+                  className={`status-dot ${backendStatus}`}
+                  aria-hidden="true"
+                />
+                <span
+                  className="mkt-footer-node-status-label"
+                  translate={connectedNodeHost ? 'no' : undefined}
+                >
+                  {backendStatusLabel}
+                </span>
               </span>
-            </span>
+            )}
             <span className="mkt-footer-build" translate="no">
               v{version}
             </span>

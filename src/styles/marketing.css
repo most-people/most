@@ -136,6 +136,13 @@
   font-size: var(--font-size-xs, 0.75rem);
   color: var(--text-muted);
 }
+a.mkt-footer-node-status {
+  text-decoration: none;
+}
+a.mkt-footer-node-status:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
 .mkt-footer-node-status-label {
   min-width: 0;
   overflow-wrap: anywhere;

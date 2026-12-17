@@ -1,34 +1,389 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
-import RemoteNodeConnectPanel from '~/components/RemoteNodeConnectPanel'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import {
+  ArrowRight,
+  Download,
+  History,
+  Laptop,
+  Server,
+  Unplug,
+  UserRound,
+} from 'lucide-react'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
-import { useI18n } from '~/lib/i18n'
+import { useI18n, type MessageKey } from '~/lib/i18n'
 import { safeRedirect } from '~/lib/accessRedirect'
+import { useAppStore } from '~/stores/useAppStore'
+import {
+  checkBackendConnectionTarget,
+  clearBackendConnection,
+  configureBackend,
+  detectSameOriginNode,
+  getBackendConnectionCandidates,
+  getBackendUrlExport,
+  getNodeHistoryExport,
+  getRemoteInviteExport,
+  getRemoteUrlExport,
+} from '~server/src/utils/api'
+
+interface RecentNode {
+  url: string
+  invite: string
+}
+
+type FormError = { field: 'url' | 'invite' | null; key: MessageKey }
+
+function normalizeNodeUrl(value: string) {
+  return value.trim().replace(/\/+$/, '')
+}
+
+function formatNodeHost(value: string) {
+  try {
+    return new URL(value).host
+  } catch {
+    return value
+  }
+}
+
+function getConnectError(result: {
+  code?: string
+  status?: number
+  reason?: string
+}): FormError {
+  if (result.code === 'INVALID_INVITE') {
+    return { field: 'invite', key: 'remote.error.invite' }
+  }
+  if (result.status === 429) return { field: null, key: 'remote.error.busy' }
+  if (result.code === 'TIMEOUT') {
+    return { field: null, key: 'remote.error.timeout' }
+  }
+  if (result.reason === 'http')
+    return { field: 'url', key: 'remote.error.http' }
+  if (result.reason === 'ws') return { field: 'url', key: 'remote.error.ws' }
+  return { field: null, key: 'remote.error.failed' }
+}
 
 export default function ConnectPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const { redirect } = useSearch({ from: '/connect/' })
+  const hasBackend = useAppStore(s => s.hasBackend)
+  const checkBackend = useAppStore(s => s.checkBackend)
+  const addToast = useAppStore(s => s.addToast)
 
-  // Opened from a page that needed a node: go back once connected. Opened
-  // directly (to switch nodes), stay here.
-  const handleConnected = redirect
-    ? () => {
-        void navigate({ href: safeRedirect(redirect), replace: true })
+  const connectedUrl =
+    hasBackend === true ? normalizeNodeUrl(getBackendUrlExport()) : ''
+  // Only a chosen remote node can be disconnected; the default local node
+  // comes straight back.
+  const remoteUrl = normalizeNodeUrl(getRemoteUrlExport())
+  const canDisconnect = Boolean(remoteUrl) && remoteUrl === connectedUrl
+  const [urlInput, setUrlInput] = useState('')
+  const [inviteInput, setInviteInput] = useState(getRemoteInviteExport())
+  const [recentNodes, setRecentNodes] = useState<RecentNode[]>(() =>
+    getNodeHistoryExport()
+  )
+  const [localNodeHost, setLocalNodeHost] = useState('')
+  const [connectingUrl, setConnectingUrl] = useState('')
+  const [error, setError] = useState<FormError | null>(null)
+  const isConnecting = Boolean(connectingUrl)
+
+  // A web page served by a node itself: offer that node in one click.
+  useEffect(() => {
+    if (hasBackend !== false) return
+    const controller = new AbortController()
+    void detectSameOriginNode(controller.signal).then(isNode => {
+      if (isNode && !controller.signal.aborted) {
+        setLocalNodeHost(window.location.host)
       }
-    : undefined
+    })
+    return () => controller.abort()
+  }, [hasBackend])
+
+  function goBack() {
+    void navigate({ href: safeRedirect(redirect), replace: true })
+  }
+
+  async function connect(url: string, invite: string) {
+    const nextUrl = normalizeNodeUrl(url)
+    const nextInvite = invite.trim()
+    setError(null)
+
+    if (getBackendConnectionCandidates(nextUrl).length === 0) {
+      setError({ field: 'url', key: 'remote.error.invalidUrl' })
+      return
+    }
+    setConnectingUrl(nextUrl)
+    try {
+      const result = await checkBackendConnectionTarget({
+        url: nextUrl,
+        invite: nextInvite,
+      })
+      if (!result.ok) {
+        setUrlInput(nextUrl)
+        setInviteInput(nextInvite)
+        setError(getConnectError(result))
+        return
+      }
+      configureBackend({ url: result.url, invite: nextInvite })
+      setRecentNodes(getNodeHistoryExport())
+      setUrlInput('')
+      useAppStore.setState({ hasBackend: true, activeBackendUrl: result.url })
+      addToast(t('remote.connected'), 'success')
+      if (redirect) goBack()
+    } catch {
+      setError({ field: null, key: 'remote.connectFailed' })
+    } finally {
+      setConnectingUrl('')
+    }
+  }
+
+  async function disconnect() {
+    clearBackendConnection()
+    setInviteInput('')
+    setError(null)
+    await checkBackend()
+    setRecentNodes(getNodeHistoryExport())
+    addToast(t('remote.cleared'), 'success')
+  }
+
+  const otherNodes = recentNodes.filter(
+    node => normalizeNodeUrl(node.url) !== connectedUrl
+  )
 
   return (
     <MarketingLayout header={<MarketingHeader />}>
-      <section className="access-page">
-        <div className="access-page-card connect-page-card ui-glass-surface">
-          <h1 className="access-page-title">{t('connectModal.title')}</h1>
-          <RemoteNodeConnectPanel
-            variant="drawer"
-            onConnected={handleConnected}
-          />
+      <div className="connect-page">
+        <header className="connect-hero">
+          <h1>{t('connectModal.title')}</h1>
+          <p>{t('connect.hero.desc')}</p>
+        </header>
+
+        <div className="connect-layout">
+          <div className="connect-main">
+            <section
+              className={`connect-status ui-glass-surface ${hasBackend === true ? 'connected' : hasBackend === false ? 'disconnected' : 'checking'}`}
+              aria-live="polite"
+            >
+              {hasBackend === true ? (
+                <>
+                  <div className="connect-status-info">
+                    <span className="status-dot connected" />
+                    <div>
+                      <span className="connect-status-label">
+                        {t('connect.status.connected')}
+                      </span>
+                      <strong translate="no">
+                        {formatNodeHost(connectedUrl)}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="connect-status-actions">
+                    {redirect && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={goBack}
+                      >
+                        {t('connect.status.continue')}
+                        <ArrowRight size={14} />
+                      </button>
+                    )}
+                    {canDisconnect && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => void disconnect()}
+                        disabled={isConnecting}
+                      >
+                        <Unplug size={14} />
+                        {t('remote.disconnect')}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="connect-status-info">
+                  <span
+                    className={`status-dot ${hasBackend === false ? 'disconnected' : 'checking'}`}
+                  />
+                  <div>
+                    <strong>
+                      {hasBackend === false
+                        ? t('connect.status.disconnected')
+                        : t('connect.checking')}
+                    </strong>
+                    {redirect && (
+                      <span className="connect-status-label">
+                        {t('connect.status.redirectNote')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {localNodeHost && hasBackend === false && (
+              <section className="connect-local ui-glass-surface">
+                <Laptop size={20} className="connect-local-icon" />
+                <div className="connect-local-copy">
+                  <h2>{t('connect.local.title')}</h2>
+                  <p translate="no">{localNodeHost}</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void connect(localNodeHost, '')}
+                  disabled={isConnecting}
+                >
+                  {connectingUrl === normalizeNodeUrl(localNodeHost)
+                    ? t('remote.connecting')
+                    : t('connect.local.action')}
+                </button>
+              </section>
+            )}
+
+            <form
+              className="connect-form ui-glass-surface"
+              onSubmit={event => {
+                event.preventDefault()
+                void connect(urlInput, inviteInput)
+              }}
+              noValidate
+            >
+              <h2 className="connect-section-title">
+                {hasBackend === true
+                  ? t('connect.form.switchTitle')
+                  : t('connect.form.title')}
+              </h2>
+              <label className="connect-field">
+                <span className="connect-field-label">
+                  {t('connect.form.url.label')}
+                </span>
+                <input
+                  className="input input-compact"
+                  placeholder="node.example.com"
+                  value={urlInput}
+                  onChange={event => setUrlInput(event.target.value)}
+                  aria-invalid={error?.field === 'url' || undefined}
+                  autoComplete="url"
+                  inputMode="url"
+                  spellCheck={false}
+                />
+                <span className="connect-field-hint">
+                  {t('connect.form.url.hint')}
+                </span>
+              </label>
+              <label className="connect-field">
+                <span className="connect-field-label">
+                  {t('connect.form.invite.label')}
+                </span>
+                <input
+                  className="input input-compact"
+                  value={inviteInput}
+                  onChange={event => setInviteInput(event.target.value)}
+                  aria-invalid={error?.field === 'invite' || undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <span className="connect-field-hint">
+                  {t('connect.form.invite.hint')}
+                </span>
+              </label>
+              {error && (
+                <p className="connect-form-error" role="alert">
+                  {t(error.key)}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="btn btn-primary btn-full"
+                disabled={isConnecting || !urlInput.trim()}
+              >
+                <Server size={16} />
+                {connectingUrl && connectingUrl === normalizeNodeUrl(urlInput)
+                  ? t('remote.connecting')
+                  : t('connect.form.submit')}
+              </button>
+            </form>
+
+            {otherNodes.length > 0 && (
+              <section className="connect-recent">
+                <h2 className="connect-section-title">
+                  <History size={14} />
+                  {t('connect.recent.title')}
+                </h2>
+                <ul className="connect-recent-list">
+                  {otherNodes.map(node => {
+                    const url = normalizeNodeUrl(node.url)
+                    return (
+                      <li key={node.url} className="connect-recent-item">
+                        <span className="connect-recent-host" translate="no">
+                          {formatNodeHost(node.url)}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => void connect(node.url, node.invite)}
+                          disabled={isConnecting}
+                          title={t('remote.history.switchTo', {
+                            url: node.url,
+                          })}
+                        >
+                          {connectingUrl === url
+                            ? t('remote.connecting')
+                            : t('connect.recent.connect')}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          <aside className="connect-guide" aria-labelledby="connect-guide">
+            <h2 id="connect-guide" className="connect-section-title">
+              {t('connect.guide.title')}
+            </h2>
+            <p className="connect-guide-desc">{t('connect.guide.desc')}</p>
+            <ol className="connect-guide-list">
+              <li className="connect-guide-item ui-glass-surface ui-glass-surface-subtle">
+                <UserRound size={18} className="connect-guide-icon" />
+                <div>
+                  <h3>{t('connect.guide.friend.title')}</h3>
+                  <p>{t('connect.guide.friend.desc')}</p>
+                </div>
+              </li>
+              <li className="connect-guide-item ui-glass-surface ui-glass-surface-subtle">
+                <Download size={18} className="connect-guide-icon" />
+                <div>
+                  <h3>{t('connect.guide.client.title')}</h3>
+                  <p>{t('connect.guide.client.desc')}</p>
+                  <Link to="/download/" className="connect-guide-link">
+                    {t('connect.guide.client.action')}
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              </li>
+              <li className="connect-guide-item ui-glass-surface ui-glass-surface-subtle">
+                <Server size={18} className="connect-guide-icon" />
+                <div>
+                  <h3>{t('connect.guide.selfHost.title')}</h3>
+                  <p>{t('connect.guide.selfHost.desc')}</p>
+                  <Link
+                    to="/download/"
+                    hash="node-deployments"
+                    className="connect-guide-link"
+                  >
+                    {t('connect.guide.selfHost.action')}
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              </li>
+            </ol>
+          </aside>
         </div>
-      </section>
+      </div>
     </MarketingLayout>
   )
 }

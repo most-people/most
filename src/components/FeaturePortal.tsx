@@ -88,13 +88,23 @@ export default function FeaturePortal() {
             <div className="portal-hero-rule" aria-hidden="true" />
             <div className="portal-hero-kicker-row">
               <p className="portal-hero-kicker">{t('portal.hero.kicker')}</p>
-              <span
-                className={`portal-node-status ${backendStatus}`}
-                aria-live="polite"
-              >
-                <span className={`status-dot ${backendStatus}`} />
-                {backendStatusLabel}
-              </span>
+              {backendStatus === 'disconnected' ? (
+                <Link
+                  to="/connect/"
+                  className={`portal-node-status ${backendStatus}`}
+                >
+                  <span className={`status-dot ${backendStatus}`} />
+                  {backendStatusLabel}
+                </Link>
+              ) : (
+                <span
+                  className={`portal-node-status ${backendStatus}`}
+                  aria-live="polite"
+                >
+                  <span className={`status-dot ${backendStatus}`} />
+                  {backendStatusLabel}
+                </span>
+              )}
             </div>
             <h1 className="portal-hero-title">{t('common.brand')}</h1>
             <p className="portal-hero-subtitle">{t('portal.hero.subtitle')}</p>

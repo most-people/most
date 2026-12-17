@@ -111,7 +111,7 @@ export default function DownloadPage() {
         </div>
       </section>
 
-      <section className="download-deployments">
+      <section id="node-deployments" className="download-deployments">
         <div className="mkt-container">
           <h2 className="download-section-title">
             {t('download.deployment.title')}
