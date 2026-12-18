@@ -119,6 +119,9 @@ const HOLDING_RESTORE_DEADLINE = 20000
 const NETWORK_CHANGE_PROBE_MS = 2000
 const REDIAL_WINDOW_MS = 30000
 const STREAM_READ_TIMEOUT = 10000
+// Times a stalled seed is tried again in one download (a stall may only be a
+// dropped connection); same value as the desktop SOURCE_STALL_RETRIES.
+const SOURCE_STALL_RETRIES = 3
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
 const DOWNLOAD_POLL_INTERVAL_MAX = 2000
@@ -1423,6 +1426,8 @@ export class MobileP2PCore {
       const discoveryDeadline =
         Date.now() + (input.timeout || DOWNLOAD_DISCOVERY_TIMEOUT)
       const triedKeys = new Set()
+      // Stalls per drive key; see the SOURCE_STALLED branch below.
+      const stalledKeys = new Map()
       let sourceMismatch = null
       let totalBytes = 0
       let savePath = ''
@@ -1432,7 +1437,8 @@ export class MobileP2PCore {
           cid,
           discoveryDeadline - Date.now(),
           requestId,
-          triedKeys
+          triedKeys,
+          stalledKeys
         )
         if (!source) {
           throw (
@@ -1486,13 +1492,20 @@ export class MobileP2PCore {
             () => null,
             err => err
           )
-          // A seed that stops sending is skipped like one that serves wrong
-          // bytes; the bytes received so far stay in the resume cache.
+          // A seed that stops sending may only have lost its connection for a
+          // moment: other seeds go first, then it is tried again a bounded
+          // number of times. The bytes received so far stay in the resume
+          // cache, and each attempt stops at the declared size.
           if (transferError?.code === 'SOURCE_STALLED') {
             sourceMismatch = transferError
+            const stalls = (stalledKeys.get(source.keyHex) || 0) + 1
+            stalledKeys.set(source.keyHex, stalls)
+            if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
+              triedKeys.delete(source.keyHex)
+            }
             this.#log(
               'warn',
-              `Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cid.slice(0, 16)}; trying another seed`
+              `Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cid.slice(0, 16)} (${stalls}); trying another seed`
             )
             continue
           }
@@ -3202,10 +3215,17 @@ export class MobileP2PCore {
 
   /**
    * Waits for a peer that offers a drive with /<cid>. Keys in `triedKeys` are
-   * skipped, and every returned key is added to it. The caller closes the
+   * skipped, and every returned key is added to it; keys in `stalledKeys` are
+   * picked only when no other untried key is offered. The caller closes the
    * returned read-only drive.
    */
-  async #waitForRemoteCidDrive(cid, timeout, transferId, triedKeys) {
+  async #waitForRemoteCidDrive(
+    cid,
+    timeout,
+    transferId,
+    triedKeys,
+    stalledKeys = new Map()
+  ) {
     const { topic, topicHex, wantKey } = this.#getCidInfo(cid)
     // This node's own drive is only written after verification; it is tried
     // first, is not closed by the caller, and goes through the same CID check.
@@ -3240,7 +3260,8 @@ export class MobileP2PCore {
           for (const peer of this.#cidDrivePeers) peer.want(topic, wantKey)
         }
 
-        const keyHex = [...offers].find(key => !triedKeys.has(key))
+        const untried = [...offers].filter(key => !triedKeys.has(key))
+        const keyHex = untried.find(key => !stalledKeys.has(key)) ?? untried[0]
         // Hyperswarm looks a topic up again only every 10 minutes. A seed
         // that announced after our first lookup (e.g. a link shared right
         // after publishing) would never be found within the timeout.

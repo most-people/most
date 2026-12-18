@@ -23,6 +23,8 @@ export const SWARM_RANDOM_PUNCH_INTERVAL = 20000
 // 驱动器超时（毫秒）
 export const DRIVE_ENTRY_TIMEOUT = 60000
 export const STREAM_READ_TIMEOUT = 10000
+// 同一来源在一次下载中停滞后最多再试几次（停滞可能只是连接短暂中断）
+export const SOURCE_STALL_RETRIES = 3
 
 // 文件写入块大小（字节）
 export const FILE_WRITE_CHUNK_SIZE = 64 * 1024

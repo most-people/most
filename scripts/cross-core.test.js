@@ -488,6 +488,75 @@ it(
   }
 )
 
+it(
+  'mobile core goes back to its only seed after the seed returns',
+  { timeout: 180000 },
+  async () => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-stall-retry-')
+    )
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    const seedOptions = {
+      dataPath: path.join(directory, 'seed'),
+      bootstrap,
+    }
+
+    try {
+      const content = Buffer.alloc(64 * 1024 * 1024).map((_, i) => i % 251)
+      const seed = new MostBoxEngine(seedOptions)
+      await seed.start()
+      nodes.push(seed)
+      const { cid, link } = await seed.publishFile(content, 'big.bin')
+
+      const mobile = new MobileP2PCore({
+        storagePath: path.join(directory, 'mobile'),
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      await mobile.start()
+      nodes.push(mobile)
+
+      const download = mobile.downloadLink({ link, timeout: 90000 })
+      for (;;) {
+        const transfer = mobile
+          .getSnapshot()
+          .transfers.find(item => item.cid === cid)
+        if (transfer?.status !== 'running') break
+        if (transfer.phase === 'downloading' && transfer.completedBytes > 0) {
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 5))
+      }
+      await seed.stop()
+      // The same seed (same drive key) comes back once the download has
+      // given up on it once.
+      for (;;) {
+        if (
+          mobile
+            .getSnapshot()
+            .logs.some(log => /stalled .*trying another seed/.test(log.message))
+        ) {
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      const returned = new MostBoxEngine(seedOptions)
+      await returned.start()
+      nodes.push(returned)
+
+      const result = await download
+      assert.equal(result.holding.cid, cid)
+      assert.equal(result.holding.status, 'active')
+      assert.ok(fs.readFileSync(result.savedPath).equals(content))
+    } finally {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  }
+)
+
 // Messages replicate over the data swarm, not the chat connection. When the
 // mobile core's first queries of a channel's data topic miss, it must keep
 // looking it up after the chat connection exists

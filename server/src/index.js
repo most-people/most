@@ -173,6 +173,7 @@ import {
   SWARM_RANDOM_PUNCH_INTERVAL,
   DRIVE_ENTRY_TIMEOUT,
   STREAM_READ_TIMEOUT,
+  SOURCE_STALL_RETRIES,
   FILE_WRITE_CHUNK_SIZE,
   DOWNLOAD_POLL_INTERVAL_MIN,
   DOWNLOAD_POLL_INTERVAL_MAX,
@@ -1829,6 +1830,9 @@ export class MostBoxEngine extends EventEmitter {
       const driveKey = '/' + cidString
       const discoveryDeadline = Date.now() + downloadTimeout
       const triedKeys = new Set()
+      // Stalls per drive key. A stalled seed is tried again, after any seed
+      // that has not stalled, up to SOURCE_STALL_RETRIES times.
+      const stalledKeys = new Map()
       // The last source that served wrong bytes or stalled; reported if no
       // other source turns up before the discovery deadline.
       let sourceMismatch = null
@@ -1836,7 +1840,7 @@ export class MostBoxEngine extends EventEmitter {
         const source = await this.#waitForRemoteCidDrive(
           cidString,
           discoveryDeadline - Date.now(),
-          { triedKeys, taskId, taskState }
+          { triedKeys, stalledKeys, taskId, taskState }
         )
         const entry = source?.entry
         const sourceDrive = source?.drive
@@ -2052,12 +2056,20 @@ export class MostBoxEngine extends EventEmitter {
                 () => null,
                 err => err
               )
-              // A seed that stops sending is skipped like one that serves
-              // wrong bytes; the download goes on with another seed.
+              // A seed that stops sending may only have lost its connection
+              // for a moment: other seeds go first, then it is tried again
+              // a bounded number of times. Each attempt still stops at the
+              // declared size, so a seed that stalls on purpose costs at
+              // most (1 + SOURCE_STALL_RETRIES) times the file size.
               if (transferError?.code === 'SOURCE_STALLED') {
                 sourceMismatch = transferError
+                const stalls = (stalledKeys.get(source.keyHex) || 0) + 1
+                stalledKeys.set(source.keyHex, stalls)
+                if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
+                  triedKeys.delete(source.keyHex)
+                }
                 console.warn(
-                  `[MostBox] Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cidString}; trying another seed`
+                  `[MostBox] Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cidString} (${stalls}); trying another seed`
                 )
                 continue findSource
               }
@@ -6203,11 +6215,17 @@ export class MostBoxEngine extends EventEmitter {
 
   /**
    * Waits for a peer that offers a drive with /<cid>. Keys in `triedKeys` are
-   * skipped, and every returned key is added to it. The caller closes the
+   * skipped, and every returned key is added to it; keys in `stalledKeys` are
+   * picked only when no other untried key is offered. The caller closes the
    * returned read-only drive.
    */
   async #waitForRemoteCidDrive(cid, timeout, options = {}) {
-    const { triedKeys = new Set(), taskId = null, taskState = null } = options
+    const {
+      triedKeys = new Set(),
+      stalledKeys = new Map(),
+      taskId = null,
+      taskState = null,
+    } = options
     const { topic, topicHex, wantKey } = this.#getCidInfo(cid)
     // This node's own drive is only written after verification; it is tried
     // first, is not closed by the caller, and goes through the same CID check.
@@ -6242,7 +6260,8 @@ export class MostBoxEngine extends EventEmitter {
           for (const peer of this.#cidDrivePeers) peer.want(topic, wantKey)
         }
 
-        const keyHex = [...offers].find(key => !triedKeys.has(key))
+        const untried = [...offers].filter(key => !triedKeys.has(key))
+        const keyHex = untried.find(key => !stalledKeys.has(key)) ?? untried[0]
         // Hyperswarm looks a topic up again only every 10 minutes. A seed
         // that announced after our first lookup (e.g. a link shared right
         // after publishing) would never be found within the timeout.
