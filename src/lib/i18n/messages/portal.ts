@@ -4,6 +4,7 @@ export const zhCNPortalMessages = {
   'portal.hero.kicker': '自己运行的 P2P 节点',
   'portal.hero.subtitle':
     '安装、打开、加入频道，让设备直接参与 P2P 网络；聊天、文件传输和 Web3 工具各自独立。',
+  'portal.hero.downloadDeploy': '下载与部署',
   'portal.webConnectNode': '连接节点',
   'portal.nodeAdmin': '节点管理',
   'portal.feature.pair.title': '快传',
@@ -26,6 +27,7 @@ export const zhTWPortalMessages = {
   'portal.hero.kicker': '自己執行的 P2P 節點',
   'portal.hero.subtitle':
     '安裝、開啟、加入頻道，讓裝置直接參與 P2P 網路；聊天、檔案傳輸和 Web3 工具各自獨立。',
+  'portal.hero.downloadDeploy': '下載與部署',
   'portal.webConnectNode': '連線節點',
   'portal.nodeAdmin': '節點管理',
   'portal.feature.pair.title': '快傳',
@@ -48,6 +50,7 @@ export const enPortalMessages = {
   'portal.hero.kicker': 'Run your own P2P node',
   'portal.hero.subtitle':
     'Install it, open it, share a link, and let your device participate directly in the P2P network.',
+  'portal.hero.downloadDeploy': 'Download and deploy',
   'portal.webConnectNode': 'Connect node',
   'portal.nodeAdmin': 'Node admin',
   'portal.feature.pair.title': 'Quick send',

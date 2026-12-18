@@ -2,11 +2,11 @@ import type React from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowUpRight,
-  Download,
   FolderOpen,
   HardDrive,
   Link2,
   MessagesSquare,
+  Rocket,
   Server,
   UserRoundSearch,
   Wallet,
@@ -97,31 +97,22 @@ export default function FeaturePortal() {
             <div className="portal-hero-rule" aria-hidden="true" />
             <div className="portal-hero-kicker-row">
               <p className="portal-hero-kicker">{t('portal.hero.kicker')}</p>
-              {backendStatus === 'disconnected' ? (
-                <Link
-                  to="/connect/"
-                  className={`portal-node-status ${backendStatus}`}
-                >
-                  <span className={`status-dot ${backendStatus}`} />
-                  {backendStatusLabel}
-                </Link>
-              ) : (
-                <span
-                  className={`portal-node-status ${backendStatus}`}
-                  aria-live="polite"
-                >
-                  <span className={`status-dot ${backendStatus}`} />
-                  {backendStatusLabel}
-                </span>
-              )}
+              <Link
+                to="/connect/"
+                className={`portal-node-status ${backendStatus}`}
+                aria-live="polite"
+              >
+                <span className={`status-dot ${backendStatus}`} />
+                {backendStatusLabel}
+              </Link>
             </div>
             <h1 className="portal-hero-title">{t('common.brand')}</h1>
             <p className="portal-hero-subtitle">{t('portal.hero.subtitle')}</p>
             <div className="portal-hero-actions">
               {!isDesktopClient && (
                 <Link to="/download/" className="btn btn-primary">
-                  <Download size={16} />
-                  {t('nav.downloadClient')}
+                  <Rocket size={16} />
+                  {t('portal.hero.downloadDeploy')}
                 </Link>
               )}
               <Link to="/connect/" className="btn btn-secondary">

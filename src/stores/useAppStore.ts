@@ -5,6 +5,7 @@ import {
   detectLocalhostBackend,
   getRemoteInviteExport,
   getRemoteUrlExport,
+  isBackendDisconnected,
   setBackendUrl,
   setBackendInvite,
   getSameOriginBackendUrlExport,
@@ -69,6 +70,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   hasBackend: null,
   activeBackendUrl: '',
   checkBackend: async () => {
+    if (isBackendDisconnected()) {
+      set({ hasBackend: false, activeBackendUrl: '' })
+      return
+    }
+
     const localhost = await detectLocalhostBackend()
     if (localhost) {
       configureBackend({

@@ -25,6 +25,11 @@ export const zhCNConnectionMessages = {
   'connect.local.title': '这台设备上正在运行节点',
   'connect.local.action': '使用此节点',
   'connect.share.action': '分享给朋友',
+  'connect.share.localDisabled':
+    '本机节点只能在这台设备上访问，无法分享给朋友。部署到公网并设置邀请码后再分享。',
+  'connect.share.unavailableTitle': '本地节点',
+  'connect.share.gotIt': '知道了',
+  'connect.disconnected': '已断开与当前节点的连接',
   'connect.share.title': '邀请链接',
   'connect.share.desc':
     '朋友打开链接或扫码就会自动连接这个节点，不用输入地址和邀请码。',
@@ -86,6 +91,11 @@ export const zhTWConnectionMessages = {
   'connect.local.title': '這台裝置上正在執行節點',
   'connect.local.action': '使用此節點',
   'connect.share.action': '分享給朋友',
+  'connect.share.localDisabled':
+    '本機節點只能在這個裝置上存取，無法分享給朋友。部署到公網並設定邀請碼後再分享。',
+  'connect.share.unavailableTitle': '本機節點',
+  'connect.share.gotIt': '知道了',
+  'connect.disconnected': '已中斷與目前節點的連線',
   'connect.share.title': '邀請連結',
   'connect.share.desc':
     '朋友打開連結或掃碼就會自動連線這個節點，不用輸入位址和邀請碼。',
@@ -152,6 +162,11 @@ export const enConnectionMessages = {
   'connect.local.title': 'A node is running on this device',
   'connect.local.action': 'Use this node',
   'connect.share.action': 'Share with a friend',
+  'connect.share.localDisabled':
+    'A local node is only reachable from this device and can’t be shared with friends. Deploy it publicly with an invite code to share it.',
+  'connect.share.unavailableTitle': 'Local node',
+  'connect.share.gotIt': 'Got it',
+  'connect.disconnected': 'Disconnected from the current node',
   'connect.share.title': 'Invite link',
   'connect.share.desc':
     'Your friend opens the link or scans the code and connects to this node, with no address or invite code to type.',

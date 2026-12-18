@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LoaderCircle, LogOut, Send, SkipForward } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { LoaderCircle, LogOut, Send, Share2, SkipForward } from 'lucide-react'
 import AppShell from '~/components/AppShell'
 import { AppTop } from '~/components/AppTop'
 import { NodeCheckPending } from '~/components/NodeCheckPending'
-import { useRequireLogin, useRequireNode } from '~/lib/accessRedirect'
+import {
+  buildConnectHref,
+  useRequireLogin,
+  useRequireNode,
+} from '~/lib/accessRedirect'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { useI18n } from '~/lib/i18n'
 import { api } from '~server/src/utils/api'
@@ -31,6 +36,7 @@ const MAX_TEXT_LENGTH = 1000
 
 function StrangersChatPanel() {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const [state, setState] = useState<StrangersState | null>(null)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -205,6 +211,14 @@ function StrangersChatPanel() {
         >
           <LogOut size={16} />
           <span>{t('strangers.leave')}</span>
+        </button>
+        <button
+          type="button"
+          className="btn strangers-invite-action"
+          onClick={() => void navigate({ href: buildConnectHref() })}
+        >
+          <Share2 size={16} />
+          <span>{t('strangers.invite.action')}</span>
         </button>
       </div>
       {error && <p className="strangers-error">{error}</p>}

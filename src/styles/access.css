@@ -76,6 +76,12 @@
   gap: var(--space-4);
 }
 
+.connect-continue-row {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+
 .connect-section-title {
   display: flex;
   align-items: center;

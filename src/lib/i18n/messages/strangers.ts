@@ -20,6 +20,7 @@ export const zhCNStrangersMessages = {
   'strangers.stranger': '陌生人',
   'strangers.error.load': '无法读取陌生人聊天状态',
   'strangers.error.action': '操作失败',
+  'strangers.invite.action': '去分享',
 } as const
 
 export const zhTWStrangersMessages = {
@@ -44,6 +45,7 @@ export const zhTWStrangersMessages = {
   'strangers.stranger': '陌生人',
   'strangers.error.load': '無法讀取陌生人聊天狀態',
   'strangers.error.action': '操作失敗',
+  'strangers.invite.action': '去分享',
 } as const
 
 export const enStrangersMessages = {
@@ -69,4 +71,5 @@ export const enStrangersMessages = {
   'strangers.stranger': 'Stranger',
   'strangers.error.load': 'Could not read the stranger chat',
   'strangers.error.action': 'Something went wrong',
+  'strangers.invite.action': 'Share',
 } as const

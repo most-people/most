@@ -9,11 +9,13 @@ import {
   Share2,
   Unplug,
   UserRound,
+  X,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
+import { ModalOverlay } from '~/components/ui'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 import { safeRedirect } from '~/lib/accessRedirect'
 import {
@@ -27,6 +29,7 @@ import {
   clearBackendConnection,
   configureBackend,
   detectSameOriginNode,
+  disconnectBackendConnection,
   getBackendConnectionCandidates,
   getBackendUrlExport,
   getNodeHistoryExport,
@@ -81,10 +84,12 @@ export default function ConnectPage() {
 
   const connectedUrl =
     hasBackend === true ? normalizeNodeUrl(getBackendUrlExport()) : ''
-  // Only a chosen remote node can be disconnected; the default local node
-  // comes straight back.
+  // Only a chosen remote node can be shared; a local node is reachable only
+  // from this device. Disconnecting a remote node falls back to the local
+  // node; disconnecting a local node stays disconnected until the user picks
+  // a node again.
   const remoteUrl = normalizeNodeUrl(getRemoteUrlExport())
-  const canDisconnect = Boolean(remoteUrl) && remoteUrl === connectedUrl
+  const canShare = Boolean(remoteUrl) && remoteUrl === connectedUrl
   const [urlInput, setUrlInput] = useState('')
   const [inviteInput, setInviteInput] = useState(getRemoteInviteExport())
   const [recentNodes, setRecentNodes] = useState<RecentNode[]>(() =>
@@ -94,6 +99,7 @@ export default function ConnectPage() {
   const [connectingUrl, setConnectingUrl] = useState('')
   const [error, setError] = useState<FormError | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [shareNoticeOpen, setShareNoticeOpen] = useState(false)
   const inviteLinkHandled = useRef(false)
   const isConnecting = Boolean(connectingUrl)
 
@@ -164,19 +170,24 @@ export default function ConnectPage() {
 
   async function disconnect() {
     setShareOpen(false)
-    clearBackendConnection()
+    if (canShare) {
+      clearBackendConnection()
+    } else {
+      disconnectBackendConnection()
+    }
     setInviteInput('')
     setError(null)
     await checkBackend()
     setRecentNodes(getNodeHistoryExport())
-    addToast(t('remote.cleared'), 'success')
+    addToast(t(canShare ? 'remote.cleared' : 'connect.disconnected'), 'success')
   }
 
-  const shareLink = canDisconnect
+  const shareLink = canShare
     ? buildNodeInviteLink({
         base: nodeInviteBase(window.location.origin, connectedUrl),
         node: connectedUrl,
         invite: getRemoteInviteExport(),
+        to: redirect ? safeRedirect(redirect) : undefined,
       })
     : ''
 
@@ -190,6 +201,18 @@ export default function ConnectPage() {
         <header className="connect-hero">
           <h1>{t('connectModal.title')}</h1>
           <p>{t('connect.hero.desc')}</p>
+          {hasBackend === true && redirect && (
+            <div className="connect-continue-row">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={goBack}
+              >
+                {t('connect.status.continue')}
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
         </header>
 
         <div className="connect-layout">
@@ -212,38 +235,31 @@ export default function ConnectPage() {
                     </div>
                   </div>
                   <div className="connect-status-actions">
-                    {redirect && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={goBack}
-                      >
-                        {t('connect.status.continue')}
-                        <ArrowRight size={14} />
-                      </button>
-                    )}
-                    {canDisconnect && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setShareOpen(open => !open)}
-                        aria-expanded={shareOpen}
-                      >
-                        <Share2 size={14} />
-                        {t('connect.share.action')}
-                      </button>
-                    )}
-                    {canDisconnect && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => void disconnect()}
-                        disabled={isConnecting}
-                      >
-                        <Unplug size={14} />
-                        {t('remote.disconnect')}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        if (canShare) {
+                          setShareOpen(open => !open)
+                        } else {
+                          setShareOpen(false)
+                          setShareNoticeOpen(true)
+                        }
+                      }}
+                      aria-expanded={canShare && shareOpen}
+                    >
+                      <Share2 size={16} />
+                      {t('connect.share.action')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => void disconnect()}
+                      disabled={isConnecting}
+                    >
+                      <Unplug size={16} />
+                      {t('remote.disconnect')}
+                    </button>
                   </div>
                 </>
               ) : (
@@ -267,7 +283,7 @@ export default function ConnectPage() {
               )}
             </section>
 
-            {shareOpen && shareLink && (
+            {shareOpen && canShare && shareLink && (
               <section className="connect-share ui-glass-surface">
                 <div className="connect-share-copy">
                   <h2 className="connect-section-title">
@@ -299,6 +315,35 @@ export default function ConnectPage() {
                   <QRCodeSVG value={shareLink} size={160} />
                 </div>
               </section>
+            )}
+
+            {shareNoticeOpen && (
+              <ModalOverlay onClose={() => setShareNoticeOpen(false)}>
+                <div className="confirm-modal">
+                  <div className="modal-header">
+                    <h3>{t('connect.share.unavailableTitle')}</h3>
+                    <button
+                      type="button"
+                      className="btn btn-icon"
+                      onClick={() => setShareNoticeOpen(false)}
+                      aria-label={t('common.close')}
+                      title={t('common.close')}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                  <p>{t('connect.share.localDisabled')}</p>
+                  <div className="modal-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setShareNoticeOpen(false)}
+                    >
+                      {t('connect.share.gotIt')}
+                    </button>
+                  </div>
+                </div>
+              </ModalOverlay>
             )}
 
             {localNodeHost && hasBackend === false && (
