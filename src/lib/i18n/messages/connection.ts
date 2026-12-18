@@ -24,6 +24,13 @@ export const zhCNConnectionMessages = {
   'connect.status.continue': '继续',
   'connect.local.title': '这台设备上正在运行节点',
   'connect.local.action': '使用此节点',
+  'connect.share.action': '分享给朋友',
+  'connect.share.title': '邀请链接',
+  'connect.share.desc':
+    '朋友打开链接或扫码就会自动连接这个节点，不用输入地址和邀请码。',
+  'connect.share.copy': '复制链接',
+  'connect.share.warning':
+    '链接里带着邀请码，拿到它的人都能连接这个节点。只发给信任的人。',
   'connect.form.title': '输入节点信息',
   'connect.form.switchTitle': '切换到其他节点',
   'connect.form.url.label': '节点地址',
@@ -38,7 +45,7 @@ export const zhCNConnectionMessages = {
     '节点是替你在 P2P 网络里收发消息和文件的设备。可以用下面任一方式获得：',
   'connect.guide.friend.title': '向朋友要',
   'connect.guide.friend.desc':
-    '请已经运行 MostBox 节点的朋友发给你节点地址和邀请码，填进连接表单即可。邀请码由节点主人在「节点管理 → 设置」中设置。',
+    '请已经运行 MostBox 节点的朋友发你一个邀请链接，打开就会自动连接；也可以要节点地址和邀请码，填进连接表单。邀请码由节点主人在「节点管理 → 设置」中设置。',
   'connect.guide.client.title': '安装客户端',
   'connect.guide.client.desc':
     '桌面客户端和手机 APP 自带节点，安装后直接使用，不需要连接别人的节点。',
@@ -78,6 +85,13 @@ export const zhTWConnectionMessages = {
   'connect.status.continue': '繼續',
   'connect.local.title': '這台裝置上正在執行節點',
   'connect.local.action': '使用此節點',
+  'connect.share.action': '分享給朋友',
+  'connect.share.title': '邀請連結',
+  'connect.share.desc':
+    '朋友打開連結或掃碼就會自動連線這個節點，不用輸入位址和邀請碼。',
+  'connect.share.copy': '複製連結',
+  'connect.share.warning':
+    '連結裡帶著邀請碼，拿到它的人都能連線這個節點。只發給信任的人。',
   'connect.form.title': '輸入節點資訊',
   'connect.form.switchTitle': '切換到其他節點',
   'connect.form.url.label': '節點地址',
@@ -92,7 +106,7 @@ export const zhTWConnectionMessages = {
     '節點是替你在 P2P 網路裡收發訊息和檔案的裝置。可以用下面任一方式取得：',
   'connect.guide.friend.title': '向朋友要',
   'connect.guide.friend.desc':
-    '請已經執行 MostBox 節點的朋友發給你節點地址和邀請碼，填進連線表單即可。邀請碼由節點主人在「節點管理 → 設定」中設定。',
+    '請已經執行 MostBox 節點的朋友發你一個邀請連結，打開就會自動連線；也可以要節點位址和邀請碼，填進連線表單。邀請碼由節點主人在「節點管理 → 設定」中設定。',
   'connect.guide.client.title': '安裝用戶端',
   'connect.guide.client.desc':
     '桌面用戶端和手機 APP 內建節點，安裝後直接使用，不需要連線別人的節點。',
@@ -137,6 +151,13 @@ export const enConnectionMessages = {
   'connect.status.continue': 'Continue',
   'connect.local.title': 'A node is running on this device',
   'connect.local.action': 'Use this node',
+  'connect.share.action': 'Share with a friend',
+  'connect.share.title': 'Invite link',
+  'connect.share.desc':
+    'Your friend opens the link or scans the code and connects to this node, with no address or invite code to type.',
+  'connect.share.copy': 'Copy link',
+  'connect.share.warning':
+    'The link contains the invite code: anyone who has it can connect to this node. Share it only with people you trust.',
   'connect.form.title': 'Enter node details',
   'connect.form.switchTitle': 'Switch to another node',
   'connect.form.url.label': 'Node address',
@@ -152,7 +173,7 @@ export const enConnectionMessages = {
     'A node is the device that sends and receives messages and files for you on the P2P network. Get one in any of these ways:',
   'connect.guide.friend.title': 'Ask a friend',
   'connect.guide.friend.desc':
-    'Ask a friend who runs a MostBox node for its address and invite code, then enter them in the form. The node owner sets invite codes in Node admin → Settings.',
+    'Ask a friend who runs a MostBox node for an invite link: opening it connects you. Or ask for the address and invite code and enter them in the form. The node owner sets invite codes in Node admin → Settings.',
   'connect.guide.client.title': 'Install the client',
   'connect.guide.client.desc':
     'The desktop client and mobile app include their own node. Install one and use it directly, with no need to connect to someone else’s node.',

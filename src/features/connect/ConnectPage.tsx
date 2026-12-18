@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -6,13 +6,21 @@ import {
   History,
   Laptop,
   Server,
+  Share2,
   Unplug,
   UserRound,
 } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 import { safeRedirect } from '~/lib/accessRedirect'
+import {
+  buildNodeInviteLink,
+  nodeInviteBase,
+  parseNodeInviteHash,
+} from '~/lib/nodeInviteLink'
 import { useAppStore } from '~/stores/useAppStore'
 import {
   checkBackendConnectionTarget,
@@ -85,7 +93,23 @@ export default function ConnectPage() {
   const [localNodeHost, setLocalNodeHost] = useState('')
   const [connectingUrl, setConnectingUrl] = useState('')
   const [error, setError] = useState<FormError | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
+  const inviteLinkHandled = useRef(false)
   const isConnecting = Boolean(connectingUrl)
+
+  // A shared invite link (#node=…&invite=…&to=…): take the values out of the
+  // address bar first, so they are not kept in history or copied on, then
+  // connect and open the page the link points to.
+  useEffect(() => {
+    if (inviteLinkHandled.current) return
+    inviteLinkHandled.current = true
+    const link = parseNodeInviteHash(window.location.hash)
+    if (!link) return
+    const { pathname, search } = window.location
+    window.history.replaceState(window.history.state, '', pathname + search)
+    void connect(link.node, link.invite, link.to)
+    // Runs once, for the link the page was opened with.
+  }, [])
 
   // A web page served by a node itself: offer that node in one click.
   useEffect(() => {
@@ -103,7 +127,7 @@ export default function ConnectPage() {
     void navigate({ href: safeRedirect(redirect), replace: true })
   }
 
-  async function connect(url: string, invite: string) {
+  async function connect(url: string, invite: string, next?: string) {
     const nextUrl = normalizeNodeUrl(url)
     const nextInvite = invite.trim()
     setError(null)
@@ -129,7 +153,8 @@ export default function ConnectPage() {
       setUrlInput('')
       useAppStore.setState({ hasBackend: true, activeBackendUrl: result.url })
       addToast(t('remote.connected'), 'success')
-      if (redirect) goBack()
+      if (next) void navigate({ href: safeRedirect(next), replace: true })
+      else if (redirect) goBack()
     } catch {
       setError({ field: null, key: 'remote.connectFailed' })
     } finally {
@@ -138,6 +163,7 @@ export default function ConnectPage() {
   }
 
   async function disconnect() {
+    setShareOpen(false)
     clearBackendConnection()
     setInviteInput('')
     setError(null)
@@ -145,6 +171,14 @@ export default function ConnectPage() {
     setRecentNodes(getNodeHistoryExport())
     addToast(t('remote.cleared'), 'success')
   }
+
+  const shareLink = canDisconnect
+    ? buildNodeInviteLink({
+        base: nodeInviteBase(window.location.origin, connectedUrl),
+        node: connectedUrl,
+        invite: getRemoteInviteExport(),
+      })
+    : ''
 
   const otherNodes = recentNodes.filter(
     node => normalizeNodeUrl(node.url) !== connectedUrl
@@ -192,6 +226,17 @@ export default function ConnectPage() {
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
+                        onClick={() => setShareOpen(open => !open)}
+                        aria-expanded={shareOpen}
+                      >
+                        <Share2 size={14} />
+                        {t('connect.share.action')}
+                      </button>
+                    )}
+                    {canDisconnect && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
                         onClick={() => void disconnect()}
                         disabled={isConnecting}
                       >
@@ -221,6 +266,40 @@ export default function ConnectPage() {
                 </div>
               )}
             </section>
+
+            {shareOpen && shareLink && (
+              <section className="connect-share ui-glass-surface">
+                <div className="connect-share-copy">
+                  <h2 className="connect-section-title">
+                    {t('connect.share.title')}
+                  </h2>
+                  <p className="connect-field-hint">
+                    {t('connect.share.desc')}
+                  </p>
+                  <div className="connect-share-link">
+                    <input
+                      className="input input-compact"
+                      value={shareLink}
+                      readOnly
+                      onFocus={event => event.target.select()}
+                      aria-label={t('connect.share.title')}
+                      translate="no"
+                    />
+                    <CopyButton
+                      text={shareLink}
+                      label={t('connect.share.copy')}
+                      className="btn btn-primary btn-sm"
+                    />
+                  </div>
+                  <p className="connect-field-hint">
+                    {t('connect.share.warning')}
+                  </p>
+                </div>
+                <div className="qr-wrap connect-share-qr">
+                  <QRCodeSVG value={shareLink} size={160} />
+                </div>
+              </section>
+            )}
 
             {localNodeHost && hasBackend === false && (
               <section className="connect-local ui-glass-surface">
