@@ -61,6 +61,7 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 | `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm）           | signatures §7   |
 | `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | 已停用（2026-12-14 移除 P2P Ping），不得复用 | —               |
 | `pair/topic`、`pair/key`、`pair/proof`                   | 设备配对                                     | connection §4   |
+| `strangers/lobby`                                        | 陌生人聊天大厅 topic（草案，临时 swarm）     | strangers §3    |
 
 以后新增用途只能加新标签，不得复用。
 

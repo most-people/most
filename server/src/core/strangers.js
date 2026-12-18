@@ -163,8 +163,14 @@ export class StrangersChat {
         `Message must be 1–${STRANGERS_MAX_TEXT_LENGTH} characters`
       )
     }
-    run.sentSeq += 1
-    const seq = run.sentSeq
+    const seq = run.sentSeq + 1
+    // Escaped characters can push a short text over the frame limit, which
+    // would make the stranger close the connection (§4.3).
+    const encoded = encodeStrangersFrame({ type: 'msg', seq, text })
+    if (utf8Encoder.encode(encoded).length > STRANGERS_MAX_FRAME_BYTES) {
+      throw new StrangersError('Message is too large to send')
+    }
+    run.sentSeq = seq
     run.session.send({ type: 'msg', seq, text })
     this.#keep({ from: 'me', seq, text, at: this.#now() })
     this.#emit()

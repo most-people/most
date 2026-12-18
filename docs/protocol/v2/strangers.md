@@ -1,6 +1,6 @@
 # 陌生人随机聊天（草案）
 
-> **状态：草案。** 桌面参考实现已有 MVP（2026-12-18，见 §8），测试向量尚未发布；在向量落地并经评审前不属于现行线上能力，独立实现无需支持。
+> **状态：草案。** 桌面参考实现已有 MVP（2026-12-18，见 §8），测试向量见 [vectors/v2/strangers.json](../vectors/v2/strangers.json)。只有桌面实现，未经第三方实现或评审，独立实现无需支持。
 
 两个互不认识的用户一键进入公共大厅，被随机配成一对，进行匿名、纯文字的一对一聊天；任一方点“下一个”或断开即结束，消息不保存。
 
@@ -52,6 +52,8 @@ lobbyTopic = H("strangers/lobby")
 lobbyTopic = 86c4800fd0e2aede984239d4eedbbf005c95d0d542f7147ff0542e556518129c
 ```
 
+各帧的规范编码与文字边界样例见 [strangers.json](../vectors/v2/strangers.json)。
+
 ## 4. 通道与帧
 
 `most-strangers/1` 是临时 swarm 连接上的 Protomux 通道，无握手负载，只有一种消息，编码为 compact-encoding `string`，内容是一个 UTF-8 JSON 对象。超过 4096 字节或不是合法 JSON 即关闭连接。每个对象都有 `type` 与 `version: 1`；`version` 不是 1 或 `type` 未知的帧忽略。
@@ -95,6 +97,7 @@ idle ──收到 propose 并 accept──▶ matched
 - `text` 为非空 UTF-8 字符串，按 Unicode 码点计最多 1000 个；去掉首尾空白后为空、或超长的帧直接忽略，不关闭连接。
 - `seq` 由发送方从 1 开始逐条加 1，仅用于界面去重与排序；收到不大于已见最大值的 `seq` 时丢弃。
 - 文字按纯文本显示：不渲染 HTML / Markdown，不把链接做成可点击，不加载任何远端内容。MVP 不传文件、图片、`most://` 链接卡片和“正在输入”。
+- 帧大小：1000 个码点的正文在 JSON 转义后仍可能超过 4096 字节（例如控制字符写成 `\u0001`，每个 6 字节）。发送方在编码后超过上限时拒绝发送，不消耗 `seq`；接收方按 §4 关闭超限连接。
 - 限速：单个对端 10 秒内超过 30 帧，关闭连接并结束会话。
 
 ### 4.4 结束
@@ -129,13 +132,13 @@ idle ──收到 propose 并 accept──▶ matched
 
 ## 7. 登记
 
-- 新标签：`strangers/lobby`（草案；落地时登记到 [版本与信封](envelope.md) §3.3）。
+- 新标签：`strangers/lobby`，已登记到 [版本与信封](envelope.md) §3.3。
 - 新 Protomux 协议名：`most-strangers/1`。
-- 落地时补充 `../vectors/v2/strangers.json`：`lobbyTopic` 与各帧的规范编码。
+- 向量：[vectors/v2/strangers.json](../vectors/v2/strangers.json)，含 `lobbyTopic`、各帧的规范编码与文字边界。由不导入实现的独立脚本 `node scripts/protocol-vectors/v2_strangers.mjs docs/protocol/vectors/v2/strangers.json`（只用 `node:crypto`）生成。
 
 ## 8. 参考实现（MVP，桌面）
 
-- 核心状态机与帧编解码：`server/src/core/strangers.js`（只依赖 `node:` 内置和相对路径，以后移动端可复用）。单元测试 `server/tests/unit/strangers.test.js` 覆盖 §4.2 各分支、S1–S5、限速与畸形帧。
+- 核心状态机与帧编解码：`server/src/core/strangers.js`（只依赖 `node:` 内置和相对路径，以后移动端可复用）。单元测试 `server/tests/unit/strangers.test.js` 覆盖 §4.2 各分支、S1–S5、限速、畸形帧，并逐字节核对向量。
 - daemon：`server/src/node/strangersSessions.js` 为每位已登录用户各开一个会话，每节点最多 8 个；页面 60 秒没有读取（关闭标签页）即自动离开。HTTP 接口 `GET /api/strangers`、`POST /api/strangers/start|next|leave|messages`，需要登录，已写入 OpenAPI。页面每秒轮询，不走 WebSocket。日志只记匹配与结束，不记正文和公钥。
 - 网页：`/strangers/`，首页增加“陌生人”卡片。
 - 集成测试 `server/tests/integration/strangers.test.js`：两个引擎在 `hyperdht/testnet` 上匹配、互发、离开、再匹配，并检查数据目录不变。

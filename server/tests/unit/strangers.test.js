@@ -3,7 +3,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
+  STRANGERS_MAX_FRAME_BYTES,
   STRANGERS_MAX_TEXT_LENGTH,
   STRANGERS_PROTOCOL,
   StrangersChat,
@@ -11,6 +15,20 @@ import {
   encodeStrangersFrame,
   normalizeStrangerText,
 } from '../../src/core/strangers.js'
+
+const VECTORS = JSON.parse(
+  fs.readFileSync(
+    path.join(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../docs/protocol/vectors/v2/strangers.json'
+    ),
+    'utf8'
+  )
+)
+
+function vectorText(item) {
+  return item.repeat === undefined ? item.input : item.repeat.repeat(item.count)
+}
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 5))
 
@@ -190,8 +208,34 @@ describe('strangers helpers', () => {
   it('derives the lobby topic vector (§3.1)', () => {
     assert.equal(
       Buffer.from(deriveLobbyTopic()).toString('hex'),
-      '86c4800fd0e2aede984239d4eedbbf005c95d0d542f7147ff0542e556518129c'
+      VECTORS.lobbyTopic
     )
+  })
+
+  it('encodes every vector frame byte for byte', () => {
+    for (const [type, expected] of Object.entries(VECTORS.frames)) {
+      const fields = JSON.parse(expected)
+      assert.equal(fields.type, type)
+      assert.equal(encodeStrangersFrame(fields), expected, type)
+    }
+  })
+
+  it('normalizes the vector texts and matches their frame sizes', () => {
+    assert.equal(VECTORS.limits.maxFrameBytes, STRANGERS_MAX_FRAME_BYTES)
+    assert.equal(VECTORS.limits.maxTextCodePoints, STRANGERS_MAX_TEXT_LENGTH)
+    for (const item of VECTORS.text) {
+      const input = vectorText(item)
+      const expected = item.output === 'same' ? input : item.output
+      assert.equal(normalizeStrangerText(input), expected, item.note)
+      if (item.frameBytes !== undefined) {
+        const encoded = encodeStrangersFrame({
+          type: 'msg',
+          seq: 1,
+          text: input,
+        })
+        assert.equal(Buffer.byteLength(encoded), item.frameBytes, item.note)
+      }
+    }
   })
 
   it('encodes frames with a fixed key order', () => {
@@ -439,6 +483,13 @@ describe('StrangersChat', () => {
     connect(a.swarm, b.swarm)
     await waitFor(() => a.chat.getState().status === 'matched')
     assert.throws(() => a.chat.send('   '), { code: 'VALIDATION_ERROR' })
+    // Short enough in code points, too large once escaped (vectors).
+    const oversized = VECTORS.text.find(item => item.sendable === false)
+    assert.throws(() => a.chat.send(vectorText(oversized)), {
+      code: 'VALIDATION_ERROR',
+    })
+    const longest = VECTORS.text.find(item => item.frameBytes === 4044)
+    assert.equal(a.chat.send(vectorText(longest)).seq, 1)
     a.chat.destroy()
     b.chat.destroy()
     assert.throws(() => a.chat.start(), { code: 'STOPPED' })

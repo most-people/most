@@ -16,7 +16,7 @@
 | 8    | [文件发现与访问证明](file-privacy.md)  | 带连接绑定的 want、driveKey 与可见性      |
 | 9    | [文件传输](file-transfer.md)           | 完整下载、CID 校验、做种和恢复            |
 | 10   | [语音信令](voice.md)                   | 可选客户端功能、签名和定向路由            |
-| 附   | [陌生人随机聊天（草案）](strangers.md) | 桌面 MVP，向量未发布                      |
+| 附   | [陌生人随机聊天（草案）](strangers.md) | 桌面 MVP，大厅 topic 与帧                 |
 
 ## 适用范围
 

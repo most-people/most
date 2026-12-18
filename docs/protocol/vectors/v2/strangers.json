@@ -1,0 +1,48 @@
+{
+  "description": "Stranger chat most-strangers/1 (v2/strangers.md), computed with a standalone node:crypto script (scripts/protocol-vectors/v2_strangers.mjs) that does not import the implementation. Frames are the protomux string payloads.",
+  "lobbyTopic": "86c4800fd0e2aede984239d4eedbbf005c95d0d542f7147ff0542e556518129c",
+  "frames": {
+    "propose": "{\"type\":\"propose\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "accept": "{\"type\":\"accept\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "decline": "{\"type\":\"decline\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "msg": "{\"type\":\"msg\",\"version\":1,\"seq\":1,\"text\":\"你好 👋 \\\"hi\\\"\"}",
+    "bye": "{\"type\":\"bye\",\"version\":1}"
+  },
+  "limits": {
+    "maxFrameBytes": 4096,
+    "maxTextCodePoints": 1000
+  },
+  "text": [
+    {
+      "note": "leading and trailing white space is trimmed",
+      "input": "  hi\n",
+      "output": "hi"
+    },
+    {
+      "note": "only white space is not a message",
+      "input": " \t\n",
+      "output": null
+    },
+    {
+      "note": "1000 code points of 4 UTF-8 bytes each still fit in one frame",
+      "repeat": "😀",
+      "count": 1000,
+      "output": "same",
+      "frameBytes": 4044
+    },
+    {
+      "note": "more than 1000 code points is refused",
+      "repeat": "😀",
+      "count": 1001,
+      "output": null
+    },
+    {
+      "note": "within 1000 code points but the encoded frame is over 4096 bytes (each control character becomes \\u0001): the sender refuses it",
+      "repeat": "\u0001",
+      "count": 1000,
+      "output": "same",
+      "frameBytes": 6044,
+      "sendable": false
+    }
+  ]
+}
