@@ -15,6 +15,9 @@ export const zhCNPortalMessages = {
   'portal.feature.chat.desc': '按频道 ID 打开频道，消息在在线节点间同步。',
   'portal.feature.web3.title': 'Web3',
   'portal.feature.web3.desc': '本地生成账户、助记词、以太坊地址和 PEM。',
+  'portal.feature.strangers.title': '陌生人',
+  'portal.feature.strangers.desc':
+    '一键随机匹配一位陌生人，匿名纯文字聊天，消息不保存。',
 } as const
 
 export const zhTWPortalMessages = {
@@ -34,6 +37,9 @@ export const zhTWPortalMessages = {
   'portal.feature.chat.desc': '按頻道 ID 開啟頻道，訊息在線上節點間同步。',
   'portal.feature.web3.title': 'Web3',
   'portal.feature.web3.desc': '本機生成帳戶、助記詞、以太坊地址和 PEM。',
+  'portal.feature.strangers.title': '陌生人',
+  'portal.feature.strangers.desc':
+    '一鍵隨機配對一位陌生人，匿名純文字聊天，訊息不保存。',
 } as const
 
 export const enPortalMessages = {
@@ -56,4 +62,7 @@ export const enPortalMessages = {
   'portal.feature.web3.title': 'Web3',
   'portal.feature.web3.desc':
     'Generate accounts, mnemonics, Ethereum addresses, and PEM locally.',
+  'portal.feature.strangers.title': 'Strangers',
+  'portal.feature.strangers.desc':
+    'Get matched with a random stranger for an anonymous text chat that is never stored.',
 } as const

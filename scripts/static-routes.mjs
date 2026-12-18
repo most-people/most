@@ -14,6 +14,7 @@ export const requiredStaticRoutes = [
   '/login/',
   '/profile/',
   '/send/',
+  '/strangers/',
   '/web3/',
 ]
 

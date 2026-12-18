@@ -65,6 +65,8 @@ import {
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { DevicePairing } from './core/devicePairing.js'
+import { StrangersChat } from './core/strangers.js'
+import { StrangersSessions } from './node/strangersSessions.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
@@ -329,6 +331,7 @@ export class MostBoxEngine extends EventEmitter {
 
   #chatSwarm = null
   #devicePairing = null
+  #strangers = null
 
   /**
    * 创建新的 MostBoxEngine 实例
@@ -791,6 +794,31 @@ export class MostBoxEngine extends EventEmitter {
     })
     this.#devicePairing.start()
 
+    // Stranger chat (docs/protocol/v2/strangers.md): every lobby visit gets
+    // its own swarm with a random key pair, never the node's own keys.
+    this.#strangers = new StrangersSessions({
+      createChat: () =>
+        new StrangersChat({
+          createSwarm: () => {
+            if (this.#options.disableNetwork) {
+              return createOfflineSwarm(crypto.randomBytes(32))
+            }
+            return new Hyperswarm({
+              seed: crypto.randomBytes(32),
+              maxPeers: 16,
+              bootstrap: this.#options.bootstrap,
+              firewall: () => false,
+              connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
+              relayThrough: this.#options.relayThrough,
+            })
+          },
+          Protomux,
+          c,
+          b4a,
+          log: event => console.log(`[Strangers] ${event}`),
+        }),
+    })
+
     this.#chatSwarm.on('error', err => {
       if (
         err.code === 'SSL_ERROR' ||
@@ -941,6 +969,8 @@ export class MostBoxEngine extends EventEmitter {
 
     this.#devicePairing?.destroy()
     this.#devicePairing = null
+    this.#strangers?.destroy()
+    this.#strangers = null
 
     if (this.#swarm) {
       await this.#swarm.destroy()
@@ -1052,6 +1082,32 @@ export class MostBoxEngine extends EventEmitter {
   dismissPairOffer(id) {
     this.#ensureInitialized()
     this.#devicePairing.dismissOffer(id)
+  }
+
+  // Stranger chat (docs/protocol/v2/strangers.md), one per signed-in user.
+  getStrangers(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.getState(ownerAddress)
+  }
+
+  startStrangers(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.start(ownerAddress)
+  }
+
+  nextStranger(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.next(ownerAddress)
+  }
+
+  leaveStrangers(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.leave(ownerAddress)
+  }
+
+  sendStrangerMessage(ownerAddress, text) {
+    this.#ensureInitialized()
+    return this.#strangers.send(ownerAddress, text)
   }
 
   /**

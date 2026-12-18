@@ -34,6 +34,7 @@ import { registerFileRoutes } from './routes/fileRoutes.js'
 import { registerNodeRoutes } from './routes/nodeRoutes.js'
 import { registerPairRoutes } from './routes/pairRoutes.js'
 import { registerSeedRoutes } from './routes/seedRoutes.js'
+import { registerStrangersRoutes } from './routes/strangersRoutes.js'
 import { createDownloadTaskRegistry } from './downloadTasks.js'
 
 export { UPLOAD_TMP_DIR } from './uploads.js'
@@ -364,6 +365,7 @@ export function createApp(engine, options = {}) {
   })
   registerSeedRoutes(app, { engine, appendNodeLog, broadcastNodeStatus })
   registerPairRoutes(app, { engine })
+  registerStrangersRoutes(app, { engine })
   registerFileRoutes(app, {
     engine,
     configStore,

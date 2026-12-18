@@ -30,6 +30,11 @@ import {
   zhTWPairMessages,
 } from './messages/pair'
 import {
+  enStrangersMessages,
+  zhCNStrangersMessages,
+  zhTWStrangersMessages,
+} from './messages/strangers'
+import {
   enPortalMessages,
   zhCNPortalMessages,
   zhTWPortalMessages,
@@ -96,6 +101,7 @@ export const zhCNMessages = {
   ...zhCNCidMessages,
   ...zhCNPingMessages,
   ...zhCNPairMessages,
+  ...zhCNStrangersMessages,
   ...zhCNPortalMessages,
   ...zhCNConnectionMessages,
   ...zhCNChatMessages,
@@ -117,6 +123,7 @@ const enMessages = {
   ...enCidMessages,
   ...enPingMessages,
   ...enPairMessages,
+  ...enStrangersMessages,
   ...enPortalMessages,
   ...enConnectionMessages,
   ...enChatMessages,
@@ -136,6 +143,7 @@ const zhTWMessages = {
   ...zhTWCidMessages,
   ...zhTWPingMessages,
   ...zhTWPairMessages,
+  ...zhTWStrangersMessages,
   ...zhTWPortalMessages,
   ...zhTWConnectionMessages,
   ...zhTWChatMessages,

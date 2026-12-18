@@ -1,0 +1,125 @@
+/* Stranger chat page (docs/protocol/v2/strangers.md); same frame as /send/. */
+.strangers-page {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-8) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.strangers-container {
+  width: 100%;
+  max-width: 720px;
+}
+
+.strangers-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.strangers-subtitle {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.strangers-notice,
+.strangers-lobby {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.strangers-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.strangers-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.strangers-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.strangers-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.strangers-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.strangers-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 320px;
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.strangers-message {
+  display: flex;
+  flex-direction: column;
+  max-width: 80%;
+  gap: 2px;
+}
+
+.strangers-message-me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.strangers-message-stranger {
+  align-self: flex-start;
+}
+
+.strangers-author {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.strangers-text {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.strangers-message-me .strangers-text {
+  background: var(--accent-soft);
+}
+
+.strangers-compose {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.strangers-compose .input {
+  flex: 1;
+}
+
+.strangers-actions {
+  display: flex;
+  gap: var(--space-2);
+}

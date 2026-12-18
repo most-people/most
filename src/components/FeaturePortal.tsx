@@ -8,13 +8,15 @@ import {
   Link2,
   MessagesSquare,
   Server,
+  UserRoundSearch,
   Wallet,
 } from 'lucide-react'
 import { useIsDesktopClient } from '~/hooks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 
-type InternalRoutePath = '/send/' | '/file/' | '/chat/' | '/web3/'
+type InternalRoutePath =
+  '/send/' | '/file/' | '/chat/' | '/strangers/' | '/web3/'
 
 interface FeatureDef {
   id: string
@@ -47,6 +49,13 @@ const features: FeatureDef[] = [
     path: '/chat/',
   },
   {
+    id: 'strangers',
+    titleKey: 'portal.feature.strangers.title',
+    descKey: 'portal.feature.strangers.desc',
+    icon: <UserRoundSearch size={28} />,
+    path: '/strangers/',
+  },
+  {
     id: 'web3',
     titleKey: 'portal.feature.web3.title',
     descKey: 'portal.feature.web3.desc',
@@ -55,7 +64,7 @@ const features: FeatureDef[] = [
   },
 ]
 
-const featureOrder = ['pair', 'chat', 'app', 'web3']
+const featureOrder = ['pair', 'chat', 'app', 'strangers', 'web3']
 
 type PortalBackendStatus = 'checking' | 'connected' | 'disconnected'
 

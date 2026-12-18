@@ -355,6 +355,67 @@ const schemas = {
       },
     ],
   },
+  StrangersState: {
+    type: 'object',
+    required: ['status', 'endReason', 'lobbyPeers', 'messages'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['idle', 'searching', 'matched', 'ended'],
+      },
+      endReason: {
+        oneOf: [
+          { type: 'string', enum: ['left', 'disconnected'] },
+          { type: 'null' },
+        ],
+      },
+      lobbyPeers: { type: 'integer', minimum: 0 },
+      messages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['from', 'seq', 'text', 'at'],
+          properties: {
+            from: { type: 'string', enum: ['me', 'stranger'] },
+            seq: { type: 'integer', minimum: 1 },
+            text: { type: 'string' },
+            at: { type: 'integer' },
+          },
+        },
+      },
+    },
+  },
+  StrangersResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['strangers'],
+        properties: { strangers: ref('StrangersState') },
+      },
+    ],
+  },
+  StrangerMessageRequest: {
+    type: 'object',
+    required: ['text'],
+    properties: { text: { type: 'string', minLength: 1 } },
+  },
+  StrangerMessageResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['message'],
+        properties: {
+          message: {
+            type: 'object',
+            required: ['seq'],
+            properties: { seq: { type: 'integer', minimum: 1 } },
+          },
+        },
+      },
+    ],
+  },
   PairSessionStartRequest: {
     type: 'object',
     required: ['role'],
@@ -1333,6 +1394,105 @@ export function createOpenApiSpec({
           responses: responses(
             { 200: jsonResponse('Offer removed', successSchema) },
             [500]
+          ),
+        }),
+      },
+      '/api/strangers': {
+        get: operation({
+          tag: 'Node',
+          operationId: 'getStrangers',
+          summary: 'Read the stranger chat state and messages',
+          description:
+            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+          security: signedSecurity,
+          responses: responses(
+            {
+              200: jsonResponse(
+                'Stranger chat state',
+                ref('StrangersResponse')
+              ),
+            },
+            [401, 500]
+          ),
+        }),
+      },
+      '/api/strangers/start': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'startStrangers',
+          summary: 'Enter the lobby with a new random key pair',
+          description:
+            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          responses: responses(
+            {
+              200: jsonResponse(
+                'Stranger chat state',
+                ref('StrangersResponse')
+              ),
+            },
+            [401, 503, 500]
+          ),
+        }),
+      },
+      '/api/strangers/next': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'nextStranger',
+          summary: 'End the current chat and look for a new stranger',
+          description:
+            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          responses: responses(
+            {
+              200: jsonResponse(
+                'Stranger chat state',
+                ref('StrangersResponse')
+              ),
+            },
+            [401, 503, 500]
+          ),
+        }),
+      },
+      '/api/strangers/leave': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'leaveStrangers',
+          summary: 'Leave the chat and the lobby and forget the messages',
+          description:
+            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          responses: responses(
+            {
+              200: jsonResponse(
+                'Stranger chat state',
+                ref('StrangersResponse')
+              ),
+            },
+            [401, 500]
+          ),
+        }),
+      },
+      '/api/strangers/messages': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'sendStrangerMessage',
+          summary: 'Send a text message to the matched stranger',
+          description:
+            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: jsonRequest(ref('StrangerMessageRequest'), {
+            text: 'hello',
+          }),
+          responses: responses(
+            {
+              201: jsonResponse('Message sent', ref('StrangerMessageResponse')),
+            },
+            [400, 401, 409, 500]
           ),
         }),
       },

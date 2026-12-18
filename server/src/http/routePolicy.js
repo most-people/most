@@ -31,7 +31,9 @@ export function requiresUserAuth(path) {
     path === '/api/folder/shares' ||
     path.startsWith('/api/collections/') ||
     path.startsWith('/api/files/') ||
-    path.startsWith('/api/channels')
+    path.startsWith('/api/channels') ||
+    path === '/api/strangers' ||
+    path.startsWith('/api/strangers/')
   )
 }
 
