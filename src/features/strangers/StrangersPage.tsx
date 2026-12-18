@@ -27,21 +27,11 @@ type StrangersState = {
 type StrangersResponse = { strangers: StrangersState }
 
 const POLL_MS = 1000
-const CONFIRM_KEY = 'mostbox.strangers.confirmed'
 const MAX_TEXT_LENGTH = 1000
-
-function readConfirmed() {
-  try {
-    return localStorage.getItem(CONFIRM_KEY) === '1'
-  } catch {
-    return false
-  }
-}
 
 function StrangersChatPanel() {
   const { t } = useI18n()
   const [state, setState] = useState<StrangersState | null>(null)
-  const [confirmed, setConfirmed] = useState(readConfirmed)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -116,37 +106,20 @@ function StrangersChatPanel() {
     }
   }
 
-  const start = () => {
-    try {
-      localStorage.setItem(CONFIRM_KEY, '1')
-    } catch {}
-    void act('start')
-  }
-
   const status = state?.status ?? 'idle'
 
   if (status === 'idle') {
     return (
       <section className="strangers-intro">
         <p className="strangers-subtitle">{t('strangers.subtitle')}</p>
-        <p className="strangers-notice">
-          {t('strangers.notice.age')} {t('strangers.notice.ip')}
-        </p>
-        <label className="strangers-confirm">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={event => setConfirmed(event.target.checked)}
-          />
-          <span>{t('strangers.confirm')}</span>
-        </label>
         <button
           className="btn btn-primary"
-          disabled={!confirmed || busy || !state}
-          onClick={start}
+          disabled={busy || !state}
+          onClick={() => void act('start')}
         >
           {t('strangers.start')}
         </button>
+        <p className="strangers-notice">{t('strangers.notice')}</p>
         {error && <p className="strangers-error">{error}</p>}
       </section>
     )

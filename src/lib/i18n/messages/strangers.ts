@@ -4,10 +4,8 @@ export const zhCNStrangersMessages = {
   'strangers.title': '陌生人',
   'strangers.subtitle':
     '一键随机匹配一位陌生人，匿名纯文字聊天。消息只在内存中，离开即消失。',
-  'strangers.notice.age': '仅限 18 岁以上。',
-  'strangers.notice.ip':
-    '这是 P2P 直连：对方和大厅里的人可以看到你的 IP 地址。请不要透露个人信息。',
-  'strangers.confirm': '我已满 18 岁，并了解对方能看到我的 IP',
+  'strangers.notice':
+    '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。',
   'strangers.start': '开始聊天',
   'strangers.next': '下一个',
   'strangers.leave': '离开',
@@ -30,10 +28,8 @@ export const zhTWStrangersMessages = {
   'strangers.title': '陌生人',
   'strangers.subtitle':
     '一鍵隨機配對一位陌生人，匿名純文字聊天。訊息只在記憶體中，離開即消失。',
-  'strangers.notice.age': '僅限 18 歲以上。',
-  'strangers.notice.ip':
-    '這是 P2P 直連：對方和大廳裡的人可以看到你的 IP 位址。請不要透露個人資訊。',
-  'strangers.confirm': '我已滿 18 歲，並了解對方能看到我的 IP',
+  'strangers.notice':
+    '僅限 18 歲以上。開始即表示你了解對方能看到你的 IP 位址。',
   'strangers.start': '開始聊天',
   'strangers.next': '下一個',
   'strangers.leave': '離開',
@@ -57,11 +53,8 @@ export const enStrangersMessages = {
   'strangers.title': 'Strangers',
   'strangers.subtitle':
     'One tap matches you with a random stranger for an anonymous, text-only chat. Messages stay in memory and are gone when you leave.',
-  'strangers.notice.age': '18+ only.',
-  'strangers.notice.ip':
-    'This is a direct P2P connection: the stranger and anyone in the lobby can see your IP address. Do not share personal details.',
-  'strangers.confirm':
-    'I am 18 or older and understand the stranger can see my IP',
+  'strangers.notice':
+    '18+ only. By starting you understand the stranger can see your IP address.',
   'strangers.start': 'Start chatting',
   'strangers.next': 'Next',
   'strangers.leave': 'Leave',

@@ -31,14 +31,6 @@
   font-size: 13px;
 }
 
-.strangers-confirm {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 14px;
-  cursor: pointer;
-}
-
 .strangers-error {
   color: var(--danger);
   font-size: 13px;
