@@ -55,6 +55,8 @@ import {
 const run = promisify(execFile)
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const VISIBLE_TIMEOUT = 120000
+const PEER_STOP_MS = 30000
+const PEER_EXIT_MS = 10000
 
 function args() {
   const out = {}
@@ -284,10 +286,25 @@ async function main() {
       traceLog: options.trace ? traceLog(i) : null,
     })
   )
-  const stopAll = async () => {
-    await Promise.allSettled(peers.map(p => p.call('stop')))
-    await Promise.all(peers.map(p => p.exited))
+  // A peer whose node.stop() hangs must not hang the run: after a grace
+  // period close its stdin (the worker exits on EOF), then kill the ssh.
+  const stopPeer = async peer => {
+    const within = (promise, ms) =>
+      Promise.race([promise.then(() => true), sleep(ms).then(() => false)])
+    if (
+      await within(
+        peer.call('stop').catch(() => {}),
+        PEER_STOP_MS
+      )
+    ) {
+      if (await within(peer.exited, PEER_EXIT_MS)) return
+    }
+    peer.child.stdin.end()
+    if (await within(peer.exited, PEER_EXIT_MS)) return
+    peer.child.kill()
+    await within(peer.exited, PEER_EXIT_MS)
   }
+  const stopAll = () => Promise.all(peers.map(stopPeer))
   try {
     await Promise.all(peers.map(p => p.ready))
     const signers = peers.map(() => Wallet.createRandom())

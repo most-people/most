@@ -166,6 +166,8 @@ if (stdio) {
   readline
     .createInterface({ input: process.stdin })
     .on('line', line => handle(JSON.parse(line)))
+    // The parent (or its ssh) went away: don't linger on the remote host.
+    .on('close', () => process.exit(0))
 } else {
   process.on('message', handle)
 }
