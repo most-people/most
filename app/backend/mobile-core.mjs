@@ -1432,14 +1432,22 @@ export class MobileP2PCore {
       let totalBytes = 0
       let savePath = ''
       let downloaded = null
+      // Set when a seed used up its stall retries: look for another seed
+      // for one more stall timeout only, then fail with the stall instead
+      // of waiting out the whole discovery deadline.
+      let stallRetriesSpent = false
       for (;;) {
+        const remaining = discoveryDeadline - Date.now()
         const source = await this.#waitForRemoteCidDrive(
           cid,
-          discoveryDeadline - Date.now(),
+          stallRetriesSpent
+            ? Math.min(remaining, STREAM_READ_TIMEOUT)
+            : remaining,
           requestId,
           triedKeys,
           stalledKeys
         )
+        stallRetriesSpent = false
         if (!source) {
           throw (
             sourceMismatch || new Error('No online seed was found for this CID')
@@ -1502,6 +1510,8 @@ export class MobileP2PCore {
             stalledKeys.set(source.keyHex, stalls)
             if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
               triedKeys.delete(source.keyHex)
+            } else {
+              stallRetriesSpent = true
             }
             this.#log(
               'warn',

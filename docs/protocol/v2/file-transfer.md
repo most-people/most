@@ -65,12 +65,12 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
 3. **读取与校验**：
    - 用只读会话打开对端 drive（`new Hyperdrive(store.session(), driveKey)`；关闭 drive 会关闭传入会话，因此不得传主 store），等待 `/<cid>` 条目出现（最长 10 s，`STREAM_READ_TIMEOUT`）。
    - 桌面：若条目声明的 blob 大小超过 `maxFileSizeBytes`，中止；读取字节超出声明大小也中止。
-   - 读取全部字节到临时文件；`STREAM_READ_TIMEOUT` 内没有新数据即为停滞，回到第 2 步。停滞可能只是连接短暂中断，因此同一 driveKey 在一次下载中停滞后最多再试 `SOURCE_STALL_RETRIES` 次，且排在没停滞过的来源之后。
+   - 读取全部字节到临时文件；`STREAM_READ_TIMEOUT` 内没有新数据即为停滞，回到第 2 步。停滞可能只是连接短暂中断，因此同一 driveKey 在一次下载中停滞后最多再试 `SOURCE_STALL_RETRIES` 次，且排在没停滞过的来源之后。某个 driveKey 用完重试次数后，第 2 步只再等一个 `STREAM_READ_TIMEOUT` 寻找其他来源，仍没有就立即失败并报告停滞，不再等到截止时间。
    - 用与发布相同的参数重算 UnixFS CID v1。
 4. **结果**：
    - 一致：写入自己的 drive `/<cid>`，确认可读，记录 holding，加入 topic（之后即可回答 `have`）。
    - 不一致：删除临时文件，本次下载内不再尝试该 driveKey，回到第 2 步。
-   - 截止时间到仍无成功：失败；若曾出现过不一致，报告完整性错误，否则报告未找到来源。
+   - 截止时间到仍无成功：失败；若曾出现过不一致或停滞，报告最后一个来源的错误，否则报告未找到来源。来源用完停滞重试后，等待其他来源的时间缩短为一个 `STREAM_READ_TIMEOUT`（见第 3 步）。
 
 送出错误字节的 driveKey 在一次下载中只尝试一次；停滞的 driveKey 最多尝试 1 + `SOURCE_STALL_RETRIES` 次，每次读取不超过声明大小，所以单个坏来源在一次下载中的代价上界是声明大小的 1 + `SOURCE_STALL_RETRIES` 倍。没有多源并行、没有持久信誉。
 

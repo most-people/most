@@ -2841,6 +2841,102 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
+    // Once the only seed has used up its stall retries, the download fails
+    // with the stall after one more stall timeout instead of waiting out the
+    // whole deadline (2026-12-19 real-network run: 4 stalls, then 4 more
+    // minutes of waiting).
+    it('fails soon after the only seed uses up its stall retries', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-stall-spent-'))
+      const engines = []
+      const links = []
+      const replicate = Corestore.prototype.replicate
+      let limit = false
+      // Each connection of a non-initiator store goes silent once it has
+      // sent 256 KiB, without closing: a transfer on it stalls.
+      Corestore.prototype.replicate = function (isInitiator, ...rest) {
+        const stream = replicate.call(this, isInitiator, ...rest)
+        if (isInitiator || !limit) return stream
+        const pipe = stream.pipe.bind(stream)
+        stream.pipe = dest => {
+          const limited = new PassThrough()
+          const reader = Readable.from(
+            (async function* () {
+              let sent = 0
+              for await (const chunk of pipe(new PassThrough())) {
+                if (sent > 256 * 1024) await new Promise(() => {})
+                yield chunk
+                sent += chunk.length
+              }
+            })()
+          )
+          reader.on('error', () => {})
+          reader.pipe(limited)
+          return limited.pipe(dest)
+        }
+        return stream
+      }
+
+      try {
+        const makeEngine = async name => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const good = Buffer.alloc(8 * 1024 * 1024).map((_, i) => i % 251)
+        const seed = await makeEngine('seed')
+        const { cid, link } = await seed.publishFile(good, 'seed.bin')
+        const downloader = await makeEngine('downloader')
+        limit = true
+        // The seed stays online: after each stall the silent connection is
+        // replaced by a new one, as a reconnect would.
+        let current = downloader.replicateWith(seed)
+        links.push(current)
+        const warnings = []
+        let lastStallAt = 0
+        const warn = console.warn
+        console.warn = (...args) => {
+          const line = args.join(' ')
+          warnings.push(line)
+          if (/stalled for/.test(line)) {
+            lastStallAt = Date.now()
+            current.close()
+            current = downloader.replicateWith(seed)
+            links.push(current)
+          }
+          warn(...args)
+        }
+
+        try {
+          await assert.rejects(
+            downloader.downloadFile(link, null, {
+              timeout: 120000,
+              streamReadTimeout: 1000,
+            }),
+            err => err.code === 'SOURCE_STALLED'
+          )
+        } finally {
+          console.warn = warn
+        }
+        const afterLastStall = Date.now() - lastStallAt
+        assert.ok(
+          afterLastStall < 5000,
+          `failed ${afterLastStall} ms after the last stall`
+        )
+        assert.ok(warnings.some(line => /stalled for .* \(4\)/.test(line)))
+        assert.ok(!downloader.listHoldings().some(h => h.cid === cid))
+      } finally {
+        Corestore.prototype.replicate = replicate
+        for (const link of links) link.close()
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
     // Skipping a source must release the capacity reserved for it, or every
     // bad seed shrinks the node's capacity by one file until restart.
     it('releases the capacity reserved for a skipped seed', async () => {

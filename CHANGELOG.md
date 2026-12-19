@@ -19,6 +19,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- A download whose only seed keeps stalling now fails with the stall about 10 seconds after the seed's last retry, instead of waiting out the rest of the download deadline (minutes on slow links); if another seed turns up in those 10 seconds, the download moves to it.
 - A download no longer fails when its only seed stalls for a moment. A seed that sends nothing for 10 seconds used to be dropped for the rest of the download, so a brief connection loss with one seed online ended in an error at the deadline. Desktop and mobile now try such a seed again, after any other seed and at most three more times; seeds that send wrong bytes are still dropped.
 - A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.
 - Restoring an account backup now rebuilds every block of a channel's writer cores, so restored history beyond the first two messages can be replicated to other members again. Backups exported before this fix still restore those messages for local reading only.

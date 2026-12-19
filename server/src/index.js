@@ -1836,12 +1836,20 @@ export class MostBoxEngine extends EventEmitter {
       // The last source that served wrong bytes or stalled; reported if no
       // other source turns up before the discovery deadline.
       let sourceMismatch = null
+      // Set when a seed used up its stall retries: look for another seed
+      // for one more stall timeout only, then fail with the stall instead
+      // of waiting out the whole discovery deadline.
+      let stallRetriesSpent = false
       findSource: for (;;) {
+        const remaining = discoveryDeadline - Date.now()
         const source = await this.#waitForRemoteCidDrive(
           cidString,
-          discoveryDeadline - Date.now(),
+          stallRetriesSpent && streamReadTimeout > 0
+            ? Math.min(remaining, streamReadTimeout)
+            : remaining,
           { triedKeys, stalledKeys, taskId, taskState }
         )
+        stallRetriesSpent = false
         const entry = source?.entry
         const sourceDrive = source?.drive
         try {
@@ -2067,6 +2075,8 @@ export class MostBoxEngine extends EventEmitter {
                 stalledKeys.set(source.keyHex, stalls)
                 if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
                   triedKeys.delete(source.keyHex)
+                } else {
+                  stallRetriesSpent = true
                 }
                 console.warn(
                   `[MostBox] Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cidString} (${stalls}); trying another seed`
