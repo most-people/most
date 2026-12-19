@@ -64,7 +64,6 @@ import {
   sharedFeatures,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
-import { DevicePairing } from './core/devicePairing.js'
 import { StrangersChat } from './core/strangers.js'
 import { StrangersSessions } from './node/strangersSessions.js'
 import { freshLookup } from './core/topicRefresh.js'
@@ -123,6 +122,17 @@ import {
 import { getSyncTimestamp, getNextSyncTimestamp } from './core/syncTimestamp.js'
 import { createOfflineSwarm } from './node/offlineSwarm.js'
 import { readMetadataFile, writeMetadataFile } from './node/metadataFile.js'
+import {
+  QUICK_SEND_KIND,
+  QuickSendError,
+  buildQuickSendData,
+  isQuickSendId,
+  newQuickSendId,
+  pageQuickSendItems,
+  platformFromNode,
+  shouldAutoReceive,
+  toQuickSendItem,
+} from './core/quickSend.js'
 import {
   getChannelConfigPath,
   getChannelsMetadataPath,
@@ -323,6 +333,8 @@ export class MostBoxEngine extends EventEmitter {
   #keepAllFilesTimer = null
   #keepAllFilesRun = null
   #keepAllFilesAgain = false
+  // CIDs quick send is fetching now, so one file is not downloaded twice.
+  #quickSendDownloads = new Set()
   #accountSyncTimer = null
   #accountSyncDirtyAll = false
   #accountSyncDirty = new Set()
@@ -331,7 +343,6 @@ export class MostBoxEngine extends EventEmitter {
   #accountMetadata = { profiles: {} }
 
   #chatSwarm = null
-  #devicePairing = null
   #strangers = null
 
   /**
@@ -738,7 +749,7 @@ export class MostBoxEngine extends EventEmitter {
       this.emit('error', err)
     })
 
-    this.#swarm.on('connection', (conn, info) => {
+    this.#swarm.on('connection', (conn, _info) => {
       conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
@@ -749,7 +760,6 @@ export class MostBoxEngine extends EventEmitter {
       logConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
-      this.#devicePairing?.attach(conn, info)
       this.emit('connection', conn)
     })
 
@@ -766,36 +776,6 @@ export class MostBoxEngine extends EventEmitter {
         relayThrough: this.#options.relayThrough,
       })
     }
-
-    // Device pairing (docs/protocol/v2/connection.md §4) on the file swarm.
-    const pairedDevicesPath = path.join(
-      this.#options.dataPath,
-      'paired-devices.json'
-    )
-    this.#devicePairing = new DevicePairing({
-      swarm: this.#swarm,
-      Protomux,
-      c,
-      b4a,
-      parseLink: link => {
-        const parsed = parseMostLink(link)
-        return parsed.errorCode ? null : parsed
-      },
-      load: () =>
-        readMetadataFile(pairedDevicesPath, { label: 'paired devices' }),
-      save: state => {
-        try {
-          writeMetadataFile(pairedDevicesPath, JSON.stringify(state, null, 2))
-        } catch (err) {
-          console.error('[MostBox] Failed to save paired devices:', err.message)
-          throw err
-        }
-      },
-      onUpdate: state => this.emit('pair:update', state),
-      onLoadError: err =>
-        console.error('[MostBox] Failed to load paired devices:', err.message),
-    })
-    this.#devicePairing.start()
 
     // Stranger chat (docs/protocol/v2/strangers.md): every lobby visit gets
     // its own swarm with a random key pair, never the node's own keys.
@@ -970,8 +950,6 @@ export class MostBoxEngine extends EventEmitter {
       this.#accountSync = null
     }
 
-    this.#devicePairing?.destroy()
-    this.#devicePairing = null
     this.#strangers?.destroy()
     this.#strangers = null
 
@@ -1049,42 +1027,6 @@ export class MostBoxEngine extends EventEmitter {
       ]),
       status: total > 0 ? 'connected' : 'waiting',
     }
-  }
-
-  // Device pairing (docs/protocol/v2/connection.md §4).
-  getPairing() {
-    this.#ensureInitialized()
-    return this.#devicePairing.getState()
-  }
-
-  startPairing(input) {
-    this.#ensureInitialized()
-    return this.#devicePairing.startSession(input)
-  }
-
-  cancelPairing() {
-    this.#ensureInitialized()
-    return this.#devicePairing.cancelSession()
-  }
-
-  unpairDevice(publicKey) {
-    this.#ensureInitialized()
-    this.#devicePairing.unpair(publicKey)
-  }
-
-  pingPairedDevice(publicKey) {
-    this.#ensureInitialized()
-    return this.#devicePairing.ping(publicKey)
-  }
-
-  sendPairOffer(publicKey, input) {
-    this.#ensureInitialized()
-    return this.#devicePairing.sendOffer(publicKey, input)
-  }
-
-  dismissPairOffer(id) {
-    this.#ensureInitialized()
-    this.#devicePairing.dismissOffer(id)
   }
 
   // Stranger chat (docs/protocol/v2/strangers.md), one per signed-in user.
@@ -3031,6 +2973,11 @@ export class MostBoxEngine extends EventEmitter {
       latest.set(`${entry.kind}:${entry.id}`, entry)
     }
 
+    this.#autoReceiveQuickSend(
+      address,
+      [...latest.values()].filter(entry => entry.kind === QUICK_SEND_KIND)
+    )
+
     const applied = []
     const channels = []
     const files = []
@@ -3210,6 +3157,126 @@ export class MostBoxEngine extends EventEmitter {
   async appendAccountSyncEntry(ownerAddress, entry) {
     this.#ensureInitialized()
     return this.#accountSync.append(ownerAddress, entry)
+  }
+
+  // Quick send (docs/protocol/v2/chat.md §8.4): text and files between the
+  // devices signed in to one account, carried by the account sync log.
+  #requireQuickSendAccount(ownerAddress) {
+    this.#ensureInitialized()
+    const address = normalizeOwnerAddress(ownerAddress)
+    if (!address || !this.#accountSync?.has(address)) {
+      throw new QuickSendError(
+        'Account sync is not set up for this account on this node',
+        'ACCOUNT_SYNC_REQUIRED'
+      )
+    }
+    return address
+  }
+
+  /** One page of quick send items, oldest first; see pageQuickSendItems. */
+  listQuickSend(ownerAddress, options = {}) {
+    const address = this.#requireQuickSendAccount(ownerAddress)
+    const page = pageQuickSendItems(
+      this.#accountSync.list(address, { kind: QUICK_SEND_KIND }),
+      {
+        before: options.before,
+        limit: options.limit,
+        localDeviceId: this.#accountSync.deviceIdFor(address),
+      }
+    )
+    return {
+      ...page,
+      items: page.items.map(item =>
+        item.type === 'file'
+          ? {
+              ...item,
+              localAvailable: this.#isLocalHoldingAvailable(item.cid),
+              receiving: this.#quickSendDownloads.has(item.cid),
+            }
+          : item
+      ),
+    }
+  }
+
+  /**
+   * Sends text (`{text}`) or a file this account already published here
+   * (`{cid}`) to the account's other devices.
+   */
+  async sendQuickSend(ownerAddress, input = {}) {
+    const address = this.#requireQuickSendAccount(ownerAddress)
+    const platform =
+      input.platform === 'web' ? 'web' : platformFromNode(process.platform)
+    let data
+    if (input.cid !== undefined) {
+      const file = this.#getPublishedBucket(address).find(
+        item => item.cid === input.cid
+      )
+      if (!file || !this.#isLocalHoldingAvailable(file.cid)) {
+        throw new QuickSendError(
+          'Publish the file on this node before sending it'
+        )
+      }
+      data = buildQuickSendData({
+        type: 'file',
+        cid: file.cid,
+        fileName: file.fileName,
+        size: file.size,
+        platform,
+      })
+    } else {
+      data = buildQuickSendData({ type: 'text', text: input.text, platform })
+    }
+    const entry = await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id: newQuickSendId(crypto.randomBytes),
+      data,
+    })
+    return toQuickSendItem(entry, this.#accountSync.deviceIdFor(address))
+  }
+
+  /** Removes an item from every device's list; files stay. */
+  async deleteQuickSend(ownerAddress, id) {
+    const address = this.#requireQuickSendAccount(ownerAddress)
+    const exists =
+      isQuickSendId(id) &&
+      this.#accountSync
+        .list(address, { kind: QUICK_SEND_KIND })
+        .some(entry => entry.id === id)
+    if (!exists) {
+      throw new QuickSendError('Quick send item not found', 'NOT_FOUND')
+    }
+    await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id,
+      deleted: true,
+    })
+  }
+
+  /** Fetches small, recent files another device sent (chat.md §8.4). */
+  #autoReceiveQuickSend(address, entries) {
+    const localDeviceId = this.#accountSync?.deviceIdFor(address)
+    for (const entry of entries) {
+      const item = toQuickSendItem(entry, localDeviceId)
+      if (
+        !item ||
+        this.#quickSendDownloads.has(item.cid) ||
+        !shouldAutoReceive(item, {
+          held: this.#isLocalHoldingAvailable(item.cid),
+        })
+      ) {
+        continue
+      }
+      this.#quickSendDownloads.add(item.cid)
+      this.downloadFile(buildMostLink(item.cid, item.fileName), null, {
+        ownerAddress: address,
+      })
+        .catch(err => {
+          console.warn(
+            `[MostBox] Quick send download of ${item.cid} failed: ${err.message}`
+          )
+        })
+        .finally(() => this.#quickSendDownloads.delete(item.cid))
+    }
   }
 
   getUserProfile(ownerAddressInput) {

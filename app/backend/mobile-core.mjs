@@ -1,7 +1,5 @@
 import { randomBytes } from 'node:crypto'
 import b4a from 'b4a'
-import c from 'compact-encoding'
-import Protomux from 'protomux'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import Hyperswarm from 'hyperswarm'
@@ -12,6 +10,16 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import {
+  QUICK_SEND_KIND,
+  QuickSendError,
+  buildQuickSendData,
+  isQuickSendId,
+  newQuickSendId,
+  pageQuickSendItems,
+  shouldAutoReceive,
+  toQuickSendItem,
+} from '../../server/src/core/quickSend.js'
 import {
   chatSwarmSeed,
   fileSwarmSeed,
@@ -53,7 +61,6 @@ import {
   resolveChannelHandle,
   verifyChannelProof,
 } from './channel-keys-v2.mjs'
-import { DevicePairing } from '../../server/src/core/devicePairing.js'
 import {
   SIGNED_TS_FUTURE_LIMIT_MS,
   buildSignedEntry,
@@ -133,7 +140,6 @@ const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 const PROGRESS_THROTTLE = 500
 const HOLDINGS_FILE = 'node-holdings.json'
 const ACCOUNT_SYNC_FILE = 'account-sync.json'
-const PAIRED_DEVICES_FILE = 'paired-devices.json'
 // Batch local changes (several channel or holding writes in a row) into one
 // account log update.
 const ACCOUNT_SYNC_RECONCILE_DELAY = 1000
@@ -596,6 +602,10 @@ export class MobileP2PCore {
   #cidDriveOfferWaiters = new Set()
   #logs = []
   #accountSync = null
+  // Bumped when quick send items change; the app reads the list again.
+  #quickSendRevision = 0
+  // CIDs quick send is fetching now, so one file is not downloaded twice.
+  #quickSendDownloads = new Set()
   #accountSyncQueue = Promise.resolve()
   #openAccountSyncGate = null
   #accountSyncTimer = null
@@ -605,7 +615,6 @@ export class MobileP2PCore {
   #createSwarm
   #relayThrough = null
   #bootstrap = SWARM_BOOTSTRAP
-  #devicePairing = null
   #node = {
     status: 'idle',
     peerCount: 0,
@@ -651,8 +660,8 @@ export class MobileP2PCore {
       channels: this.#channels.map(channel => this.#toMobileChannel(channel)),
       channelMessages: this.#snapshotChannelMessages(),
       channelPresence: this.#snapshotChannelPresence(),
+      quickSendRevision: this.#quickSendRevision,
       logs: this.#logs.map(log => ({ ...log })),
-      pairing: this.#devicePairing?.getState() || null,
     }
   }
 
@@ -693,13 +702,12 @@ export class MobileP2PCore {
       relayThrough: this.#relayThrough,
     })
 
-    this.#swarm.on('connection', (conn, info) => {
+    this.#swarm.on('connection', conn => {
       conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', () => {})
       this.#trackConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
-      this.#devicePairing?.attach(conn, info)
       this.#emitNetworkStatus()
     })
     this.#swarm.on('update', () => this.#emitNetworkStatus())
@@ -735,8 +743,6 @@ export class MobileP2PCore {
       const message = err && err.message ? err.message : 'Chat swarm error'
       this.#log('warn', message)
     })
-
-    this.#startDevicePairing()
 
     this.#transfers = this.#loadTransfers()
     this.#holdings = this.#loadHoldings()
@@ -821,9 +827,6 @@ export class MobileP2PCore {
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
 
-    this.#devicePairing?.destroy()
-    this.#devicePairing = null
-
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
     clearTimeout(this.#keepAllFilesTimer)
@@ -885,75 +888,6 @@ export class MobileP2PCore {
 
   listHoldings() {
     return this.getSnapshot().holdings
-  }
-
-  // ---- Device pairing (docs/protocol/v2/connection.md §4) ----
-
-  #startDevicePairing() {
-    const filePath = path.join(this.#storagePath, PAIRED_DEVICES_FILE)
-    this.#devicePairing = new DevicePairing({
-      swarm: this.#swarm,
-      Protomux,
-      c,
-      b4a,
-      parseLink: link => {
-        try {
-          const { cid, fileName } = splitMostLink(link)
-          return { cid: getCidInfo(cid).cid, fileName }
-        } catch {
-          return null
-        }
-      },
-      load: () =>
-        fs.existsSync(filePath)
-          ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
-          : null,
-      save: state => {
-        try {
-          atomicWrite(filePath, JSON.stringify(state))
-        } catch (err) {
-          this.#log('error', `Failed to save paired devices: ${err.message}`)
-          throw err
-        }
-      },
-      onUpdate: () => this.#emitSnapshot(),
-      onLoadError: err =>
-        this.#log('error', `Failed to load paired devices: ${err.message}`),
-    })
-    this.#devicePairing.start()
-  }
-
-  startPairing(input = {}) {
-    this.#ensureReady()
-    return this.#devicePairing.startSession(input)
-  }
-
-  cancelPairing() {
-    this.#ensureReady()
-    return this.#devicePairing.cancelSession()
-  }
-
-  unpairDevice(input = {}) {
-    this.#ensureReady()
-    this.#devicePairing.unpair(input.publicKey)
-  }
-
-  pingPairedDevice(input = {}) {
-    this.#ensureReady()
-    return this.#devicePairing.ping(input.publicKey)
-  }
-
-  sendPairOffer(input = {}) {
-    this.#ensureReady()
-    return this.#devicePairing.sendOffer(input.publicKey, {
-      link: input.link,
-      size: input.size,
-    })
-  }
-
-  dismissPairOffer(input = {}) {
-    this.#ensureReady()
-    this.#devicePairing.dismissOffer(String(input.id || ''))
   }
 
   listChannels() {
@@ -3833,6 +3767,127 @@ export class MobileP2PCore {
     return status
   }
 
+  // ---- Quick send (docs/protocol/v2/chat.md §8.4) ----
+
+  #requireQuickSendAccount(input = {}) {
+    this.#ensureReady()
+    const address = String(input.address || '').toLowerCase()
+    if (!address || !this.#accountSync?.has(address)) {
+      throw new QuickSendError(
+        'Account sync is not set up for this account on this device',
+        'ACCOUNT_SYNC_REQUIRED'
+      )
+    }
+    return address
+  }
+
+  #holds(cid) {
+    return this.#holdings.some(holding => holding.cid === cid)
+  }
+
+  listQuickSend(input = {}) {
+    const address = this.#requireQuickSendAccount(input)
+    const page = pageQuickSendItems(
+      this.#accountSync.list(address, { kind: QUICK_SEND_KIND }),
+      {
+        before: input.before,
+        limit: input.limit,
+        localDeviceId: this.#accountSync.deviceIdFor(address),
+      }
+    )
+    return {
+      ...page,
+      items: page.items.map(item =>
+        item.type === 'file'
+          ? {
+              ...item,
+              localAvailable: this.#holds(item.cid),
+              receiving: this.#quickSendDownloads.has(item.cid),
+            }
+          : item
+      ),
+    }
+  }
+
+  /** Text (`{text}`) or a file this device holds (`{cid}`). */
+  async sendQuickSend(input = {}) {
+    const address = this.#requireQuickSendAccount(input)
+    const platform = input.platform === 'ios' ? 'ios' : 'android'
+    let data
+    if (input.cid !== undefined) {
+      const holding = this.#holdings.find(item => item.cid === input.cid)
+      if (!holding) {
+        throw new QuickSendError(
+          'Publish the file on this device before sending it'
+        )
+      }
+      data = buildQuickSendData({
+        type: 'file',
+        cid: holding.cid,
+        fileName: holding.fileName,
+        size: Number(holding.size) || 0,
+        platform,
+      })
+    } else {
+      data = buildQuickSendData({ type: 'text', text: input.text, platform })
+    }
+    const entry = await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id: newQuickSendId(randomBytes),
+      data,
+    })
+    this.#quickSendRevision += 1
+    this.#emitSnapshot()
+    return toQuickSendItem(entry, this.#accountSync.deviceIdFor(address))
+  }
+
+  async deleteQuickSend(input = {}) {
+    const address = this.#requireQuickSendAccount(input)
+    const exists =
+      isQuickSendId(input.id) &&
+      this.#accountSync
+        .list(address, { kind: QUICK_SEND_KIND })
+        .some(entry => entry.id === input.id)
+    if (!exists) {
+      throw new QuickSendError('Quick send item not found', 'NOT_FOUND')
+    }
+    await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id: input.id,
+      deleted: true,
+    })
+    this.#quickSendRevision += 1
+    this.#emitSnapshot()
+  }
+
+  /** Fetches small, recent files another device sent (chat.md §8.4). */
+  #autoReceiveQuickSend(address, entries) {
+    const localDeviceId = this.#accountSync?.deviceIdFor(address)
+    for (const entry of entries) {
+      const item = toQuickSendItem(entry, localDeviceId)
+      if (
+        !item ||
+        this.#quickSendDownloads.has(item.cid) ||
+        !shouldAutoReceive(item, { held: this.#holds(item.cid) })
+      ) {
+        continue
+      }
+      this.#quickSendDownloads.add(item.cid)
+      this.downloadLink({ link: buildMostLink(item.cid, item.fileName) })
+        .catch(err => {
+          this.#log(
+            'warn',
+            `Quick send download of ${item.cid} failed: ${err.message}`
+          )
+        })
+        .finally(() => {
+          this.#quickSendDownloads.delete(item.cid)
+          this.#quickSendRevision += 1
+          this.#emitSnapshot()
+        })
+    }
+  }
+
   getAccountSyncStatus(input = {}) {
     this.#ensureReady()
     const status = this.#accountSync.status(input.address)
@@ -3983,6 +4038,14 @@ export class MobileP2PCore {
     for (const entry of changed) {
       if (entry.deviceId === localDevice) continue
       latest.set(`${entry.kind}:${entry.id}`, entry)
+    }
+    const sends = [...latest.values()].filter(
+      entry => entry.kind === QUICK_SEND_KIND
+    )
+    if (sends.length > 0) {
+      this.#quickSendRevision += 1
+      this.#autoReceiveQuickSend(address, sends)
+      this.#emitSnapshot()
     }
     const applied = []
     for (const [key, entry] of latest) {

@@ -65,7 +65,6 @@ import { MeScreen } from './src/features/node/MeScreen'
 import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
 import { NodeConnectionPanel } from './src/features/node/NodeConnectionPanel'
-import { PairScreen } from './src/features/node/PairScreen'
 import { TransfersScreen } from './src/features/transfers/TransfersScreen'
 import {
   getTransferRuntimePolicy,
@@ -92,10 +91,12 @@ import {
   useMostBoxTheme,
 } from './src/ui/theme'
 import {
+  buildMostLink,
   parseIncomingMostLink,
   parseMostLink,
   type IncomingMostLink,
 } from './src/mobileCore/protocol'
+import { QuickSendScreen } from './src/features/send/QuickSendScreen'
 import {
   inspectReceiveLink,
   toReceivedIntent,
@@ -126,7 +127,7 @@ import type {
   MobileHolding,
   MobileTransfer,
   MostBoxMobileClient,
-  PairOffer,
+  QuickSendItem,
 } from './src/mobileCore/types'
 
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
@@ -290,7 +291,7 @@ function MostBoxApp() {
     getInitialRootTab(defaultRootTab)
   )
   const [chatDetailRoute, setChatDetailRoute] = useState(isChatDetailRoute)
-  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'pair'>('home')
+  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'send'>('home')
   const [joinedChannels, setJoinedChannels] = useState<JoinedChannel[]>([])
   const [filesView, setFilesView] = useState<'contacts' | 'library'>(
     PRODUCT_PROFILE.features.chat ? 'contacts' : 'library'
@@ -592,32 +593,33 @@ function MostBoxApp() {
     }
   }
 
-  // Device pairing (docs/protocol/v2/connection.md §4): offer a published
-  // file to a paired device; a received offer opens the usual receive flow,
-  // so the store build's .1 rule and CID check apply.
-  const handleStartPairing = (role: 'host' | 'join', code?: string) => {
-    if (!isNodeOnline) {
-      return Promise.reject(new Error(t('app.core.notReadyBody')))
+  // Quick send (docs/protocol/v2/chat.md §8.4): a held file opens as usual;
+  // one not held goes through the usual receive flow, so the store build's
+  // .1 rule and the CID check apply.
+  const handleOpenQuickSendFile = (item: QuickSendItem) => {
+    if (!item.cid) return
+    const holding = currentSnapshot.holdings.find(
+      entry => entry.cid === item.cid && entry.localAvailable !== false
+    )
+    if (holding) {
+      void handleOpenHolding(holding)
+      return
     }
-    return core.startPairing({ role, code })
-  }
-
-  const handleSendPairFile = async (publicKey: string) => {
-    const result = await publishPickedFile()
-    if (!result) return null
-    await core.sendPairOffer(publicKey, {
-      link: result.link,
-      size: result.file.size || 0,
-    })
-    return result.file.name
-  }
-
-  const handleAcceptPairOffer = (offer: PairOffer) => {
     openDownloadIntent(
-      { ...inspectReceiveLink(offer.link), size: offer.size },
+      {
+        ...inspectReceiveLink(
+          buildMostLink(item.cid, item.fileName || item.cid)
+        ),
+        size: item.size,
+      },
       true
     )
-    void core.dismissPairOffer(offer.id).catch(() => {})
+  }
+
+  const pickQuickSendFile = async () => {
+    const result = await publishPickedFile()
+    if (!result) return null
+    return result.transfer.cid || parseMostLink(result.link).cid
   }
 
   const publishPickedFile = async (
@@ -1283,7 +1285,7 @@ function MostBoxApp() {
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
     : isDiscoverChild
-      ? t('pair.title')
+      ? t('quickSend.title')
       : isFilesLibrary
         ? t('nav.files')
         : t(TAB_LABEL_KEYS[activeTab])
@@ -1447,17 +1449,22 @@ function MostBoxApp() {
               activeTab !== 'explore' ? styles.tabPanelHidden : null,
             ]}
           >
-            {discoverRoute === 'pair' ? (
-              <PairScreen
-                pairing={currentSnapshot.pairing || null}
-                ready={isNodeOnline}
-                onStart={handleStartPairing}
-                onCancel={() => core.cancelPairing()}
-                onPing={publicKey => core.pingPairedDevice(publicKey)}
-                onSendFile={handleSendPairFile}
-                onUnpair={publicKey => core.unpairDevice(publicKey)}
-                onAccept={handleAcceptPairOffer}
-                onDecline={offer => core.dismissPairOffer(offer.id)}
+            {discoverRoute === 'send' ? (
+              <QuickSendScreen
+                blockedReason={
+                  isRemote
+                    ? 'quickSend.unavailable'
+                    : !currentSnapshot.node.userAddress
+                      ? 'quickSend.signedOut'
+                      : null
+                }
+                revision={currentSnapshot.quickSendRevision || 0}
+                textEnabled={PRODUCT_PROFILE.features.quickSendText}
+                load={options => core.loadQuickSend(options)}
+                post={input => core.postQuickSend(input)}
+                remove={id => core.removeQuickSend(id)}
+                pickFile={pickQuickSendFile}
+                openFile={handleOpenQuickSendFile}
               />
             ) : (
               <DiscoverScreen
@@ -1470,9 +1477,7 @@ function MostBoxApp() {
                 onOpenFiles={openFileLibrary}
                 onOpenTransfers={openTransfers}
                 onOpenNode={openNodeStatus}
-                onOpenPair={
-                  isRemote ? undefined : () => setDiscoverRoute('pair')
-                }
+                onOpenQuickSend={() => setDiscoverRoute('send')}
               />
             )}
           </View>

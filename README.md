@@ -71,7 +71,7 @@ iOS / Android 使用共享 React Native UI 和 Bare Worklet P2P 核心。当前�
 cd app
 npm install
 npm start      # 启动 Expo Web，默认访问 http://localhost:2021
-npm test       # 运行移动端 CID、most://、设备配对和 Bare Worklet IPC 测试
+npm test       # 运行移动端 CID、most:// 和 Bare Worklet IPC 测试
 npm run typecheck
 npm run build  # 生成内部 Alpha APK 和 SHA256 校验文件
 npm run build:release # 使用永久 App Signing Key 生成 GitHub Release APK
@@ -154,7 +154,7 @@ npm run test:unit     # 只运行后端单元测试
 npm run test:protocol # 运行 CID / 发布 / 下载 / P2P 接力协议回归
 
 cd app
-npm test              # 运行 Android 子包协议、设备配对和 IPC 测试
+npm test              # 运行 Android 子包协议和 IPC 测试
 ```
 
 ## 访问场景

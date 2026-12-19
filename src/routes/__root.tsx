@@ -11,6 +11,7 @@ import '~/styles/ping.css'
 import '~/styles/web3.css'
 import '~/styles/cid.css'
 import '~/styles/strangers.css'
+import '~/styles/send.css'
 
 import type { ReactNode } from 'react'
 import {

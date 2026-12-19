@@ -25,10 +25,10 @@ import {
   zhTWPingMessages,
 } from './messages/ping'
 import {
-  enPairMessages,
-  zhCNPairMessages,
-  zhTWPairMessages,
-} from './messages/pair'
+  enSendMessages,
+  zhCNSendMessages,
+  zhTWSendMessages,
+} from './messages/send'
 import {
   enStrangersMessages,
   zhCNStrangersMessages,
@@ -100,7 +100,7 @@ export const zhCNMessages = {
   ...zhCNDocsMessages,
   ...zhCNCidMessages,
   ...zhCNPingMessages,
-  ...zhCNPairMessages,
+  ...zhCNSendMessages,
   ...zhCNStrangersMessages,
   ...zhCNPortalMessages,
   ...zhCNConnectionMessages,
@@ -122,7 +122,7 @@ const enMessages = {
   ...enDocsMessages,
   ...enCidMessages,
   ...enPingMessages,
-  ...enPairMessages,
+  ...enSendMessages,
   ...enStrangersMessages,
   ...enPortalMessages,
   ...enConnectionMessages,
@@ -142,7 +142,7 @@ const zhTWMessages = {
   ...zhTWDocsMessages,
   ...zhTWCidMessages,
   ...zhTWPingMessages,
-  ...zhTWPairMessages,
+  ...zhTWSendMessages,
   ...zhTWStrangersMessages,
   ...zhTWPortalMessages,
   ...zhTWConnectionMessages,

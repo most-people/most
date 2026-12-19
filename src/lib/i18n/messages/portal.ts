@@ -7,9 +7,9 @@ export const zhCNPortalMessages = {
   'portal.hero.downloadDeploy': '下载与部署',
   'portal.webConnectNode': '连接节点',
   'portal.nodeAdmin': '节点管理',
-  'portal.feature.pair.title': '快传',
-  'portal.feature.pair.desc':
-    '两台设备输一次配对码，之后在线就能直接互发文件，不经过服务器。',
+  'portal.feature.send.title': '快传',
+  'portal.feature.send.desc':
+    '在登录同一账号的手机、电脑和网页之间互发文字和文件。',
   'portal.feature.app.title': '文件',
   'portal.feature.app.desc': '发布 most:// 链接，下载后校验 CID 并继续做种。',
   'portal.feature.chat.title': '聊天',
@@ -30,9 +30,9 @@ export const zhTWPortalMessages = {
   'portal.hero.downloadDeploy': '下載與部署',
   'portal.webConnectNode': '連線節點',
   'portal.nodeAdmin': '節點管理',
-  'portal.feature.pair.title': '快傳',
-  'portal.feature.pair.desc':
-    '兩台裝置輸入一次配對碼，之後在線就能直接互傳檔案，不經過伺服器。',
+  'portal.feature.send.title': '快傳',
+  'portal.feature.send.desc':
+    '在登入同一帳號的手機、電腦和網頁之間互傳文字和檔案。',
   'portal.feature.app.title': '檔案',
   'portal.feature.app.desc': '發布 most:// 連結，下載後校驗 CID 並繼續做種。',
   'portal.feature.chat.title': '聊天',
@@ -53,9 +53,9 @@ export const enPortalMessages = {
   'portal.hero.downloadDeploy': 'Download and deploy',
   'portal.webConnectNode': 'Connect node',
   'portal.nodeAdmin': 'Node admin',
-  'portal.feature.pair.title': 'Quick send',
-  'portal.feature.pair.desc':
-    'Enter a pairing code once; after that, send files straight between your devices whenever both are online, with no server in between.',
+  'portal.feature.send.title': 'Quick send',
+  'portal.feature.send.desc':
+    'Send text and files between the phones, computers and browsers signed in to your account.',
   'portal.feature.app.title': 'Files',
   'portal.feature.app.desc':
     'Publish most:// links, verify CID, and keep seeding.',

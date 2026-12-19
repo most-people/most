@@ -1,5 +1,5 @@
 {
-  "description": "Account sync topics (signatures.md §7.4), envelope (chat.md §8.1) and last-writer-wins merge (§8.2).",
+  "description": "Account sync topics (signatures.md §7.4), envelope (chat.md §8.1), last-writer-wins merge (§8.2) and quick send entries (§8.4).",
   "syncKey": "0x9f8f3de373f36ff63d410183a178b67d30f7ad431859ad63f88a713db9251b40",
   "topics": {
     "syncTopic": "f2f73bd2cbdc3cb8056db73c6a695a9a131a63219c038d37df403ce1b99cd9e8",
@@ -96,5 +96,141 @@
         "data": null
       }
     }
+  },
+  "quickSend": {
+    "description": "`send` entries: `valid` are shown, `invalid` are ignored. Files at most autoReceiveBytes and sent within autoReceiveWindowMs are fetched by other devices without asking.",
+    "textMax": 4000,
+    "autoReceiveBytes": 52428800,
+    "autoReceiveWindowMs": 86400000,
+    "pageSize": 100,
+    "valid": [
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "0123456789abcdef0123456789abcdef",
+        "data": {
+          "type": "text",
+          "text": "hello",
+          "from": {
+            "platform": "android"
+          }
+        }
+      },
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "fedcba9876543210fedcba9876543210",
+        "data": {
+          "type": "file",
+          "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+          "fileName": "hello.txt",
+          "size": 5,
+          "from": {
+            "platform": "web"
+          }
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "not-hex",
+        "data": {
+          "type": "text",
+          "text": "hello",
+          "from": {
+            "platform": "android"
+          }
+        }
+      },
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "00000000000000000000000000000001",
+        "data": {
+          "type": "text",
+          "text": "   ",
+          "from": {
+            "platform": "android"
+          }
+        }
+      },
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "00000000000000000000000000000002",
+        "data": {
+          "type": "text",
+          "text": "hello",
+          "from": {
+            "platform": "nokia"
+          }
+        }
+      },
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "00000000000000000000000000000003",
+        "data": {
+          "type": "file",
+          "cid": "Qm123",
+          "fileName": "a",
+          "size": 1,
+          "from": {
+            "platform": "web"
+          }
+        }
+      },
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "00000000000000000000000000000004",
+        "data": {
+          "type": "file",
+          "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+          "fileName": "a",
+          "size": -1,
+          "from": {
+            "platform": "web"
+          }
+        }
+      },
+      {
+        "v": 1,
+        "kind": "send",
+        "deviceId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "updatedAt": 1795000000000,
+        "deleted": false,
+        "id": "00000000000000000000000000000005",
+        "data": {
+          "type": "voice",
+          "from": {
+            "platform": "web"
+          }
+        }
+      }
+    ]
   }
 }

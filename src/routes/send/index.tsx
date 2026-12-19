@@ -6,10 +6,10 @@ export const Route = createFileRoute('/send/')({
   ssr: false,
   head: () => ({
     meta: [
-      { title: translateMessage('pair.meta.title') },
+      { title: translateMessage('send.meta.title') },
       {
         name: 'description',
-        content: translateMessage('pair.meta.desc'),
+        content: translateMessage('send.meta.desc'),
       },
     ],
   }),

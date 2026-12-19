@@ -158,49 +158,40 @@ export type NodeState = {
   fallbackFrom?: string
 }
 
-/** Device pairing (docs/protocol/v2/connection.md §4). */
-export type PairSessionStatus =
-  'waiting' | 'success' | 'expired' | 'failed' | 'cancelled'
+/** Quick send (docs/protocol/v2/chat.md §8.4). */
+export type QuickSendPlatform =
+  'android' | 'ios' | 'windows' | 'macos' | 'linux' | 'web'
 
-export type PairSession = {
+export type QuickSendItem = {
   id: string
-  role: 'host' | 'join'
-  code: string
-  status: PairSessionStatus
-  expiresAt: string
-  remotePublicKey: string | null
-  errorCode: string | null
+  type: 'text' | 'file'
+  text?: string
+  cid?: string
+  fileName?: string
+  size?: number
+  from: { platform: QuickSendPlatform }
+  sentAt: number
+  deviceId: string
+  mine: boolean
+  /** Files only: this device holds the file. */
+  localAvailable?: boolean
+  /** Files only: this device is fetching it by itself now. */
+  receiving?: boolean
 }
 
-export type PairedDevice = {
-  publicKey: string
-  pairedAt: number
-  online: boolean
+export type QuickSendPage = {
+  items: QuickSendItem[]
+  nextBefore: string | null
 }
 
-export type PairOffer = {
-  id: string
-  from: string
-  link: string
-  cid: string
-  fileName: string
-  size: number
-  receivedAt: number
-}
-
-export type PairingState = {
-  localPublicKey: string
-  session: PairSession | null
-  devices: PairedDevice[]
-  offers: PairOffer[]
-}
+export type QuickSendInput = { text: string } | { cid: string }
 
 export type MobileCoreSnapshot = {
   node: NodeState
   holdings: MobileHolding[]
   transfers: MobileTransfer[]
-  /** Only the built-in node pairs devices; absent on a remote node. */
-  pairing?: PairingState | null
+  /** Changes when quick send items change; read the list again. */
+  quickSendRevision?: number
   logs: MobileLogEntry[]
   channels?: MobileChannel[]
   channelMessages?: Record<string, MobileChannelMessage[]>
@@ -317,19 +308,16 @@ export type MostBoxMobileCore = {
   sendChannelMessage?: (
     input: SendChannelMessageInput
   ) => Promise<MobileChannelMessage>
-  /** Device pairing; only the built-in node has it. */
-  startPairing?: (input: {
-    role: 'host' | 'join'
-    code?: string
-  }) => Promise<PairSession>
-  cancelPairing?: () => Promise<void>
-  unpairDevice?: (publicKey: string) => Promise<void>
-  pingPairedDevice?: (publicKey: string) => Promise<number>
-  sendPairOffer?: (
-    publicKey: string,
-    input: { link: string; size: number }
-  ) => Promise<void>
-  dismissPairOffer?: (id: string) => Promise<void>
+  /** Quick send; only the built-in node has it. */
+  listQuickSend?: (
+    address: string,
+    options?: { before?: string | null }
+  ) => Promise<QuickSendPage>
+  sendQuickSend?: (
+    address: string,
+    input: QuickSendInput
+  ) => Promise<QuickSendItem>
+  deleteQuickSend?: (address: string, id: string) => Promise<void>
   /** Account sync (docs/protocol/v2/chat.md §8): the signed-in account on this node. */
   registerAccountSync: (
     identity: MobileIdentity,
@@ -355,20 +343,13 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   signOut: () => Promise<void>
   getNodeHistory: () => NodeHistoryItem[]
   getAccountSync: () => Promise<AccountSyncInfo>
-  /** Device pairing; rejects when the active node cannot pair (remote). */
-  startPairing: (input: {
-    role: 'host' | 'join'
-    code?: string
-  }) => Promise<PairSession>
-  cancelPairing: () => Promise<void>
-  unpairDevice: (publicKey: string) => Promise<void>
-  pingPairedDevice: (publicKey: string) => Promise<number>
-  sendPairOffer: (
-    publicKey: string,
-    input: { link: string; size: number }
-  ) => Promise<void>
-  dismissPairOffer: (id: string) => Promise<void>
   setKeepAllFiles: (enabled: boolean) => Promise<void>
+  /** Quick send for the signed-in account; rejects on a remote node. */
+  loadQuickSend: (options?: {
+    before?: string | null
+  }) => Promise<QuickSendPage>
+  postQuickSend: (input: QuickSendInput) => Promise<QuickSendItem>
+  removeQuickSend: (id: string) => Promise<void>
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>
   /** DHT bootstrap of the built-in node; empty means the upstream default. */

@@ -42,7 +42,7 @@ keyPair = crypto_sign_keypair()      // 随机 ed25519，不由节点种子派�
 lobbyTopic = H("strangers/lobby")
 ```
 
-无额外输入。等待匹配的节点以 server/client 双模式加入 `lobbyTopic`，并按 `freshLookup` 每 5 秒重查一次（与配对相同，见 [发现](discovery.md) §4），直到匹配成功或用户取消。大厅中每条连接都打开 `most-strangers/1` 通道（§4）。
+无额外输入。等待匹配的节点以 server/client 双模式加入 `lobbyTopic`，并按 `freshLookup` 每 5 秒重查一次（见 [发现](discovery.md) §4），直到匹配成功或用户取消。大厅中每条连接都打开 `most-strangers/1` 通道（§4）。
 
 匹配成功后立即 `leave(lobbyTopic)` 并关闭除会话连接以外的全部连接。
 

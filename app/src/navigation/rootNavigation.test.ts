@@ -44,7 +44,7 @@ test('back action closes overlays and discover child routes before exiting', () 
       activeTab: 'explore',
       downloadModalOpen: false,
       languageModalOpen: false,
-      discoverRoute: 'pair',
+      discoverRoute: 'send',
     }),
     'closeDiscoverChild'
   )

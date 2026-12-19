@@ -296,62 +296,62 @@ const schemas = {
       holdings: { type: 'array', items: ref('NodeHolding') },
     },
   },
-  PairSession: {
+  QuickSendItem: {
     type: 'object',
-    required: ['id', 'role', 'code', 'status', 'expiresAt'],
+    required: ['id', 'type', 'from', 'sentAt', 'deviceId', 'mine'],
     properties: {
-      id: { type: 'string' },
-      role: { type: 'string', enum: ['host', 'join'] },
-      code: { type: 'string', pattern: '^\\d{6}$' },
-      status: {
-        type: 'string',
-        enum: ['waiting', 'success', 'expired', 'failed', 'cancelled'],
-      },
-      expiresAt: { type: 'string', format: 'date-time' },
-      remotePublicKey: { type: ['string', 'null'] },
-      errorCode: { type: ['string', 'null'] },
-    },
-  },
-  PairedDevice: {
-    type: 'object',
-    required: ['publicKey', 'pairedAt', 'online'],
-    properties: {
-      publicKey: { type: 'string', pattern: '^[0-9a-f]{64}$' },
-      pairedAt: { type: 'integer' },
-      online: { type: 'boolean' },
-    },
-  },
-  PairOffer: {
-    type: 'object',
-    required: ['id', 'from', 'link', 'cid', 'fileName', 'size', 'receivedAt'],
-    properties: {
-      id: { type: 'string' },
-      from: { type: 'string' },
-      link: { type: 'string' },
+      id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
+      type: { type: 'string', enum: ['text', 'file'] },
+      text: { type: 'string', maxLength: 4000 },
       cid: { type: 'string' },
       fileName: { type: 'string' },
       size: { type: 'integer', minimum: 0 },
-      receivedAt: { type: 'integer' },
+      from: {
+        type: 'object',
+        required: ['platform'],
+        properties: {
+          platform: {
+            type: 'string',
+            enum: ['android', 'ios', 'windows', 'macos', 'linux', 'web'],
+          },
+        },
+      },
+      sentAt: { type: 'integer' },
+      deviceId: { type: 'string' },
+      mine: { type: 'boolean' },
+      localAvailable: { type: 'boolean' },
+      receiving: { type: 'boolean' },
     },
   },
-  PairingResponse: {
+  QuickSendPageResponse: {
     allOf: [
       successSchema,
       {
         type: 'object',
-        required: ['pairing'],
+        required: ['items', 'nextBefore'],
         properties: {
-          pairing: {
-            type: 'object',
-            required: ['localPublicKey', 'session', 'devices', 'offers'],
-            properties: {
-              localPublicKey: { type: 'string' },
-              session: { oneOf: [ref('PairSession'), { type: 'null' }] },
-              devices: { type: 'array', items: ref('PairedDevice') },
-              offers: { type: 'array', items: ref('PairOffer') },
-            },
-          },
+          items: { type: 'array', items: ref('QuickSendItem') },
+          nextBefore: { type: ['string', 'null'] },
         },
+      },
+    ],
+  },
+  QuickSendRequest: {
+    type: 'object',
+    description:
+      'Either text, or the CID of a file this account published on this node.',
+    properties: {
+      text: { type: 'string', maxLength: 4000 },
+      cid: { type: 'string' },
+    },
+  },
+  QuickSendResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['item'],
+        properties: { item: ref('QuickSendItem') },
       },
     ],
   },
@@ -413,62 +413,6 @@ const schemas = {
             properties: { seq: { type: 'integer', minimum: 1 } },
           },
         },
-      },
-    ],
-  },
-  PairSessionStartRequest: {
-    type: 'object',
-    required: ['role'],
-    properties: {
-      role: { type: 'string', enum: ['host', 'join'] },
-      code: { type: 'string', pattern: '^\\d{6}$' },
-    },
-    additionalProperties: false,
-  },
-  PairSessionResponse: {
-    allOf: [
-      successSchema,
-      {
-        type: 'object',
-        required: ['session'],
-        properties: {
-          session: { oneOf: [ref('PairSession'), { type: 'null' }] },
-        },
-      },
-    ],
-  },
-  PairOfferRequest: {
-    type: 'object',
-    required: ['link', 'size'],
-    properties: {
-      link: { type: 'string' },
-      size: { type: 'integer', minimum: 0 },
-    },
-    additionalProperties: false,
-  },
-  PairOfferResponse: {
-    allOf: [
-      successSchema,
-      {
-        type: 'object',
-        required: ['offer'],
-        properties: {
-          offer: {
-            type: 'object',
-            required: ['id'],
-            properties: { id: { type: 'string' } },
-          },
-        },
-      },
-    ],
-  },
-  PairPingResponse: {
-    allOf: [
-      successSchema,
-      {
-        type: 'object',
-        required: ['rttMs'],
-        properties: { rttMs: { type: 'integer', minimum: 0 } },
       },
     ],
   },
@@ -1276,124 +1220,68 @@ export function createOpenApiSpec({
           ),
         }),
       },
-      '/api/pair': {
+      '/api/send': {
         get: operation({
           tag: 'Node',
-          operationId: 'getPairing',
-          summary:
-            'Read paired devices, the pairing session and received file offers',
+          operationId: 'listQuickSend',
+          summary: 'Read one page of quick send items, oldest first',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
-          responses: responses(
-            { 200: jsonResponse('Pairing state', ref('PairingResponse')) },
-            [500]
-          ),
-        }),
-      },
-      '/api/pair/session': {
-        post: operation({
-          tag: 'Node',
-          operationId: 'startPairing',
-          summary: 'Create a one-time pairing code or join with one',
-          description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Loopback requests only: pairing state is one per node.',
-          sideEffect: 'write',
-          requestBody: jsonRequest(ref('PairSessionStartRequest')),
-          responses: responses(
+            'Quick send (docs/protocol/v2/chat.md §8.4): text and files between the devices signed in to this account, carried by the account sync log. Needs account sync on this node (409 ACCOUNT_SYNC_REQUIRED otherwise).',
+          security: signedSecurity,
+          parameters: [
             {
-              202: jsonResponse(
-                'Pairing session started',
-                ref('PairSessionResponse')
-              ),
+              name: 'before',
+              in: 'query',
+              required: false,
+              description: 'nextBefore of the page after the one to read.',
+              schema: { type: 'string' },
             },
-            [400, 403, 500]
-          ),
-        }),
-        delete: operation({
-          tag: 'Node',
-          operationId: 'cancelPairing',
-          summary: 'Cancel the pairing session',
-          description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Loopback requests only: pairing state is one per node.',
-          sideEffect: 'write',
+            {
+              name: 'limit',
+              in: 'query',
+              required: false,
+              description: 'Items per page, 1-100 (default 100).',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
           responses: responses(
             {
               200: jsonResponse(
-                'Pairing session cancelled',
-                ref('PairSessionResponse')
+                'Quick send items',
+                ref('QuickSendPageResponse')
               ),
             },
-            [403, 500]
+            [401, 409, 500]
           ),
         }),
-      },
-      '/api/pair/devices/{key}': {
-        delete: operation({
-          tag: 'Node',
-          operationId: 'unpairDevice',
-          summary: 'Unpair a device',
-          description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Loopback requests only: pairing state is one per node.',
-          sideEffect: 'write',
-          parameters: [
-            pathParameter('key', 'Paired device file swarm public key (hex).'),
-          ],
-          responses: responses(
-            { 200: jsonResponse('Device unpaired', successSchema) },
-            [403, 404, 500]
-          ),
-        }),
-      },
-      '/api/pair/devices/{key}/ping': {
         post: operation({
           tag: 'Node',
-          operationId: 'pingPairedDevice',
-          summary: 'Send a fixed ping to an online paired device',
+          operationId: 'sendQuickSend',
+          summary: "Send text or a published file to this account's devices",
           description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
-          parameters: [
-            pathParameter('key', 'Paired device file swarm public key (hex).'),
-          ],
-          responses: responses(
-            { 200: jsonResponse('Round-trip time', ref('PairPingResponse')) },
-            [404, 409, 500]
-          ),
-        }),
-      },
-      '/api/pair/devices/{key}/offers': {
-        post: operation({
-          tag: 'Node',
-          operationId: 'sendPairOffer',
-          summary: 'Offer a published file to an online paired device',
-          description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
+            'Quick send (docs/protocol/v2/chat.md §8.4): text and files between the devices signed in to this account, carried by the account sync log. Needs account sync on this node (409 ACCOUNT_SYNC_REQUIRED otherwise).',
+          security: signedSecurity,
           sideEffect: 'write',
-          parameters: [
-            pathParameter('key', 'Paired device file swarm public key (hex).'),
-          ],
-          requestBody: jsonRequest(ref('PairOfferRequest'), {
-            link: 'most://bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku?filename=hello.txt',
-            size: 5,
-          }),
+          requestBody: jsonRequest(ref('QuickSendRequest')),
           responses: responses(
-            { 201: jsonResponse('Offer sent', ref('PairOfferResponse')) },
-            [400, 404, 409, 500]
+            { 201: jsonResponse('Item sent', ref('QuickSendResponse')) },
+            [400, 401, 409, 500]
           ),
         }),
       },
-      '/api/pair/offers/{id}': {
+      '/api/send/{id}': {
         delete: operation({
           tag: 'Node',
-          operationId: 'dismissPairOffer',
-          summary:
-            'Remove a received file offer after accepting or ignoring it',
+          operationId: 'deleteQuickSend',
+          summary: "Remove an item from every device's quick send list",
           description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
+            'Quick send (docs/protocol/v2/chat.md §8.4): text and files between the devices signed in to this account, carried by the account sync log. Needs account sync on this node (409 ACCOUNT_SYNC_REQUIRED otherwise).',
+          security: signedSecurity,
           sideEffect: 'write',
-          parameters: [pathParameter('id', 'File offer identifier.')],
+          parameters: [pathParameter('id', 'Quick send item id (32 hex).')],
           responses: responses(
-            { 200: jsonResponse('Offer removed', successSchema) },
-            [500]
+            { 200: jsonResponse('Item removed', successSchema) },
+            [401, 404, 409, 500]
           ),
         }),
       },

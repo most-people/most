@@ -1,8 +1,8 @@
 import b4a from 'b4a'
 import { stopBackgroundService } from './backgroundService'
+import { Platform } from 'react-native'
 import { Worklet } from 'react-native-bare-kit'
 import { COMMANDS, EVENTS } from '../../rpc-commands.mjs'
-import { clonePairing } from './pairing'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
@@ -32,8 +32,9 @@ import type {
   NativeScryptRun,
   MobileIdentity,
   AccountSyncStatus,
-  PairingState,
-  PairSession,
+  QuickSendInput,
+  QuickSendItem,
+  QuickSendPage,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
@@ -100,19 +101,7 @@ function isSnapshot(value: unknown): value is MobileCoreSnapshot {
       typeof record.channelMessages === 'object') &&
     (record.channelPresence === undefined ||
       typeof record.channelPresence === 'object') &&
-    (record.pairing === undefined ||
-      record.pairing === null ||
-      isPairingState(record.pairing)) &&
     Array.isArray(record.logs)
-  )
-}
-
-function isPairingState(value: unknown): value is PairingState {
-  const record = asRecord(value)
-  return (
-    typeof record.localPublicKey === 'string' &&
-    Array.isArray(record.devices) &&
-    Array.isArray(record.offers)
   )
 }
 
@@ -607,44 +596,38 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     )
   }
 
-  // Device pairing (docs/protocol/v2/connection.md §4).
-  async #pair(type: string, payload: Record<string, unknown> = {}) {
+  // Quick send (docs/protocol/v2/chat.md §8.4).
+  async #quickSend(type: string, payload: Record<string, unknown>) {
     await this.#ensureStarted()
     const result = asRecord(
-      await this.#request(type, payload, [EVENTS.PAIR_RESULT], 20000)
+      await this.#request(type, payload, [EVENTS.QUICK_SEND_RESULT], 20000)
     )
     return result.result
   }
 
-  async startPairing(input: {
-    role: 'host' | 'join'
-    code?: string
-  }): Promise<PairSession> {
-    return (await this.#pair(COMMANDS.PAIR_START, input)) as PairSession
+  async listQuickSend(
+    address: string,
+    options: { before?: string | null } = {}
+  ): Promise<QuickSendPage> {
+    return (await this.#quickSend(COMMANDS.QUICK_SEND_LIST, {
+      address,
+      before: options.before ?? undefined,
+    })) as QuickSendPage
   }
 
-  async cancelPairing() {
-    await this.#pair(COMMANDS.PAIR_CANCEL)
+  async sendQuickSend(
+    address: string,
+    input: QuickSendInput
+  ): Promise<QuickSendItem> {
+    return (await this.#quickSend(COMMANDS.QUICK_SEND_SEND, {
+      address,
+      ...input,
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    })) as QuickSendItem
   }
 
-  async unpairDevice(publicKey: string) {
-    await this.#pair(COMMANDS.PAIR_UNPAIR, { publicKey })
-  }
-
-  async pingPairedDevice(publicKey: string) {
-    const result = asRecord(await this.#pair(COMMANDS.PAIR_PING, { publicKey }))
-    return Number(result.rttMs) || 0
-  }
-
-  async sendPairOffer(
-    publicKey: string,
-    input: { link: string; size: number }
-  ) {
-    await this.#pair(COMMANDS.PAIR_OFFER_SEND, { publicKey, ...input })
-  }
-
-  async dismissPairOffer(id: string) {
-    await this.#pair(COMMANDS.PAIR_OFFER_DISMISS, { id })
+  async deleteQuickSend(address: string, id: string) {
+    await this.#quickSend(COMMANDS.QUICK_SEND_DELETE, { address, id })
   }
 
   getSnapshot() {
@@ -807,7 +790,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
           ([key, items]) => [key, items.map(item => ({ ...item }))]
         )
       ),
-      pairing: clonePairing(this.#snapshot.pairing),
+      quickSendRevision: this.#snapshot.quickSendRevision,
       logs: this.#snapshot.logs.map(log => ({ ...log })),
     }
   }

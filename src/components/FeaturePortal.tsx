@@ -28,9 +28,9 @@ interface FeatureDef {
 
 const features: FeatureDef[] = [
   {
-    id: 'pair',
-    titleKey: 'portal.feature.pair.title',
-    descKey: 'portal.feature.pair.desc',
+    id: 'send',
+    titleKey: 'portal.feature.send.title',
+    descKey: 'portal.feature.send.desc',
     icon: <Link2 size={28} />,
     path: '/send/',
   },
@@ -64,7 +64,7 @@ const features: FeatureDef[] = [
   },
 ]
 
-const featureOrder = ['pair', 'chat', 'app', 'strangers', 'web3']
+const featureOrder = ['send', 'chat', 'app', 'strangers', 'web3']
 
 type PortalBackendStatus = 'checking' | 'connected' | 'disconnected'
 

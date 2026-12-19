@@ -2,19 +2,19 @@ import { LOCALES, type Locale } from './locales'
 import { appMessages } from './messages/app'
 import { coreMessages } from './messages/core'
 import { nodeMessages } from './messages/node'
-import { pairMessages } from './messages/pair'
 import { chatMessages } from './messages/chat'
 import { discoverMessages } from './messages/discover'
 import { statusMessages } from './messages/status'
+import { quickSendMessages } from './messages/quickSend'
 
 export const messageDefinitions = {
   ...coreMessages,
   ...appMessages,
   ...nodeMessages,
-  ...pairMessages,
   ...chatMessages,
   ...discoverMessages,
   ...statusMessages,
+  ...quickSendMessages,
 } as const
 
 export type MessageKey = keyof typeof messageDefinitions

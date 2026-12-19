@@ -18,7 +18,8 @@
       "remoteNode": true,
       "web3": true,
       "backgroundSeeding": true,
-      "relay": true
+      "relay": true,
+      "quickSendText": true
     }
   },
   "inkbox": {
@@ -41,7 +42,8 @@
       "remoteNode": false,
       "web3": false,
       "backgroundSeeding": false,
-      "relay": false
+      "relay": false,
+      "quickSendText": true
     }
   }
 }

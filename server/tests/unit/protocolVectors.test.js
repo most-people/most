@@ -16,6 +16,13 @@ import {
 } from '../../src/core/cid.js'
 import { getCidInfo } from '../../src/core/cidTopic.js'
 import {
+  QUICK_SEND_AUTO_RECEIVE_BYTES,
+  QUICK_SEND_AUTO_RECEIVE_WINDOW_MS,
+  QUICK_SEND_PAGE_SIZE,
+  QUICK_SEND_TEXT_MAX,
+  toQuickSendItem,
+} from '../../src/core/quickSend.js'
+import {
   CID_DRIVE_PROTOCOL,
   cidDriveName,
   fileTopic,
@@ -338,5 +345,24 @@ describe('protocol vectors (desktop)', () => {
       }
     }
     assert.deepEqual(Object.fromEntries(winners), vectors.merge.winners)
+  })
+
+  it('accepts and rejects quick send entries', () => {
+    const { quickSend } = readVectors('account-sync.json')
+    assert.equal(quickSend.textMax, QUICK_SEND_TEXT_MAX)
+    assert.equal(quickSend.autoReceiveBytes, QUICK_SEND_AUTO_RECEIVE_BYTES)
+    assert.equal(
+      quickSend.autoReceiveWindowMs,
+      QUICK_SEND_AUTO_RECEIVE_WINDOW_MS
+    )
+    assert.equal(quickSend.pageSize, QUICK_SEND_PAGE_SIZE)
+    for (const entry of quickSend.valid) {
+      const item = toQuickSendItem(entry)
+      assert.ok(item, entry.id)
+      assert.equal(item.type, entry.data.type)
+    }
+    for (const entry of quickSend.invalid) {
+      assert.equal(toQuickSendItem(entry), null, entry.id)
+    }
   })
 })

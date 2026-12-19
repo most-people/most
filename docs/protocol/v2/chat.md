@@ -224,7 +224,7 @@ status 为 online、heartbeat、profile、offline；sessionId 必须是非空且
 
 ## 8. 账号同步
 
-同一账号的多台设备同步个人资料、文件列表与频道列表；节点只保存 `syncKey`，不接触账号种子。参考实现中登录即同步，没有开关；账号日志是用户换设备时恢复群与文件列表的唯一来源（[换设备与恢复](../../account-recovery.md)），没有另外的备份格式。桌面与移动内置节点共用一份实现：`server/src/core/accountSyncLog.js`。
+同一账号的多台设备同步个人资料、文件列表与频道列表，并经快传（§8.4）互发文字和文件；节点只保存 `syncKey`，不接触账号种子。参考实现中登录即同步，没有开关；账号日志是用户换设备时恢复群与文件列表的唯一来源（[换设备与恢复](../../account-recovery.md)），没有另外的备份格式。桌面与移动内置节点共用一份实现：`server/src/core/accountSyncLog.js`。
 
 topic 按[签名 §7.4](signatures.md#7-账号派生与同步密钥)派生：日志经文件 swarm 的 `syncTopic = H("topic/account-sync", syncKey)` 复制，`account-hello` 经聊天 swarm 的 `syncHelloTopic = H("topic/account-sync-chat", syncKey)` 发现；`syncKey` 以 32 字节原始值输入。向量见 [account-sync.json](../vectors/account-sync.json)。
 
@@ -244,7 +244,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 
 每台设备在 `namespace("account-sync-" ‖ 账号地址小写)` 下用 `name = "log-" ‖ 16 字节随机十六进制` 打开自己的 core（`valueEncoding: json`），每块是一个信封字符串。`deviceId` 为该 core 公钥十六进制。经文件 swarm 的账号同步 topic 复制。
 
-合并：按 `kind:id` 取最新，比较 `(updatedAt, deviceId, JSON(data))`。`updatedAt = max(本机时间, 已见最大 + 1)`。当前 `kind`：`profile`（id `self`）、`file`（id 为 CID）、`channel`（id 为频道公开 `channelId`）。每个账号最多 64 个 writer core。
+合并：按 `kind:id` 取最新，比较 `(updatedAt, deviceId, JSON(data))`。`updatedAt = max(本机时间, 已见最大 + 1)`。当前 `kind`：`profile`（id `self`）、`file`（id 为 CID）、`channel`（id 为频道公开 `channelId`）、`send`（快传，见 §8.4）。每个账号最多 64 个 writer core。
 
 应用规则（参考实现）：
 
@@ -267,6 +267,22 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 - 接收方逐个账号尝试解密；成功则按 `appPublicKey` 在文件 swarm 上 `joinPeer` 拨号（[发现](discovery.md) §3.3），打开新的 writer core；学到新 core 时向所有连接重发 hello。
 
 实现：`AccountSyncLog` 的 `attachStream` / `handleMessage`。
+
+### 8.4 快传（`send` 条目）
+
+同一账号已登录的设备之间互发文字和文件，类似“文件传输助手”。没有配对、没有单独的连接或 topic：每次发送就是向本机账号日志追加一条 `send` 条目，经 §8.2 的复制到达同账号的其他设备。没有 `syncKey` 的节点读不到内容，也看不出有快传。
+
+- `id`：16 字节随机数的 32 位小写十六进制。条目发出后不修改；删除写墓碑，所有设备的快传列表都去掉该条，不删除文件、文件列表或 holding。
+- `data`：
+  - 文字：`{type: "text", text, from}`，`text` 去掉首尾空白后非空，最多 4000 个字符（UTF-16 码元）。
+  - 文件：`{type: "file", cid, fileName, size, from}`，`cid` 为 CIDv1 base32，`fileName` 1–255 个字符，`size` 为非负整数字节数。文件内容不进日志，按 CID 走常规下载并重算校验（F1）；发送前发送方已发布该文件并做种，所以它也出现在账号文件列表（`file` 条目）里。
+  - `from = {platform}`，`platform` 为 `android`、`ios`、`windows`、`macos`、`linux`、`web` 之一，只用于显示。不写设备名、型号或主机名。
+- 不合以上规则的 `send` 条目不显示、不下载。
+- 排序按 `(updatedAt, id)` 升序；界面分页读取，每页最多 100 条，不截断、不过期。
+- 自动接收：其他设备发来的文件，若 `size` ≤ 50 MiB（52428800 字节）、`updatedAt` 在本机时间 24 小时以内、本机还没有可读的 `/<cid>`，在线设备收到即下载；更大的或更早的由用户点击后下载。24 小时的限制让新登录的设备不会把历史文件全部下载一遍。下载完成即按常规做种。
+- 商店版保存到系统可见位置时仍按发行版规则处理文件名（如可执行文件加 `.1`），不影响 CID。
+
+向量见 [account-sync.json](../vectors/account-sync.json) 的 `quickSend`。实现：`server/src/core/quickSend.js`（两端共用），桌面 `server/src/index.js` 与移动 `app/backend/mobile-core.mjs` 的 `#applyAccountSyncChange`。
 
 ## 9. 实现与验证
 

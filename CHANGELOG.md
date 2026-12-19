@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and both mobile editions (Discover → Quick send). Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
+
 ### Removed
 
 - **Breaking:** the MCP server is gone. The daemon no longer serves `/mcp`, `/api/mcp/*` or `/api/admin/mcp/clients`, `most-box mcp` is no longer a command, and the node admin page and `/docs/mcp/` no longer exist. Automation should use the HTTP API described by `/api/openapi.json`. Existing MCP client records in the node config directory are no longer read and can be deleted.
@@ -19,9 +23,6 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
-- **Security:** a device joining with a pairing code now sends its proof only to peers it found on that code's pairing topic. It used to send the proof to every connected peer, and any of them, such as a seed, could recover the 6-digit code offline and pair in the host's place.
-- **Breaking for Quick Send from other devices:** starting or cancelling a pairing and unpairing a device now work only on the computer running the node (`POST`/`DELETE /api/pair/session` and `DELETE /api/pair/devices/{key}` are loopback-only). Pairing state is one per node, so before this any LAN or invited visitor could take over or remove the owner's pairing. Invited and LAN visitors see why on the Quick Send page; reading the state, ping and file offers stay open to them.
-- An unreadable `paired-devices.json` no longer stops the node from starting; desktop and mobile log the error and start with no paired devices.
 - A download whose only seed keeps stalling now fails with the stall about 10 seconds after the seed's last retry, instead of waiting out the rest of the download deadline (minutes on slow links); if another seed turns up in those 10 seconds, the download moves to it.
 - A download no longer fails when its only seed stalls for a moment. A seed that sends nothing for 10 seconds used to be dropped for the rest of the download, so a brief connection loss with one seed online ended in an error at the deadline. Desktop and mobile now try such a seed again, after any other seed and at most three more times; seeds that send wrong bytes are still dropped.
 - A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.

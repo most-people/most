@@ -20,9 +20,9 @@ import type {
   ChannelPresenceInput,
   RemoteNodeConfig,
   ShareFolderInput,
+  QuickSendInput,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
-import { clonePairing } from './pairing'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
 import {
   buildNodeHistory,
@@ -437,50 +437,38 @@ export class MobileNodeClient implements MostBoxMobileClient {
     return this.#active.sendChannelMessage(input)
   }
 
-  // Device pairing: only the built-in node has it.
-  #pairing() {
+  // Quick send for the signed-in account; only the built-in node has it.
+  #quickSendTarget() {
+    const address = this.#identity?.address
+    if (!address) throw new Error('Sign in to use quick send')
     const core = this.#active
-    if (!core.startPairing) {
-      throw new Error('Device pairing is unavailable on this node')
+    if (!core.listQuickSend || !core.sendQuickSend || !core.deleteQuickSend) {
+      throw new Error('Quick send is unavailable on this node')
     }
-    return core as Required<
-      Pick<
-        MostBoxMobileCore,
-        | 'startPairing'
-        | 'cancelPairing'
-        | 'unpairDevice'
-        | 'pingPairedDevice'
-        | 'sendPairOffer'
-        | 'dismissPairOffer'
-      >
-    >
+    return {
+      address,
+      core: core as Required<
+        Pick<
+          MostBoxMobileCore,
+          'listQuickSend' | 'sendQuickSend' | 'deleteQuickSend'
+        >
+      >,
+    }
   }
 
-  async startPairing(input: { role: 'host' | 'join'; code?: string }) {
-    return this.#pairing().startPairing(input)
+  async loadQuickSend(options: { before?: string | null } = {}) {
+    const { address, core } = this.#quickSendTarget()
+    return core.listQuickSend(address, options)
   }
 
-  async cancelPairing() {
-    await this.#pairing().cancelPairing()
+  async postQuickSend(input: QuickSendInput) {
+    const { address, core } = this.#quickSendTarget()
+    return core.sendQuickSend(address, input)
   }
 
-  async unpairDevice(publicKey: string) {
-    await this.#pairing().unpairDevice(publicKey)
-  }
-
-  async pingPairedDevice(publicKey: string) {
-    return this.#pairing().pingPairedDevice(publicKey)
-  }
-
-  async sendPairOffer(
-    publicKey: string,
-    input: { link: string; size: number }
-  ) {
-    await this.#pairing().sendPairOffer(publicKey, input)
-  }
-
-  async dismissPairOffer(id: string) {
-    await this.#pairing().dismissPairOffer(id)
+  async removeQuickSend(id: string) {
+    const { address, core } = this.#quickSendTarget()
+    await core.deleteQuickSend(address, id)
   }
 
   getSnapshot() {
@@ -577,7 +565,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
           items.map(item => ({ ...item })),
         ])
       ),
-      pairing: clonePairing(snapshot.pairing),
+      quickSendRevision: snapshot.quickSendRevision,
       logs: snapshot.logs.map(item => ({ ...item })),
     }
   }

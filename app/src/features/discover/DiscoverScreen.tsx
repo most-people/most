@@ -4,10 +4,10 @@ import {
   ChevronRight,
   Download,
   Files,
-  Link2,
   ListChecks,
   MessageCircle,
   Network,
+  Send,
 } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -20,8 +20,7 @@ type DiscoverScreenProps = {
   onOpenFiles: () => void
   onOpenTransfers: () => void
   onOpenNode: () => void
-  /** Absent when the node cannot pair devices (a remote node). */
-  onOpenPair?: () => void
+  onOpenQuickSend: () => void
 }
 
 export function DiscoverScreen({
@@ -31,7 +30,7 @@ export function DiscoverScreen({
   onOpenFiles,
   onOpenTransfers,
   onOpenNode,
-  onOpenPair,
+  onOpenQuickSend,
 }: DiscoverScreenProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -41,16 +40,16 @@ export function DiscoverScreen({
     if (reselectToken) scrollRef.current?.scrollTo({ y: 0, animated: true })
   }, [reselectToken])
   const actions = [
-    ...(onOpenPair
-      ? [
-          {
-            title: t('pair.title'),
-            hint: t('pair.entry'),
-            Icon: Link2,
-            onPress: onOpenPair,
-          },
-        ]
-      : []),
+    {
+      title: t('quickSend.title'),
+      hint: t(
+        PRODUCT_PROFILE.features.quickSendText
+          ? 'quickSend.entry'
+          : 'quickSend.entryFiles'
+      ),
+      Icon: Send,
+      onPress: onOpenQuickSend,
+    },
     ...(PRODUCT_PROFILE.features.chat
       ? [
           {

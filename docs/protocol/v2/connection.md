@@ -1,6 +1,6 @@
 # 连接
 
-本文定义节点密钥、连接建立后每类 swarm 连接上跑什么协议，以及 MostBox 自定义的设备配对。swarm 与 topic 见 [discovery.md](discovery.md)。
+本文定义节点密钥和连接建立后每类 swarm 连接上跑什么协议。swarm 与 topic 见 [discovery.md](discovery.md)。
 
 范围：Holepunch 上游协议（HyperDHT 握手、加密流、Protomux、Hypercore 复制）只写协议名、版本与上游链接，不在本仓库逐字节重述；MostBox 自己定义的格式逐字节写出。
 
@@ -76,79 +76,17 @@ peerId 在 `channel-hello` 中上线，hello 的 `authorName` 为 peerId 前 4 �
 
 ## 3. 各 swarm 连接上的协议
 
-| swarm      | 连接上的内容                                                                                                                     | 定义                                                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 文件 swarm | Protomux：`hypercore/alpha`（Corestore 复制，含 CID drive、频道 writer core、账号同步 core）+ `most-cid-drive/3` + `most-pair/1` | [file-transfer.md](file-transfer.md) §2–3、`chat.md` |
-| 聊天 swarm | 不用 Protomux：加密流上直接传换行分隔的 UTF-8 JSON 帧，单帧上限 128 KiB                                                          | `chat.md`                                            |
+| swarm      | 连接上的内容                                                                                                     | 定义                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 文件 swarm | Protomux：`hypercore/alpha`（Corestore 复制，含 CID drive、频道 writer core、账号同步 core）+ `most-cid-drive/3` | [file-transfer.md](file-transfer.md) §2–3、`chat.md` |
+| 聊天 swarm | 不用 Protomux：加密流上直接传换行分隔的 UTF-8 JSON 帧，单帧上限 128 KiB                                          | `chat.md`                                            |
 
 文件 swarm：桌面 `server/src/index.js:676-686`，移动 `app/backend/mobile-core.mjs:619-624`。
 聊天 swarm：桌面 `server/src/index.js:689-697`、`735` 起，移动 `app/backend/mobile-core.mjs:631-645`、`2885` 起。
 
-## 4. 设备配对（`most-pair/1`）
+## 4. 互通检查
 
-两台设备用一次性 6 位码配对一次，之后按文件 swarm 公钥互相直连、互发文件。配对双方只交换固定帧：ping/pong、文件邀约（`most://` 链接与大小）和解除配对；**不传任何自由文字**，没有群、好友列表或在线广播。两端共用实现 `server/src/core/devicePairing.js`（桌面引擎与移动核心都导入它）。
-
-### 4.1 配对会话
-
-1. 发起方（host）生成 6 位十进制 `code`：取 4 字节随机数按大端读为无符号整数，≥ 4294000000 时重抽，再对 1000000 取模并左补 0。code 经带外渠道（当面、电话）告诉另一方（join）。
-2. 双方都在**文件 swarm**（§2.1 的长期密钥对）以 server/client 双模式加入：
-
-   ```
-   topic = H("pair/topic", UTF8(code) ‖ 0x00)
-   key   = H("pair/key",   UTF8(code) ‖ 0x00)
-   ```
-
-   每 5 秒重新查询一次（`freshLookup`）。host 的码 10 分钟有效；join 找 host 90 秒，找不到即失败。会话结束（成功、过期、失败或取消）即离开该 topic。
-
-3. 连接上 `most-pair/1` 通道打开后，join 发 `pair-request`，**只发给在配对 topic 上查到的对端**（Hyperswarm `PeerInfo.topics` 含该 topic；已连接的对端之后在该 topic 上查到时再发）。证明只有 10⁶ 种可能，任何收到它的对端都能离线穷举出配对码，所以不得发给文件 swarm 上的其他连接。host 用当前码校验，**只接受第一个有效请求**：记下对端公钥、回 `pair-accept`，会话成功，码作废。join 校验 `pair-accept` 后记下 host 公钥，会话成功。
-4. 同一通道发来 3 个错误的 `pair-request` 后，host 关闭该通道。
-
-```
-proof = hex(MAC(key, "pair/proof", UTF8(type) ‖ 0x00 ‖ senderPublicKey ‖ receiverPublicKey))
-```
-
-`type` 为 `pair-request` 或 `pair-accept`；两个公钥是该连接 Noise 握手认证的 32 字节文件 swarm 公钥（`noise.publicKey` / `noise.remotePublicKey`），发送方在前。证明因此绑定在这条连接的双方上，不能转发到别的连接。
-
-**安全边界**：码只有 10⁶ 种。看到 DHT 上 topic 的人可以离线穷举出码，在 10 分钟内抢先连上 host 完成配对。此时真正的 join 会一直找不到可用的 host 并失败，host 的配对列表里会多出一台陌生设备，用户可解除配对。本协议不使用 PAKE，不承诺抵抗这种主动攻击；配对后的连接仍由 Noise 认证，不能被冒充。加入 pair topic 也会让能穷举出码的人得知 host 的文件 swarm 公钥（见 §2.2 的公钥固定取舍）。
-
-### 4.2 通道与帧
-
-`most-pair/1` 是文件 swarm 连接上的 Protomux 通道（与 `hypercore/alpha`、`most-cid-drive/3` 并列），无握手负载，只有一种消息，编码为 compact-encoding `string`：内容是一个 UTF-8 JSON 对象，超过 4096 字节或不是合法 JSON 即关闭通道。每个对象都有 `type` 与 `version: 1`；`version` 不是 1 或 `type` 未知的帧忽略。
-
-| type           | 字段                                                            | 谁可以发          | 收方处理                                                                |
-| -------------- | --------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------- |
-| `pair-request` | `proof`                                                         | 配对会话中的 join | 见 §4.1                                                                 |
-| `pair-accept`  | `proof`                                                         | 配对会话中的 host | 见 §4.1；只接受本连接上发过请求后的应答                                 |
-| `pair-ping`    | `nonce`：32 位小写十六进制                                      | 已配对设备        | 回同一 `nonce` 的 `pair-pong`                                           |
-| `pair-pong`    | `nonce`                                                         | 已配对设备        | 与本机发出的 ping 匹配后得到往返时间                                    |
-| `file-offer`   | `id`：32 位小写十六进制；`link`：`most://` 链接；`size`：字节数 | 已配对设备        | 记为待接收邀约，由用户接收或忽略；接收即按 `link` 走常规下载与 CID 校验 |
-| `unpair`       | 无                                                              | 已配对设备        | 从配对列表删除对方                                                      |
-
-发送方 JSON 键顺序为 `type, version, proof, nonce, id, link, size`（只写出现的键）；接收方不依赖键顺序。除 `pair-request` / `pair-accept` 外，来自未配对公钥的帧一律忽略。
-
-`file-offer` 只是通知：文件须已由发送方发布并做种。收方接收后用 [文件传输](file-transfer.md) 的常规流程下载，因为双方已连在文件 swarm 上，`most-cid-drive/3` 的 `want` 会直接发给发送方。文件名仍只用于展示与保存（商店版收到可执行文件时追加 `.1`，见 `app/src/mobileCore/storeFilePolicy.ts`）。
-
-### 4.3 配对后
-
-- 配对列表存于数据目录 `paired-devices.json`：`{"version": 1, "devices": [{"publicKey": "<64 位十六进制>", "pairedAt": <毫秒>}]}`，不设数量上限。
-- 启动时对列表中每个公钥调用文件 swarm 的 `joinPeer`，此后由 Hyperswarm 保持重连；双方都在线时自动连上，通道打开即视为“在线”。
-- 解除配对：若在线先发 `unpair`，再从列表删除并 `leavePeer`。对方离线时只删除本机记录，对方之后的帧被忽略。
-- 设备公钥来自 §2.1 的节点种子；重装应用或换数据目录后公钥改变，需要重新配对。
-- 收到的邀约只在内存中保留（最多 100 条），重启后清空。
-
-### 4.4 向量
-
-`code = "123456"` 时 topic 为：
-
-```text
-bc94cc8c8c839776c21482b29fa9d50642a604db3ae62970c9fa5c4108f5a566
-```
-
-`key`、固定公钥下的两种证明帧以及其余帧的编码见 [配对向量](../vectors/v2/pairing.json)。
-
-## 5. 互通检查
-
-原语见 [版本与信封](envelope.md) §3。节点种子向量是 `../vectors/node.json`，配对向量是 `../vectors/v2/pairing.json`。上游版本表是 2026-11-18 的核对快照，不代表以后安装的版本已通过同样验证。
+原语见 [版本与信封](envelope.md) §3。节点种子向量是 `../vectors/node.json`。设备配对（`most-pair/1`，2026-12-20 移除，未进入发布版本）已由账号同步上的快传取代，见 [聊天](chat.md) §8；协议名 `most-pair/1` 不得复用。上游版本表是 2026-11-18 的核对快照，不代表以后安装的版本已通过同样验证。
 
 ---
 

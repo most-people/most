@@ -60,7 +60,7 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 | `topic/account-sync`                                     | 账号同步 topic（文件 swarm）                 | signatures §7   |
 | `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm）           | signatures §7   |
 | `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | 已停用（2026-12-14 移除 P2P Ping），不得复用 | —               |
-| `pair/topic`、`pair/key`、`pair/proof`                   | 设备配对                                     | connection §4   |
+| `pair/topic`、`pair/key`、`pair/proof`                   | 已停用（2026-12-20 移除设备配对），不得复用  | —               |
 | `strangers/lobby`                                        | 陌生人聊天大厅 topic（草案，临时 swarm）     | strangers §3    |
 
 以后新增用途只能加新标签，不得复用。
@@ -119,11 +119,10 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 
 ## 6. 其他 v2 版本号
 
-| 对象               | 现行值                                                               |
-| ------------------ | -------------------------------------------------------------------- |
-| 文件 Protomux 协议 | `most-cid-drive/3`，见 [文件访问](file-privacy.md) §4                |
-| 账号同步信封       | `ma://1`，内部 `v: 1`，见 [聊天](chat.md) §8                         |
-| 设备配对           | Protomux `most-pair/1`，帧 `version: 1`，见 [连接](connection.md) §4 |
+| 对象               | 现行值                                                |
+| ------------------ | ----------------------------------------------------- |
+| 文件 Protomux 协议 | `most-cid-drive/3`，见 [文件访问](file-privacy.md) §4 |
+| 账号同步信封       | `ma://1`，内部 `v: 1`，见 [聊天](chat.md) §8          |
 
 当前 Protomux 接收器忽略未注册的消息类型（上游 `_recv`）。这不替代版本设计；新增字段或消息须按 §7 明确双方支持范围。
 

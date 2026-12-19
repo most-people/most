@@ -90,27 +90,6 @@ async function handleCommand(command) {
       return
     }
 
-    // Device pairing (docs/protocol/v2/connection.md §4).
-    const pairCommands = {
-      [COMMANDS.PAIR_START]: () => getCore().startPairing(payload),
-      [COMMANDS.PAIR_CANCEL]: () => getCore().cancelPairing(),
-      [COMMANDS.PAIR_UNPAIR]: () => getCore().unpairDevice(payload),
-      [COMMANDS.PAIR_PING]: async () => ({
-        rttMs: await getCore().pingPairedDevice(payload),
-      }),
-      [COMMANDS.PAIR_OFFER_SEND]: () => getCore().sendPairOffer(payload),
-      [COMMANDS.PAIR_OFFER_DISMISS]: () => getCore().dismissPairOffer(payload),
-    }
-    if (Object.hasOwn(pairCommands, command.type)) {
-      const result = (await pairCommands[command.type]()) ?? null
-      send(
-        EVENTS.PAIR_RESULT,
-        { result, snapshot: getCore().getSnapshot() },
-        requestId
-      )
-      return
-    }
-
     if (command.type === COMMANDS.FILE_LIST_HOLDINGS) {
       send(
         EVENTS.SNAPSHOT,
@@ -240,6 +219,18 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.ACCOUNT_SYNC_UNREGISTER) {
       const status = await getCore().unregisterAccountSync(payload)
       send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
+      return
+    }
+
+    // Quick send (docs/protocol/v2/chat.md §8.4).
+    const quickSendCommands = {
+      [COMMANDS.QUICK_SEND_LIST]: () => getCore().listQuickSend(payload),
+      [COMMANDS.QUICK_SEND_SEND]: () => getCore().sendQuickSend(payload),
+      [COMMANDS.QUICK_SEND_DELETE]: () => getCore().deleteQuickSend(payload),
+    }
+    if (Object.hasOwn(quickSendCommands, command.type)) {
+      const result = (await quickSendCommands[command.type]()) ?? null
+      send(EVENTS.QUICK_SEND_RESULT, { result }, requestId)
       return
     }
 
