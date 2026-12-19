@@ -693,13 +693,13 @@ export class MobileP2PCore {
       relayThrough: this.#relayThrough,
     })
 
-    this.#swarm.on('connection', conn => {
+    this.#swarm.on('connection', (conn, info) => {
       conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', () => {})
       this.#trackConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
-      this.#devicePairing?.attach(conn)
+      this.#devicePairing?.attach(conn, info)
       this.#emitNetworkStatus()
     })
     this.#swarm.on('update', () => this.#emitNetworkStatus())
@@ -917,6 +917,8 @@ export class MobileP2PCore {
         }
       },
       onUpdate: () => this.#emitSnapshot(),
+      onLoadError: err =>
+        this.#log('error', `Failed to load paired devices: ${err.message}`),
     })
     this.#devicePairing.start()
   }

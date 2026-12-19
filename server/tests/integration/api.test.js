@@ -390,18 +390,46 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.strictEqual(missing.status, 404)
     })
 
-    it('lets remote invite users pair like ping (not an admin API)', async () => {
+    it('lets remote clients read pairing but not change it', async () => {
       const { app } = createApp(engine, {
         port: TEST_PORT + 32,
         configStore,
         nodeLogger,
         remoteInvites: ['invite-ok'],
       })
-      const res = await app.request('/api/pair', {
-        headers: { 'x-mostbox-invite': 'invite-ok' },
-      })
+      const headers = { 'x-mostbox-invite': 'invite-ok' }
+      const res = await app.request('/api/pair', { headers })
       assert.strictEqual(res.status, 200)
       assert.ok((await res.json()).pairing)
+
+      // Pairing state is one per node: only loopback may start, cancel or
+      // unpair, or a visitor could take over the owner's pairing.
+      const key = '0'.repeat(64)
+      const before = engine.getPairing().session
+      for (const [method, path] of [
+        ['POST', '/api/pair/session'],
+        ['DELETE', '/api/pair/session'],
+        ['DELETE', `/api/pair/devices/${key}`],
+      ]) {
+        const denied = await app.request(path, {
+          method,
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: method === 'POST' ? JSON.stringify({ role: 'host' }) : null,
+        })
+        assert.strictEqual(denied.status, 403, `${method} ${path}`)
+        assert.strictEqual(
+          (await denied.json()).code,
+          'ADMIN_LOOPBACK_REQUIRED'
+        )
+      }
+      assert.deepStrictEqual(engine.getPairing().session, before)
+
+      // Ping stays open: an unpaired key is a 404, not a 403.
+      const ping = await app.request(`/api/pair/devices/${key}/ping`, {
+        method: 'POST',
+        headers,
+      })
+      assert.strictEqual(ping.status, 404)
     })
   })
 

@@ -41,6 +41,9 @@ export const zhCNPairMessages = {
   'pair.error.load': '无法读取配对状态',
   'pair.error.start': '无法开始配对',
   'pair.error.action': '操作失败',
+  'pair.error.localOnly': '只能在运行节点的这台电脑上发起、取消配对或解除配对',
+  'pair.ownNodeOnly':
+    '配对只限自己的节点：请在运行节点的电脑上打开快传。已配对的设备仍可在这里互发文件。',
 } as const
 
 export const zhTWPairMessages = {
@@ -86,6 +89,9 @@ export const zhTWPairMessages = {
   'pair.error.load': '無法讀取配對狀態',
   'pair.error.start': '無法開始配對',
   'pair.error.action': '操作失敗',
+  'pair.error.localOnly': '只能在執行節點的這台電腦上發起、取消配對或解除配對',
+  'pair.ownNodeOnly':
+    '配對只限自己的節點：請在執行節點的電腦上開啟快傳。已配對的裝置仍可在這裡互傳檔案。',
 } as const
 
 export const enPairMessages = {
@@ -134,4 +140,8 @@ export const enPairMessages = {
   'pair.error.load': 'Could not read the pairing state',
   'pair.error.start': 'Could not start pairing',
   'pair.error.action': 'The action failed',
+  'pair.error.localOnly':
+    'Pairing can only be started, cancelled or removed on the computer running this node',
+  'pair.ownNodeOnly':
+    'Pairing is only for your own node: open Quick Send on the computer running it. Paired devices can still send files here.',
 } as const

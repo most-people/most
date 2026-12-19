@@ -1296,7 +1296,7 @@ export function createOpenApiSpec({
           operationId: 'startPairing',
           summary: 'Create a one-time pairing code or join with one',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Loopback requests only: pairing state is one per node.',
           sideEffect: 'write',
           requestBody: jsonRequest(ref('PairSessionStartRequest')),
           responses: responses(
@@ -1306,7 +1306,7 @@ export function createOpenApiSpec({
                 ref('PairSessionResponse')
               ),
             },
-            [400, 500]
+            [400, 403, 500]
           ),
         }),
         delete: operation({
@@ -1314,7 +1314,7 @@ export function createOpenApiSpec({
           operationId: 'cancelPairing',
           summary: 'Cancel the pairing session',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Loopback requests only: pairing state is one per node.',
           sideEffect: 'write',
           responses: responses(
             {
@@ -1323,7 +1323,7 @@ export function createOpenApiSpec({
                 ref('PairSessionResponse')
               ),
             },
-            [500]
+            [403, 500]
           ),
         }),
       },
@@ -1333,14 +1333,14 @@ export function createOpenApiSpec({
           operationId: 'unpairDevice',
           summary: 'Unpair a device',
           description:
-            'Device pairing (docs/protocol/v2/connection.md §4). Open to every client of this node; it is not an admin API.',
+            'Device pairing (docs/protocol/v2/connection.md §4). Loopback requests only: pairing state is one per node.',
           sideEffect: 'write',
           parameters: [
             pathParameter('key', 'Paired device file swarm public key (hex).'),
           ],
           responses: responses(
             { 200: jsonResponse('Device unpaired', successSchema) },
-            [404, 500]
+            [403, 404, 500]
           ),
         }),
       },

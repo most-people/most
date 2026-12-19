@@ -100,7 +100,7 @@ peerId 在 `channel-hello` 中上线，hello 的 `authorName` 为 peerId 前 4 �
 
    每 5 秒重新查询一次（`freshLookup`）。host 的码 10 分钟有效；join 找 host 90 秒，找不到即失败。会话结束（成功、过期、失败或取消）即离开该 topic。
 
-3. 连接上 `most-pair/1` 通道打开后，join 发 `pair-request`。host 用当前码校验，**只接受第一个有效请求**：记下对端公钥、回 `pair-accept`，会话成功，码作废。join 校验 `pair-accept` 后记下 host 公钥，会话成功。
+3. 连接上 `most-pair/1` 通道打开后，join 发 `pair-request`，**只发给在配对 topic 上查到的对端**（Hyperswarm `PeerInfo.topics` 含该 topic；已连接的对端之后在该 topic 上查到时再发）。证明只有 10⁶ 种可能，任何收到它的对端都能离线穷举出配对码，所以不得发给文件 swarm 上的其他连接。host 用当前码校验，**只接受第一个有效请求**：记下对端公钥、回 `pair-accept`，会话成功，码作废。join 校验 `pair-accept` 后记下 host 公钥，会话成功。
 4. 同一通道发来 3 个错误的 `pair-request` 后，host 关闭该通道。
 
 ```

@@ -14,7 +14,7 @@ import { SegmentedControl } from '~/components/ui'
 import { fileApi } from '~/lib/fileApi'
 import { formatBytes } from '~/lib/format'
 import { useI18n, type MessageKey } from '~/lib/i18n'
-import { api } from '~server/src/utils/api'
+import { api, getApiErrorPayload } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
 
 type PairRole = 'host' | 'join'
@@ -81,12 +81,29 @@ export function PairPanel({ view }: PairPanelProps) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
+  // Pairing state is one per node: only the computer running it (loopback)
+  // may start, cancel or remove a pairing. Invited and LAN visitors see why.
+  const [localOnly, setLocalOnly] = useState(false)
   const [now, setNow] = useState(Date.now())
   const fileInputs = useRef(new Map<string, HTMLInputElement>())
 
   const refresh = useCallback(async () => {
     const result = await api.get('api/pair').json<{ pairing: PairingState }>()
     setState(result.pairing)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get('api/admin/access')
+      .json<{ mode: 'loopback' | 'lan' | 'remote' }>()
+      .then(access => {
+        if (!cancelled) setLocalOnly(access.mode !== 'loopback')
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -135,7 +152,12 @@ export function PairPanel({ view }: PairPanelProps) {
       await action()
       await refresh()
     } catch (actionError) {
-      setError(await getApiErrorMessage(actionError, t('pair.error.action')))
+      const { code } = await getApiErrorPayload(actionError)
+      setError(
+        code === 'ADMIN_LOOPBACK_REQUIRED'
+          ? t('pair.error.localOnly')
+          : await getApiErrorMessage(actionError, t('pair.error.action'))
+      )
     } finally {
       setBusy('')
     }
@@ -253,6 +275,9 @@ export function PairPanel({ view }: PairPanelProps) {
       {view === 'pair' ? (
         <>
           <p className="pair-subtitle">{t('pair.subtitle')}</p>
+          {localOnly ? (
+            <p className="pair-notice">{t('pair.ownNodeOnly')}</p>
+          ) : null}
 
           {state?.localPublicKey ? (
             <p className="pair-local">
@@ -294,7 +319,7 @@ export function PairPanel({ view }: PairPanelProps) {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={busy === 'session'}
+                  disabled={localOnly || busy === 'session'}
                   onClick={() => start('host')}
                 >
                   <Link2 size={18} />
@@ -333,7 +358,9 @@ export function PairPanel({ view }: PairPanelProps) {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={busy === 'session' || !/^\d{6}$/.test(code)}
+                    disabled={
+                      localOnly || busy === 'session' || !/^\d{6}$/.test(code)
+                    }
                     onClick={() => start('join')}
                   >
                     <Link2 size={18} />
@@ -436,7 +463,7 @@ export function PairPanel({ view }: PairPanelProps) {
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    disabled={Boolean(busy)}
+                    disabled={localOnly || Boolean(busy)}
                     onClick={() => unpair(device)}
                   >
                     <Unlink size={16} />

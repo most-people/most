@@ -1,5 +1,7 @@
-// Device pairing (docs/protocol/v2/connection.md §4). Not an admin API: any
-// client that can reach this node may pair, ping and send offers.
+// Device pairing (docs/protocol/v2/connection.md §4). Pairing state is one per
+// node, so starting or cancelling a session and unpairing are loopback-only
+// (isPairAdminApi in routePolicy.js); any client may read it, ping and send
+// offers.
 import { ValidationError } from '../../utils/errors.js'
 import { errorJson } from '../errors.js'
 

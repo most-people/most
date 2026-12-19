@@ -109,6 +109,14 @@ function isTerminal(status) {
   return TERMINAL.has(status)
 }
 
+/** Whether the swarm found this peer on `topic` (PeerInfo.topics). */
+function foundOnTopic(info, topic) {
+  const topics = info?.topics
+  if (!Array.isArray(topics)) return false
+  const wanted = toHex(topic)
+  return topics.some(found => toHex(found) === wanted)
+}
+
 export class DevicePairing {
   #swarm
   #Protomux
@@ -120,6 +128,7 @@ export class DevicePairing {
   #save
   #parseLink
   #onUpdate
+  #onLoadError
   #codeTtlMs
   #joinTimeoutMs
   #lookupIntervalMs
@@ -142,6 +151,7 @@ export class DevicePairing {
     this.#save = options.save || (() => {})
     this.#parseLink = options.parseLink
     this.#onUpdate = options.onUpdate || (() => {})
+    this.#onLoadError = options.onLoadError || (() => {})
     this.#codeTtlMs = options.codeTtlMs || PAIR_CODE_TTL_MS
     this.#joinTimeoutMs = options.joinTimeoutMs || PAIR_JOIN_TIMEOUT_MS
     this.#lookupIntervalMs = options.lookupIntervalMs || PAIR_LOOKUP_INTERVAL_MS
@@ -149,7 +159,13 @@ export class DevicePairing {
 
   /** Loads the paired list and dials every paired device. */
   start() {
-    const state = this.#load()
+    let state = null
+    try {
+      state = this.#load()
+    } catch (err) {
+      // An unreadable list must not stop the node; start unpaired.
+      this.#onLoadError(err)
+    }
     const devices = Array.isArray(state?.devices) ? state.devices : []
     for (const device of devices) {
       const publicKey = String(device?.publicKey || '').toLowerCase()
@@ -162,8 +178,12 @@ export class DevicePairing {
     }
   }
 
-  /** Opens the most-pair/1 channel on a file swarm connection. */
-  attach(stream) {
+  /**
+   * Opens the most-pair/1 channel on a file swarm connection. `info` is the
+   * swarm's PeerInfo: join sends its proof only to peers it found on the pair
+   * topic, because any peer that sees the proof can brute-force the code.
+   */
+  attach(stream, info = null) {
     if (this.#destroyed) return
     const noise = stream.noiseStream || stream
     const mux = this.#Protomux.from(noise)
@@ -171,12 +191,15 @@ export class DevicePairing {
       noise.remotePublicKey ? toHex(noise.remotePublicKey) : ''
     const handle = {
       noise,
+      info,
       requested: false,
       invalidRequests: 0,
       remoteHex,
       send: null,
       channel: null,
     }
+    // A peer already connected is found on the pair topic later.
+    const onTopic = () => this.#maybeRequest(handle)
     const channel = mux.createChannel({
       protocol: PAIR_PROTOCOL,
       onopen: () => {
@@ -186,9 +209,11 @@ export class DevicePairing {
           this.#peers.set(key, handle)
           this.#emit()
         }
+        info?.on?.('topic', onTopic)
         this.#maybeRequest(handle)
       },
       onclose: () => {
+        info?.off?.('topic', onTopic)
         this.#channels.delete(handle)
         const key = remoteHex()
         if (this.#peers.get(key) === handle) {
@@ -348,7 +373,8 @@ export class DevicePairing {
       isTerminal(session.record.status) ||
       handle.requested ||
       !handle.noise.publicKey ||
-      !handle.noise.remotePublicKey
+      !handle.noise.remotePublicKey ||
+      !foundOnTopic(handle.info, session.topic)
     ) {
       return
     }

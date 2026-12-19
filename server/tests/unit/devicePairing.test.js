@@ -1,4 +1,5 @@
 // Device pairing, most-pair/1 (docs/protocol/v2/connection.md §4).
+import { EventEmitter } from 'node:events'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -68,6 +69,17 @@ function fakeSwarm(stream) {
   }
 }
 
+/** A swarm PeerInfo that found the peer on the given topics. */
+function peerInfo(...topics) {
+  const info = new EventEmitter()
+  info.topics = topics
+  return info
+}
+
+function topicInfo(code) {
+  return peerInfo(derivePairTopic(code))
+}
+
 function createNode(stream, state = null) {
   const node = { saved: state, updates: 0 }
   node.swarm = fakeSwarm(stream)
@@ -104,7 +116,7 @@ async function pairedNodes() {
   const session = host.pairing.startSession({ role: 'host' })
   join.pairing.startSession({ role: 'join', code: session.code })
   host.pairing.attach(hostStream)
-  join.pairing.attach(joinStream)
+  join.pairing.attach(joinStream, topicInfo(session.code))
   await waitFor(
     () =>
       host.pairing.getState().session.status === 'success' &&
@@ -198,7 +210,7 @@ describe('device pairing', () => {
     const wrong = String((Number(code) + 1) % 1000000).padStart(6, '0')
     join.pairing.startSession({ role: 'join', code: wrong })
     host.pairing.attach(hostStream)
-    join.pairing.attach(joinStream)
+    join.pairing.attach(joinStream, topicInfo(wrong))
     await tick(100)
     assert.equal(host.pairing.getState().session.status, 'waiting')
     assert.equal(join.pairing.getState().session.status, 'waiting')
@@ -216,7 +228,7 @@ describe('device pairing', () => {
     const other = createNode(otherStream)
     other.pairing.startSession({ role: 'join', code: session.code })
     host.pairing.attach(hostStream)
-    other.pairing.attach(otherStream)
+    other.pairing.attach(otherStream, topicInfo(session.code))
     await tick(100)
     assert.equal(other.pairing.getState().session.status, 'waiting')
     assert.equal(host.pairing.getState().devices.length, 1)
@@ -256,6 +268,52 @@ describe('device pairing', () => {
     assert.throws(() => host.pairing.ping(joinKey), /not paired/)
     host.pairing.destroy()
     join.pairing.destroy()
+  })
+
+  it('sends the pair request only to peers found on the pair topic', async () => {
+    const [hostStream, joinStream] = await connect()
+    const host = createNode(hostStream)
+    const join = createNode(joinStream)
+    const { code } = host.pairing.startSession({ role: 'host' })
+    join.pairing.startSession({ role: 'join', code })
+    // A peer met on another topic, for example a file seed, gets no proof.
+    const info = peerInfo(b4a.alloc(32, 7))
+    host.pairing.attach(hostStream)
+    join.pairing.attach(joinStream, info)
+    await tick(100)
+    assert.equal(host.pairing.getState().session.status, 'waiting')
+    assert.equal(join.pairing.getState().session.status, 'waiting')
+    // Once the swarm finds the same peer on the pair topic, join asks.
+    const topic = derivePairTopic(code)
+    info.topics.push(topic)
+    info.emit('topic', topic)
+    await waitFor(
+      () =>
+        host.pairing.getState().session.status === 'success' &&
+        join.pairing.getState().session.status === 'success'
+    )
+    host.pairing.destroy()
+    join.pairing.destroy()
+  })
+
+  it('starts unpaired when the paired list cannot be read', async () => {
+    const [stream] = await connect()
+    const errors = []
+    const pairing = new DevicePairing({
+      swarm: fakeSwarm(stream),
+      Protomux,
+      c,
+      b4a,
+      parseLink,
+      load: () => {
+        throw new Error('bad json')
+      },
+      onLoadError: err => errors.push(err.message),
+    })
+    pairing.start()
+    assert.deepEqual(pairing.getState().devices, [])
+    assert.deepEqual(errors, ['bad json'])
+    pairing.destroy()
   })
 
   it('ignores frames from devices that are not paired', async () => {

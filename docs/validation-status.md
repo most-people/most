@@ -6,7 +6,7 @@
 
 负责人决定墨盒先做“配对快传”、群以后再说（固定配对、一次性码、不传文字、桌面一起做、双向、不限数量）。规范见[连接](protocol/v2/connection.md) §4（`most-pair/1`），向量 `docs/protocol/vectors/v2/pairing.json` 由不导入实现的独立脚本（只用 `node:crypto`）算出。代码为 `pre` `63eed73` 加本节改动（随本节一起提交），Windows 11，Node 26，只用本机 hyperdht testnet 与本机自建引导。
 
-- 实现：桌面引擎与移动核心共用 `server/src/core/devicePairing.js`；桌面 HTTP `/api/pair*`（与 ping 一样不做权限限制，任何能访问该节点的客户端都可使用；OpenAPI 59 个操作）与网页 `/send/`（快传）；移动“发现 → 配对快传”，收到的文件走常规收文件确认（商店版 `.1` 规则与 CID 校验照旧）。
+- 实现：桌面引擎与移动核心共用 `server/src/core/devicePairing.js`；桌面 HTTP `/api/pair*`（配对状态每节点一份：发起/取消配对与解除配对只允许本机 loopback；读取状态、ping、发送与忽略文件对任何能访问该节点的客户端开放；OpenAPI 59 个操作）与网页 `/send/`（快传）；移动“发现 → 配对快传”，收到的文件走常规收文件确认（商店版 `.1` 规则与 CID 校验照旧）。
 - 通过：`npm test` 810/810（含新增单元测试 9 项、两台桌面引擎的集成测试、配对 API 测试 2 项）；`npm run test:cross-core` 14/14（新增 `scripts/pairing-cross-core.test.js`：桌面出码、移动入码配对，双向 ping，双向发邀约并按链接下载校验，移动重启后自动重连，移动解除配对后桌面同步删除）；`npm run test:protocol` 13/13；`app` `npm test` 164 + 137；`npm run lint`、`typecheck`、`typecheck:strict-router`、`app` `typecheck` 无错误；`app` `npm run bundle:android` 打包成功。
 - 真 daemon（`server/cli.js`，本机自建引导）经 HTTP 与一个无界面桌面引擎配对：约 1 秒配对成功，ping 往返 1 ms，收到对方的文件邀约，`paired-devices.json` 已写入。
 - 安全边界（规范 §4.1）：6 位码可由 DHT 上的 topic 离线穷举，10 分钟内抢先者可完成配对；未用 PAKE。

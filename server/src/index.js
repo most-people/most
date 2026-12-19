@@ -738,7 +738,7 @@ export class MostBoxEngine extends EventEmitter {
       this.emit('error', err)
     })
 
-    this.#swarm.on('connection', (conn, _info) => {
+    this.#swarm.on('connection', (conn, info) => {
       conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
@@ -749,7 +749,7 @@ export class MostBoxEngine extends EventEmitter {
       logConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
-      this.#devicePairing?.attach(conn)
+      this.#devicePairing?.attach(conn, info)
       this.emit('connection', conn)
     })
 
@@ -792,6 +792,8 @@ export class MostBoxEngine extends EventEmitter {
         }
       },
       onUpdate: state => this.emit('pair:update', state),
+      onLoadError: err =>
+        console.error('[MostBox] Failed to load paired devices:', err.message),
     })
     this.#devicePairing.start()
 

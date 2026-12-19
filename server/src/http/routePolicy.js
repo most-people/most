@@ -48,7 +48,19 @@ export function isAdminApi(path) {
     path === '/api/node/holdings' ||
     path === '/api/node/policy' ||
     path === '/api/node/logs' ||
-    path === '/api/shutdown'
+    path === '/api/shutdown' ||
+    isPairAdminApi(path)
+  )
+}
+
+/**
+ * Pairing state is one per node: starting or cancelling a session and
+ * unpairing a device are for the person at this computer. Reading the state,
+ * ping, offers and dismissing offers stay open to every client.
+ */
+export function isPairAdminApi(path) {
+  return (
+    path === '/api/pair/session' || /^\/api\/pair\/devices\/[^/]+$/.test(path)
   )
 }
 
