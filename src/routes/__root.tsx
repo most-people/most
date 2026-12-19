@@ -4,11 +4,13 @@ import '~/styles/marketing.css'
 import '~/styles/download.css'
 import '~/styles/portal.css'
 import '~/styles/profile.css'
+import '~/styles/access.css'
 import '~/styles/admin.css'
 import '~/styles/chat.css'
 import '~/styles/ping.css'
 import '~/styles/web3.css'
 import '~/styles/cid.css'
+import '~/styles/strangers.css'
 
 import type { ReactNode } from 'react'
 import {

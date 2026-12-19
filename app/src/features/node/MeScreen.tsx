@@ -78,14 +78,15 @@ export function MeScreen({
         : null,
     [address]
   )
-  const displayName = username || t('me.defaultName')
+  const displayName =
+    username || t('me.defaultName', { name: PRODUCT_PROFILE.displayName })
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('me.profile')}
-        onPress={onOpenProfile}
+        onPress={address ? onOpenProfile : onOpenNode}
         style={({ pressed }) => [
           styles.profileCard,
           pressed ? styles.pressed : null,
@@ -101,7 +102,12 @@ export function MeScreen({
         <View style={styles.profileText}>
           <Text style={styles.name}>{displayName}</Text>
           <Text style={styles.address}>
-            {snapshot.node.userAddress || t('me.localIdentity')}
+            {snapshot.node.userAddress ||
+              t(
+                PRODUCT_PROFILE.features.remoteNode
+                  ? 'me.localIdentity'
+                  : 'me.localIdentityOnly'
+              )}
           </Text>
         </View>
         <ChevronRight size={20} color={theme.colors.textMuted} />
@@ -220,7 +226,7 @@ export function MeScreen({
       <View style={styles.group}>
         <MeRow
           icon={<UserRound size={20} color={theme.colors.textSecondary} />}
-          label={t('me.about')}
+          label={t('me.about', { name: PRODUCT_PROFILE.displayName })}
           last
           onPress={onOpenAbout}
           styles={styles}

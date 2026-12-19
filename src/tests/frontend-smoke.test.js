@@ -29,13 +29,14 @@ const SOURCE_PATHS = {
   openApiReference: 'src/features/docs/OpenApiReference.tsx',
   openApiRequest: 'src/features/docs/openapiRequest.js',
   about: 'src/features/about/AboutPage.tsx',
-  hi: 'src/features/hi/HiPage.tsx',
   footer: 'src/components/Footer.tsx',
   cid: 'src/features/cid/CidPage.tsx',
   globalDownloads: 'src/features/cid/GlobalDownloadTasks.tsx',
   downloadTasks: 'src/lib/downloadTasks.ts',
   appGlobals: 'src/components/AppGlobals.tsx',
-  userLoginModal: 'src/components/UserLoginModal.tsx',
+  loginPage: 'src/features/login/LoginPage.tsx',
+  accessRedirect: 'src/lib/accessRedirect.ts',
+  connectPage: 'src/features/connect/ConnectPage.tsx',
   appShell: 'src/components/AppShell.tsx',
   marketingHeader: 'src/components/MarketingHeader.tsx',
   marketingLayout: 'src/components/MarketingLayout.tsx',
@@ -43,7 +44,6 @@ const SOURCE_PATHS = {
   appearance: 'src/lib/appearance.ts',
   rootRoute: 'src/routes/__root.tsx',
   legacyAppRoute: 'src/routes/app/index.tsx',
-  accountBackup: 'src/features/profile/useAccountBackup.ts',
   profile: 'src/features/profile/ProfilePage.tsx',
   electronMain: 'electron/main.js',
   electronPreload: 'electron/preload.cjs',
@@ -137,12 +137,26 @@ function getStaticRoutes() {
 
 describe('frontend smoke checks', () => {
   it('reveals login confirmation only after identity preview', () => {
-    const loginModalSource = readSource(SOURCE_PATHS.userLoginModal)
+    const loginPageSource = readSource(SOURCE_PATHS.loginPage)
 
     assert.match(
-      loginModalSource,
-      /\{hasPreviewedAvatar && \([\s\S]*type="submit"[\s\S]*\)\}/
+      loginPageSource,
+      /\{hasPreviewedAvatar \? \([\s\S]*common\.confirm[\s\S]*\) : \(/
     )
+    assert.match(
+      loginPageSource,
+      /if \(hasPreviewedAvatar\) void loginUser\(\)\s+else void previewLoginIdentity\(\)/
+    )
+  })
+
+  it('only follows same-site login redirects', () => {
+    const source = readSource(SOURCE_PATHS.accessRedirect)
+
+    assert.match(
+      source,
+      /!target\.startsWith\('\/'\) \|\| target\.startsWith\('\/\/'\)/
+    )
+    assert.match(readSource(SOURCE_PATHS.loginPage), /safeRedirect\(redirect\)/)
   })
 
   it('keeps the documented frontend commands wired to package scripts', () => {
@@ -205,11 +219,6 @@ describe('frontend smoke checks', () => {
     const profileAppearanceSource = readSource(SOURCE_PATHS.profileAppearance)
     const appStoreSource = readSource(SOURCE_PATHS.appStore)
     const rootRouteSource = readSource(SOURCE_PATHS.rootRoute)
-    const navigationSource = [
-      readSource(SOURCE_PATHS.appShell),
-      readSource(SOURCE_PATHS.marketingHeader),
-      readSource(SOURCE_PATHS.marketingLayout),
-    ].join('\n')
     const {
       isAppearancePreference,
       normalizeAppearancePreference,
@@ -233,7 +242,6 @@ describe('frontend smoke checks', () => {
     assert.match(profileAppearanceSource, /role="radiogroup"/)
     assert.match(profileAppearanceSource, /aria-checked=\{selected\}/)
     assert.match(readSource(SOURCE_PATHS.profile), /<ProfileAppearanceSettings/)
-    assert.doesNotMatch(navigationSource, /AppearanceToggle/)
     assert.match(appStoreSource, /systemTheme\.addEventListener\('change'/)
     assert.match(appStoreSource, /localStorage\.setItem\('theme', appearance\)/)
     assert.match(rootRouteSource, /data-theme-preference/)
@@ -242,7 +250,6 @@ describe('frontend smoke checks', () => {
   it('edits and renders the current locale profile tag', async () => {
     const profileSource = readSource(SOURCE_PATHS.profile)
     const profileCssSource = readSource('src/styles/profile.css')
-    const accountBackupSource = readSource(SOURCE_PATHS.accountBackup)
     const { messages } = await importBundledSource('src/lib/i18n/messages.ts')
     const { selectExactLocalizedTag, selectLocalizedTag } =
       await importBundledSource('src/lib/localizedTag.ts')
@@ -273,8 +280,6 @@ describe('frontend smoke checks', () => {
     assert.match(profileSource, /profile\.label\.tag/)
     assert.match(profileCssSource, /\.profile-user-tag/)
     assert.match(profileCssSource, /\.profile-tag-input-clear/)
-    assert.match(accountBackupSource, /tag:\s*currentIdentity\.tag/)
-    assert.match(accountBackupSource, /hasOwnProperty\.call\(profile, 'tag'\)/)
     for (const locale of ['zh-CN', 'zh-TW', 'en']) {
       assert.ok(messages[locale]['profile.label.tag'].includes('{locale}'))
       assert.ok(messages[locale]['profile.action.clearTagInput'])
@@ -287,19 +292,20 @@ describe('frontend smoke checks', () => {
     assert.deepEqual(routes, [
       '/',
       '/about/',
-      '/hi/',
       '/admin/',
       '/app/',
       '/file/',
       '/chat/',
       '/chat/join/',
       '/chat/join/demo/',
+      '/connect/',
       '/download/',
       '/docs/',
-      '/docs/mcp/',
-      '/docs/api/',
       '/ping/',
+      '/login/',
       '/profile/',
+      '/send/',
+      '/strangers/',
       '/web3/',
     ])
     assert.ok(!routes.some(route => route.includes('$')))
@@ -453,7 +459,7 @@ describe('frontend smoke checks', () => {
       cidSource,
       /className="btn btn-primary cid-connect-remote-btn"/
     )
-    assert.match(cidSource, /onClick=\{openConnectModal\}/)
+    assert.match(cidSource, /onClick=\{openConnectPage\}/)
     assert.match(cidSource, /remote\.title\.connect/)
     assert.doesNotMatch(cidSource, /cid\.handoff\.action/)
     assert.match(cidSource, /const isDesktopClient = useIsDesktopClient\(\)/)
@@ -1144,6 +1150,49 @@ describe('frontend smoke checks', () => {
     )
   })
 
+  it('groups consecutive chat messages from the same sender', async () => {
+    const { isMessageGroupContinuation, MESSAGE_GROUP_WINDOW_MS } =
+      await importBundledSource(SOURCE_PATHS.chatPageModel)
+    const base = new Date(2026, 11, 15, 12, 0, 0).getTime()
+    const a = { author: '0xAB', timestamp: base }
+
+    assert.equal(
+      isMessageGroupContinuation(a, { author: '0xab', timestamp: base + 1000 }),
+      true
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, {
+        author: '0xab',
+        timestamp: base + MESSAGE_GROUP_WINDOW_MS,
+      }),
+      true
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, {
+        author: '0xab',
+        timestamp: base + MESSAGE_GROUP_WINDOW_MS + 1,
+      }),
+      false
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, { author: '0xcd', timestamp: base + 1000 }),
+      false
+    )
+    assert.equal(
+      isMessageGroupContinuation(a, { author: '0xab', timestamp: base - 1000 }),
+      false
+    )
+    assert.equal(isMessageGroupContinuation(undefined, a), false)
+    const lateNight = new Date(2026, 11, 15, 23, 59, 0).getTime()
+    assert.equal(
+      isMessageGroupContinuation(
+        { author: '0xab', timestamp: lateNight },
+        { author: '0xab', timestamp: lateNight + 2 * 60 * 1000 }
+      ),
+      false
+    )
+  })
+
   it('keeps chat page event and mention normalization in a testable model', async () => {
     const {
       dedupeChannels,
@@ -1386,72 +1435,22 @@ describe('frontend smoke checks', () => {
     assert.match(source, /admin\.seedStatus\.active/)
     assert.match(source, /admin\.seedStatus\.queued/)
     assert.match(source, /\/api\/admin\/access/)
-    assert.match(source, /claimAdminAccess/)
+    assert.doesNotMatch(source, /claimAdminAccess|api\.post<AdminAccess>/)
   })
 
-  it('keeps MCP client credentials scoped and deletable in node admin', () => {
-    const source = readSource(SOURCE_PATHS.admin)
-    const adminCss = readSource('src/styles/admin.css')
-    const adminMessages = readSource('src/lib/i18n/messages/admin.ts')
-
-    assert.match(source, /\/api\/admin\/mcp\/clients/)
-    assert.match(source, /createMcpClient/)
-    assert.match(source, /deleteMcpClient/)
-    assert.match(source, /\?purge=true/)
-    assert.match(source, /<ConfirmModal/)
-    assert.doesNotMatch(source, /admin\.action\.revokeMcpClient/)
-    assert.match(source, /files:publish/)
-    assert.match(source, /allowedRoots/)
-    assert.match(source, /createdMcpCredential\.token/)
-    assert.match(source, /admin\.mcp\.credentialOnce/)
-    assert.match(
-      source,
-      /const loadMcpClients = async \(\) => \{[\s\S]*if \(!userIdentity\) \{[\s\S]*setMcpClients\(\[\]\)[\s\S]*return/
-    )
-    assert.match(
-      source,
-      /const createMcpClient = async \(\) => \{[\s\S]*if \(!userIdentity\) \{[\s\S]*openLoginModal\(\)[\s\S]*return/
-    )
-    assert.match(
-      source,
-      /\{!userIdentity && \([\s\S]*admin\.access\.login[\s\S]*admin\.action\.createMcpClient/
-    )
-    assert.match(source, /<LogIn size=\{16\} \/>/)
-    assert.match(
-      source,
-      /onClick=\{createMcpClient\}[\s\S]*disabled=\{[\s\S]*!userIdentity \|\|/
-    )
-    assert.match(
-      adminCss,
-      /\.admin-mcp-actions \{[\s\S]*margin-top: var\(--space-4\)/
-    )
-    assert.match(adminMessages, /'创建 MCP 密钥'/)
-    assert.match(adminMessages, /'Create MCP key'/)
-    assert.match(adminMessages, /admin\.action\.deleteMcpClient/)
-    assert.match(source, /format\('YYYY-MM-DD HH:mm'\)/)
-    assert.match(source, /aria-label=\{t\('admin\.action\.deleteMcpClient'\)\}/)
-    assert.match(source, /<Trash2 size=\{16\} \/>/)
-    assert.doesNotMatch(source, /<Ban size=\{16\}/)
-  })
-
-  it('ships the public MCP and OpenAPI documentation center', () => {
+  it('ships the public OpenAPI documentation center', () => {
     const docsSource = readSource(SOURCE_PATHS.docs)
     const referenceSource = readSource(SOURCE_PATHS.openApiReference)
     const requestSource = readSource(SOURCE_PATHS.openApiRequest)
     const coreMessages = readSource('src/lib/i18n/messages/core.ts')
     const docsMessages = readSource('src/lib/i18n/messages/docs.ts')
 
-    assert.match(docsSource, /mostbox:\/\/node\/status/)
-    assert.match(docsSource, /mostbox_publish_local_file/)
-    assert.match(docsSource, /MOSTBOX_MCP_TOKEN/)
-    assert.match(docsSource, /<CopyButton/)
     assert.match(docsSource, /<ClientOnly/)
-    assert.match(docsSource, /to="\/docs\/mcp\/"/)
-    assert.match(docsSource, /to="\/docs\/api\/"/)
+    assert.match(docsSource, /<OpenApiGuide \/>/)
     assert.equal(
       docsSource.match(/<MarketingLayout header=\{<MarketingHeader \/>\}>/g)
         ?.length,
-      2
+      1
     )
     assert.doesNotMatch(docsSource, /SegmentedControl/)
     assert.doesNotMatch(docsSource, /\/docs\/\?tab=/)
@@ -1484,26 +1483,10 @@ describe('frontend smoke checks', () => {
     assert.match(aboutSource, /about\.toolbox\.web3\.title/)
     assert.match(aboutSource, /about\.opensource\.title/)
     assert.match(aboutSource, /about-artemis\.webp/)
-    assert.match(aboutSource, /to="\/hi\/"/)
     assert.doesNotMatch(aboutSource, /about\.architecture/)
     assert.doesNotMatch(aboutMessages, /Personal Knowledge OS/)
     assert.doesNotMatch(aboutMessages, /Knowledge Graph/)
     assert.doesNotMatch(aboutMessages, /Scoped MCP Interface/)
-  })
-
-  it('keeps the Hi page focused on DChat and file transfer', () => {
-    const hiSource = readSource(SOURCE_PATHS.hi)
-    const hiMessages = readSource('src/lib/i18n/messages/hi.ts')
-    const footerSource = readSource(SOURCE_PATHS.footer)
-
-    assert.match(hiSource, /hi\.hero\.primary/)
-    assert.match(hiSource, /hi\.preview\.channel/)
-    assert.match(hiSource, /hi\.principles\.chat\.title/)
-    assert.match(hiSource, /to=\"\/chat\/\"/)
-    assert.match(hiMessages, /去中心化聊天与文件传输/)
-    assert.match(hiMessages, /Decentralized chat, with files sent directly/)
-    assert.doesNotMatch(hiSource, /knowledge|Knowledge|知识库/)
-    assert.doesNotMatch(footerSource, /to: '\/future\/'/)
   })
 
   it('keeps the file selection toolbar grouped and compact', () => {

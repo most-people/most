@@ -4,6 +4,11 @@ import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { syncNativeAndroidProject } from './sync-native-android.mjs'
+import { resolveProductProfile } from './sync-native-android.mjs'
+import {
+  resolveAutolinkingExclude,
+  withAutolinkingExclude,
+} from './autolinking-exclude.mjs'
 import { verifyApkSigningIdentity } from './verify-apk-signature.mjs'
 import { ensureBareAndroidRuntime } from './build-bare-android.mjs'
 
@@ -29,6 +34,12 @@ if (selectedBuildTargets.length > 1) {
 const releaseArchitecture = buildEmulatorApk ? 'x86_64' : 'arm64-v8a'
 const releaseSigningRequired =
   buildAppBundle || buildStoreApk || buildSignedReleaseApk
+// 直装包（内部 APK、GitHub Release APK、模拟器包）是全功能版；Play AAB 与
+// --store-apk 是商店版，收到可执行文件时文件名加 .1（见 storeFilePolicy.ts）。
+// 显式设置 EXPO_PUBLIC_MOST_DISTRIBUTION 时以它为准（如模拟器测试商店版）。
+const distribution =
+  process.env.EXPO_PUBLIC_MOST_DISTRIBUTION ||
+  (buildAppBundle || buildStoreApk ? 'store' : 'direct')
 const packageJson = JSON.parse(
   fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8')
 )
@@ -55,7 +66,6 @@ const packageSource = buildAppBundle
       'release',
       'app-release.apk'
     )
-const legacyApkTarget = path.join(outputDir, 'mostbox-android-release.apk')
 const packageTarget = path.join(
   outputDir,
   buildEmulatorApk
@@ -231,63 +241,81 @@ function verifySignedReleasePackage(packagePath) {
 }
 
 const releaseSigning = getReleaseSigningEnvironment()
+const productProfile = resolveProductProfile(
+  process.env.MOST_PRODUCT || process.env.EXPO_PUBLIC_MOST_PRODUCT
+)
+const autolinkingExclude = resolveAutolinkingExclude(productProfile)
 console.log(`[android] release version: ${version}`)
-ensureAndroidProject()
-syncNativeAndroidProject({
-  version,
-  playSigningRequired: releaseSigningRequired,
-})
-ensureBareAndroidRuntime([releaseArchitecture])
-console.log('[android] bundling Bare Worklet core...')
-const bareBundleTemporary = path.join(
-  projectDir,
-  '.appBundle-android-release.bundle.js'
-)
-try {
-  run(process.execPath, [
-    path.join(projectDir, 'node_modules', 'bare-pack', 'bin.js'),
-    '--preset',
-    'android',
-    '--linked',
-    '--imports',
-    'bare-pack-imports.cjs',
-    'backend/backend.mjs',
-    '--out',
-    path.basename(bareBundleTemporary),
-  ])
-  fs.copyFileSync(
-    bareBundleTemporary,
-    path.join(projectDir, 'appBundle.android.js')
+console.log(`[android] distribution: ${distribution}`)
+await withAutolinkingExclude(projectDir, autolinkingExclude, async () => {
+  ensureAndroidProject()
+  syncNativeAndroidProject({
+    version,
+    playSigningRequired: releaseSigningRequired,
+  })
+  ensureBareAndroidRuntime([releaseArchitecture])
+  console.log('[android] bundling Bare Worklet core...')
+  const bareBundleTemporary = path.join(
+    projectDir,
+    '.appBundle-android-release.bundle.js'
   )
-} finally {
-  safeRm(bareBundleTemporary)
-}
-
-console.log(
-  `[android] building release ${buildAppBundle ? 'App Bundle' : 'APK'}...`
-)
-run(
-  gradleCommand,
-  [
-    buildAppBundle ? 'bundleRelease' : 'assembleRelease',
-    `-PreactNativeArchitectures=${releaseArchitecture}`,
-    '-Pexpo.useLegacyPackaging=true',
-  ],
-  {
-    cwd: androidDir,
-    env: {
-      NODE_ENV: 'production',
-      ...(releaseSigning
-        ? {
-            MOSTBOX_ANDROID_KEYSTORE: releaseSigning.storeFile,
-            MOSTBOX_ANDROID_KEYSTORE_PASSWORD: releaseSigning.storePassword,
-            MOSTBOX_ANDROID_KEY_ALIAS: releaseSigning.keyAlias,
-            MOSTBOX_ANDROID_KEY_PASSWORD: releaseSigning.keyPassword,
-          }
-        : {}),
-    },
+  try {
+    run(process.execPath, [
+      path.join(projectDir, 'node_modules', 'bare-pack', 'bin.js'),
+      '--preset',
+      'android',
+      '--linked',
+      '--imports',
+      'bare-pack-imports.cjs',
+      'backend/backend.mjs',
+      '--out',
+      path.basename(bareBundleTemporary),
+    ])
+    fs.copyFileSync(
+      bareBundleTemporary,
+      path.join(projectDir, 'appBundle.android.js')
+    )
+  } finally {
+    safeRm(bareBundleTemporary)
   }
-)
+
+  // Gradle does not treat EXPO_PUBLIC_* as task inputs and would reuse the
+  // previous JS bundle when only the distribution changed; force a re-bundle.
+  fs.rmSync(
+    path.join(androidDir, 'app', 'build', 'generated', 'assets', 'react'),
+    {
+      recursive: true,
+      force: true,
+    }
+  )
+
+  console.log(
+    `[android] building release ${buildAppBundle ? 'App Bundle' : 'APK'}...`
+  )
+  run(
+    gradleCommand,
+    [
+      buildAppBundle ? 'bundleRelease' : 'assembleRelease',
+      `-PreactNativeArchitectures=${releaseArchitecture}`,
+      '-Pexpo.useLegacyPackaging=true',
+    ],
+    {
+      cwd: androidDir,
+      env: {
+        NODE_ENV: 'production',
+        EXPO_PUBLIC_MOST_DISTRIBUTION: distribution,
+        ...(releaseSigning
+          ? {
+              MOSTBOX_ANDROID_KEYSTORE: releaseSigning.storeFile,
+              MOSTBOX_ANDROID_KEYSTORE_PASSWORD: releaseSigning.storePassword,
+              MOSTBOX_ANDROID_KEY_ALIAS: releaseSigning.keyAlias,
+              MOSTBOX_ANDROID_KEY_PASSWORD: releaseSigning.keyPassword,
+            }
+          : {}),
+      },
+    }
+  )
+})
 
 if (!fs.existsSync(packageSource)) {
   throw new Error(
@@ -297,10 +325,6 @@ if (!fs.existsSync(packageSource)) {
 verifySignedReleasePackage(packageSource)
 
 fs.mkdirSync(outputDir, { recursive: true })
-if (!buildAppBundle) {
-  safeRm(legacyApkTarget)
-  safeRm(`${legacyApkTarget}.sha256.txt`)
-}
 fs.copyFileSync(packageSource, packageTarget)
 const packageSizeBytes = fs.statSync(packageTarget).size
 const packageSizeMiB = packageSizeBytes / 1024 / 1024

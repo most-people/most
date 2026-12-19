@@ -27,11 +27,14 @@ interface ChatVoiceRoomPanelProps {
 
 function VoiceMemberCard({ participant }: { participant: VoiceParticipant }) {
   const { t } = useI18n()
+  const failed = !participant.local && participant.connectionState === 'failed'
   const statusLabel = participant.local
     ? t('chat.voice.you')
     : participant.connectionState === 'connected'
       ? t('chat.voice.connected')
-      : t('chat.voice.connecting')
+      : failed
+        ? t('chat.voice.failed')
+        : t('chat.voice.connecting')
 
   return (
     <div className="chat-voice-member-card">
@@ -61,7 +64,13 @@ function VoiceMemberCard({ participant }: { participant: VoiceParticipant }) {
       <span className="chat-voice-member-name" translate="no">
         {participant.displayName}
       </span>
-      <span className="chat-voice-member-status">{statusLabel}</span>
+      <span
+        className={['chat-voice-member-status', failed ? 'failed' : '']
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {statusLabel}
+      </span>
     </div>
   )
 }
@@ -80,6 +89,10 @@ export function ChatVoiceRoomPanel({
   onToggleMute,
 }: ChatVoiceRoomPanelProps) {
   const { t } = useI18n()
+  const anyFailed = participants.some(
+    participant =>
+      !participant.local && participant.connectionState === 'failed'
+  )
 
   return (
     <section
@@ -111,6 +124,11 @@ export function ChatVoiceRoomPanel({
         {error && (
           <div className="chat-voice-error" role="alert">
             {error}
+          </div>
+        )}
+        {anyFailed && (
+          <div className="chat-voice-error" role="status">
+            {t('chat.voice.failedHint')}
           </div>
         )}
 

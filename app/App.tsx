@@ -65,7 +65,7 @@ import { MeScreen } from './src/features/node/MeScreen'
 import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
 import { NodeConnectionPanel } from './src/features/node/NodeConnectionPanel'
-import { P2PPingScreen } from './src/features/node/P2PPingScreen'
+import { PairScreen } from './src/features/node/PairScreen'
 import { TransfersScreen } from './src/features/transfers/TransfersScreen'
 import {
   getTransferRuntimePolicy,
@@ -96,11 +96,10 @@ import {
   parseMostLink,
   type IncomingMostLink,
 } from './src/mobileCore/protocol'
-import { inspectReceiveLink } from './src/mobileCore/receiveFlow'
 import {
-  getStoreDownloadPolicyErrorKey,
-  getStoreFilePolicyErrorKey,
-} from './src/mobileCore/storeFilePolicy'
+  inspectReceiveLink,
+  toReceivedIntent,
+} from './src/mobileCore/receiveFlow'
 import {
   getFriendlyCoreError,
   getMostLinkErrorMessage,
@@ -127,6 +126,7 @@ import type {
   MobileHolding,
   MobileTransfer,
   MostBoxMobileClient,
+  PairOffer,
 } from './src/mobileCore/types'
 
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
@@ -290,7 +290,7 @@ function MostBoxApp() {
     getInitialRootTab(defaultRootTab)
   )
   const [chatDetailRoute, setChatDetailRoute] = useState(isChatDetailRoute)
-  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'p2pPing'>('home')
+  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'pair'>('home')
   const [joinedChannels, setJoinedChannels] = useState<JoinedChannel[]>([])
   const [filesView, setFilesView] = useState<'contacts' | 'library'>(
     PRODUCT_PROFILE.features.chat ? 'contacts' : 'library'
@@ -451,16 +451,15 @@ function MostBoxApp() {
   }, [core])
 
   const openDownloadIntent = useCallback(
-    (intent: IncomingMostLink, openAfterComplete = false) => {
-      const policyErrorKey = getStoreDownloadPolicyErrorKey(intent.fileName)
-      const policyError = policyErrorKey ? t(policyErrorKey) : ''
+    (incoming: IncomingMostLink, openAfterComplete = false) => {
+      const intent = toReceivedIntent(incoming)
       setDownloadModalOpen(true)
       setDownloadLinkInput(intent.link)
-      setDownloadIntent(policyError ? null : intent)
-      setDownloadLinkError(policyError || '')
-      setOpenDownloadAfterComplete(openAfterComplete && !policyError)
+      setDownloadIntent(intent)
+      setDownloadLinkError('')
+      setOpenDownloadAfterComplete(openAfterComplete)
     },
-    [t]
+    []
   )
 
   useEffect(() => {
@@ -593,14 +592,33 @@ function MostBoxApp() {
     }
   }
 
-  const handleStartP2PPing = (role: 'host' | 'join', code?: string) => {
+  // Device pairing (docs/protocol/v2/connection.md §4): offer a published
+  // file to a paired device; a received offer opens the usual receive flow,
+  // so the store build's .1 rule and CID check apply.
+  const handleStartPairing = (role: 'host' | 'join', code?: string) => {
     if (!isNodeOnline) {
       return Promise.reject(new Error(t('app.core.notReadyBody')))
     }
-    return core.startP2PPing({ role, code })
+    return core.startPairing({ role, code })
   }
 
-  const handleCancelP2PPing = (id?: string) => core.cancelP2PPing({ id })
+  const handleSendPairFile = async (publicKey: string) => {
+    const result = await publishPickedFile()
+    if (!result) return null
+    await core.sendPairOffer(publicKey, {
+      link: result.link,
+      size: result.file.size || 0,
+    })
+    return result.file.name
+  }
+
+  const handleAcceptPairOffer = (offer: PairOffer) => {
+    openDownloadIntent(
+      { ...inspectReceiveLink(offer.link), size: offer.size },
+      true
+    )
+    void core.dismissPairOffer(offer.id).catch(() => {})
+  }
 
   const publishPickedFile = async (
     targetPath = '',
@@ -670,11 +688,6 @@ function MostBoxApp() {
     file: DocumentPickerAsset,
     targetPath = ''
   ) => {
-    const policyErrorKey = getStoreFilePolicyErrorKey(file.name, file.mimeType)
-    if (policyErrorKey) {
-      alert(t('app.file.unsupported'), t(policyErrorKey))
-      return null
-    }
     const normalizedTargetPath = normalizeFileDisplayPath(targetPath)
     const publishName = normalizedTargetPath
       ? `${normalizedTargetPath}/${file.name}`
@@ -890,12 +903,7 @@ function MostBoxApp() {
 
   const handleInspectDownload = () => {
     try {
-      const inspection = inspectReceiveLink(downloadLinkInput)
-      if (inspection.kind === 'blocked') {
-        setDownloadLinkError(t(inspection.errorKey as MessageKey))
-        return
-      }
-      setDownloadIntent(inspection.intent)
+      setDownloadIntent(inspectReceiveLink(downloadLinkInput))
       setDownloadLinkError('')
     } catch (error) {
       setDownloadIntent(null)
@@ -1262,7 +1270,7 @@ function MostBoxApp() {
     setLanguageModalOpen(true)
   }
 
-  const isDiscoverChild = activeTab === 'explore' && discoverRoute === 'p2pPing'
+  const isDiscoverChild = activeTab === 'explore' && discoverRoute !== 'home'
   const isFilesLibrary =
     PRODUCT_PROFILE.features.chat &&
     activeTab === 'files' &&
@@ -1275,7 +1283,7 @@ function MostBoxApp() {
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
     : isDiscoverChild
-      ? t('p2pPing.title')
+      ? t('pair.title')
       : isFilesLibrary
         ? t('nav.files')
         : t(TAB_LABEL_KEYS[activeTab])
@@ -1439,12 +1447,17 @@ function MostBoxApp() {
               activeTab !== 'explore' ? styles.tabPanelHidden : null,
             ]}
           >
-            {discoverRoute === 'p2pPing' ? (
-              <P2PPingScreen
-                ping={currentSnapshot.p2pPing}
+            {discoverRoute === 'pair' ? (
+              <PairScreen
+                pairing={currentSnapshot.pairing || null}
                 ready={isNodeOnline}
-                onStart={handleStartP2PPing}
-                onCancel={handleCancelP2PPing}
+                onStart={handleStartPairing}
+                onCancel={() => core.cancelPairing()}
+                onPing={publicKey => core.pingPairedDevice(publicKey)}
+                onSendFile={handleSendPairFile}
+                onUnpair={publicKey => core.unpairDevice(publicKey)}
+                onAccept={handleAcceptPairOffer}
+                onDecline={offer => core.dismissPairOffer(offer.id)}
               />
             ) : (
               <DiscoverScreen
@@ -1457,7 +1470,9 @@ function MostBoxApp() {
                 onOpenFiles={openFileLibrary}
                 onOpenTransfers={openTransfers}
                 onOpenNode={openNodeStatus}
-                onOpenP2PPing={() => setDiscoverRoute('p2pPing')}
+                onOpenPair={
+                  isRemote ? undefined : () => setDiscoverRoute('pair')
+                }
               />
             )}
           </View>
@@ -1487,16 +1502,11 @@ function MostBoxApp() {
                 onPublishVoiceMessage={handlePublishVoiceMessage}
                 onSaveAttachment={handleSaveHolding}
                 onReceiveAttachment={attachment => {
-                  const inspection = inspectReceiveLink(attachment.link)
-                  if (inspection.kind === 'blocked') {
-                    alert(
-                      t('app.download.retryFailed'),
-                      t(inspection.errorKey as MessageKey)
-                    )
-                    return
-                  }
                   openDownloadIntent(
-                    { ...inspection.intent, size: attachment.size },
+                    {
+                      ...inspectReceiveLink(attachment.link),
+                      size: attachment.size,
+                    },
                     true
                   )
                 }}

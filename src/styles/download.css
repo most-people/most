@@ -105,19 +105,6 @@
   box-shadow: var(--card-shadow-expressive);
 }
 
-.download-current-card::before {
-  content: '';
-  position: absolute;
-  inset: 16px auto 16px 0;
-  width: 4px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(180deg, var(--accent), var(--success));
-}
-
-.download-current-card.is-unavailable::before {
-  background: var(--text-muted);
-}
-
 .download-current-card.is-unavailable .download-current-icon {
   color: var(--text-muted);
   border-color: var(--glass-border-strong);
@@ -274,13 +261,6 @@
   font-weight: 700;
 }
 
-.download-current-actions p {
-  max-width: 22ch;
-  color: var(--text-muted);
-  font-size: 12px;
-  text-align: right;
-}
-
 .download-other-platforms {
   display: grid;
   gap: 16px;
@@ -294,167 +274,53 @@
   text-align: center;
 }
 
-.download-coming-soon {
+.download-platform-tiles {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 16px;
+}
+
+.download-platform-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 12px;
-  margin-top: 4px;
-}
-
-.download-coming-soon-title {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.download-coming-soon-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.download-coming-soon-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  min-height: 148px;
-  padding: 28px 24px;
-  border: 1px dashed var(--glass-border-strong);
+  min-height: 132px;
+  padding: 24px 12px;
   color: var(--text-primary);
-}
-
-.download-coming-soon-card .download-platform-heading span {
-  color: var(--text-muted);
-  background: transparent;
-  border-style: dashed;
-}
-
-.download-coming-soon-icon {
-  color: var(--text-muted);
-  background: var(--glass-bg-subtle);
-}
-
-.download-platform-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.download-platform-card {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  padding: 32px 24px;
-  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .download-platform-icon {
   color: var(--accent);
-  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: var(--radius-md);
   background: var(--accent-soft);
 }
 
-.download-platform-content {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-}
-
-.download-platform-heading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.download-platform-heading h3 {
-  font-size: 18px;
-  font-weight: 600;
+.download-arch-modal p {
   margin: 0;
-}
-
-.download-platform-heading span,
-.download-recommended-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  background: var(--glass-bg-heavy);
-  border: 1px solid var(--glass-border);
   color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.download-platform-card p {
   font-size: 13px;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
-.download-platform-meta {
-  display: grid;
-  gap: 8px;
-  margin: 0;
+.download-arch-modal .btn:disabled {
+  cursor: not-allowed;
 }
 
-.download-platform-meta div {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-}
-
-.download-platform-meta dt,
-.download-platform-meta dd {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.download-platform-meta dt {
+.download-arch-modal .download-arch-hint {
+  margin-top: var(--space-2);
   color: var(--text-muted);
-}
-
-.download-platform-meta dd {
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.download-platform-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-
-.download-platform-actions .btn {
-  gap: 8px;
-}
-
-.download-recommended-badge {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.download-platform-card.is-recommended {
-  border-color: var(--accent);
 }
 
 /* Deployment methods */
@@ -607,26 +473,9 @@
 }
 
 /* CTA */
-.download-cta {
-  text-align: center;
-  padding: 64px 24px;
-}
-
-.download-cta-desc {
-  font-size: 16px;
-  color: var(--text-secondary);
-  margin-bottom: 24px;
-  line-height: 1.6;
-}
-
 @media (max-width: 768px) {
   .download-hero-title {
     font-size: 32px;
-  }
-
-  .download-platform-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
 
   .download-deployment-grid {
@@ -636,11 +485,6 @@
 
   .download-deployment-card {
     padding: 20px;
-  }
-
-  .download-coming-soon-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
 
   .download-source-tabs {
@@ -678,8 +522,7 @@
     min-width: 0;
   }
 
-  .download-current-actions span,
-  .download-current-actions p {
+  .download-current-actions span {
     justify-self: flex-start;
     text-align: left;
   }
@@ -688,22 +531,7 @@
     width: 100%;
   }
 
-  .download-platform-card {
-    gap: 16px;
-    padding: 20px;
-  }
-
-  .download-platform-icon {
-    margin-bottom: 0;
-    flex-shrink: 0;
-  }
-
-  .download-recommended-badge {
-    position: static;
-    align-self: flex-start;
-  }
-
-  .download-platform-meta div {
-    grid-template-columns: 48px minmax(0, 1fr);
+  .download-platform-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

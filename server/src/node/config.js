@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { MAX_FILE_SIZE } from '../config.js'
-import { normalizeAddress } from '../core/shared.js'
 
 const DEFAULT_CONFIG_DIR_NAME = '.most-box'
 const DEFAULT_DATA_DIR_NAME = 'most-data'
@@ -32,7 +31,7 @@ export function getDefaultNodeConfig() {
     maxFileSizeBytes: MAX_FILE_SIZE,
     remoteInvites: [],
     relayPublicKey: '',
-    adminAddress: '',
+    bootstrap: [],
   }
 }
 
@@ -61,8 +60,8 @@ export function normalizeNodeConfig(raw = {}) {
   const relayPublicKey = normalizeRelayPublicKey(
     rawNode.relayPublicKey ?? defaults.relayPublicKey
   )
+  const bootstrap = normalizeBootstrap(rawNode.bootstrap)
   const host = normalizeHost(rawNode.host, defaults.host)
-  const adminAddress = normalizeAddress(rawNode.adminAddress)
   return {
     dataPath:
       typeof raw.dataPath === 'string'
@@ -74,8 +73,25 @@ export function normalizeNodeConfig(raw = {}) {
     maxFileSizeBytes,
     remoteInvites,
     relayPublicKey,
-    adminAddress,
+    bootstrap,
   }
+}
+
+// DHT 引导节点，格式同 hyperdht：`host:port` 或 `ip@host:port`。
+// 空数组表示使用上游默认引导节点（server/src/config.js SWARM_BOOTSTRAP）。
+export function normalizeBootstrap(value) {
+  if (!Array.isArray(value)) return []
+  return Array.from(
+    new Set(
+      value
+        .map(item => (typeof item === 'string' ? item.trim() : ''))
+        .filter(item => /^(?:[^\s@:]+@)?[^\s@:]+:\d{1,5}$/.test(item))
+        .filter(item => {
+          const port = Number(item.slice(item.lastIndexOf(':') + 1))
+          return port > 0 && port <= 65535
+        })
+    )
+  )
 }
 
 export function createNodeConfigStore(
@@ -229,7 +245,7 @@ export function createNodeConfigStore(
     return getNodeConfig().dataPath || getDefaultDataPath()
   }
 
-  function buildSavedConfig(raw, patch = {}, adminAddressOverride) {
+  function buildSavedConfig(raw, patch = {}) {
     const current = normalizeNodeConfig(raw)
     const next = normalizeNodeConfig({
       ...raw,
@@ -255,10 +271,8 @@ export function createNodeConfigStore(
           patch.relayPublicKey === undefined
             ? current.relayPublicKey
             : patch.relayPublicKey,
-        adminAddress:
-          adminAddressOverride === undefined
-            ? current.adminAddress
-            : adminAddressOverride,
+        bootstrap:
+          patch.bootstrap === undefined ? current.bootstrap : patch.bootstrap,
       },
     })
 
@@ -273,17 +287,17 @@ export function createNodeConfigStore(
         maxFileSizeBytes: next.maxFileSizeBytes,
         remoteInvites: next.remoteInvites,
         relayPublicKey: next.relayPublicKey,
-        adminAddress: next.adminAddress,
+        bootstrap: next.bootstrap,
         updatedAt: new Date().toISOString(),
       },
     }
   }
 
-  function saveNodeConfigPatchInternal(patch = {}, adminAddressOverride) {
+  function saveNodeConfigPatchInternal(patch = {}) {
     try {
       return withConfigLock(() => {
         const raw = readRawConfig()
-        const saved = buildSavedConfig(raw, patch, adminAddressOverride)
+        const saved = buildSavedConfig(raw, patch)
         persistRawConfig(saved)
         return { success: true, config: normalizeNodeConfig(saved) }
       })
@@ -301,44 +315,6 @@ export function createNodeConfigStore(
     return saveNodeConfigPatchInternal(patch)
   }
 
-  function claimAdminAddress(addressInput) {
-    const address = normalizeAddress(addressInput)
-    if (!address) {
-      return { success: false, claimed: false, reason: 'INVALID_ADDRESS' }
-    }
-
-    try {
-      return withConfigLock(() => {
-        const raw = readRawConfig()
-        const current = normalizeNodeConfig(raw)
-        if (current.adminAddress) {
-          return {
-            success: true,
-            claimed: false,
-            adminAddress: current.adminAddress,
-          }
-        }
-
-        const saved = buildSavedConfig(raw, {}, address)
-        persistRawConfig(saved)
-        return {
-          success: true,
-          claimed: true,
-          config: normalizeNodeConfig(saved),
-          adminAddress: address,
-        }
-      })
-    } catch (err) {
-      console.error('[Config] Claim admin error:', err.message)
-      return {
-        success: false,
-        claimed: false,
-        reason: err.code || 'CONFIG_SAVE_FAILED',
-        adminAddress: getNodeConfig().adminAddress,
-      }
-    }
-  }
-
   return {
     configDir: resolvedConfigDir,
     configFile,
@@ -348,7 +324,6 @@ export function createNodeConfigStore(
     getNodeConfig,
     getDataPath,
     saveNodeConfigPatch,
-    claimAdminAddress,
   }
 }
 

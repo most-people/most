@@ -4,6 +4,32 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** the MCP server is gone. The daemon no longer serves `/mcp`, `/api/mcp/*` or `/api/admin/mcp/clients`, `most-box mcp` is no longer a command, and the node admin page and `/docs/mcp/` no longer exist. Automation should use the HTTP API described by `/api/openapi.json`. Existing MCP client records in the node config directory are no longer read and can be deleted.
+
+### Changed
+
+- **Breaking for nodes used from the official web pages:** the daemon no longer trusts `https://most.box` and `https://pre.most.box` by default. A node that serves those pages (including a desktop daemon opened from them) must list them in `MOSTBOX_ALLOWED_ORIGINS`, for example `MOSTBOX_ALLOWED_ORIGINS=https://most.box`. Only local origins stay in the default list, so a domain that changes hands is not trusted by existing nodes.
+- Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
+- The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
+- The report email comes from the product profile.
+- The desktop app accepts a release manifest only with a valid Ed25519 signature (`latest.json.sig`) from a key listed in `electron/releaseKeys.js`; the release signer signs offline and CI only uploads the signature.
+- Dependencies are upgraded, including Electron 45, Hono 5, compact-encoding 3 and HyperDHT 6.37; desktop and mobile now run the same versions of the P2P stack (HyperDHT, Hyperswarm, Hypercore, Corestore, Hyperdrive, Protomux, compact-encoding). Wire protocol and data formats are unchanged.
+
+### Fixed
+
+- **Security:** a device joining with a pairing code now sends its proof only to peers it found on that code's pairing topic. It used to send the proof to every connected peer, and any of them, such as a seed, could recover the 6-digit code offline and pair in the host's place.
+- **Breaking for Quick Send from other devices:** starting or cancelling a pairing and unpairing a device now work only on the computer running the node (`POST`/`DELETE /api/pair/session` and `DELETE /api/pair/devices/{key}` are loopback-only). Pairing state is one per node, so before this any LAN or invited visitor could take over or remove the owner's pairing. Invited and LAN visitors see why on the Quick Send page; reading the state, ping and file offers stay open to them.
+- An unreadable `paired-devices.json` no longer stops the node from starting; desktop and mobile log the error and start with no paired devices.
+- A download whose only seed keeps stalling now fails with the stall about 10 seconds after the seed's last retry, instead of waiting out the rest of the download deadline (minutes on slow links); if another seed turns up in those 10 seconds, the download moves to it.
+- A download no longer fails when its only seed stalls for a moment. A seed that sends nothing for 10 seconds used to be dropped for the rest of the download, so a brief connection loss with one seed online ended in an error at the deadline. Desktop and mobile now try such a seed again, after any other seed and at most three more times; seeds that send wrong bytes are still dropped.
+- A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.
+- Restoring an account backup now rebuilds every block of a channel's writer cores, so restored history beyond the first two messages can be replicated to other members again. Backups exported before this fix still restore those messages for local reading only.
+- Two devices of the same account now find each other for account sync within seconds; before, a missed first lookup kept them apart for up to ten minutes.
+
+- Keep failed P2P discovery candidates in backoff and prioritize first connection attempts over unproven retries, preventing stale DHT records from starving an available seed. Apply the same guarded dependency patch to desktop and mobile builds, and clear discarded queue state when the swarm resumes.
+
 ## [0.8.5] - 2026-12-17
 
 Protocol and data format are unchanged from 0.8.2; nodes upgrade in place.
@@ -32,7 +58,7 @@ Protocol and data format are unchanged from 0.8.2; nodes upgrade in place.
 
 ## [0.8.2] - 2026-11-20
 
-Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in place, and 0.5.x nodes upgrade directly to 0.8.2 (`docs/upgrade-0.8.0.md`).
+Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in place, and 0.5.x nodes upgrade directly to 0.8.2.
 
 ### Removed
 
@@ -40,7 +66,7 @@ Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in pla
 
 ## [0.8.1] - 2026-11-19
 
-0.8.0 was not published on its own; 0.8.1 is the first published 0.8 release and includes everything listed under 0.8.0. The protocol is unchanged from 0.8.0, and the upgrade path stays 0.5.x to 0.8.1 directly (`docs/upgrade-0.8.0.md`).
+0.8.0 was not published on its own; 0.8.1 is the first published 0.8 release and includes everything listed under 0.8.0. The protocol is unchanged from 0.8.0, and the upgrade path stays 0.5.x to 0.8.1 directly.
 
 ### Changed
 
@@ -62,7 +88,7 @@ Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in pla
 
 ## [0.8.0] - 2026-11-18
 
-This release completes and freezes protocol v2. It is not compatible with 0.7.0, 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files. The supported upgrade path for nodes is 0.5.x to 0.8.0 directly; 0.6.0 and 0.7.0 data directories are not migrated. Back up the stopped data directory first: the first start moves every file into the node's own drive (rehearsed at about 8 s per GB, with the data directory peaking at 2.1 times its size and ending at about 1.7 times). Customer-facing steps are in `docs/upgrade-0.8.0.md`.
+This release completes and freezes protocol v2. It is not compatible with 0.7.0, 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files. The supported upgrade path for nodes is 0.5.x to 0.8.0 directly; 0.6.0 and 0.7.0 data directories are not migrated. Back up the stopped data directory first: the first start moves every file into the node's own drive (rehearsed at about 8 s per GB, with the data directory peaking at 2.1 times its size and ending at about 1.7 times). Historical customer-facing upgrade instructions are available in Git history.
 
 From 0.8.0 on, links, topics, key derivations, signature and frame formats only gain additions; new capabilities are negotiated per connection.
 
@@ -88,7 +114,7 @@ From 0.8.0 on, links, topics, key derivations, signature and frame formats only 
 
 ## [0.7.0] - 2026-11-18
 
-This release switches chat to protocol v2 and is not compatible with 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files, and a 0.7.0 node rejects message requests from older clients. Upgrade the node and its web clients in the same maintenance window, and back up the stopped data directory first. Records migrate on first start and the previous program must not open the migrated directory; roll back by restoring the backup. Customer-facing steps are in `docs/upgrade-0.7.0.md`.
+This release switches chat to protocol v2 and is not compatible with 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files, and a 0.7.0 node rejects message requests from older clients. Upgrade the node and its web clients in the same maintenance window, and back up the stopped data directory first. Records migrate on first start and the previous program must not open the migrated directory; roll back by restoring the backup. Historical customer-facing upgrade instructions are available in Git history.
 
 ### Changed
 

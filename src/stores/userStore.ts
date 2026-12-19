@@ -18,8 +18,6 @@ import {
   chatAccountFromSeed,
   deriveChatSeed,
 } from '~server/src/utils/chatIdentity.js'
-import { mostWallet } from '~server/src/utils/mostWallet.js'
-import { api } from '~server/src/utils/api'
 import type { ChatJoinInvitePayload } from '~/lib/chatJoinInvite'
 import type { MessageKey } from '~/lib/i18n'
 import { clearRecentCustomAvatar } from '~/lib/recentCustomAvatar'
@@ -64,7 +62,8 @@ interface UserState {
   identity: UserIdentity | null
   wallet?: UserIdentity
   firstPath: string
-  showLoginModal: boolean
+  /** True once initializeUser has read the stored identity. */
+  identityReady: boolean
   loginUsername: string
   loginPassword: string
   showPassword: boolean
@@ -72,8 +71,6 @@ interface UserState {
   hasPreviewedAvatar: boolean
   loginLoading: boolean
   loginError: MessageKey | ''
-  /** v1 wallet seed, in memory only, to open account backups made before v2. */
-  legacySeed: string | null
   seed: string | null
   unlockOpen: boolean
   unlockError: MessageKey | ''
@@ -81,8 +78,7 @@ interface UserState {
   unlockReason: '' | 'renew'
   setFirstPath: (path: string) => void
   initializeUser: () => void
-  openLoginModal: () => void
-  closeLoginModal: () => void
+  resetLoginForm: () => void
   setLoginUsername: (username: string) => void
   setLoginPassword: (password: string) => void
   togglePassword: () => void
@@ -124,23 +120,6 @@ async function deriveEmptyPasswordSeed(identity: UserIdentity) {
       : null
   } catch {
     return null
-  }
-}
-
-/**
- * Hands the v1 account's data on the connected node to the v2 identity
- * (POST /api/user/migrate). Best effort: an empty v1 account is a no-op, and
- * a node that is not reachable now keeps the old data until the next login.
- */
-export async function migrateLegacyAccount(migration?: {
-  oldAddress: string
-  signature: string
-}) {
-  if (!migration) return
-  try {
-    await api.post('/api/user/migrate', { json: migration }).json()
-  } catch {
-    // Ignored on purpose; see above.
   }
 }
 
@@ -229,7 +208,7 @@ export const useUserStore = create<UserState>((set, get) => ({
   identity: null,
   wallet: undefined,
   firstPath: '',
-  showLoginModal: false,
+  identityReady: false,
   loginUsername: '',
   loginPassword: '',
   showPassword: false,
@@ -238,7 +217,7 @@ export const useUserStore = create<UserState>((set, get) => ({
   loginLoading: false,
   loginError: '',
   seed: null,
-  legacySeed: null,
+
   unlockOpen: false,
   unlockError: '',
   unlockReason: '',
@@ -252,7 +231,12 @@ export const useUserStore = create<UserState>((set, get) => ({
     if (!identity) {
       clearIdentity()
     }
-    set({ identity, wallet: identity || undefined, seed: null })
+    set({
+      identity,
+      wallet: identity || undefined,
+      seed: null,
+      identityReady: true,
+    })
     if (identity) void get().renewDeviceCertIfNeeded()
     if (!certCheckTimer && typeof window !== 'undefined') {
       certCheckTimer = setInterval(() => {
@@ -261,12 +245,8 @@ export const useUserStore = create<UserState>((set, get) => ({
     }
   },
 
-  openLoginModal: () => {
-    set({ showLoginModal: true, loginError: '' })
-  },
-
-  closeLoginModal: () => {
-    set({ showLoginModal: false, ...resetLoginForm() })
+  resetLoginForm: () => {
+    set(resetLoginForm())
   },
 
   setLoginUsername: username => {
@@ -324,18 +304,17 @@ export const useUserStore = create<UserState>((set, get) => ({
 
     set({ loginLoading: true, loginError: '' })
     try {
-      const { identity, danger, legacySeed, migration } =
-        await createLoginSession(loginUsername.trim(), loginPassword)
+      const { identity, danger } = await createLoginSession(
+        loginUsername.trim(),
+        loginPassword
+      )
       saveIdentity(identity)
       set({
         identity,
         wallet: identity,
         seed: danger,
-        legacySeed,
-        showLoginModal: false,
         ...resetLoginForm(),
       })
-      void migrateLegacyAccount(migration)
       return identity
     } catch {
       set({
@@ -365,7 +344,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       identity: null,
       wallet: undefined,
       seed: null,
-      legacySeed: null,
+
       unlockOpen: false,
       unlockError: '',
       unlockReason: '',
@@ -412,7 +391,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       }
       set({
         seed,
-        legacySeed: mostWallet(identity.username, password).danger,
+
         unlockOpen: false,
         unlockError: '',
         unlockReason: '',

@@ -1008,14 +1008,10 @@ export function ChatScreen({
         ? await bridge.createChannel?.({ name, type: 'public' })
         : await api?.createOrJoinChannel({ name })
       if (scopeRef.current !== scope) return
+      const channelId = String(joined?.channelKey || '')
+      if (!isChannelId(channelId)) throw new Error(t('chat.joinFailed'))
       if (identity) {
         try {
-          const channelId = String(
-            joined && typeof joined === 'object' && 'channelKey' in joined
-              ? joined.channelKey
-              : ''
-          )
-          if (!isChannelId(channelId)) throw new Error(t('chat.joinFailed'))
           const members = localMode
             ? await bridge.getChannelMemberProfiles?.(channelId)
             : await api?.getChannelMemberProfiles(channelId)
@@ -1053,7 +1049,7 @@ export function ChatScreen({
       if (scopeRef.current !== scope) return
       setChannelInput('')
       setJoinSheetOpen(false)
-      if (await loadChannel(name)) updateChatRoute(name)
+      if (await loadChannel(channelId)) updateChatRoute(channelId)
     } catch (error) {
       if (scopeRef.current !== scope) return
       toast(
@@ -1429,7 +1425,10 @@ export function ChatScreen({
   // signature binds it to the channel's public ID.
   const requireSignIn = () => {
     if (identity) return false
-    toast(t('chat.signInRequired'), 'error')
+    alert(t('chat.signInRequired'), t('chat.signInRequiredBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('node.account.signIn'), onPress: onOpenNode },
+    ])
     return true
   }
 
@@ -1798,6 +1797,11 @@ export function ChatScreen({
             )}
           </View>
           {detailNotice}
+          {!identity ? (
+            <MostButton onPress={onOpenNode} variant="ghost">
+              {t('chat.signInRequired')}
+            </MostButton>
+          ) : null}
           {voiceJoined ? (
             <Pressable
               accessibilityRole="button"
@@ -1874,42 +1878,6 @@ export function ChatScreen({
               }
               contentContainerStyle={styles.messages}
               renderItem={({ item, index }) => {
-                if (item.type === 'legacy') {
-                  // Old v1 snapshot text: plain bubble, never parsed as an attachment.
-                  return (
-                    <View>
-                      {shouldShowMessageTime(
-                        item,
-                        visibleMessages[index + 1]
-                      ) ? (
-                        <Text style={styles.timestamp}>
-                          {formatMessageTime(item.timestamp!)}
-                        </Text>
-                      ) : null}
-                      <View style={styles.messageRow}>
-                        <ChatAvatar address={item.authorName} />
-                        <View style={styles.messageBody}>
-                          <Text numberOfLines={1} style={styles.author}>
-                            {item.authorName}
-                            <Text style={styles.unsignedNote}>
-                              {' · '}
-                              {t('chat.message.unsigned')}
-                            </Text>
-                          </Text>
-                          <View style={styles.message}>
-                            <View
-                              style={[
-                                styles.bubbleTail,
-                                styles.bubbleTailOther,
-                              ]}
-                            />
-                            <Text style={styles.content}>{item.content}</Text>
-                          </View>
-                        </View>
-                      </View>
-                    </View>
-                  )
-                }
                 const mine = isOwnChatMessage(
                   item,
                   identity?.address || snapshot.node.userAddress || ''
@@ -2414,7 +2382,7 @@ export function ChatScreen({
                     accessibilityLabel={t('chat.voiceRoom')}
                     onPress={() => {
                       setActionSheetOpen(false)
-                      setCallSheetOpen(true)
+                      alert(t('chat.voiceRoom'), t('chat.voiceHint'))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2524,6 +2492,11 @@ export function ChatScreen({
               autoCorrect={false}
               autoFocus
             />
+            {!channelInput.trim() ? (
+              <Text style={styles.emptyBody}>
+                {t('chat.channelPlaceholder')}
+              </Text>
+            ) : null}
             <MostButton
               disabled={loading || !conversation.ready || !channelInput.trim()}
               onPress={() => void joinChannel()}
@@ -2588,7 +2561,13 @@ function chatStyles(
       justifyContent: 'space-between',
       marginBottom: 8,
     },
-    listTitle: { color: colors.text, fontSize: 23, fontWeight: '700' },
+    listTitle: {
+      flex: 1,
+      minWidth: 0,
+      color: colors.text,
+      fontSize: 23,
+      fontWeight: '700',
+    },
     searchRow: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -2790,8 +2769,6 @@ function chatStyles(
     fileTailOther: { borderRightColor: colors.surfaceSolid },
     fileTailMine: { borderLeftColor: colors.surfaceSolid },
     author: { color: colors.textMuted, fontSize: 12, marginBottom: 1 },
-    // Unsigned v1 history: small and low contrast, bubble unchanged.
-    unsignedNote: { fontSize: 10, opacity: 0.7 },
     fileMessage: { backgroundColor: colors.surfaceSolid, width: 240 },
     imageMessage: {
       backgroundColor: 'transparent',

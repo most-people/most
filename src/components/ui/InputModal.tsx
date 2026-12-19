@@ -5,10 +5,10 @@ import { useI18n } from '~/lib/i18n'
 
 interface InputModalProps {
   title: string
-  hint?: string
+  hint?: string | ((value: string) => string)
   placeholder?: string
   defaultValue?: string
-  confirmText?: string
+  confirmText?: string | ((value: string) => string)
   onConfirm: (value: string) => void | Promise<void>
   onClose: () => void
   isLoading?: boolean
@@ -17,6 +17,8 @@ interface InputModalProps {
   allowEmpty?: boolean
   onGenerateValue?: () => string
   generateValueLabel?: string
+  /** Select the prefilled value on focus so a paste replaces it. */
+  selectOnFocus?: boolean
 }
 
 export function InputModal({
@@ -33,6 +35,7 @@ export function InputModal({
   allowEmpty = false,
   onGenerateValue,
   generateValueLabel,
+  selectOnFocus = false,
 }: InputModalProps) {
   const { t } = useI18n()
   const [value, setValue] = useState(defaultValue || '')
@@ -40,6 +43,9 @@ export function InputModal({
   const validationError = trimmedValue && validate ? validate(trimmedValue) : ''
   const canConfirm =
     (allowEmpty || Boolean(trimmedValue)) && !validationError && !isLoading
+  const hintText = typeof hint === 'function' ? hint(trimmedValue) : hint
+  const confirmLabel =
+    typeof confirmText === 'function' ? confirmText(trimmedValue) : confirmText
 
   function handleConfirm() {
     if (!canConfirm) return
@@ -67,6 +73,7 @@ export function InputModal({
             onChange={e => setValue(e.target.value)}
             placeholder={placeholder}
             autoFocus
+            onFocus={selectOnFocus ? e => e.currentTarget.select() : undefined}
             onKeyDown={e => {
               if (e.key === 'Enter') handleConfirm()
             }}
@@ -75,7 +82,7 @@ export function InputModal({
             aria-describedby={
               validationError
                 ? 'input-modal-error'
-                : hint
+                : hintText
                   ? 'input-modal-hint'
                   : undefined
             }
@@ -93,9 +100,9 @@ export function InputModal({
             </button>
           )}
         </div>
-        {hint && !validationError && (
+        {hintText && !validationError && (
           <p className="input-modal-hint" id="input-modal-hint">
-            {hint}
+            {hintText}
           </p>
         )}
         {validationError && (
@@ -116,7 +123,7 @@ export function InputModal({
             disabled={!canConfirm}
             className={`btn btn-primary ${isLoading ? 'btn-loading' : ''}`}
           >
-            {isLoading ? loadingText || t('common.processing') : confirmText}
+            {isLoading ? loadingText || t('common.processing') : confirmLabel}
           </button>
         </div>
       </div>

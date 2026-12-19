@@ -1,9 +1,12 @@
 export const COMMANDS = Object.freeze({
   NODE_START: 'node.start',
   NODE_STOP: 'node.stop',
-  P2P_PING_START: 'p2p.ping.start',
-  P2P_PING_CANCEL: 'p2p.ping.cancel',
-  P2P_PING_STATUS: 'p2p.ping.status',
+  PAIR_START: 'pair.start',
+  PAIR_CANCEL: 'pair.cancel',
+  PAIR_UNPAIR: 'pair.unpair',
+  PAIR_PING: 'pair.ping',
+  PAIR_OFFER_SEND: 'pair.offer.send',
+  PAIR_OFFER_DISMISS: 'pair.offer.dismiss',
   FILE_PUBLISH: 'file.publish',
   FILE_DOWNLOAD: 'file.download',
   FILE_CANCEL_DOWNLOAD: 'file.cancelDownload',
@@ -27,13 +30,16 @@ export const COMMANDS = Object.freeze({
   LOG_LIST: 'log.list',
   DEV_SCRYPT_BENCHMARK: 'dev.scrypt.benchmark',
   IDENTITY_DERIVE: 'identity.derive',
+  ACCOUNT_SYNC_REGISTER: 'account.sync.register',
+  ACCOUNT_SYNC_UNREGISTER: 'account.sync.unregister',
+  ACCOUNT_SYNC_STATUS: 'account.sync.status',
 })
 
 export const EVENTS = Object.freeze({
   DEV_SCRYPT_BENCHMARK_RESULT: 'dev.scrypt.benchmark.result',
   IDENTITY_DERIVED: 'identity.derived',
   NODE_READY: 'node.ready',
-  P2P_PING_STATUS: 'p2p.ping.status',
+  PAIR_RESULT: 'pair.result',
   NETWORK_STATUS: 'network.status',
   SEED_STATUS: 'seed.status',
   PUBLISH_PROGRESS: 'publish.progress',
@@ -50,6 +56,7 @@ export const EVENTS = Object.freeze({
   CHANNEL_UPDATED: 'channel.updated',
   CHANNEL_STATUS: 'channel.status',
   CHANNEL_PRESENCE: 'channel.presence',
+  ACCOUNT_SYNC_STATE: 'account.sync.state',
   ERROR: 'error',
   SNAPSHOT: 'snapshot',
 })

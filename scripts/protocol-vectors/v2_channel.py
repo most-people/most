@@ -135,10 +135,6 @@ vectors = {
         for name in ['general', ' General ', 'chatjoin_support']
     ],
     'invalidPublicNames': ['ab', 'a' * 31, 'has.dot', 'has space', ''],
-    'legacyChannels': [
-        {'v1ChannelId': v1, 'key': H('channel/legacy', v1.strip().lower().encode()).hex()}
-        for v1 in ['a2b3c4d5e6f7g8h9i0j1k2l3m4', 'general']
-    ],
 }
 import re
 
@@ -151,9 +147,6 @@ def resolve(text):
             key = raw
             return {'handle': handle, 'kind': 'private', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
         return None
-    if re.fullmatch(r'[a-z2-7]{26}', handle):
-        key = H('channel/legacy', handle.encode())
-        return {'handle': handle, 'kind': 'legacy', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
     if re.fullmatch(r'[a-z0-9_-]{3,30}', handle):
         key = H('channel/public', handle.encode())
         return {'handle': handle, 'kind': 'public', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}

@@ -109,6 +109,15 @@
   white-space: nowrap;
 }
 
+a.portal-node-status {
+  text-decoration: none;
+}
+
+a.portal-node-status:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
 .portal-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -130,8 +139,53 @@
   color: var(--text-primary);
 }
 
+/* Each feature card has its own hue: icon, border and a light tint. */
+.portal-feature-card.pair {
+  --feature-color: #4f7df3;
+}
+
 .portal-feature-card.chat {
-  grid-column: span 2;
+  --feature-color: #22a06b;
+}
+
+.portal-feature-card.app {
+  --feature-color: #e8833a;
+}
+
+.portal-feature-card.web3 {
+  --feature-color: #a35ee0;
+}
+
+.portal-feature-card.pair,
+.portal-feature-card.chat,
+.portal-feature-card.app,
+.portal-feature-card.web3 {
+  border-color: color-mix(in srgb, var(--feature-color) 40%, transparent);
+  background: color-mix(in srgb, var(--feature-color) 8%, transparent);
+}
+
+/* On black the tint turns muddy: a neutral lift with a softer hued edge. */
+[data-theme='dark'] .portal-feature-card.pair,
+[data-theme='dark'] .portal-feature-card.chat,
+[data-theme='dark'] .portal-feature-card.app,
+[data-theme='dark'] .portal-feature-card.web3 {
+  border-color: color-mix(in srgb, var(--feature-color) 26%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--feature-color) 4%,
+    rgba(255, 255, 255, 0.035)
+  );
+}
+
+[data-theme='dark'] .portal-feature-card.pair:hover,
+[data-theme='dark'] .portal-feature-card.chat:hover,
+[data-theme='dark'] .portal-feature-card.app:hover,
+[data-theme='dark'] .portal-feature-card.web3:hover {
+  border-color: color-mix(in srgb, var(--feature-color) 50%, transparent);
+}
+
+.portal-feature-card .portal-feature-card-icon {
+  color: var(--feature-color, var(--accent));
 }
 
 .portal-feature-card-head {
@@ -243,9 +297,5 @@
 
   .portal-feature-grid {
     grid-template-columns: 1fr;
-  }
-
-  .portal-feature-card.chat {
-    grid-column: auto;
   }
 }

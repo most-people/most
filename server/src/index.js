@@ -13,6 +13,8 @@ import Hyperswarm from 'hyperswarm'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import b4a from 'b4a'
+import c from 'compact-encoding'
+import Protomux from 'protomux'
 import * as dagPb from '@ipld/dag-pb'
 import { UnixFS } from 'ipfs-unixfs'
 import { CID } from 'multiformats/cid'
@@ -23,7 +25,6 @@ import path from 'node:path'
 import { Duplex, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import { snapshotLocalChannelArchive } from './core/localChannelArchive.js'
 import {
   calculateCid,
   calculateDirectoryCid,
@@ -63,7 +64,15 @@ import {
   sharedFeatures,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
-import { P2PPingManager } from './core/p2pPing.js'
+import { DevicePairing } from './core/devicePairing.js'
+import { StrangersChat } from './core/strangers.js'
+import { StrangersSessions } from './node/strangersSessions.js'
+import { freshLookup } from './core/topicRefresh.js'
+import { chatSwarmSeed } from './core/swarmKeys.js'
+import {
+  countConnectionPaths,
+  logConnectionPath,
+} from './core/connectionPath.js'
 import {
   normalizeChannelDisplayName,
   normalizeChannelAvatar,
@@ -113,11 +122,7 @@ import {
 } from './core/ownerMetadata.js'
 import { getSyncTimestamp, getNextSyncTimestamp } from './core/syncTimestamp.js'
 import { createOfflineSwarm } from './node/offlineSwarm.js'
-import {
-  METADATA_BACKUP_SUFFIX,
-  readMetadataFile,
-  writeMetadataFile,
-} from './node/metadataFile.js'
+import { readMetadataFile, writeMetadataFile } from './node/metadataFile.js'
 import {
   getChannelConfigPath,
   getChannelsMetadataPath,
@@ -163,15 +168,18 @@ import {
   DOWNLOAD_TIMEOUT,
   SWARM_BOOTSTRAP,
   MAX_PEERS,
+  MAX_PARALLEL_CONNECTS,
   SWARM_KEEP_ALIVE_INTERVAL,
   SWARM_RANDOM_PUNCH_INTERVAL,
   DRIVE_ENTRY_TIMEOUT,
   STREAM_READ_TIMEOUT,
+  SOURCE_STALL_RETRIES,
   FILE_WRITE_CHUNK_SIZE,
   DOWNLOAD_POLL_INTERVAL_MIN,
   DOWNLOAD_POLL_INTERVAL_MAX,
   DRIVE_UPDATE_INTERVAL,
   TOPIC_LOOKUP_INTERVAL,
+  CHANNEL_JOIN_REFRESH_DELAYS,
   HOLDING_REJOIN_BATCH_SIZE,
   HOLDING_REJOIN_BATCH_DELAY,
   PROGRESS_THROTTLE,
@@ -181,6 +189,8 @@ import {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
+// 备份 v2：在账号资料、文件清单、频道清单之外加入频道签名条目（docs/data-custody-design.md）。
+// 恢复的签名条目不属于任何本机 writer core，用固定占位 key 参与排序与分页游标。
 // channel-keys.md §5: writer core keys accepted per channel from one hello.
 const MAX_HELLO_WRITER_CORE_KEYS = 256
 const PUBLISH_WRITE_STALL_TIMEOUT = 15 * 1000
@@ -262,6 +272,9 @@ function createMemoryDuplexPair() {
 }
 
 const ACCOUNT_SYNC_RECONCILE_DELAY = 400
+// "Keep all my files": how long to wait before trying files whose seeds
+// were offline again.
+const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
 // 只改了 lastMessageAt 时，合并到这个间隔内最多写一次 channels.json。
 const CHANNEL_ACTIVITY_SAVE_DELAY = 2000
 
@@ -293,6 +306,8 @@ export class MostBoxEngine extends EventEmitter {
   #channelCoresOpening = new Set()
   #channelDiscoveries = new Map()
   #channelChatDiscoveries = new Map()
+  #channelRefreshTimers = new Set()
+  #channelRefreshActive = new Set()
   #channelTopicMap = null
   #channelTopicMapVersion = 0
   #channelPeers = new Map()
@@ -303,6 +318,11 @@ export class MostBoxEngine extends EventEmitter {
   #channelHistoryIndex = new Map()
   #accountSync = null
   #accountSyncQueue = Promise.resolve()
+  #whenInitialized = null
+  #openInitializedGate = null
+  #keepAllFilesTimer = null
+  #keepAllFilesRun = null
+  #keepAllFilesAgain = false
   #accountSyncTimer = null
   #accountSyncDirtyAll = false
   #accountSyncDirty = new Set()
@@ -311,7 +331,8 @@ export class MostBoxEngine extends EventEmitter {
   #accountMetadata = { profiles: {} }
 
   #chatSwarm = null
-  #p2pPingManager = null
+  #devicePairing = null
+  #strangers = null
 
   /**
    * 创建新的 MostBoxEngine 实例
@@ -321,7 +342,7 @@ export class MostBoxEngine extends EventEmitter {
    * @param {number} [options.capacityBytes] - 节点存储容量上限（字节）（默认：100GB）
    * @param {boolean} [options.disableNetwork] - 测试用：跳过真实 Hyperswarm 网络
    * @param {string|Buffer|null} [options.relayThrough] - 可选的 Hyperswarm 数据中继公钥
-   * @param {Array<string|object>} [options.bootstrap] - 测试用：覆盖 DHT bootstrap 节点（如本地测试网）
+   * @param {Array<string|object>} [options.bootstrap] - 覆盖 DHT bootstrap 节点（节点配置 `node.bootstrap` 或本地测试网）
    */
   constructor(options) {
     super()
@@ -344,7 +365,6 @@ export class MostBoxEngine extends EventEmitter {
       disableNetwork: options.disableNetwork === true,
       relayThrough: options.relayThrough || null,
       bootstrap: options.bootstrap || SWARM_BOOTSTRAP,
-      createP2PPingSwarm: options.createP2PPingSwarm,
     }
     this.#channelPresence = new ChannelPresenceManager({
       emitPresence: event => this.emit('channel:presence', event),
@@ -680,14 +700,22 @@ export class MostBoxEngine extends EventEmitter {
       throw err
     }
 
+    // Peers can connect, and account sync can scan its log, while start() is
+    // still running. Handlers that need an initialized engine wait for this
+    // instead of failing and dropping what they received.
+    this.#whenInitialized = new Promise(resolve => {
+      this.#openInitializedGate = resolve
+    })
+
     console.log(`[MostBox] Initializing Hyperswarm...`)
     if (this.#options.disableNetwork) {
       this.#swarm = createOfflineSwarm(nodeSeed)
-      this.#chatSwarm = createOfflineSwarm(nodeSeed)
+      this.#chatSwarm = createOfflineSwarm(chatSwarmSeed(nodeSeed))
     } else {
       this.#swarm = new Hyperswarm({
         seed: nodeSeed,
         maxPeers: MAX_PEERS,
+        maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
@@ -710,21 +738,26 @@ export class MostBoxEngine extends EventEmitter {
       this.emit('error', err)
     })
 
-    this.#swarm.on('connection', (conn, _info) => {
+    this.#swarm.on('connection', (conn, info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
           return
         }
       })
 
+      logConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
+      this.#devicePairing?.attach(conn, info)
       this.emit('connection', conn)
     })
 
     if (!this.#options.disableNetwork) {
       this.#chatSwarm = new Hyperswarm({
+        seed: chatSwarmSeed(nodeSeed),
         maxPeers: MAX_PEERS,
+        maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
@@ -734,23 +767,59 @@ export class MostBoxEngine extends EventEmitter {
       })
     }
 
-    this.#p2pPingManager = new P2PPingManager({
-      createSwarm:
-        this.#options.createP2PPingSwarm ||
-        (swarmOptions =>
-          this.#options.disableNetwork
-            ? createOfflineSwarm()
-            : new Hyperswarm(swarmOptions)),
-      swarmOptions: {
-        maxPeers: 4,
-        bootstrap: SWARM_BOOTSTRAP,
-        firewall: () => false,
-        connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
-        randomPunchInterval: SWARM_RANDOM_PUNCH_INTERVAL,
-        handshakeTimeout: CONNECTION_TIMEOUT,
-        relayThrough: this.#options.relayThrough,
+    // Device pairing (docs/protocol/v2/connection.md §4) on the file swarm.
+    const pairedDevicesPath = path.join(
+      this.#options.dataPath,
+      'paired-devices.json'
+    )
+    this.#devicePairing = new DevicePairing({
+      swarm: this.#swarm,
+      Protomux,
+      c,
+      b4a,
+      parseLink: link => {
+        const parsed = parseMostLink(link)
+        return parsed.errorCode ? null : parsed
       },
-      onUpdate: ping => this.emit('p2p:ping', ping),
+      load: () =>
+        readMetadataFile(pairedDevicesPath, { label: 'paired devices' }),
+      save: state => {
+        try {
+          writeMetadataFile(pairedDevicesPath, JSON.stringify(state, null, 2))
+        } catch (err) {
+          console.error('[MostBox] Failed to save paired devices:', err.message)
+          throw err
+        }
+      },
+      onUpdate: state => this.emit('pair:update', state),
+      onLoadError: err =>
+        console.error('[MostBox] Failed to load paired devices:', err.message),
+    })
+    this.#devicePairing.start()
+
+    // Stranger chat (docs/protocol/v2/strangers.md): every lobby visit gets
+    // its own swarm with a random key pair, never the node's own keys.
+    this.#strangers = new StrangersSessions({
+      createChat: () =>
+        new StrangersChat({
+          createSwarm: () => {
+            if (this.#options.disableNetwork) {
+              return createOfflineSwarm(crypto.randomBytes(32))
+            }
+            return new Hyperswarm({
+              seed: crypto.randomBytes(32),
+              maxPeers: 16,
+              bootstrap: this.#options.bootstrap,
+              firewall: () => false,
+              connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
+              relayThrough: this.#options.relayThrough,
+            })
+          },
+          Protomux,
+          c,
+          b4a,
+          log: event => console.log(`[Strangers] ${event}`),
+        }),
     })
 
     this.#chatSwarm.on('error', err => {
@@ -770,12 +839,14 @@ export class MostBoxEngine extends EventEmitter {
     })
 
     this.#chatSwarm.on('connection', (conn, info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
           return
         }
       })
 
+      logConnectionPath(conn, 'Chat')
       this.#handleChannelConnection(conn, info).catch(() => {})
     })
 
@@ -796,8 +867,6 @@ export class MostBoxEngine extends EventEmitter {
         })
       }
 
-      await this.#migrateLegacyTrashMetadata()
-
       this.#channels = loadChannelsMetadata(this.#options.dataPath)
       this.#invalidateChannelTopicMap()
       console.log(`[MostBox] Loaded ${this.#channels.length} channels`)
@@ -815,9 +884,6 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
 
-      // Persist v1 records migrated to v2 channel keys on load.
-      this.#saveChannelsMetadata()
-
       this.#accountMetadata = this.#loadAccountMetadata()
 
       this.#accountSync = new AccountSync({
@@ -828,15 +894,20 @@ export class MostBoxEngine extends EventEmitter {
       })
       this.#accountSync.on('change', event => {
         this.emit('account:sync:change', event)
-        this.#enqueueAccountSync(() => this.#applyAccountSyncChange(event))
+        this.#enqueueAccountSync(async () => {
+          await this.#whenInitialized
+          return this.#applyAccountSyncChange(event)
+        })
       })
       await this.#accountSync.start()
+      this.#scheduleKeepAllFiles()
     } catch (err) {
       await this.stop()
       throw err
     }
 
     this.#initialized = true
+    this.#openInitializedGate()
     console.log(`[MostBox] Engine initialized successfully`)
     this.emit('ready')
     this.#resumeHoldingsInBackground()
@@ -849,12 +920,16 @@ export class MostBoxEngine extends EventEmitter {
    * 停止引擎并清理资源
    */
   async stop() {
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = null
+    for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
+    this.#channelRefreshTimers.clear()
+    this.#channelRefreshActive.clear()
     if (
       !this.#initialized &&
       !this.#store &&
       !this.#swarm &&
-      !this.#chatSwarm &&
-      !this.#p2pPingManager
+      !this.#chatSwarm
     ) {
       return
     }
@@ -888,16 +963,17 @@ export class MostBoxEngine extends EventEmitter {
 
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
+    this.#openInitializedGate?.()
     await this.#accountSyncQueue.catch(() => {})
     if (this.#accountSync) {
       await this.#accountSync.stop()
       this.#accountSync = null
     }
 
-    if (this.#p2pPingManager) {
-      await this.#p2pPingManager.destroy()
-      this.#p2pPingManager = null
-    }
+    this.#devicePairing?.destroy()
+    this.#devicePairing = null
+    this.#strangers?.destroy()
+    this.#strangers = null
 
     if (this.#swarm) {
       await this.#swarm.destroy()
@@ -952,6 +1028,8 @@ export class MostBoxEngine extends EventEmitter {
 
   /**
    * 获取当前网络状态
+   * paths counts connections by path (open, lan, holepunch, direct, relay,
+   * unknown) as recorded by scripts/patch-hyperdht-runtime.mjs.
    * @returns {{ peers: number, status: string }}
    */
   getNetworkStatus() {
@@ -965,23 +1043,74 @@ export class MostBoxEngine extends EventEmitter {
       chatPeers: chatConnections,
       online: this.#swarm.dht?.online !== false,
       relayConfigured: Boolean(this.#options.relayThrough),
+      paths: countConnectionPaths([
+        ...this.#swarm.connections,
+        ...this.#chatSwarm.connections,
+      ]),
       status: total > 0 ? 'connected' : 'waiting',
     }
   }
 
-  startP2PPing(input) {
+  // Device pairing (docs/protocol/v2/connection.md §4).
+  getPairing() {
     this.#ensureInitialized()
-    return this.#p2pPingManager.start(input)
+    return this.#devicePairing.getState()
   }
 
-  getP2PPing(id) {
+  startPairing(input) {
     this.#ensureInitialized()
-    return this.#p2pPingManager.get(id)
+    return this.#devicePairing.startSession(input)
   }
 
-  cancelP2PPing(id) {
+  cancelPairing() {
     this.#ensureInitialized()
-    return this.#p2pPingManager.cancel(id)
+    return this.#devicePairing.cancelSession()
+  }
+
+  unpairDevice(publicKey) {
+    this.#ensureInitialized()
+    this.#devicePairing.unpair(publicKey)
+  }
+
+  pingPairedDevice(publicKey) {
+    this.#ensureInitialized()
+    return this.#devicePairing.ping(publicKey)
+  }
+
+  sendPairOffer(publicKey, input) {
+    this.#ensureInitialized()
+    return this.#devicePairing.sendOffer(publicKey, input)
+  }
+
+  dismissPairOffer(id) {
+    this.#ensureInitialized()
+    this.#devicePairing.dismissOffer(id)
+  }
+
+  // Stranger chat (docs/protocol/v2/strangers.md), one per signed-in user.
+  getStrangers(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.getState(ownerAddress)
+  }
+
+  startStrangers(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.start(ownerAddress)
+  }
+
+  nextStranger(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.next(ownerAddress)
+  }
+
+  leaveStrangers(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#strangers.leave(ownerAddress)
+  }
+
+  sendStrangerMessage(ownerAddress, text) {
+    this.#ensureInitialized()
+    return this.#strangers.send(ownerAddress, text)
   }
 
   /**
@@ -1703,13 +1832,26 @@ export class MostBoxEngine extends EventEmitter {
       const driveKey = '/' + cidString
       const discoveryDeadline = Date.now() + downloadTimeout
       const triedKeys = new Set()
+      // Stalls per drive key. A stalled seed is tried again, after any seed
+      // that has not stalled, up to SOURCE_STALL_RETRIES times.
+      const stalledKeys = new Map()
+      // The last source that served wrong bytes or stalled; reported if no
+      // other source turns up before the discovery deadline.
       let sourceMismatch = null
+      // Set when a seed used up its stall retries: look for another seed
+      // for one more stall timeout only, then fail with the stall instead
+      // of waiting out the whole discovery deadline.
+      let stallRetriesSpent = false
       findSource: for (;;) {
+        const remaining = discoveryDeadline - Date.now()
         const source = await this.#waitForRemoteCidDrive(
           cidString,
-          discoveryDeadline - Date.now(),
-          { triedKeys, taskId, taskState }
+          stallRetriesSpent && streamReadTimeout > 0
+            ? Math.min(remaining, streamReadTimeout)
+            : remaining,
+          { triedKeys, stalledKeys, taskId, taskState }
         )
+        stallRetriesSpent = false
         const entry = source?.entry
         const sourceDrive = source?.drive
         try {
@@ -1803,6 +1945,8 @@ export class MostBoxEngine extends EventEmitter {
             const existingHolding = this.#holdings.find(
               item => item.cid === cidString
             )
+            // A previous source of this task may still hold a reservation.
+            taskState.releaseCapacity?.()
             taskState.releaseCapacity = this.#reserveCapacity(
               existingHolding ? 0 : totalBytes,
               [
@@ -1838,7 +1982,7 @@ export class MostBoxEngine extends EventEmitter {
               let loadedBytes = 0
               let lastProgressUpdate = 0
 
-              await new Promise((resolve, reject) => {
+              const transferError = await new Promise((resolve, reject) => {
                 let settled = false
                 let readTimer = null
 
@@ -1870,11 +2014,11 @@ export class MostBoxEngine extends EventEmitter {
                   clearReadTimer()
                   if (streamReadTimeout > 0) {
                     readTimer = setTimeout(() => {
-                      fail(
-                        new Error(
-                          `Download stalled: no data received for ${streamReadTimeout / 1000}s`
-                        )
+                      const stalled = new Error(
+                        `Download stalled: no data received for ${streamReadTimeout / 1000}s`
                       )
+                      stalled.code = 'SOURCE_STALLED'
+                      fail(stalled)
                     }, streamReadTimeout)
                   }
                 }
@@ -1918,7 +2062,30 @@ export class MostBoxEngine extends EventEmitter {
                     fail(new Error('Download cancelled'))
                   }
                 })
-              })
+              }).then(
+                () => null,
+                err => err
+              )
+              // A seed that stops sending may only have lost its connection
+              // for a moment: other seeds go first, then it is tried again
+              // a bounded number of times. Each attempt still stops at the
+              // declared size, so a seed that stalls on purpose costs at
+              // most (1 + SOURCE_STALL_RETRIES) times the file size.
+              if (transferError?.code === 'SOURCE_STALLED') {
+                sourceMismatch = transferError
+                const stalls = (stalledKeys.get(source.keyHex) || 0) + 1
+                stalledKeys.set(source.keyHex, stalls)
+                if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
+                  triedKeys.delete(source.keyHex)
+                } else {
+                  stallRetriesSpent = true
+                }
+                console.warn(
+                  `[MostBox] Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cidString} (${stalls}); trying another seed`
+                )
+                continue findSource
+              }
+              if (transferError) throw transferError
 
               if (taskState.aborted) throw new Error('Download cancelled')
 
@@ -2913,6 +3080,7 @@ export class MostBoxEngine extends EventEmitter {
         { overwriteProfile: true }
       )
     }
+    if (files.length > 0) this.#scheduleKeepAllFiles()
 
     // 记录应用后的本地内容哈希，避免把刚收到的变更再发布回去。
     const published = this.#accountSync.getPublished(address)
@@ -2945,13 +3113,17 @@ export class MostBoxEngine extends EventEmitter {
    * 登记账号的同步子密钥，开始与同账号的其他设备同步账号状态。
    * 节点只保存同步子密钥，不接触账号种子。
    */
-  async registerAccountSync(ownerAddress, syncKey) {
+  async registerAccountSync(ownerAddress, syncKey, options = {}) {
     this.#ensureInitialized()
-    const status = await this.#accountSync.register(ownerAddress, syncKey)
+    await this.#accountSync.register(ownerAddress, syncKey)
+    if (typeof options.keepAllFiles === 'boolean') {
+      this.#accountSync.setKeepAllFiles(ownerAddress, options.keepAllFiles)
+    }
     await this.#enqueueAccountSync(() =>
       this.#reconcileAccountSync(normalizeOwnerAddress(ownerAddress))
     )
-    return status
+    this.#scheduleKeepAllFiles()
+    return this.getAccountSyncStatus(ownerAddress)
   }
 
   async unregisterAccountSync(ownerAddress) {
@@ -2961,7 +3133,73 @@ export class MostBoxEngine extends EventEmitter {
 
   getAccountSyncStatus(ownerAddress) {
     this.#ensureInitialized()
-    return this.#accountSync.status(ownerAddress)
+    const status = this.#accountSync.status(ownerAddress)
+    if (!status.registered) return status
+    return {
+      ...status,
+      missingFiles: this.#missingAccountFiles(
+        normalizeOwnerAddress(ownerAddress)
+      ).length,
+    }
+  }
+
+  /** Files in the account's file list without local content on this node. */
+  #missingAccountFiles(address) {
+    return this.#getPublishedBucket(address).filter(
+      file => file?.cid && !this.#isLocalHoldingAvailable(file.cid)
+    )
+  }
+
+  // "Keep all my files on this device": download, by CID, every file in the
+  // account's list this node does not hold; downloads seed as usual. Runs on
+  // start, when turned on and when synced file records arrive; files whose
+  // seeds are offline are tried again later.
+  #scheduleKeepAllFiles(delay = 0) {
+    if (this.#keepAllFilesRun) {
+      this.#keepAllFilesAgain = true
+      return
+    }
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = setTimeout(() => {
+      this.#keepAllFilesTimer = null
+      this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
+        this.#keepAllFilesRun = null
+        if (this.#keepAllFilesAgain) {
+          this.#keepAllFilesAgain = false
+          this.#scheduleKeepAllFiles()
+        }
+      })
+    }, delay)
+    this.#keepAllFilesTimer.unref?.()
+  }
+
+  async #keepAllFiles() {
+    let missing = 0
+    for (const address of this.#accountSync?.addresses() || []) {
+      if (!this.#accountSync.keepsAllFiles(address)) continue
+      for (const file of this.#missingAccountFiles(address)) {
+        if (!this.#initialized || !this.#accountSync?.keepsAllFiles(address)) {
+          return
+        }
+        try {
+          await this.downloadFile(
+            buildMostLink(file.cid, file.fileName),
+            null,
+            {
+              ownerAddress: address,
+            }
+          )
+        } catch (err) {
+          missing += 1
+          console.warn(
+            `[MostBox] Keep-all download of ${file.cid} failed: ${err.message}`
+          )
+        }
+      }
+    }
+    if (missing > 0 && this.#initialized) {
+      this.#scheduleKeepAllFiles(KEEP_ALL_FILES_RETRY_MS)
+    }
   }
 
   listAccountSyncEntries(ownerAddress, options = {}) {
@@ -3030,89 +3268,6 @@ export class MostBoxEngine extends EventEmitter {
       scope: 'profile',
     })
     return { ...profile }
-  }
-
-  /**
-   * Moves a v1 account's data on this node to its v2 chat identity
-   * (docs/protocol/v2/signatures.md §7.4) by renaming the owner: published
-   * files, channel membership with remarks and pins, and the profile. The
-   * caller has already proven control of both addresses. Returns what moved,
-   * or null when the old address has nothing on this node.
-   */
-  async migrateUserData(oldAddressInput, newAddressInput) {
-    this.#ensureInitialized()
-    const oldAddress = normalizeOwnerAddress(oldAddressInput)
-    const newAddress = normalizeOwnerAddress(newAddressInput)
-    if (!oldAddress || !newAddress || oldAddress === newAddress) {
-      throw new ValidationError('two different owner addresses are required')
-    }
-    const files = this.#getPublishedBucket(oldAddress)
-    const channels = this.#channels.filter(channel =>
-      this.#channelHasMember(channel, oldAddress)
-    )
-    const profile = this.#accountMetadata.profiles?.[oldAddress]
-    if (files.length === 0 && channels.length === 0 && !profile) return null
-
-    if (files.length > 0) {
-      const target = this.#getPublishedBucket(newAddress, true)
-      const known = new Set(target.map(file => file.cid))
-      for (const file of files) {
-        if (!known.has(file.cid)) target.push(file)
-      }
-      this.#setPublishedBucket(newAddress, target)
-      this.#setPublishedBucket(oldAddress, [])
-      this.#savePublishedMetadata()
-    }
-
-    const renameKey = map => {
-      if (!map || typeof map !== 'object') return map
-      const next = {}
-      for (const [address, value] of Object.entries(map)) {
-        const owner = normalizeOwnerAddress(address)
-        if (owner === oldAddress) {
-          if (!(newAddress in next)) next[newAddress] = value
-        } else {
-          next[address] = value
-        }
-      }
-      return next
-    }
-    for (const channel of channels) {
-      if (channel.legacyOwners?.includes(oldAddress)) {
-        channel.legacyOwners = uniqueStrings(
-          channel.legacyOwners.map(owner =>
-            owner === oldAddress ? newAddress : owner
-          )
-        )
-      }
-      const hasNew = this.#channelHasMember(channel, newAddress)
-      channel.members = channel.members.flatMap(member => {
-        if (normalizeOwnerAddress(member?.address) !== oldAddress) {
-          return [member]
-        }
-        return hasNew ? [] : [{ ...member, address: newAddress }]
-      })
-      channel.remarks = renameKey(channel.remarks)
-      channel.pinnedBy = renameKey(channel.pinnedBy)
-      channel.foldedBy = renameKey(channel.foldedBy)
-      channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
-    }
-    if (channels.length > 0) {
-      this.#saveChannelsMetadata()
-      this.#broadcastChannelHello()
-    }
-
-    if (profile) {
-      this.#accountMetadata.profiles[newAddress] ??= profile
-      delete this.#accountMetadata.profiles[oldAddress]
-      this.#saveAccountMetadata()
-    }
-
-    return {
-      filesMoved: files.length,
-      channelsMoved: channels.length,
-      profileMoved: Boolean(profile),
-    }
   }
 
   exportUserData(ownerAddressInput) {
@@ -4062,10 +4217,9 @@ export class MostBoxEngine extends EventEmitter {
   }
 
   /**
-   * 加入频道：v2 中频道句柄（凭证、旧 ID 或公开名）即频道，加入与创建相同。
-   * `_candidate` 为 v1 遗留参数，忽略。
+   * 加入频道：频道句柄（凭证或公开名）即频道，加入与创建相同。
    */
-  async joinChannel(handleInput, _candidate = null, options = {}) {
+  async joinChannel(handleInput, options = {}) {
     return this.createChannel(handleInput, options.type || 'group', options)
   }
 
@@ -4288,7 +4442,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const { limit = CHANNEL_MESSAGE_LIMIT, offset = 0 } = options
 
-    const unique = await this.#visibleHistory(channel, options.ownerAddress)
+    const unique = await this.#readChannelHistory(channel)
     const total = unique.length
     const start = Math.max(0, total - offset - limit)
     const end = total - offset
@@ -4304,7 +4458,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#ensureInitialized()
     this.#assertChannelMember(channelKeyInput, options.ownerAddress)
     const channel = this.#resolveChannel(channelKeyInput, options.ownerAddress)
-    const entries = await this.#visibleHistory(channel, options.ownerAddress)
+    const entries = await this.#readChannelHistory(channel)
     const page = paginateChannelHistory(entries, channel.channelKey, options)
     return {
       messages: page.messages.map(({ _coreKey, _index, ...message }) =>
@@ -4320,23 +4474,6 @@ export class MostBoxEngine extends EventEmitter {
    */
   #decodeChannelEntry(entry, channelKey) {
     return readSignedEntry(entry, channelKey)
-  }
-
-  async #visibleHistory(channel, ownerAddress) {
-    const signed = await this.#readChannelHistory(channel)
-    if (!channel.legacyOwners?.includes(normalizeOwnerAddress(ownerAddress)))
-      return signed
-    const archive = JSON.parse(
-      await fs.promises.readFile(this.#archivePath(channel), 'utf8')
-    )
-    return signed.concat(archive).sort(compareChannelHistoryEntries)
-  }
-
-  #archivePath(channel) {
-    return path.join(
-      this.#options.dataPath,
-      `legacy-history-${channel.channelKey}.json`
-    )
   }
 
   async #readChannelHistory(channel, { strict = false } = {}) {
@@ -4660,17 +4797,6 @@ export class MostBoxEngine extends EventEmitter {
   }
 
   async #openChannelRuntime(channel) {
-    if (
-      channel.legacyWriterCoreKeys &&
-      !fs.existsSync(this.#archivePath(channel))
-    ) {
-      await snapshotLocalChannelArchive(
-        channel,
-        key =>
-          this.#store.get({ key: b4a.from(key, 'hex'), valueEncoding: 'json' }),
-        data => writeMetadataFile(this.#archivePath(channel), data)
-      )
-    }
     const ns = this.#store.namespace(`channel-${channel.channelKey}`)
     const previousLocalWriterCoreKey = channel.localWriterCoreKey || ''
     const generation = Number.isInteger(channel.writerGeneration)
@@ -4723,27 +4849,10 @@ export class MostBoxEngine extends EventEmitter {
       this.#saveChannelsMetadata([])
       this.#broadcastChannelHello()
     }
-    await this.#clearUnreadableLastMessageAt(channel)
-  }
-
-  // An upgraded channel keeps its v1 lastMessageAt even when none of its v1
-  // blocks were on this node. With nothing readable it is an empty chat, so it
-  // auto-folds; a message that arrives later sets lastMessageAt again.
-  async #clearUnreadableLastMessageAt(channel) {
-    if (!channel.legacyWriterCoreKeys || !channel.lastMessageAt) return
-    const archive = JSON.parse(
-      await fs.promises.readFile(this.#archivePath(channel), 'utf8')
-    )
-    if (archive.length > 0) return
-    if ((await this.#readChannelHistory(channel)).length > 0) return
-    channel.lastMessageAt = ''
-    this.#saveChannelsMetadata([])
   }
 
   async #mergeChannelWriterCoreKeys(channel, writerCoreKeys = []) {
-    const nextKeys = uniqueStrings(writerCoreKeys).filter(
-      key => !channel.legacyWriterCoreKeys?.includes(key)
-    )
+    const nextKeys = uniqueStrings(writerCoreKeys)
     if (nextKeys.length === 0) return false
 
     const previous = new Set(channel.writerCoreKeys || [])
@@ -4784,6 +4893,63 @@ export class MostBoxEngine extends EventEmitter {
       )
       this.#channelChatDiscoveries.set(channel.channelKey, chatDiscovery)
       this.#invalidateChannelTopicMap()
+      this.#scheduleChannelJoinRefresh(channel.channelKey)
+    }
+  }
+
+  // Messages arrive over a data-swarm connection (store.replicate), not the
+  // chat connection, so a chat peer alone does not bring history.
+  #channelHasReplicationPeer(channelKey) {
+    for (const core of this.#channelCores.get(channelKey)?.values() || []) {
+      if (core.peers?.length > 0) return true
+    }
+    return false
+  }
+
+  #refreshChannelDataDiscovery(channelKey) {
+    freshLookup(this.#channelDiscoveries.get(channelKey))
+  }
+
+  // docs/protocol/v2/discovery.md §4: re-lookup a newly joined channel a few
+  // times, the chat topic while it has no chat connection and the data topic
+  // while none of its cores has a replication peer, then stop.
+  // The same schedule runs again whenever a connection closes (see
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time.
+  #scheduleChannelJoinRefresh(channelKey) {
+    if (this.#channelRefreshActive.has(channelKey)) return
+    this.#channelRefreshActive.add(channelKey)
+    const done = () => this.#channelRefreshActive.delete(channelKey)
+    let step = 0
+    const next = () => {
+      const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
+      if (delay === undefined) return done()
+      const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
+      const timer = setTimeout(() => {
+        this.#channelRefreshTimers.delete(timer)
+        const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
+        if (!chatDiscovery) return done()
+        const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
+        const needData = !this.#channelHasReplicationPeer(channelKey)
+        if (!needChat && !needData) return done()
+        if (needData) this.#refreshChannelDataDiscovery(channelKey)
+        if (needChat) freshLookup(chatDiscovery)
+        next()
+      }, delay - previous)
+      timer.unref?.()
+      this.#channelRefreshTimers.add(timer)
+    }
+    next()
+  }
+
+  // A channel that loses its last chat or replication connection looks its
+  // topics up again. Hyperswarm does not redial a connection the other side
+  // opened, and its own re-lookup on a network change runs while the dead
+  // connection still counts, so after a phone switched from cellular to Wi-Fi
+  // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
+  #refreshChannelsAfterPeerLoss() {
+    if (!this.#swarm || this.#swarm.destroyed) return
+    for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      this.#scheduleChannelJoinRefresh(channelKey)
     }
   }
 
@@ -5563,9 +5729,7 @@ export class MostBoxEngine extends EventEmitter {
     } else {
       const nextKeys = uniqueStrings([
         ...(channel.writerCoreKeys || []),
-        ...(record.writerCoreKeys || []).filter(
-          key => !channel.legacyWriterCoreKeys?.includes(key)
-        ),
+        ...(record.writerCoreKeys || []),
       ])
       if (nextKeys.length !== (channel.writerCoreKeys || []).length) {
         channel.writerCoreKeys = nextKeys
@@ -5776,7 +5940,6 @@ export class MostBoxEngine extends EventEmitter {
               status: 'checking',
             })
             try {
-              await this.#migrateLegacyCidDrive(holding)
               const localContent = await this.#getLocalCidContent(holding.cid, {
                 public: true,
                 allowHoldingFallback: true,
@@ -5839,42 +6002,6 @@ export class MostBoxEngine extends EventEmitter {
       .finally(() => {
         this.#holdingResumeTask = null
       })
-  }
-
-  // One-time move from the 0.5.x shared-key drive (file-privacy §8). Only
-  // content that recomputes to its CID is copied; anything else stays missing
-  // and reports an error.
-  async #migrateLegacyCidDrive(holding) {
-    const { cid } = holding
-    const driveKey = '/' + cid
-    const own = await this.#getOrCreateDrive(this.#getCidInfo(cid).driveName)
-    if (await this.#hasLocalDriveContent(own, driveKey)) return
-
-    const legacy = new Hyperdrive(
-      this.#store.namespace(getCidInfo(cid).legacyDriveName)
-    )
-    try {
-      await legacy.ready()
-      if (!(await this.#hasLocalDriveContent(legacy, driveKey))) return
-      if (holding.kind === 'collection') {
-        await this.#copyUnixfsBlocks(legacy, own, cid)
-      } else {
-        const { cid: actual } = await calculateCid(
-          legacy.createReadStream(driveKey, { wait: false })
-        )
-        if (actual.toString() !== cid) return
-        await pipeline(
-          legacy.createReadStream(driveKey, { wait: false }),
-          own.createWriteStream(driveKey)
-        )
-      }
-      await legacy.clear(driveKey).catch(() => {})
-      console.log(`[MostBox] Migrated ${cid} to its own seed drive`)
-    } catch (err) {
-      console.warn(`[MostBox] Failed to migrate ${cid}:`, err.message)
-    } finally {
-      await legacy.close().catch(() => {})
-    }
   }
 
   #normalizeHolding(record = {}) {
@@ -6100,11 +6227,17 @@ export class MostBoxEngine extends EventEmitter {
 
   /**
    * Waits for a peer that offers a drive with /<cid>. Keys in `triedKeys` are
-   * skipped, and every returned key is added to it. The caller closes the
+   * skipped, and every returned key is added to it; keys in `stalledKeys` are
+   * picked only when no other untried key is offered. The caller closes the
    * returned read-only drive.
    */
   async #waitForRemoteCidDrive(cid, timeout, options = {}) {
-    const { triedKeys = new Set(), taskId = null, taskState = null } = options
+    const {
+      triedKeys = new Set(),
+      stalledKeys = new Map(),
+      taskId = null,
+      taskState = null,
+    } = options
     const { topic, topicHex, wantKey } = this.#getCidInfo(cid)
     // This node's own drive is only written after verification; it is tried
     // first, is not closed by the caller, and goes through the same CID check.
@@ -6139,7 +6272,8 @@ export class MostBoxEngine extends EventEmitter {
           for (const peer of this.#cidDrivePeers) peer.want(topic, wantKey)
         }
 
-        const keyHex = [...offers].find(key => !triedKeys.has(key))
+        const untried = [...offers].filter(key => !triedKeys.has(key))
+        const keyHex = untried.find(key => !stalledKeys.has(key)) ?? untried[0]
         // Hyperswarm looks a topic up again only every 10 minutes. A seed
         // that announced after our first lookup (e.g. a link shared right
         // after publishing) would never be found within the timeout.
@@ -6603,10 +6737,6 @@ export class MostBoxEngine extends EventEmitter {
     return path.join(this.#options.dataPath, 'node-holdings.json')
   }
 
-  #getTrashMetadataPath() {
-    return path.join(this.#options.dataPath, 'trash-files.json')
-  }
-
   #getAccountMetadataPath() {
     return path.join(this.#options.dataPath, 'account-metadata.json')
   }
@@ -6670,53 +6800,6 @@ export class MostBoxEngine extends EventEmitter {
       this.#getHoldingsMetadataPath(),
       JSON.stringify(this.#holdings, null, 2)
     )
-  }
-
-  #loadTrashMetadata() {
-    return readMetadataFile(this.#getTrashMetadataPath(), {
-      label: 'trash',
-      fallback: () => ({}),
-      parse: data => parseMetadataBuckets(data, 'trash'),
-    })
-  }
-
-  async #migrateLegacyTrashMetadata() {
-    const trashPath = this.#getTrashMetadataPath()
-    const backupPath = `${trashPath}${METADATA_BACKUP_SUFFIX}`
-    if (!fs.existsSync(trashPath) && !fs.existsSync(backupPath)) return
-
-    const trashBuckets = this.#loadTrashMetadata()
-    const trashCount = this.#countBucketRecords(trashBuckets)
-    console.log(`[MostBox] Migrating ${trashCount} legacy trash files`)
-
-    try {
-      for (const [ownerAddress, files] of Object.entries(trashBuckets)) {
-        for (const file of files) {
-          const fileRecord = cloneMetadataRecord(file, ownerAddress)
-          const affectedCids = await this.#collectFileRecordCids(fileRecord, {
-            ownerAddress: fileRecord.ownerAddress,
-          })
-          await this.#cleanupUnreferencedCids(affectedCids)
-        }
-      }
-    } catch (err) {
-      console.warn(
-        '[MostBox] Failed to migrate legacy trash metadata; will retry on next start:',
-        err.message
-      )
-      return
-    }
-
-    try {
-      fs.rmSync(trashPath, { force: true })
-      fs.rmSync(backupPath, { force: true })
-      console.log('[MostBox] Removed legacy trash metadata')
-    } catch (err) {
-      console.warn(
-        '[MostBox] Failed to remove legacy trash metadata; will retry on next start:',
-        err.message
-      )
-    }
   }
 
   #loadAccountMetadata() {
@@ -7043,6 +7126,11 @@ export class MostBoxEngine extends EventEmitter {
       core.download({ start: 0, end: -1 })
       const normalizedCoreKey = b4a.toString(core.key, 'hex')
       coresMap.set(normalizedCoreKey, core)
+      // Learned from a chat hello: look the data topic up now, or its blocks
+      // wait for the next scheduled (or ten-minute) lookup.
+      if (!this.#channelHasReplicationPeer(channelKey)) {
+        this.#refreshChannelDataDiscovery(channelKey)
+      }
       this.#setupChannelAppendListener(core, channelKey)
       const channel = this.#channels.find(c => c.channelKey === channelKey)
       if (channel) {
@@ -7463,6 +7551,7 @@ export class MostBoxEngine extends EventEmitter {
         stream.destroy()
         return
       }
+      if (!this.#initialized) await this.#whenInitialized
 
       for (const line of lines) {
         if (!line) continue
@@ -7695,7 +7784,9 @@ export class MostBoxEngine extends EventEmitter {
     console.log(`[MostBox] Diagnostic information:`)
     console.log(`[MostBox] - Expected key: ${key}`)
     console.log(`[MostBox] - Peer count: ${peerCount}`)
-    console.log(`[MostBox] - Bootstrap nodes: ${SWARM_BOOTSTRAP.length}`)
+    console.log(
+      `[MostBox] - Bootstrap nodes: ${this.#options.bootstrap.length}`
+    )
     console.log(`[MostBox] - Timeout: ${timeoutMs / 1000}s`)
 
     if (peerCount === 0) {

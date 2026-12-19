@@ -234,9 +234,9 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.ok(/^[0-9a-f]+$/i.test(data.id))
     })
 
-    it('allows private network preflight from MostBox web apps', async () => {
-      for (const origin of ['https://most.box', 'https://pre.most.box']) {
-        const res = await fetchWithoutAuth(`${baseUrl}/api/node-id`, {
+    it('allows private network preflight only from configured web apps', async () => {
+      const preflight = origin =>
+        fetchWithoutAuth(`${baseUrl}/api/node-id`, {
           method: 'OPTIONS',
           headers: {
             Origin: origin,
@@ -244,20 +244,22 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
             'Access-Control-Request-Private-Network': 'true',
           },
         })
-
-        assert.strictEqual(res.status, 204)
-        assert.strictEqual(
-          res.headers.get('access-control-allow-origin'),
-          origin
-        )
-        assert.strictEqual(
-          res.headers.get('access-control-allow-private-network'),
-          'true'
-        )
+      // Official sites are not trusted by default (founder-dependencies R3).
+      for (const origin of ['https://most.box', 'https://pre.most.box']) {
+        const res = await preflight(origin)
+        assert.strictEqual(res.headers.get('access-control-allow-origin'), null)
       }
+      const origin = 'http://localhost:2020'
+      const res = await preflight(origin)
+      assert.strictEqual(res.status, 204)
+      assert.strictEqual(res.headers.get('access-control-allow-origin'), origin)
+      assert.strictEqual(
+        res.headers.get('access-control-allow-private-network'),
+        'true'
+      )
     })
 
-    it('extends HTTP and WebSocket origins from the environment without replacing defaults', async () => {
+    it('extends HTTP and WebSocket origins from the environment without replacing local defaults', async () => {
       const previousOrigins = process.env.MOSTBOX_ALLOWED_ORIGINS
       try {
         process.env.MOSTBOX_ALLOWED_ORIGINS = 'https://support.example.com'
@@ -268,8 +270,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           remoteInvites: ['origin-test-invite'],
         })
         for (const origin of [
-          'https://most.box',
-          'https://pre.most.box',
+          'http://localhost:2020',
           'https://support.example.com',
         ]) {
           const res = await app.request('/api/remote/capabilities', {
@@ -350,86 +351,85 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
     })
   })
 
-  describe('P2P Ping API', () => {
-    it('creates, reads, cancels, and validates a six-digit Ping', async () => {
-      const invalid = await fetch(`${baseUrl}/api/p2p/ping`, {
+  describe('device pairing API', () => {
+    it('creates, reads and cancels a pairing session on loopback', async () => {
+      const invalid = await fetch(`${baseUrl}/api/pair/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: 'join', code: '12345' }),
       })
       assert.strictEqual(invalid.status, 400)
 
-      const created = await fetch(`${baseUrl}/api/p2p/ping`, {
+      const created = await fetch(`${baseUrl}/api/pair/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: 'host' }),
       })
       const createdData = await created.json()
       assert.strictEqual(created.status, 202)
-      assert.match(createdData.ping.code, /^\d{6}$/)
-      assert.strictEqual(typeof createdData.ping.code, 'string')
-      assert.deepStrictEqual(Object.keys(createdData.ping.directions).sort(), [
-        'hostToJoin',
-        'joinToHost',
-      ])
+      assert.match(createdData.session.code, /^\d{6}$/)
+      assert.strictEqual(createdData.session.status, 'waiting')
 
-      const conflict = await fetch(`${baseUrl}/api/p2p/ping`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'host' }),
+      const state = await (await fetch(`${baseUrl}/api/pair`)).json()
+      assert.strictEqual(state.pairing.session.id, createdData.session.id)
+      assert.deepStrictEqual(state.pairing.devices, [])
+      assert.match(state.pairing.localPublicKey, /^[0-9a-f]{64}$/)
+
+      const cancelled = await fetch(`${baseUrl}/api/pair/session`, {
+        method: 'DELETE',
       })
-      assert.strictEqual(conflict.status, 409)
-
-      const status = await fetch(
-        `${baseUrl}/api/p2p/ping/${createdData.ping.id}`
-      )
-      const statusData = await status.json()
-      assert.strictEqual(status.status, 200)
-      assert.strictEqual(statusData.ping.id, createdData.ping.id)
-
-      const cancelled = await fetch(
-        `${baseUrl}/api/p2p/ping/${createdData.ping.id}`,
-        { method: 'DELETE' }
-      )
-      const cancelledData = await cancelled.json()
       assert.strictEqual(cancelled.status, 200)
-      assert.strictEqual(cancelledData.ping.status, 'cancelled')
-      assert.strictEqual(cancelledData.ping.errorCode, 'CANCELLED')
+      assert.strictEqual((await cancelled.json()).session.status, 'cancelled')
 
-      const missing = await fetch(`${baseUrl}/api/p2p/ping/missing`)
+      const missing = await fetch(
+        `${baseUrl}/api/pair/devices/${'0'.repeat(64)}`,
+        {
+          method: 'DELETE',
+        }
+      )
       assert.strictEqual(missing.status, 404)
     })
 
-    it('allows P2P Ping through remote management mode', async () => {
+    it('lets remote clients read pairing but not change it', async () => {
       const { app } = createApp(engine, {
-        port: TEST_PORT + 31,
+        port: TEST_PORT + 32,
         configStore,
         nodeLogger,
         remoteInvites: ['invite-ok'],
       })
-      const remoteHeaders = {
-        'Content-Type': 'application/json',
-        'x-mostbox-invite': 'invite-ok',
+      const headers = { 'x-mostbox-invite': 'invite-ok' }
+      const res = await app.request('/api/pair', { headers })
+      assert.strictEqual(res.status, 200)
+      assert.ok((await res.json()).pairing)
+
+      // Pairing state is one per node: only loopback may start, cancel or
+      // unpair, or a visitor could take over the owner's pairing.
+      const key = '0'.repeat(64)
+      const before = engine.getPairing().session
+      for (const [method, path] of [
+        ['POST', '/api/pair/session'],
+        ['DELETE', '/api/pair/session'],
+        ['DELETE', `/api/pair/devices/${key}`],
+      ]) {
+        const denied = await app.request(path, {
+          method,
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: method === 'POST' ? JSON.stringify({ role: 'host' }) : null,
+        })
+        assert.strictEqual(denied.status, 403, `${method} ${path}`)
+        assert.strictEqual(
+          (await denied.json()).code,
+          'ADMIN_LOOPBACK_REQUIRED'
+        )
       }
-      const created = await app.request('/api/p2p/ping', {
+      assert.deepStrictEqual(engine.getPairing().session, before)
+
+      // Ping stays open: an unpaired key is a 404, not a 403.
+      const ping = await app.request(`/api/pair/devices/${key}/ping`, {
         method: 'POST',
-        headers: remoteHeaders,
-        body: JSON.stringify({ role: 'host' }),
+        headers,
       })
-      const createdData = await created.json()
-      assert.strictEqual(created.status, 202)
-
-      const status = await app.request(`/api/p2p/ping/${createdData.ping.id}`, {
-        headers: remoteHeaders,
-      })
-      assert.strictEqual(status.status, 200)
-
-      const cancelled = await app.request(
-        `/api/p2p/ping/${createdData.ping.id}`,
-        { method: 'DELETE', headers: remoteHeaders }
-      )
-      assert.strictEqual(cancelled.status, 200)
-      assert.strictEqual((await cancelled.json()).ping.status, 'cancelled')
+      assert.strictEqual(ping.status, 404)
     })
   })
 
@@ -618,60 +618,41 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.ok(acceptedData.id)
     })
 
-    it('allows most.box to use a localhost daemon without a remote invite', async () => {
+    it('does not let most.box use a localhost daemon unless configured', async () => {
       const { success } = configStore.saveNodeConfigPatch({
         remoteInvites: ['saved-invite'],
       })
       assert.strictEqual(success, true)
 
-      const { app } = createApp(engine, {
+      const request = app =>
+        app.request(
+          '/api/node-id',
+          {
+            headers: {
+              host: 'localhost:1976',
+              origin: 'https://most.box',
+            },
+          },
+          LOCAL_REQUEST_CONTEXT
+        )
+      const { app: defaults } = createApp(engine, {
         port: TEST_PORT + 13,
         host: '127.0.0.1',
         configStore,
         nodeLogger,
       })
+      const rejected = await request(defaults)
+      assert.notStrictEqual(rejected.status, 200)
 
-      const res = await app.request(
-        '/api/node-id',
-        {
-          headers: {
-            host: 'localhost:1976',
-            origin: 'https://most.box',
-          },
-        },
-        LOCAL_REQUEST_CONTEXT
-      )
-      const data = await res.json()
-
-      assert.strictEqual(res.status, 200)
-      assert.ok(data.id)
-    })
-
-    it('allows pre.most.box to use a localhost daemon without a remote invite', async () => {
-      const { success } = configStore.saveNodeConfigPatch({
-        remoteInvites: ['saved-invite'],
-      })
-      assert.strictEqual(success, true)
-
-      const { app } = createApp(engine, {
+      const { app: configured } = createApp(engine, {
         port: TEST_PORT + 14,
         host: '127.0.0.1',
         configStore,
         nodeLogger,
+        allowedOrigins: 'https://most.box',
       })
-
-      const res = await app.request(
-        '/api/node-id',
-        {
-          headers: {
-            host: 'localhost:1976',
-            origin: 'https://pre.most.box',
-          },
-        },
-        LOCAL_REQUEST_CONTEXT
-      )
+      const res = await request(configured)
       const data = await res.json()
-
       assert.strictEqual(res.status, 200)
       assert.ok(data.id)
     })
@@ -2353,16 +2334,6 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         }),
       })
       assert.strictEqual(putRes.status, 401)
-
-      const exportRes = await fetchWithoutAuth(`${baseUrl}/api/user/export`)
-      assert.strictEqual(exportRes.status, 401)
-
-      const importRes = await fetchWithoutAuth(`${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      })
-      assert.strictEqual(importRes.status, 401)
     })
 
     it('registers the account sync key without ever returning it', async () => {
@@ -2482,150 +2453,6 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.strictEqual(clearData.profile.tag, null)
     })
 
-    it('exports sanitized account metadata for encrypted backup', async () => {
-      const published = await engine.publishFile(
-        Buffer.from('backup export'),
-        `backup-export-${uid}.txt`,
-        { ownerAddress: TEST_IDENTITY.address }
-      )
-      const channel = await engine.createChannel(`backup-${uid}`, 'personal', {
-        ownerAddress: TEST_IDENTITY.address,
-        displayName: 'Backup User',
-      })
-      await engine.setChannelRemark(channel.channelKey, 'backup remark', {
-        ownerAddress: TEST_IDENTITY.address,
-      })
-
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/export`)
-      const data = await res.json()
-
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.type, 'mostbox.account-backup')
-      assert.strictEqual(data.schemaVersion, 1)
-      assert.strictEqual(data.ownerAddress, TEST_IDENTITY.address.toLowerCase())
-      assert.ok(data.files.some(file => file.cid === published.cid))
-      assert.ok(
-        data.channels.some(item => item.channelKey === channel.channelKey)
-      )
-      assert.strictEqual(
-        JSON.stringify(data).includes(TEST_SESSION.danger),
-        false
-      )
-      assert.strictEqual(JSON.stringify(data).includes(tmpDir), false)
-    })
-
-    it('imports same-owner account metadata without file content', async () => {
-      const updatedAt = Date.now() + 10_000
-      const payload = {
-        type: 'mostbox.account-backup',
-        schemaVersion: 1,
-        ownerAddress: TEST_IDENTITY.address,
-        exportedAt: new Date(updatedAt).toISOString(),
-        profile: {
-          displayName: 'Imported API User',
-          avatar: '',
-          tag: { 'zh-CN': '导入用户', en: 'Imported user' },
-          updatedAt,
-        },
-        files: [
-          {
-            cid: VALID_MISSING_CID,
-            fileName: `imported-${uid}.txt`,
-            size: 123,
-            source: 'synced',
-            publishedAt: new Date(updatedAt).toISOString(),
-            starred: true,
-            updatedAt,
-          },
-        ],
-        channels: [],
-      }
-
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json()
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.success, true)
-      assert.strictEqual(data.result.profileUpdated, true)
-      assert.strictEqual(data.result.filesAdded, 1)
-
-      const files = engine.listPublishedFiles({
-        ownerAddress: TEST_IDENTITY.address,
-      })
-      const imported = files.find(file => file.cid === VALID_MISSING_CID)
-      assert.ok(imported)
-      assert.strictEqual(imported.localAvailable, false)
-      assert.strictEqual(
-        engine.getUserProfile(TEST_IDENTITY.address).displayName,
-        'Imported API User'
-      )
-      assert.deepStrictEqual(engine.getUserProfile(TEST_IDENTITY.address).tag, {
-        'zh-CN': '导入用户',
-        en: 'Imported user',
-      })
-    })
-
-    it('restores backup profile through the API even when local profile is newer', async () => {
-      const localUpdatedAt = Date.now() + 20_000
-      const backupUpdatedAt = localUpdatedAt - 5_000
-      engine.saveUserProfile(TEST_IDENTITY.address, {
-        displayName: 'Newer Local API User',
-        avatar: '/avatars/default/turtle.svg',
-        tag: { default: 'Keep this legacy-safe tag' },
-        updatedAt: localUpdatedAt,
-      })
-
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'mostbox.account-backup',
-          schemaVersion: 1,
-          ownerAddress: TEST_IDENTITY.address,
-          exportedAt: new Date(backupUpdatedAt).toISOString(),
-          notes: [],
-          profile: {
-            displayName: 'Restored Older API User',
-            avatar: '',
-            updatedAt: backupUpdatedAt,
-          },
-          files: [],
-          channels: [],
-        }),
-      })
-      const data = await res.json()
-
-      assert.strictEqual(res.status, 200)
-      assert.strictEqual(data.success, true)
-      assert.strictEqual(data.result.profileUpdated, true)
-      const profile = engine.getUserProfile(TEST_IDENTITY.address)
-      assert.strictEqual(profile.displayName, 'Restored Older API User')
-      assert.deepStrictEqual(profile.tag, {
-        default: 'Keep this legacy-safe tag',
-      })
-      assert.strictEqual(profile.updatedAt, backupUpdatedAt)
-    })
-
-    it('rejects account metadata imports for another owner', async () => {
-      const res = await fetchAs(TEST_IDENTITY, `${baseUrl}/api/user/import`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'mostbox.account-backup',
-          schemaVersion: 1,
-          ownerAddress: SECOND_IDENTITY.address,
-          exportedAt: new Date().toISOString(),
-          notes: [],
-          files: [],
-          channels: [],
-        }),
-      })
-      assert.strictEqual(res.status, 403)
-    })
-
     it('clears one user without removing another user records', async () => {
       const first = await engine.publishFile(Buffer.from('first'), 'first.txt')
       const second = await engine.publishFile(
@@ -2671,7 +2498,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       })
       const data = await res.json()
       assert.strictEqual(res.status, 403)
-      assert.strictEqual(data.code, 'REMOTE_ADMIN_FORBIDDEN')
+      assert.strictEqual(data.code, 'ADMIN_LOOPBACK_REQUIRED')
     })
 
     it('requires a configured invite when the node is opened remotely', async () => {
@@ -2783,14 +2610,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.strictEqual(data.code, 'INVALID_INVITE')
     })
 
-    it('requires a claimed administrator for LAN management', async () => {
-      const lanConfigStore = createNodeConfigStore(
-        path.join(tmpDir, `lan-admin-${Date.now()}`)
-      )
+    it('keeps node administration loopback-only for LAN users', async () => {
       const { app } = createApp(engine, {
         port: TEST_PORT + 16,
         host: '0.0.0.0',
-        configStore: lanConfigStore,
+        configStore,
         nodeLogger,
       })
       const lanContext = {
@@ -2801,72 +2625,36 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         origin: 'http://192.168.31.171:1976',
       }
 
-      const accessBefore = await app.request(
+      const access = await app.request(
         '/api/admin/access',
         { headers: lanHeaders },
         lanContext
       )
-      const accessBeforeData = await accessBefore.json()
-      assert.strictEqual(accessBefore.status, 200)
-      assert.strictEqual(accessBeforeData.mode, 'lan')
-      assert.strictEqual(accessBeforeData.claimed, false)
-      assert.strictEqual(accessBeforeData.authorized, false)
+      const accessData = await access.json()
+      assert.strictEqual(access.status, 200)
+      assert.deepStrictEqual(accessData, { mode: 'lan', authorized: false })
 
-      const blocked = await app.request(
-        '/api/node/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      const blockedData = await blocked.json()
-      assert.strictEqual(blocked.status, 401)
-      assert.strictEqual(blockedData.code, 'ADMIN_LOGIN_REQUIRED')
+      for (const apiPath of ['/api/node/config', '/api/config']) {
+        const blocked = await requestAsWithContext(
+          TEST_IDENTITY,
+          app,
+          apiPath,
+          { headers: lanHeaders },
+          lanContext
+        )
+        const blockedData = await blocked.json()
+        assert.strictEqual(blocked.status, 403, apiPath)
+        assert.strictEqual(blockedData.code, 'ADMIN_LOOPBACK_REQUIRED')
+      }
 
       const claim = await requestAsWithContext(
         TEST_IDENTITY,
         app,
         '/api/admin/access',
-        {
-          method: 'POST',
-          headers: lanHeaders,
-        },
+        { method: 'POST', headers: lanHeaders },
         lanContext
       )
-      const claimData = await claim.json()
-      assert.strictEqual(claim.status, 200)
-      assert.strictEqual(claimData.authorized, true)
-      assert.strictEqual(
-        claimData.adminAddress,
-        TEST_IDENTITY.address.toLowerCase()
-      )
-
-      const allowed = await requestAsWithContext(
-        TEST_IDENTITY,
-        app,
-        '/api/node/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      assert.strictEqual(allowed.status, 200)
-
-      const legacyAllowed = await requestAsWithContext(
-        TEST_IDENTITY,
-        app,
-        '/api/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      assert.strictEqual(legacyAllowed.status, 200)
-
-      const wrongIdentity = await requestAsWithContext(
-        SECOND_IDENTITY,
-        app,
-        '/api/node/config',
-        { headers: lanHeaders },
-        lanContext
-      )
-      const wrongIdentityData = await wrongIdentity.json()
-      assert.strictEqual(wrongIdentity.status, 403)
-      assert.strictEqual(wrongIdentityData.code, 'ADMIN_FORBIDDEN')
+      assert.strictEqual(claim.status, 403)
     })
 
     it('does not trust spoofed LAN host headers', async () => {

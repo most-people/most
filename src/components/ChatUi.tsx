@@ -97,7 +97,8 @@ export function ChatMessageItem({
   authorTag = '',
   mentioned = false,
   time,
-  timeNote = '',
+  groupedWithPrevious = false,
+  groupedWithNext = false,
   children,
 }: {
   variant: ChatMessageVariant
@@ -108,8 +109,10 @@ export function ChatMessageItem({
   authorTag?: string
   mentioned?: boolean
   time: string
-  /** Small low-contrast note shown after the time (e.g. unsigned history). */
-  timeNote?: string
+  /** Same sender as the message before: hide avatar and name. */
+  groupedWithPrevious?: boolean
+  /** Same sender as the message after: the time shows on the last one. */
+  groupedWithNext?: boolean
   children: ReactNode
 }) {
   const className = [
@@ -117,6 +120,7 @@ export function ChatMessageItem({
     variant,
     pending ? 'pending' : '',
     mentioned ? 'mentioned' : '',
+    groupedWithPrevious ? 'grouped' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -133,21 +137,20 @@ export function ChatMessageItem({
         {isOnline && <span className="chat-online-dot" aria-hidden="true" />}
       </span>
       <div className="msg-content">
-        <span className="message-header">
-          <span className="message-author" translate="no">
-            {author}
-          </span>
-          {authorTag && (
-            <span className="message-author-tag" translate="no">
-              {authorTag}
+        {!groupedWithPrevious && (
+          <span className="message-header">
+            <span className="message-author" translate="no">
+              {author}
             </span>
-          )}
-        </span>
+            {authorTag && (
+              <span className="message-author-tag" translate="no">
+                {authorTag}
+              </span>
+            )}
+          </span>
+        )}
         {children}
-        <span className="message-time">
-          {time}
-          {timeNote && <span className="message-time-note"> · {timeNote}</span>}
-        </span>
+        {!groupedWithNext && <span className="message-time">{time}</span>}
       </div>
     </div>
   )
@@ -160,6 +163,7 @@ export function ChatChannelNavItem({
   unread = false,
   mentionUnread = false,
   mentionPreview = '',
+  lastActivity = '',
   title,
   menuClassName,
   onSelect,
@@ -174,6 +178,8 @@ export function ChatChannelNavItem({
   unread?: boolean
   mentionUnread?: boolean
   mentionPreview?: string
+  /** Formatted time of the last message, shown under the title. */
+  lastActivity?: string
   title: string
   menuClassName?: string
   onSelect?: () => void
@@ -238,6 +244,9 @@ export function ChatChannelNavItem({
               </span>
             )}
           </span>
+        )}
+        {!mentionUnread && lastActivity && (
+          <span className="chat-channel-subtitle">{lastActivity}</span>
         )}
       </span>
       {hasActions && (

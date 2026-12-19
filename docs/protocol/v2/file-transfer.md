@@ -60,19 +60,19 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
 1. **先试本机 drive**：若自己的 drive 中 `/<cid>` 可读，先用它（仍走第 3 步校验）。用于 holding 记录丢失后的恢复。
 2. **等待来源**：在截止时间内循环——
    - 每 2000 ms 重发 `want`（[文件访问](file-privacy.md) §4.4）；
-   - 取候选集合中第一个未尝试过的 driveKey；
+   - 取候选集合中第一个未尝试过、且本次下载中没有停滞过的 driveKey；没有这样的候选时，才取停滞过、仍允许重试的 driveKey；
    - 没有候选时，距上次查找满 5000 ms（`TOPIC_LOOKUP_INTERVAL`）就对该 topic 调用 `discovery.refresh()`，然后最多等 500 ms 或下一个 `have` 到达。
 3. **读取与校验**：
    - 用只读会话打开对端 drive（`new Hyperdrive(store.session(), driveKey)`；关闭 drive 会关闭传入会话，因此不得传主 store），等待 `/<cid>` 条目出现（最长 10 s，`STREAM_READ_TIMEOUT`）。
    - 桌面：若条目声明的 blob 大小超过 `maxFileSizeBytes`，中止；读取字节超出声明大小也中止。
-   - 读取全部字节到临时文件，流停滞超时则失败。
+   - 读取全部字节到临时文件；`STREAM_READ_TIMEOUT` 内没有新数据即为停滞，回到第 2 步。停滞可能只是连接短暂中断，因此同一 driveKey 在一次下载中停滞后最多再试 `SOURCE_STALL_RETRIES` 次，且排在没停滞过的来源之后。某个 driveKey 用完重试次数后，第 2 步只再等一个 `STREAM_READ_TIMEOUT` 寻找其他来源，仍没有就立即失败并报告停滞，不再等到截止时间。
    - 用与发布相同的参数重算 UnixFS CID v1。
 4. **结果**：
    - 一致：写入自己的 drive `/<cid>`，确认可读，记录 holding，加入 topic（之后即可回答 `have`）。
    - 不一致：删除临时文件，本次下载内不再尝试该 driveKey，回到第 2 步。
-   - 截止时间到仍无成功：失败；若曾出现过不一致，报告完整性错误，否则报告未找到来源。
+   - 截止时间到仍无成功：失败；若曾出现过不一致或停滞，报告最后一个来源的错误，否则报告未找到来源。来源用完停滞重试后，等待其他来源的时间缩短为一个 `STREAM_READ_TIMEOUT`（见第 3 步）。
 
-每个 driveKey 在一次下载中只尝试一次。没有多源并行、没有持久信誉。
+送出错误字节的 driveKey 在一次下载中只尝试一次；停滞的 driveKey 最多尝试 1 + `SOURCE_STALL_RETRIES` 次，每次读取不超过声明大小，所以单个坏来源在一次下载中的代价上界是声明大小的 1 + `SOURCE_STALL_RETRIES` 倍。没有多源并行、没有持久信誉。
 
 桌面：`server/src/index.js:6296-6385`（等待来源）、`1656-1935`（读取、校验、写入）；移动：`app/backend/mobile-core.mjs:3055` 起（等待来源）、`1202-1370`（读取、校验、写入）。
 
@@ -88,6 +88,7 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
 | `TOPIC_LOOKUP_INTERVAL`      | 5000 ms  | `server/src/config.js:30` | `app/backend/mobile-core.mjs:80` |
 | `DOWNLOAD_POLL_INTERVAL_MIN` | 500 ms   | `server/src/config.js:26` | `app/backend/mobile-core.mjs:76` |
 | `STREAM_READ_TIMEOUT`        | 10000 ms | `server/src/config.js:20` | `app/backend/mobile-core.mjs:74` |
+| `SOURCE_STALL_RETRIES`       | 3 次     | `server/src/config.js`    | `app/backend/mobile-core.mjs`    |
 
 这些是本地节奏，不影响互通；列出是为了让第二个客户端的发现时间可比。
 
@@ -97,7 +98,7 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
 
 没有种子在线时不能下载；复制文字 core 不传输附件字节。附件由用户点击后下载是 [群聊模型](../../chat-model.md)的产品要求，客户端全端行为仍待核对和验收，不以文档整合认定完成。当前不提供永久存储、多源并行、持久信誉或边下载边校验。
 
-下载截止时间由调用入口给定，不是网络常量。桌面和移动的具体默认值应以调用方参数核对；不能把 §7 的单次流超时当作总下载时限。F1–F5 及量化门槛见 [验收指南](../../acceptance.md)，已有结果与移动大小上限缺口见 [验证状态](../../validation-status.md)。
+下载截止时间由调用入口给定，不是网络常量。参考实现桌面与移动默认都给 60 s 寻找种子，与界面“暂未发现在线种子”的时限一致（移动端原为 30 s，蜂窝网络下约三分之一的下载因此失败，2026-12-07 改正）；不能把 §7 的单次流超时当作总下载时限。F1–F5 及量化门槛见 [验收指南](../../acceptance.md)，已有结果与移动大小上限缺口见 [验证状态](../../validation-status.md)。
 
 ---
 

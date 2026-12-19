@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from '@tanstack/react-router'
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+} from '@tanstack/react-router'
 import { QRCodeCanvas } from 'qrcode.react'
 import {
   AlertTriangle,
@@ -39,7 +44,9 @@ import {
 } from '~/lib/downloadTasks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
-import { getApiErrorMessage, getApiErrorPayload } from '~server/src/utils/api'
+import { buildConnectHref, buildLoginHref } from '~/lib/accessRedirect'
+import { getApiErrorPayload } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { parseMostLink } from '~server/src/core/mostLink.js'
 
 type CheckStatus =
@@ -191,7 +198,6 @@ export default function CidPage() {
   const searchStr = useLocation({ select: location => location.searchStr })
   const hasBackend = useAppStore(s => s.hasBackend)
   const addToast = useAppStore(s => s.addToast)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const downloadTasksHydrated = useAppStore(s => s.downloadTasksHydrated)
   const activeDownloadTask = useAppStore(
     s => s.downloadTasks.find(task => task.cid === cid) ?? null
@@ -206,7 +212,13 @@ export default function CidPage() {
   )
   const dismissDownloadOutcome = useAppStore(s => s.dismissDownloadOutcome)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
+  const navigate = useNavigate()
+  const openConnectPage = () => {
+    void navigate({ href: buildConnectHref() })
+  }
+  const openLoginPage = () => {
+    void navigate({ href: buildLoginHref() })
+  }
   const { copy: copyWebShareLink, copied: webShareLinkCopied } = useClipboard({
     timeout: 2000,
   })
@@ -585,12 +597,12 @@ export default function CidPage() {
 
   const handleStartDownload = async () => {
     if (!userIdentity) {
-      openLoginModal()
+      openLoginPage()
       return
     }
 
     if (hasBackend !== true) {
-      openConnectModal()
+      openConnectPage()
       return
     }
 
@@ -773,7 +785,7 @@ export default function CidPage() {
       case 'check':
         if (checkState.status === 'login-required') {
           return (
-            <button className="btn btn-primary" onClick={openLoginModal}>
+            <button className="btn btn-primary" onClick={openLoginPage}>
               <LogIn size={16} />
               <span>{t('cid.loginAction')}</span>
             </button>
@@ -781,7 +793,7 @@ export default function CidPage() {
         }
         if (checkState.status === 'backend-missing') {
           return (
-            <button className="btn btn-primary" onClick={openConnectModal}>
+            <button className="btn btn-primary" onClick={openConnectPage}>
               <WifiOff size={16} />
               <span>{t('cid.connectAction')}</span>
             </button>
@@ -892,7 +904,7 @@ export default function CidPage() {
                   <button
                     type="button"
                     className="btn btn-primary cid-connect-remote-btn"
-                    onClick={openConnectModal}
+                    onClick={openConnectPage}
                   >
                     <Server size={17} />
                     {t('remote.title.connect')}

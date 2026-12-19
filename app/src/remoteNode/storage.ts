@@ -5,12 +5,16 @@ import {
   normalizeRemoteNodes,
   type StoredRemoteNode,
 } from './connectionHistory'
+import { normalizeBootstrap } from './bootstrap'
+import { normalizeRelayPublicKey } from './relay'
 
 const STATE_FILE = 'mostbox-remote-state.json'
 
 type PersistedState = {
   identity?: Partial<MobileIdentity> | null
   nodes?: Partial<StoredRemoteNode>[]
+  bootstrap?: string[]
+  relayPublicKey?: string
 }
 
 function stateUri() {
@@ -71,4 +75,27 @@ export async function loadRemoteNodes() {
 export async function saveRemoteNodes(nodes: StoredRemoteNode[]) {
   const state = await readState()
   await writeState({ ...state, nodes: normalizeRemoteNodes(nodes) })
+}
+
+/** DHT bootstrap for the built-in node; empty means the upstream default. */
+export async function loadBootstrap() {
+  return normalizeBootstrap((await readState()).bootstrap)
+}
+
+export async function saveBootstrap(bootstrap: string[]) {
+  const state = await readState()
+  await writeState({ ...state, bootstrap: normalizeBootstrap(bootstrap) })
+}
+
+/** Blind relay of the built-in node; empty means no relay. */
+export async function loadRelayPublicKey() {
+  return normalizeRelayPublicKey((await readState()).relayPublicKey)
+}
+
+export async function saveRelayPublicKey(relayPublicKey: string) {
+  const state = await readState()
+  await writeState({
+    ...state,
+    relayPublicKey: normalizeRelayPublicKey(relayPublicKey),
+  })
 }

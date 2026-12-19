@@ -11,6 +11,7 @@ import { IconButton, MostButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
 import { DeviceCertTtlSection } from './DeviceCertTtlSection'
+import { AccountSyncRow } from './AccountSyncRow'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
 
 type ProfileScreenProps = {
@@ -64,7 +65,8 @@ export function ProfileScreen({
             </View>
             <Text style={styles.label}>{t('node.account.username')}</Text>
             <Text selectable style={styles.value}>
-              {username || t('me.defaultName')}
+              {username ||
+                t('me.defaultName', { name: PRODUCT_PROFILE.displayName })}
             </Text>
             <Text style={styles.label}>{t('me.address')}</Text>
             <Text selectable style={styles.address}>
@@ -80,6 +82,11 @@ export function ProfileScreen({
           {client && deviceCert ? (
             <View style={styles.card}>
               <DeviceCertTtlSection client={client} cert={deviceCert} />
+            </View>
+          ) : null}
+          {client && deviceCert && address ? (
+            <View style={styles.card}>
+              <AccountSyncRow client={client} refreshKey={address} />
             </View>
           ) : null}
           {PRODUCT_PROFILE.features.remoteNode ? (

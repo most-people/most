@@ -2,9 +2,6 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildMostLink,
-  createProtocolSummary,
-  getHyperdriveCidPath,
-  hasExplicitMostLinkFilename,
   MOST_LINK_ERROR_CODES,
   parseIncomingMostLink,
   parseMostLink,
@@ -23,7 +20,6 @@ describe('mobile most link protocol', () => {
     const parsed = parseMostLink(link)
     assert.equal(parsed.cid, VALID_CID)
     assert.equal(parsed.fileName, 'hello world.txt')
-    assert.equal(hasExplicitMostLinkFilename(link), true)
   })
 
   it('uses CID as file name when filename is omitted', () => {
@@ -32,11 +28,6 @@ describe('mobile most link protocol', () => {
       assert.equal(parsed.cid, VALID_CID)
       assert.equal(parsed.fileName, VALID_CID)
     }
-    assert.equal(hasExplicitMostLinkFilename(`most://${VALID_CID}`), false)
-    assert.equal(
-      hasExplicitMostLinkFilename(`most://${VALID_CID}?filename=%20`),
-      false
-    )
   })
 
   it('parses web entry links and bare CID inputs like the desktop client', () => {
@@ -55,7 +46,6 @@ describe('mobile most link protocol', () => {
         cid: VALID_CID,
         fileName,
       })
-      assert.equal(hasExplicitMostLinkFilename(input), true)
     }
   })
 
@@ -113,14 +103,5 @@ describe('mobile most link protocol', () => {
       () => parseIncomingMostLink('most://not-a-cid?filename=a.txt'),
       new Error(MOST_LINK_ERROR_CODES.invalidCid)
     )
-  })
-
-  it('derives protocol paths and topic digest details from CID', () => {
-    assert.equal(getHyperdriveCidPath(VALID_CID), `/${VALID_CID}`)
-    assert.deepEqual(createProtocolSummary(VALID_CID), {
-      cid: VALID_CID,
-      drivePath: `/${VALID_CID}`,
-      topicDigestBytes: 32,
-    })
   })
 })

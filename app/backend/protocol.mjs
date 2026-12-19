@@ -63,7 +63,3 @@ export function createJsonLineParser(onMessage, onError = () => {}) {
     }
   }
 }
-
-export function getHyperdriveCidPath(cid) {
-  return `${HYPERDRIVE_CID_PATH_PREFIX}${cid}`
-}

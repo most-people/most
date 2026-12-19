@@ -8,7 +8,6 @@ import {
   zhCNCoreMessages,
   zhTWCoreMessages,
 } from './messages/core'
-import { enHiMessages, zhCNHiMessages, zhTWHiMessages } from './messages/hi'
 import {
   enDownloadMessages,
   zhCNDownloadMessages,
@@ -25,6 +24,16 @@ import {
   zhCNPingMessages,
   zhTWPingMessages,
 } from './messages/ping'
+import {
+  enPairMessages,
+  zhCNPairMessages,
+  zhTWPairMessages,
+} from './messages/pair'
+import {
+  enStrangersMessages,
+  zhCNStrangersMessages,
+  zhTWStrangersMessages,
+} from './messages/strangers'
 import {
   enPortalMessages,
   zhCNPortalMessages,
@@ -87,11 +96,12 @@ export const localeNames: Record<Locale, string> = {
 export const zhCNMessages = {
   ...zhCNCoreMessages,
   ...zhCNAboutMessages,
-  ...zhCNHiMessages,
   ...zhCNDownloadMessages,
   ...zhCNDocsMessages,
   ...zhCNCidMessages,
   ...zhCNPingMessages,
+  ...zhCNPairMessages,
+  ...zhCNStrangersMessages,
   ...zhCNPortalMessages,
   ...zhCNConnectionMessages,
   ...zhCNChatMessages,
@@ -108,11 +118,12 @@ export type MessageKey = keyof typeof zhCNMessages
 const enMessages = {
   ...enCoreMessages,
   ...enAboutMessages,
-  ...enHiMessages,
   ...enDownloadMessages,
   ...enDocsMessages,
   ...enCidMessages,
   ...enPingMessages,
+  ...enPairMessages,
+  ...enStrangersMessages,
   ...enPortalMessages,
   ...enConnectionMessages,
   ...enChatMessages,
@@ -127,11 +138,12 @@ const enMessages = {
 const zhTWMessages = {
   ...zhTWCoreMessages,
   ...zhTWAboutMessages,
-  ...zhTWHiMessages,
   ...zhTWDownloadMessages,
   ...zhTWDocsMessages,
   ...zhTWCidMessages,
   ...zhTWPingMessages,
+  ...zhTWPairMessages,
+  ...zhTWStrangersMessages,
   ...zhTWPortalMessages,
   ...zhTWConnectionMessages,
   ...zhTWChatMessages,

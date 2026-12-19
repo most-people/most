@@ -1,9 +1,13 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
 import {
+  avatarStyles,
+  createRandomAvatarValue,
+  createStyleAvatarValue,
   generateAvatar,
-  getDefaultAvatarValue,
-  normalizeDefaultAvatarValue,
+  getRandomAvatarStyle,
+  getStyleAvatarSeed,
+  isRandomAvatarValue,
 } from '../../src/utils/avatar.js'
 
 describe('generateAvatar', () => {
@@ -22,32 +26,73 @@ describe('generateAvatar', () => {
     assert.ok(result.startsWith('data:image/svg+xml'))
   })
 
-  it('treats built-in default avatars as regular links', () => {
-    const avatar = getDefaultAvatarValue('panda')
-    assert.strictEqual(avatar, '/avatars/default/panda.svg')
-    assert.strictEqual(
-      generateAvatar('0x1234567890abcdef', avatar),
-      '/avatars/default/panda.svg'
-    )
+  it('keeps the style list in step with the protocol registry', () => {
+    // docs/protocol/v2/chat.md §6.3; app/src/ui/styleAvatar.ts asserts the same.
+    assert.deepStrictEqual(avatarStyles, [
+      'lorelei',
+      'jonna',
+      'jonna-kids',
+      'waves',
+      'landscape',
+    ])
   })
 
-  it('does not normalize removed default avatar aliases', () => {
-    assert.strictEqual(
-      getDefaultAvatarValue('mint'),
-      '/avatars/default/mint.svg'
+  it('creates random avatar values in every style', () => {
+    for (const style of avatarStyles) {
+      const avatar = createRandomAvatarValue(style)
+      assert.match(avatar, new RegExp(`^${style}:[0-9a-f]{16}$`))
+      assert.ok(isRandomAvatarValue(avatar))
+      assert.strictEqual(getRandomAvatarStyle(avatar), style)
+      assert.notStrictEqual(avatar, createRandomAvatarValue(style))
+
+      const result = generateAvatar('0x1234567890abcdef', avatar)
+      assert.ok(result.startsWith('data:image/svg+xml'))
+      assert.strictEqual(result, generateAvatar('0x9999999999999999', avatar))
+    }
+    assert.notStrictEqual(
+      generateAvatar('', 'lorelei:0123456789abcdef'),
+      generateAvatar('', 'waves:0123456789abcdef')
     )
+    assert.throws(() => createRandomAvatarValue('adventurer'))
+  })
+
+  it('uses a given seed such as the address for a style', () => {
+    const address = '0xabcdef0123456789abcdef0123456789abcdef01'
+    const avatar = createStyleAvatarValue('lorelei', address)
+    assert.strictEqual(avatar, 'lorelei:' + address)
+    assert.ok(isRandomAvatarValue(avatar))
+    assert.strictEqual(getStyleAvatarSeed(avatar), address)
     assert.strictEqual(
-      normalizeDefaultAvatarValue('/avatars/default/ocean.svg'),
-      ''
+      createStyleAvatarValue('waves', getStyleAvatarSeed('jonna:My_Seed-1')),
+      'waves:My_Seed-1'
     )
-    assert.strictEqual(
-      normalizeDefaultAvatarValue('/avatars/default/rocket.svg'),
-      ''
-    )
-    assert.strictEqual(
-      generateAvatar('0x1234567890abcdef', '/avatars/default/dusk.svg'),
-      '/avatars/default/dusk.svg'
-    )
+    assert.strictEqual(getStyleAvatarSeed('https://example.com/a.png'), '')
+    assert.ok(isRandomAvatarValue('jonna:My_Seed-1'))
+    assert.throws(() => createStyleAvatarValue('lorelei', ''))
+    assert.throws(() => createStyleAvatarValue('lorelei', 'has space'))
+    assert.throws(() => createStyleAvatarValue('critters', address))
+  })
+
+  it('passes other avatar values through unchanged', () => {
+    for (const value of [
+      'planets:xyz',
+      'lorelei:',
+      'lorelei:has space',
+      'lorelei:' + 'a'.repeat(65),
+      'planets:0123456789abcdef0',
+      'adventurer:0123456789abcdef',
+      'planets:0123456789abcdef',
+      'thumbs:0123456789abcdef',
+      'critters:0123456789abcdef',
+      'pixel-art:0123456789abcdef',
+      'sprouts:0123456789abcdef',
+      'gaze:0123456789abcdef',
+      'constructor:0123456789abcdef',
+      'https://example.com/a.png',
+    ]) {
+      assert.strictEqual(isRandomAvatarValue(value), false)
+      assert.strictEqual(generateAvatar('0x1234567890abcdef', value), value)
+    }
   })
 
   it('produces consistent avatar for same address', () => {

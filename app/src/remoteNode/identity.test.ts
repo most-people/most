@@ -14,7 +14,6 @@ import {
   isUsableDevice,
   readDeviceCertExpiry,
   reissueMobileDeviceCert,
-  signLegacyAccountMigration,
 } from './identity'
 import { deriveChatSeedJs } from './chatIdentity'
 
@@ -43,6 +42,16 @@ const GOLDEN_OPTIONS = {
   deviceLabel: 'golden-device',
   deriveChatSeed: fixedSeed,
 }
+
+const addressVectors = JSON.parse(
+  fs.readFileSync(
+    new URL(
+      '../../../docs/protocol/vectors/v2/account-address.json',
+      import.meta.url
+    ),
+    'utf8'
+  )
+) as { cases: { chatSeed: string; address: string }[] }
 
 describe('mobile remote identity', () => {
   it('uses the v2 chat seed vectors and never stores the seed', async () => {
@@ -109,6 +118,16 @@ describe('mobile remote identity', () => {
     assert.equal(await buildMobileAuthHeader(null, 'GET', '/'), '')
   })
 
+  it('derives the vector account address from each chat seed', async () => {
+    assert.ok(addressVectors.cases.length > 0)
+    for (const vector of addressVectors.cases) {
+      const identity = await createMobileIdentity('vector', 'password', {
+        deriveChatSeed: async () => vector.chatSeed,
+      })
+      assert.equal(identity.address, vector.address)
+    }
+  })
+
   it('treats expired or malformed device credentials as unusable', async () => {
     const fresh = await createMobileIdentity('alice', 'password', {
       deriveChatSeed: fixedSeed,
@@ -121,28 +140,6 @@ describe('mobile remote identity', () => {
     assert.equal(isUsableDevice(expired.device), false)
     assert.equal(isUsableDevice({ ...fresh.device, secretKey: 'x' }), false)
     assert.equal(isUsableDevice(undefined), false)
-  })
-
-  it('signs the v1 account approval for moving to the v2 address', async () => {
-    const newAddress = '0x' + '2'.repeat(40)
-    const migration = await signLegacyAccountMigration(
-      ' alice ',
-      'correct horse battery staple',
-      newAddress
-    )
-    assert.equal(
-      migration.oldAddress,
-      '0x023B10b4e691580966D160FbF50Dce5596A97D4C'
-    )
-    const message = [
-      'most-box-account-migrate-v2',
-      migration.oldAddress.toLowerCase(),
-      newAddress,
-    ].join('\n')
-    assert.equal(
-      verifyMessage(message, migration.signature),
-      migration.oldAddress
-    )
   })
 
   it('offers the same validity periods as the web and renews at a tenth', async () => {

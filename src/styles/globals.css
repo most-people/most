@@ -177,8 +177,8 @@
 /* === Shared Glass Surfaces === */
 .ui-glass-surface {
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-md);
   -webkit-backdrop-filter: var(--blur-md);
+  backdrop-filter: var(--blur-md);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--glass-shadow), var(--glass-shadow-inset);
@@ -186,15 +186,15 @@
 
 .ui-glass-surface-subtle {
   background: var(--glass-bg-subtle);
-  backdrop-filter: var(--blur-sm);
   -webkit-backdrop-filter: var(--blur-sm);
+  backdrop-filter: var(--blur-sm);
   box-shadow: var(--glass-shadow-inset);
 }
 
 .ui-glass-surface-elevated {
   background: var(--glass-bg-solid);
-  backdrop-filter: var(--blur-lg);
   -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
   box-shadow: var(--glass-shadow-lg), var(--glass-shadow-inset);
 }
 
@@ -409,8 +409,8 @@
 .btn-secondary {
   color: var(--text-primary);
   background: var(--glass-bg-subtle);
-  backdrop-filter: var(--blur-sm);
   -webkit-backdrop-filter: var(--blur-sm);
+  backdrop-filter: var(--blur-sm);
   border: 1px solid var(--glass-border);
 
   &:hover:not(:disabled) {
@@ -1120,8 +1120,8 @@ button {
   justify-content: center;
   border-radius: var(--radius-lg);
   background: var(--glass-bg-subtle);
-  backdrop-filter: var(--blur-md);
   -webkit-backdrop-filter: var(--blur-md);
+  backdrop-filter: var(--blur-md);
   border: 1px solid var(--glass-border);
   color: var(--text-muted);
 }
@@ -1131,8 +1131,8 @@ button {
   height: 80px;
   color: var(--accent);
   background: var(--glass-bg-heavy);
-  backdrop-filter: var(--blur-2xl);
   -webkit-backdrop-filter: var(--blur-2xl);
+  backdrop-filter: var(--blur-2xl);
   border-radius: var(--radius-xl);
   box-shadow: var(--glass-shadow-lg), var(--glass-shadow-inset);
 }
@@ -1686,8 +1686,8 @@ button.ui-file-card {
 
 .not-found-card {
   background: var(--glass-bg);
-  backdrop-filter: var(--blur-lg);
   -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-xl);
   padding: var(--space-12) var(--space-10);

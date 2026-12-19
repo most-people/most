@@ -25,11 +25,15 @@ function send(type, payload = {}, requestId = '') {
   IPC.write(encodeEvent(createEvent(type, payload, requestId)))
 }
 
-function getCore(storagePath = '') {
+function getCore(storagePath = '', bootstrap = [], relayPublicKey = '') {
   if (!core) {
     core = new MobileP2PCore({
       storagePath: storagePath || getInitialStoragePath(),
       send: (type, payload) => send(type, payload),
+      bootstrap,
+      relayThrough: /^[0-9a-f]{64}$/i.test(relayPublicKey)
+        ? b4a.from(relayPublicKey, 'hex')
+        : null,
     })
   }
   return core
@@ -47,7 +51,16 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.NODE_START) {
       const storagePath =
         typeof payload.storagePath === 'string' ? payload.storagePath : ''
-      const snapshot = await getCore(storagePath).start()
+      const bootstrap = Array.isArray(payload.bootstrap)
+        ? payload.bootstrap.filter(item => typeof item === 'string')
+        : []
+      const relayPublicKey =
+        typeof payload.relayPublicKey === 'string' ? payload.relayPublicKey : ''
+      const snapshot = await getCore(
+        storagePath,
+        bootstrap,
+        relayPublicKey
+      ).start()
       send(EVENTS.NODE_READY, snapshot, requestId)
       return
     }
@@ -77,31 +90,22 @@ async function handleCommand(command) {
       return
     }
 
-    if (command.type === COMMANDS.P2P_PING_START) {
-      const ping = await getCore().startP2PPing(payload)
-      send(
-        EVENTS.P2P_PING_STATUS,
-        { ping, snapshot: getCore().getSnapshot() },
-        requestId
-      )
-      return
+    // Device pairing (docs/protocol/v2/connection.md §4).
+    const pairCommands = {
+      [COMMANDS.PAIR_START]: () => getCore().startPairing(payload),
+      [COMMANDS.PAIR_CANCEL]: () => getCore().cancelPairing(),
+      [COMMANDS.PAIR_UNPAIR]: () => getCore().unpairDevice(payload),
+      [COMMANDS.PAIR_PING]: async () => ({
+        rttMs: await getCore().pingPairedDevice(payload),
+      }),
+      [COMMANDS.PAIR_OFFER_SEND]: () => getCore().sendPairOffer(payload),
+      [COMMANDS.PAIR_OFFER_DISMISS]: () => getCore().dismissPairOffer(payload),
     }
-
-    if (command.type === COMMANDS.P2P_PING_CANCEL) {
-      const ping = getCore().cancelP2PPing(payload)
+    if (Object.hasOwn(pairCommands, command.type)) {
+      const result = (await pairCommands[command.type]()) ?? null
       send(
-        EVENTS.P2P_PING_STATUS,
-        { ping, snapshot: getCore().getSnapshot() },
-        requestId
-      )
-      return
-    }
-
-    if (command.type === COMMANDS.P2P_PING_STATUS) {
-      const ping = getCore().getP2PPing(payload)
-      send(
-        EVENTS.P2P_PING_STATUS,
-        { ping, snapshot: getCore().getSnapshot() },
+        EVENTS.PAIR_RESULT,
+        { result, snapshot: getCore().getSnapshot() },
         requestId
       )
       return
@@ -224,6 +228,24 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.CHANNEL_LEAVE) {
       const result = await getCore().leaveChannel(payload)
       send(EVENTS.CHANNEL_LEFT, result, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_REGISTER) {
+      const status = await getCore().registerAccountSync(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_UNREGISTER) {
+      const status = await getCore().unregisterAccountSync(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_STATUS) {
+      const status = getCore().getAccountSyncStatus(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
       return
     }
 
@@ -357,6 +379,5 @@ send(EVENTS.SNAPSHOT, {
   channels: [],
   channelMessages: {},
   channelPresence: {},
-  p2pPing: null,
   logs: [],
 })

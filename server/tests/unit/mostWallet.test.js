@@ -125,6 +125,18 @@ describe('mostSignMessage', () => {
 })
 
 describe('mostEncode / mostDecode', () => {
+  // Written by the mobile app's encryptBackupText
+  // (app/src/backup/backupCrypto.ts); the app test reads the reverse vector.
+  it('reads backups written by the mobile app', () => {
+    const seed = '0x' + '11'.repeat(32)
+    const encrypted =
+      'mp://1.FAaOwZ0MmR38O46+1QlOE7maf7x3830j.Z5Pj9n4NHbbZ4Ny1MCXrzphhy3w/JFVnLFXw13ZTUNSDQYjEogBlytFONYy1w+XFxxklpQFhjX5Ail2mazY='
+    assert.strictEqual(
+      mostDecode(encrypted, seed),
+      JSON.stringify({ type: 'mostbox.account-backup', v: '中文' })
+    )
+  })
+
   it('round-trips private note content', () => {
     const w = mostWallet('test', 'pass')
     const encrypted = mostEncode('hello note', w.danger)

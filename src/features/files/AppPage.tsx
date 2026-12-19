@@ -5,6 +5,7 @@ import {
   METADATA_REFRESH_WAIT_MS,
 } from '~/lib/burstDebounce'
 import { useNavigate } from '@tanstack/react-router'
+import { useMediaQuery } from '@mantine/hooks'
 import {
   Upload,
   Trash2,
@@ -34,12 +35,19 @@ import FilePreviewOverlay from '~/components/FilePreviewOverlay'
 import { MoveModal } from '~/components/MoveModal'
 import { ModalOverlay, ConfirmModal, InputModal } from '~/components/ui'
 import {
-  getApiErrorMessage,
   getApiRequestHeaders,
   getAuthenticatedWebSocketUrl,
 } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import {
+  buildConnectHref,
+  buildLoginHref,
+  useRequireLogin,
+  useRequireNode,
+} from '~/lib/accessRedirect'
+import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { useDisclosure } from '~/hooks'
 import {
   fileApi,
@@ -56,6 +64,9 @@ import {
   createCidRoutePathFromDownloadInput,
 } from '~/lib/shareLink'
 import { getFolderShareState } from '~/lib/folderShare'
+
+// Short uploads finish before this; only open the transfer panel for slow ones.
+const TRANSFER_PANEL_OPEN_DELAY_MS = 800
 
 function parseName(fullPath) {
   return parseAppFileName(fullPath)
@@ -107,16 +118,18 @@ function generateBreadcrumbs(currentPath, rootName) {
   ]
 }
 
-export default function App() {
+function FilesPageContent() {
   const navigate = useNavigate()
+  // On phones the header has no room for a search field: it shows a search
+  // button, and searching takes over the header until cancelled.
+  const isMobile = useMediaQuery('(max-width: 768px)')
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const activeDownloadCount = useAppStore(s => s.downloadTasks.length)
   const upsertDownloadTask = useAppStore(s => s.upsertDownloadTask)
   const loadDownloadTasks = useAppStore(s => s.loadDownloadTasks)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
   const [items, setItems] = useState([])
   const [isFileListLoading, setIsFileListLoading] = useState(true)
   const [currentFolderId, setCurrentFolderId] = useState(null)
@@ -129,6 +142,13 @@ export default function App() {
   const [downloadLinkError, setDownloadLinkError] = useState('')
   const [transfers, setTransfers] = useState([])
   const [isTransferPanelOpen, transferPanel] = useDisclosure(false)
+  const transferPanelAutoOpenedRef = useRef(false)
+
+  useEffect(() => {
+    if (transfers.length > 0 || !transferPanelAutoOpenedRef.current) return
+    transferPanelAutoOpenedRef.current = false
+    transferPanel.close()
+  }, [transfers.length])
   const [searchQuery, setSearchQuery] = useState('')
   const [isMoveModalOpen, moveModal] = useDisclosure(false)
   const [confirmModal, setConfirmModal] = useState(null)
@@ -143,13 +163,13 @@ export default function App() {
   const { folders, files } = getItemsForPath(items, allFolders, currentPath)
   function requireBackendReady() {
     if (isBackendReady) return true
-    openConnectModal()
+    void navigate({ href: buildConnectHref() })
     return false
   }
 
   function requireLogin() {
     if (userIdentity) return true
-    openLoginModal()
+    void navigate({ href: buildLoginHref() })
     return false
   }
 
@@ -315,13 +335,19 @@ export default function App() {
 
   const processFiles = async (files: FileList | File[]) => {
     if (!userIdentity) {
-      openLoginModal()
       addToast(t('app.toast.signInBeforePublish'), 'warning')
+      void navigate({ href: buildLoginHref() })
       return
     }
     if (!requireBackendReady()) return
     const prefix = currentPath ? currentPath + '/' : ''
     const newTransfers = []
+    let uploadsDone = false
+    const openPanelTimer = setTimeout(() => {
+      if (uploadsDone || newTransfers.length === 0) return
+      transferPanelAutoOpenedRef.current = true
+      transferPanel.open()
+    }, TRANSFER_PANEL_OPEN_DELAY_MS)
     const publishPolicy = await fileApi.getNodePolicy().catch(() => null)
 
     for (const file of Array.from(files)) {
@@ -350,10 +376,6 @@ export default function App() {
       newTransfers.push(transfer)
       setTransfers(prev => [...prev, transfer])
 
-      if (newTransfers.length > 0) {
-        transferPanel.open()
-      }
-
       try {
         const result = await fileApi.publishFile(file, fileName)
         if (result.alreadyExists) {
@@ -374,6 +396,7 @@ export default function App() {
                 : t
             )
           )
+          addToast(t('app.uploadAdded', { fileName: file.name }), 'success')
         }
       } catch (err) {
         setTransfers(prev =>
@@ -388,6 +411,9 @@ export default function App() {
         addToast(message, 'error')
       }
     }
+
+    uploadsDone = true
+    clearTimeout(openPanelTimer)
 
     setTimeout(() => {
       setTransfers(prev =>
@@ -647,6 +673,11 @@ export default function App() {
     setCurrentView('all')
   }, [userIdentity?.address])
 
+  const closeMobileSearch = () => {
+    setSearchQuery('')
+    setIsMobileSearchOpen(false)
+  }
+
   const viewTitle =
     currentView === 'all' ? t('app.nav.local') : t('app.nav.favorites')
   const displayFiles =
@@ -677,6 +708,9 @@ export default function App() {
 
   return (
     <AppShell
+      className={
+        isMobile && isMobileSearchOpen ? 'files-search-open' : undefined
+      }
       sidebar={({ closeSidebar }) => (
         <>
           <AppTop onNavigate={closeSidebar} />
@@ -700,6 +734,7 @@ export default function App() {
                   setCurrentFolderId(null)
                   setSelectedIds([])
                   setSearchQuery('')
+                  setIsMobileSearchOpen(false)
                   closeSidebar()
                 }}
                 className={`sidebar-nav-btn ${currentView === item.id ? 'active' : ''}`}
@@ -714,25 +749,50 @@ export default function App() {
       headerTitle={<h2 className="header-title">{viewTitle}</h2>}
       headerRight={
         <>
-          <div className="search-box">
-            <Search size={14} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={t('app.search.placeholder')}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label={t('app.search.clear')}
-                title={t('app.search.clear')}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+          {isMobile && !isMobileSearchOpen ? (
+            <button
+              type="button"
+              onClick={() => setIsMobileSearchOpen(true)}
+              className="btn btn-icon"
+              aria-label={t('app.search.open')}
+              title={t('app.search.open')}
+            >
+              <Search size={16} />
+            </button>
+          ) : (
+            <div className="search-box">
+              <Search size={14} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape' && isMobile) closeMobileSearch()
+                }}
+                placeholder={t('app.search.placeholder')}
+                autoFocus={isMobile}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('app.search.clear')}
+                  title={t('app.search.clear')}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          )}
+          {isMobile && isMobileSearchOpen && (
+            <button
+              type="button"
+              onClick={closeMobileSearch}
+              className="btn btn-ghost files-search-cancel"
+            >
+              {t('common.cancel')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => transferPanel.open()}
@@ -1131,4 +1191,11 @@ export default function App() {
       )}
     </AppShell>
   )
+}
+
+export default function App() {
+  const node = useRequireNode()
+  const signedIn = useRequireLogin(node === 'ready')
+  if (node === 'checking') return <NodeCheckPending />
+  return node === 'ready' && signedIn ? <FilesPageContent /> : null
 }

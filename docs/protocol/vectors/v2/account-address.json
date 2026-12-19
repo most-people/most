@@ -1,0 +1,24 @@
+{
+  "description": "Chat account address from chatSeed (v2/signatures.md §7.2): phrase = BIP39 English mnemonic with chatSeed as entropy; account = HD wallet at m/44'/60'/0'/0/0; address in EIP-55 form. Computed with upstream ethers 6.17.0; chat seeds from v2/chat-identity.json.",
+  "path": "m/44'/60'/0'/0/0",
+  "cases": [
+    {
+      "username": "alice",
+      "chatSeed": "0x30b2b1ad1373e138a9679d682c71a25a0a068b3585bbffa26a344347debec8d8",
+      "phrase": "cost night hero cheap dignity ordinary pitch victory habit glory hammer reduce parrot easily stock resist zero battle minimum make law garage casino acoustic",
+      "address": "0x4095c2b586d7f1A2ae8fab82049659a68474CDD4"
+    },
+    {
+      "username": "chatjoin-uid-123",
+      "chatSeed": "0x03a5b81bc01ab67c768db9d497bdb3409d2756229c0e89a09b19a044c0a97da0",
+      "phrase": "admit column alone lens problem dilemma surface rescue stand sadness holiday license sponsor prison media limb meadow age shoe dog equal feed walk beauty",
+      "address": "0xde0d8519073b76C832E88C00f992813571f63E45"
+    },
+    {
+      "username": "张三",
+      "chatSeed": "0x4d2634a65a87b734e953d76f3277889e464e5daf572ed2ef52752434f2d8d854",
+      "phrase": "essay coyote civil relax kiwi omit pipe kit hundred neck timber develop gossip conduct run total spray kind outer embody execute hockey genuine nasty",
+      "address": "0x8C091f0f7cb518eB68F969736BD0cA39caE34416"
+    }
+  ]
+}

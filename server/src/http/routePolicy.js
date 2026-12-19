@@ -22,19 +22,18 @@ export function requiresUserAuth(path) {
     path === '/api/download/tasks' ||
     path === '/api/download' ||
     path === '/api/download/cancel' ||
-    path.startsWith('/api/admin/mcp/clients') ||
     path === '/api/p2p/pull' ||
     path === '/api/user/profile' ||
     path === '/api/user/sync' ||
-    path === '/api/user/export' ||
-    path === '/api/user/import' ||
     path === '/api/move' ||
     path === '/api/folder/rename' ||
     path === '/api/folder/share' ||
     path === '/api/folder/shares' ||
     path.startsWith('/api/collections/') ||
     path.startsWith('/api/files/') ||
-    path.startsWith('/api/channels')
+    path.startsWith('/api/channels') ||
+    path === '/api/strangers' ||
+    path.startsWith('/api/strangers/')
   )
 }
 
@@ -49,7 +48,19 @@ export function isAdminApi(path) {
     path === '/api/node/holdings' ||
     path === '/api/node/policy' ||
     path === '/api/node/logs' ||
-    path === '/api/shutdown'
+    path === '/api/shutdown' ||
+    isPairAdminApi(path)
+  )
+}
+
+/**
+ * Pairing state is one per node: starting or cancelling a session and
+ * unpairing a device are for the person at this computer. Reading the state,
+ * ping, offers and dismissing offers stay open to every client.
+ */
+export function isPairAdminApi(path) {
+  return (
+    path === '/api/pair/session' || /^\/api\/pair\/devices\/[^/]+$/.test(path)
   )
 }
 

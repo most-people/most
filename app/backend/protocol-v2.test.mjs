@@ -8,13 +8,14 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import b4a from 'b4a'
-import { H, KDF, MAC, label } from './protocol-v2.mjs'
+import { H, KDF, MAC, label } from '../../server/src/core/protocolV2.js'
 import { CanonicalJsonError, canonicalJson } from '../shared/canonical-json.mjs'
 import hypercoreCrypto from 'hypercore-crypto'
 import { signedPayload } from '../shared/chat-signing.mjs'
 import { signBody, verifySignedEnvelope } from './chat-signatures-v2.mjs'
 import {
   buildSignedEntry,
+  readSignedMessageEntry,
   readSignedProfileEntry,
   signedProfileError,
 } from './channel-signed-entry.mjs'
@@ -27,7 +28,6 @@ import {
   createChannelProof,
   decodeChannelCredential,
   encodeChannelCredential,
-  legacyChannelKey,
   normalizePublicChannelName,
   publicChannelKey,
   resolveChannelHandle,
@@ -129,7 +129,7 @@ describe('protocol v2 channel keys (mobile core)', () => {
     }
   })
 
-  it('derives public, legacy and writer keys', () => {
+  it('derives public and writer keys', () => {
     for (const item of vectors.publicChannels) {
       assert.equal(normalizePublicChannelName(item.name), item.normalized)
       assert.equal(hex(publicChannelKey(item.name)), item.key)
@@ -137,9 +137,6 @@ describe('protocol v2 channel keys (mobile core)', () => {
     for (const name of vectors.invalidPublicNames) {
       assert.equal(normalizePublicChannelName(name), '', name)
       assert.throws(() => publicChannelKey(name), TypeError)
-    }
-    for (const item of vectors.legacyChannels) {
-      assert.equal(hex(legacyChannelKey(item.v1ChannelId)), item.key)
     }
     for (const item of vectors.channels) {
       for (const writer of item.writers) {
@@ -214,6 +211,27 @@ describe('protocol v2 signatures (mobile core)', () => {
       ),
       null
     )
+  })
+
+  it('reads a canonical message avatar and hides a noncanonical one', () => {
+    const { envelope } = vectors.valid.find(
+      item => item.envelope.body.kind === 'message'
+    )
+    const read = avatar => {
+      const body = { ...envelope.body, avatar }
+      const signed = { ...envelope, body, sig: signBody(body, secretKey) }
+      return readSignedMessageEntry(
+        buildSignedEntry(signed, body.createdAt),
+        body.channelId
+      )
+    }
+    assert.equal(
+      read('jonna:58a01484e4f893d4').avatar,
+      'jonna:58a01484e4f893d4'
+    )
+    assert.equal(read(' jonna:58a01484e4f893d4').avatar, undefined)
+    assert.equal(read('x'.repeat(4097)).avatar, undefined)
+    assert.ok(read(' jonna:58a01484e4f893d4'))
   })
 
   it('rejects tampered or misattributed envelopes', () => {

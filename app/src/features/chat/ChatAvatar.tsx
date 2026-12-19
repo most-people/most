@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native'
 import { AvatarSvg } from '../../ui/AvatarSvg'
 import { Avatar, Style } from '@dicebear/core'
 import planetsDefinition from '@dicebear/styles/planets.json'
+import { styleAvatarXml } from '../../ui/styleAvatar'
 
 type ChatAvatarProps = { address: string; avatar?: string }
 
@@ -15,9 +16,12 @@ export function ChatAvatar({ address, avatar }: ChatAvatarProps) {
       }).toString(),
     [address]
   )
+  const styleXml = useMemo(() => styleAvatarXml(avatar), [avatar])
   return (
     <View style={styles.avatar}>
-      {avatar && avatar !== failedUri ? (
+      {styleXml ? (
+        <AvatarSvg xml={styleXml} size={40} />
+      ) : avatar && avatar !== failedUri ? (
         <Image
           source={{ uri: avatar }}
           style={styles.image}

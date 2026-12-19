@@ -10,7 +10,7 @@ export function createOfflineSwarm(seed) {
     },
     on() {},
     join() {
-      return {}
+      return { refresh: () => Promise.resolve() }
     },
     leave() {
       return Promise.resolve()

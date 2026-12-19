@@ -2,6 +2,7 @@ import b4a from 'b4a'
 import { stopBackgroundService } from './backgroundService'
 import { Worklet } from 'react-native-bare-kit'
 import { COMMANDS, EVENTS } from '../../rpc-commands.mjs'
+import { clonePairing } from './pairing'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
@@ -28,15 +29,20 @@ import type {
   PublishFileInput,
   ShareFolderInput,
   ShareFolderResult,
-  P2PPing,
-  StartP2PPingInput,
-  CancelP2PPingInput,
   NativeScryptRun,
+  MobileIdentity,
+  AccountSyncStatus,
+  PairingState,
+  PairSession,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
   bundle: string | Uint8Array
   storagePath: string
+  /** DHT bootstrap for the built-in node; read once when the core starts. */
+  loadBootstrap?: () => Promise<string[]>
+  /** Blind relay public key (hex) for the built-in node; read once at start. */
+  loadRelayPublicKey?: () => Promise<string>
 }
 
 type RpcEvent = {
@@ -66,7 +72,6 @@ function createInitialSnapshot(storagePath: string): MobileCoreSnapshot {
     channels: [],
     channelMessages: {},
     channelPresence: {},
-    p2pPing: null,
     logs: [],
   }
 }
@@ -95,10 +100,19 @@ function isSnapshot(value: unknown): value is MobileCoreSnapshot {
       typeof record.channelMessages === 'object') &&
     (record.channelPresence === undefined ||
       typeof record.channelPresence === 'object') &&
-    (record.p2pPing === undefined ||
-      record.p2pPing === null ||
-      isP2PPing(record.p2pPing)) &&
+    (record.pairing === undefined ||
+      record.pairing === null ||
+      isPairingState(record.pairing)) &&
     Array.isArray(record.logs)
+  )
+}
+
+function isPairingState(value: unknown): value is PairingState {
+  const record = asRecord(value)
+  return (
+    typeof record.localPublicKey === 'string' &&
+    Array.isArray(record.devices) &&
+    Array.isArray(record.offers)
   )
 }
 
@@ -111,30 +125,6 @@ function isTransfer(value: unknown): value is MobileTransfer {
     typeof record.fileName === 'string' &&
     typeof record.progress === 'number' &&
     typeof record.message === 'string'
-  )
-}
-
-function isP2PPing(value: unknown): value is P2PPing {
-  const record = asRecord(value)
-  const directions = asRecord(record.directions)
-  return (
-    typeof record.id === 'string' &&
-    (record.role === 'host' || record.role === 'join') &&
-    typeof record.code === 'string' &&
-    typeof record.status === 'string' &&
-    typeof record.phase === 'string' &&
-    isP2PPingDirection(directions.hostToJoin) &&
-    isP2PPingDirection(directions.joinToHost)
-  )
-}
-
-function isP2PPingDirection(value: unknown) {
-  const record = asRecord(value)
-  return (
-    (record.direction === 'hostToJoin' || record.direction === 'joinToHost') &&
-    (record.initiatorRole === 'host' || record.initiatorRole === 'join') &&
-    typeof record.status === 'string' &&
-    typeof record.phase === 'string'
   )
 }
 
@@ -233,13 +223,6 @@ function extractTransfer(payload: unknown) {
   throw new Error('P2P core returned an invalid transfer payload')
 }
 
-function extractP2PPing(payload: unknown): P2PPing | null {
-  const record = asRecord(payload)
-  const ping = record.ping === null ? null : record.ping || payload
-  if (ping === null || isP2PPing(ping)) return ping
-  throw new Error('P2P core returned an invalid Ping payload')
-}
-
 function extractExportResult(payload: unknown) {
   if (isExportHoldingResult(payload)) return payload
   throw new Error('P2P core returned an invalid export payload')
@@ -286,9 +269,15 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       }
       this.#worklet = worklet
 
+      const bootstrap = this.#options.loadBootstrap
+        ? await this.#options.loadBootstrap().catch(() => [])
+        : []
+      const relayPublicKey = this.#options.loadRelayPublicKey
+        ? await this.#options.loadRelayPublicKey().catch(() => '')
+        : ''
       await this.#request(
         COMMANDS.NODE_START,
-        { storagePath: this.#options.storagePath },
+        { storagePath: this.#options.storagePath, bootstrap, relayPublicKey },
         [EVENTS.NODE_READY],
         30000
       )
@@ -333,19 +322,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     }
   }
 
-  async startP2PPing(input: StartP2PPingInput): Promise<P2PPing> {
-    await this.#ensureStarted()
-    const result = await this.#request(
-      COMMANDS.P2P_PING_START,
-      input,
-      [EVENTS.P2P_PING_STATUS],
-      10000
-    )
-    const ping = extractP2PPing(result)
-    if (!ping) throw new Error('P2P core did not create a Ping')
-    return ping
-  }
-
   /** v2 chat identity seed (0x-hex), derived natively in the Bare backend. */
   async deriveChatSeed(username: string, password: string): Promise<string> {
     await this.#ensureStarted()
@@ -361,6 +337,57 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     return String(result.chatSeed)
   }
 
+  /** Account sync on the built-in node (docs/protocol/v2/chat.md §8). */
+  async registerAccountSync(
+    identity: MobileIdentity,
+    options: { keepAllFiles?: boolean } = {}
+  ): Promise<void> {
+    await this.#ensureStarted()
+    await this.#request(
+      COMMANDS.ACCOUNT_SYNC_REGISTER,
+      {
+        address: identity.address,
+        syncKey: identity.syncKey,
+        keepAllFiles: options.keepAllFiles,
+      },
+      [EVENTS.ACCOUNT_SYNC_STATE],
+      30000
+    )
+  }
+
+  async unregisterAccountSync(address: string): Promise<void> {
+    await this.#ensureStarted()
+    await this.#request(
+      COMMANDS.ACCOUNT_SYNC_UNREGISTER,
+      { address },
+      [EVENTS.ACCOUNT_SYNC_STATE],
+      30000
+    )
+  }
+
+  async getAccountSyncStatus(address: string): Promise<AccountSyncStatus> {
+    await this.#ensureStarted()
+    const result = (await this.#request(
+      COMMANDS.ACCOUNT_SYNC_STATUS,
+      { address },
+      [EVENTS.ACCOUNT_SYNC_STATE],
+      10000
+    )) as {
+      status?: {
+        registered?: boolean
+        devices?: number
+        keepAllFiles?: boolean
+        missingFiles?: number
+      }
+    }
+    const status = result?.status
+    return {
+      devices: status?.registered ? Number(status.devices) || 0 : 0,
+      keepAllFiles: status?.keepAllFiles === true,
+      missingFiles: Number(status?.missingFiles) || 0,
+    }
+  }
+
   /** Dev only: native scrypt timing in the Bare backend. */
   async runNativeScryptBenchmark(): Promise<NativeScryptRun[]> {
     await this.#ensureStarted()
@@ -371,17 +398,6 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       600000
     )) as { runs?: NativeScryptRun[] }
     return Array.isArray(result?.runs) ? result.runs : []
-  }
-
-  async cancelP2PPing(input: CancelP2PPingInput = {}): Promise<P2PPing | null> {
-    await this.#ensureStarted()
-    const result = await this.#request(
-      COMMANDS.P2P_PING_CANCEL,
-      input,
-      [EVENTS.P2P_PING_STATUS],
-      10000
-    )
-    return extractP2PPing(result)
   }
 
   async publishFile(input: PublishFileInput): Promise<MobileTransfer> {
@@ -591,6 +607,46 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     )
   }
 
+  // Device pairing (docs/protocol/v2/connection.md §4).
+  async #pair(type: string, payload: Record<string, unknown> = {}) {
+    await this.#ensureStarted()
+    const result = asRecord(
+      await this.#request(type, payload, [EVENTS.PAIR_RESULT], 20000)
+    )
+    return result.result
+  }
+
+  async startPairing(input: {
+    role: 'host' | 'join'
+    code?: string
+  }): Promise<PairSession> {
+    return (await this.#pair(COMMANDS.PAIR_START, input)) as PairSession
+  }
+
+  async cancelPairing() {
+    await this.#pair(COMMANDS.PAIR_CANCEL)
+  }
+
+  async unpairDevice(publicKey: string) {
+    await this.#pair(COMMANDS.PAIR_UNPAIR, { publicKey })
+  }
+
+  async pingPairedDevice(publicKey: string) {
+    const result = asRecord(await this.#pair(COMMANDS.PAIR_PING, { publicKey }))
+    return Number(result.rttMs) || 0
+  }
+
+  async sendPairOffer(
+    publicKey: string,
+    input: { link: string; size: number }
+  ) {
+    await this.#pair(COMMANDS.PAIR_OFFER_SEND, { publicKey, ...input })
+  }
+
+  async dismissPairOffer(id: string) {
+    await this.#pair(COMMANDS.PAIR_OFFER_DISMISS, { id })
+  }
+
   getSnapshot() {
     return this.#clone()
   }
@@ -751,19 +807,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
           ([key, items]) => [key, items.map(item => ({ ...item }))]
         )
       ),
-      p2pPing: this.#snapshot.p2pPing
-        ? {
-            ...this.#snapshot.p2pPing,
-            directions: {
-              hostToJoin: {
-                ...this.#snapshot.p2pPing.directions.hostToJoin,
-              },
-              joinToHost: {
-                ...this.#snapshot.p2pPing.directions.joinToHost,
-              },
-            },
-          }
-        : null,
+      pairing: clonePairing(this.#snapshot.pairing),
       logs: this.#snapshot.logs.map(log => ({ ...log })),
     }
   }

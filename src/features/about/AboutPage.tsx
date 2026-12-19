@@ -2,8 +2,6 @@ import '~/styles/about.css'
 
 import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowRight,
-  Bot,
   CheckCircle2,
   Code2,
   Download,
@@ -20,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 
+import { LogoIcon } from '~/components/icons/LogoIcon'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
 import { useIsDesktopClient } from '~/hooks'
@@ -79,11 +78,6 @@ const toolboxItems: StoryItem[] = [
     bodyKey: 'about.toolbox.chat.body',
   },
   {
-    icon: Bot,
-    titleKey: 'about.toolbox.mcp.title',
-    bodyKey: 'about.toolbox.mcp.body',
-  },
-  {
     icon: Wallet,
     titleKey: 'about.toolbox.web3.title',
     bodyKey: 'about.toolbox.web3.body',
@@ -91,10 +85,8 @@ const toolboxItems: StoryItem[] = [
 ]
 
 const relatedProjects: RelatedProject[] = [
-  { name: 'Jami', href: 'https://jami.net/' },
   { name: 'Keet', href: 'https://keet.io/' },
-  { name: 'Briar', href: 'https://briarproject.org/' },
-  { name: 'RetroShare', href: 'https://retroshare.cc/' },
+  { name: 'bitchat', href: 'https://bitchat.free/' },
 ]
 
 export default function AboutPage() {
@@ -188,6 +180,19 @@ export default function AboutPage() {
           </div>
         </section>
 
+        <section className="about-logo-band">
+          <div className="about-container about-logo-layout">
+            <div className="about-logo-mark" aria-hidden="true">
+              <LogoIcon size={72} />
+            </div>
+            <div className="about-logo-copy">
+              <p className="about-kicker">{t('about.logo.kicker')}</p>
+              <h2>{t('about.logo.title')}</h2>
+              <p>{t('about.logo.body')}</p>
+            </div>
+          </div>
+        </section>
+
         <section className="about-toolbox-band">
           <div className="about-container">
             <header className="about-section-heading">
@@ -260,16 +265,12 @@ export default function AboutPage() {
         </section>
 
         <section className="about-future-band">
-          <div className="about-container about-future-layout">
+          <div className="about-container">
             <div>
               <p className="about-kicker">{t('about.future.kicker')}</p>
               <h2>{t('about.future.title')}</h2>
               <p>{t('about.future.body')}</p>
             </div>
-            <Link to="/hi/" className="btn btn-secondary">
-              {t('about.future.cta')}
-              <ArrowRight size={16} />
-            </Link>
           </div>
         </section>
       </div>

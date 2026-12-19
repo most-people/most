@@ -1,44 +1,39 @@
 import { useEffect, useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import {
-  Check,
-  ChevronRight,
-  Download,
-  ExternalLink,
-  Loader,
-  LogOut,
-  Upload,
-  User,
-  X,
-} from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { Check, ChevronRight, Dices, LogOut, User, X } from 'lucide-react'
 import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
 import { SafeImage } from '~/components/SafeImage'
-import { ConfirmModal, ModalOverlay } from '~/components/ui'
+import { ModalOverlay } from '~/components/ui'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import { buildLoginHref } from '~/lib/accessRedirect'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 import {
   normalizeLocalizedTag,
   selectExactLocalizedTag,
   selectLocalizedTag,
 } from '~/lib/localizedTag'
-import { useAccountBackup } from '~/features/profile/useAccountBackup'
 import { ProfileAppearanceSettings } from '~/features/profile/ProfileAppearanceSettings'
 import { ProfileCollapsible } from '~/features/profile/ProfileCollapsible'
 import { ProfileAccountSyncPanel } from '~/features/profile/ProfileAccountSyncPanel'
+import { useAccountSync } from '~/features/profile/useAccountSync'
 import { ProfileDeviceCertPanel } from '~/features/profile/ProfileDeviceCertPanel'
 import { getCachedAvatar } from '~/lib/avatarCache'
 import {
   loadRecentCustomAvatar,
   saveRecentCustomAvatar,
 } from '~/lib/recentCustomAvatar'
-import { api, getApiErrorMessage } from '~server/src/utils/api'
+import { api } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import {
-  getDefaultAvatarValue,
-  isDefaultAvatarValue,
-  normalizeDefaultAvatarValue,
+  avatarStyles,
+  createRandomAvatarValue,
+  createStyleAvatarValue,
+  getRandomAvatarStyle,
+  getStyleAvatarSeed,
+  isRandomAvatarValue,
 } from '~server/src/utils/avatar.js'
 
 type AvatarOption = {
@@ -46,37 +41,26 @@ type AvatarOption = {
   labelKey: MessageKey
 }
 
-const profileDefaultAvatarIds = [
-  'panda',
-  'owl',
-  'dolphin',
-  'tiger',
-  'turtle',
-  'snow-mountain',
-]
+const avatarStyleOptions = avatarStyles.map(style => ({
+  style,
+  labelKey: `profile.avatarStyle.${style}` as MessageKey,
+}))
 
-type BackupConfirm = {
-  title: string
-  message: string
-  confirmText: string
-  danger?: boolean
-  onConfirm: () => void | Promise<void>
-  onClose?: () => void
+// Style thumbnails show the avatar a click would pick (same seed), so cache
+// them by value instead of redrawing every style on each render.
+const stylePreviews = new Map<string, string>()
+
+function getStylePreview(value: string) {
+  let preview = stylePreviews.get(value)
+  if (!preview) {
+    preview = getCachedAvatar('', value)
+    stylePreviews.set(value, preview)
+  }
+  return preview
 }
 
-const avatarOptions: AvatarOption[] = [
-  {
-    value: '',
-    labelKey: 'profile.avatar.address',
-  },
-  ...profileDefaultAvatarIds.map(id => ({
-    value: getDefaultAvatarValue(id),
-    labelKey: `profile.avatar.${id}` as MessageKey,
-  })),
-]
-
 function isSupportedAvatarValue(value: string) {
-  if (isDefaultAvatarValue(value)) return true
+  if (isRandomAvatarValue(value)) return true
   try {
     const url = new URL(value)
     return url.protocol === 'http:' || url.protocol === 'https:'
@@ -90,10 +74,9 @@ export default function ProfilePage() {
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)
   const identity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
+  const navigate = useNavigate()
   const setUserIdentity = useUserStore(s => s.setUserIdentity)
   const logoutUser = useUserStore(s => s.logoutUser)
-  const accountBackup = useAccountBackup()
   const [displayNameDraft, setDisplayNameDraft] = useState('')
   const [tagDraft, setTagDraft] = useState('')
   const [tagError, setTagError] = useState('')
@@ -102,8 +85,11 @@ export default function ProfilePage() {
   // Last custom avatar URL (localStorage, cleared on logout), so picking a
   // built-in avatar keeps the "custom" option to switch back.
   const [recentCustomAvatar, setRecentCustomAvatar] = useState('')
+  const [avatarStyle, setAvatarStyle] = useState(
+    () => getRandomAvatarStyle(identity?.avatar) || avatarStyles[0]
+  )
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
-  const [backupConfirm, setBackupConfirm] = useState<BackupConfirm | null>(null)
+  const accountSync = useAccountSync()
   const header = <MarketingHeader />
 
   useEffect(() => {
@@ -114,19 +100,19 @@ export default function ProfilePage() {
       return
     }
     setDisplayNameDraft(identity.displayName || identity.username)
-    const avatar =
-      normalizeDefaultAvatarValue(identity.avatar) || identity.avatar || ''
+    const avatar = identity.avatar || ''
+    const isCustom = Boolean(avatar) && !isRandomAvatarValue(avatar)
+    const style = getRandomAvatarStyle(avatar)
+    if (style) setAvatarStyle(style)
     setAvatarUrlDraft(avatar)
     setAvatarUrlError('')
-    if (avatar && !isDefaultAvatarValue(avatar)) {
+    if (isCustom) {
       saveRecentCustomAvatar(avatar)
       setRecentCustomAvatar(avatar)
     } else {
       const stored = loadRecentCustomAvatar()
       setRecentCustomAvatar(
-        stored &&
-          !isDefaultAvatarValue(stored) &&
-          isSupportedAvatarValue(stored)
+        stored && !isRandomAvatarValue(stored) && isSupportedAvatarValue(stored)
           ? stored
           : ''
       )
@@ -159,7 +145,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={openLoginModal}
+                onClick={() => void navigate({ href: buildLoginHref() })}
               >
                 <User size={16} />
                 {t('account.signIn')}
@@ -172,21 +158,28 @@ export default function ProfilePage() {
     )
   }
 
-  const activeAvatar =
-    normalizeDefaultAvatarValue(identity.avatar) || identity.avatar || ''
+  const activeAvatar = identity.avatar || ''
   const address = identity.address.toLowerCase()
+  // Style buttons keep the current seed and only swap the style; without a
+  // style avatar they start from the address tail. Only the dice reseeds.
+  const styleSeed = getStyleAvatarSeed(activeAvatar) || address.slice(-16)
+  const activeIsRandom = isRandomAvatarValue(activeAvatar)
+  const draftAvatar = avatarUrlDraft.trim()
   const customAvatarValue =
-    activeAvatar && !isDefaultAvatarValue(activeAvatar)
-      ? activeAvatar
-      : recentCustomAvatar
-  const customAvatarOption = {
-    value: customAvatarValue,
-    labelKey: 'profile.avatar.custom' as MessageKey,
-  }
-  const displayedAvatarOptions = [
-    avatarOptions[0],
-    ...(customAvatarValue ? [customAvatarOption] : []),
-    ...avatarOptions.slice(1),
+    activeAvatar && !activeIsRandom ? activeAvatar : recentCustomAvatar
+  const displayedAvatarOptions: AvatarOption[] = [
+    { value: '', labelKey: 'profile.avatar.address' },
+    ...(customAvatarValue
+      ? [
+          {
+            value: customAvatarValue,
+            labelKey: 'profile.avatar.custom' as const,
+          },
+        ]
+      : []),
+    ...(activeIsRandom
+      ? [{ value: activeAvatar, labelKey: 'profile.avatar.random' as const }]
+      : []),
   ]
   const avatarSrc = getCachedAvatar(identity.address, identity.avatar)
   const displayTag = selectLocalizedTag(identity.tag, locale)
@@ -195,33 +188,7 @@ export default function ProfilePage() {
   const savedTag = selectExactLocalizedTag(identity.tag, locale)
   const profileDirty =
     displayNameDraft.trim() !== savedDisplayName || tagDraft.trim() !== savedTag
-  const canSaveAvatarUrl = avatarUrlDraft.trim().length > 0
-  const exportWorking = accountBackup.action === 'export'
-  const importWorking = accountBackup.action === 'import'
-  const backupDisabled = accountBackup.busy || accountBackup.hasBackend !== true
-
-  function requestImportBackupConfirm() {
-    return new Promise<boolean>(resolve => {
-      const close = (confirmed: boolean) => {
-        setBackupConfirm(null)
-        resolve(confirmed)
-      }
-      setBackupConfirm({
-        title: t('profile.backup.confirm.importTitle'),
-        message: t('profile.backup.confirm.restore'),
-        confirmText: t('profile.backup.action.importLocal'),
-        onConfirm: () => close(true),
-        onClose: () => close(false),
-      })
-    })
-  }
-
-  function handleImportLocalBackup() {
-    accountBackup.importLocalBackup({
-      requestConfirm: requestImportBackupConfirm,
-    })
-  }
-
+  const canSaveAvatarUrl = draftAvatar !== activeAvatar
   async function saveBackendProfile(nextIdentity) {
     if (hasBackend !== true) return
     try {
@@ -237,10 +204,7 @@ export default function ProfilePage() {
         .json()
     } catch (err) {
       addToast(
-        await getApiErrorMessage(
-          err,
-          t('profile.backup.error.profileSaveFailed')
-        ),
+        await getApiErrorMessage(err, t('profile.error.profileSaveFailed')),
         'error'
       )
     }
@@ -256,7 +220,6 @@ export default function ProfilePage() {
     setUserIdentity(nextIdentity)
     void saveBackendProfile(nextIdentity)
     setAvatarUrlError('')
-    addToast(t('profile.toast.avatarUpdated'), 'success')
   }
 
   function handleSaveProfile() {
@@ -296,7 +259,7 @@ export default function ProfilePage() {
       return
     }
     if (!isSupportedAvatarValue(nextUrl)) {
-      setAvatarUrlError(t('nav.avatarUrlInvalid'))
+      setAvatarUrlError(t('profile.error.avatarInvalid'))
       return
     }
     updateAvatar(nextUrl)
@@ -332,16 +295,20 @@ export default function ProfilePage() {
                   {shortAddress}
                 </code>
                 <CopyButton text={address} className="profile-hero-action" />
-                <a
-                  href={`https://debank.com/profile/${identity.address}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="profile-hero-action"
-                >
-                  {t('web3.action.view')}
-                  <ExternalLink size={12} />
-                </a>
               </div>
+              {accountSync.available && accountSync.devices > 0 && (
+                <p
+                  className={
+                    accountSync.devices > 1
+                      ? 'profile-hero-devices'
+                      : 'profile-hero-devices is-warning'
+                  }
+                >
+                  {accountSync.devices > 1
+                    ? t('profile.sync.devices', { count: accountSync.devices })
+                    : t('profile.sync.onlyDevice')}
+                </p>
+              )}
             </div>
           </header>
 
@@ -388,6 +355,43 @@ export default function ProfilePage() {
                               <Check size={10} strokeWidth={3} />
                             </span>
                           )}
+                        </button>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      className="profile-avatar-option is-shuffle"
+                      onClick={() =>
+                        updateAvatar(createRandomAvatarValue(avatarStyle))
+                      }
+                      aria-label={t('profile.avatar.shuffle')}
+                      title={t('profile.avatar.shuffle')}
+                    >
+                      <Dices size={20} />
+                    </button>
+                  </div>
+                  <div className="profile-avatar-styles">
+                    {avatarStyleOptions.map(option => {
+                      const selected = avatarStyle === option.style
+                      const value = createStyleAvatarValue(
+                        option.style,
+                        styleSeed
+                      )
+                      return (
+                        <button
+                          key={option.style}
+                          type="button"
+                          className={[
+                            'btn btn-secondary btn-sm profile-avatar-style',
+                            selected ? 'selected' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onClick={() => updateAvatar(value)}
+                          aria-pressed={selected}
+                        >
+                          <img src={getStylePreview(value)} alt="" />
+                          {t(option.labelKey)}
                         </button>
                       )
                     })}
@@ -500,51 +504,8 @@ export default function ProfilePage() {
           </ProfileCollapsible>
 
           <ProfileCollapsible title={t('profile.section.accountGroup')}>
-            <ProfileAccountSyncPanel />
+            <ProfileAccountSyncPanel sync={accountSync} />
             <ProfileDeviceCertPanel />
-            <div className="profile-row">
-              <div className="profile-row-text">
-                <h3>{t('profile.section.backup')}</h3>
-                <p>{t('profile.section.backup.desc')}</p>
-                {accountBackup.hasBackend === false && (
-                  <p className="profile-row-note">
-                    {t('profile.backup.needsNode')}
-                  </p>
-                )}
-              </div>
-              <div className="profile-row-control">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={backupDisabled}
-                  onClick={() => void accountBackup.exportLocalBackup()}
-                >
-                  {exportWorking ? (
-                    <Loader size={15} className="ui-spinner" />
-                  ) : (
-                    <Download size={15} />
-                  )}
-                  {exportWorking
-                    ? t('profile.backup.status.exporting')
-                    : t('profile.backup.action.exportLocal')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={backupDisabled}
-                  onClick={handleImportLocalBackup}
-                >
-                  {importWorking ? (
-                    <Loader size={15} className="ui-spinner" />
-                  ) : (
-                    <Upload size={15} />
-                  )}
-                  {importWorking
-                    ? t('profile.backup.status.importing')
-                    : t('profile.backup.action.importLocal')}
-                </button>
-              </div>
-            </div>
           </ProfileCollapsible>
 
           <ProfileAppearanceSettings />
@@ -584,16 +545,6 @@ export default function ProfilePage() {
           </button>
         </div>
       </section>
-      {backupConfirm && (
-        <ConfirmModal
-          title={backupConfirm.title}
-          message={backupConfirm.message}
-          confirmText={backupConfirm.confirmText}
-          danger={backupConfirm.danger}
-          onConfirm={backupConfirm.onConfirm}
-          onClose={backupConfirm.onClose || (() => setBackupConfirm(null))}
-        />
-      )}
       {showLogoutConfirm && (
         <ModalOverlay
           className="modal-overlay-wide"
@@ -615,19 +566,8 @@ export default function ProfilePage() {
               </button>
             </div>
             <p className="profile-logout-reminder">
-              {t('profile.logout.backupReminder')}
+              {t('profile.logout.reminder')}
             </p>
-            <div className="profile-logout-backup-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={accountBackup.busy}
-                onClick={() => void accountBackup.exportLocalBackup()}
-              >
-                <Download size={16} />
-                {t('profile.backup.action.exportLocal')}
-              </button>
-            </div>
             <div className="modal-actions">
               <button
                 type="button"

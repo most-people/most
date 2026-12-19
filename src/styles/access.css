@@ -1,0 +1,337 @@
+.access-page {
+  min-height: calc(100dvh - 64px - 80px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--space-16) var(--space-4);
+}
+
+.access-page-card {
+  width: min(100%, 400px);
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+}
+
+.access-page-title {
+  margin-bottom: var(--space-6);
+  font-size: 22px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .access-page {
+    padding: var(--space-8) var(--space-3);
+  }
+
+  .access-page-card {
+    padding: var(--space-6);
+  }
+}
+
+.node-check-pending {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* Connect node page */
+.connect-page {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding: var(--space-12) var(--space-6) var(--space-16);
+}
+
+.connect-hero {
+  margin-bottom: var(--space-8);
+}
+
+.connect-hero h1 {
+  font-size: 28px;
+}
+
+.connect-hero p {
+  max-width: 560px;
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.connect-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.connect-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.connect-continue-row {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+
+.connect-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 15px;
+}
+
+.connect-status,
+.connect-local {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+}
+
+.connect-status-info {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.connect-status-info > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.connect-status-info strong {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
+.connect-status-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.connect-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.connect-status .status-dot {
+  flex: 0 0 auto;
+}
+
+.connect-local {
+  justify-content: flex-start;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--glass-border));
+}
+
+.connect-local-icon {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.connect-local-copy {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.connect-local-copy h2 {
+  font-size: 14px;
+}
+
+.connect-local-copy p {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+}
+
+.connect-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.connect-field-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.connect-field-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.connect-field .input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.connect-form-error {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.connect-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.connect-recent .connect-section-title {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.connect-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connect-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+}
+
+.connect-recent-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.connect-guide {
+  min-width: 0;
+}
+
+.connect-guide-desc {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.connect-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connect-guide-item {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.connect-guide-icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.connect-guide-item h3 {
+  font-size: 14px;
+}
+
+.connect-guide-item p {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.connect-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .connect-page {
+    padding: var(--space-8) var(--space-4) var(--space-12);
+  }
+
+  .connect-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .connect-form {
+    padding: var(--space-5);
+  }
+}
+
+/* Invite link to share the connected node (src/lib/nodeInviteLink.ts). */
+.connect-share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+}
+
+.connect-share-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.connect-share-link {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.connect-share-link .input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.connect-share-qr {
+  margin: 0 auto;
+}

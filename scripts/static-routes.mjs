@@ -1,19 +1,20 @@
 export const requiredStaticRoutes = [
   '/',
   '/about/',
-  '/hi/',
   '/admin/',
   '/app/',
   '/file/',
   '/chat/',
   '/chat/join/',
   '/chat/join/demo/',
+  '/connect/',
   '/download/',
   '/docs/',
-  '/docs/mcp/',
-  '/docs/api/',
   '/ping/',
+  '/login/',
   '/profile/',
+  '/send/',
+  '/strangers/',
   '/web3/',
 ]
 

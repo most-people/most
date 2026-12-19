@@ -17,6 +17,8 @@ import {
   getCurrentArch,
   getCurrentPlatform,
   getReleaseManifestUrl,
+  getReleaseSignatureUrl,
+  parseSignedManifest,
 } from './updateChecker.js'
 import { createMostDeepLinkTarget, findMostDeepLinkArg } from './deepLink.js'
 import { isSafeExternalUrl, isTrustedAppUrl } from './security.js'
@@ -211,12 +213,18 @@ async function fetchReleaseManifest(manifestUrl) {
   const timeout = setTimeout(() => controller.abort(), 8000)
 
   try {
-    const response = await fetch(manifestUrl, {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-    if (!response.ok) return null
-    return await response.json()
+    const options = { cache: 'no-store', signal: controller.signal }
+    const [manifest, signature] = await Promise.all([
+      fetch(manifestUrl, options),
+      fetch(getReleaseSignatureUrl(manifestUrl), options),
+    ])
+    if (!manifest.ok || !signature.ok) return null
+    const parsed = parseSignedManifest(
+      Buffer.from(await manifest.arrayBuffer()),
+      await signature.text()
+    )
+    if (!parsed) console.warn('[Electron] Release manifest signature invalid')
+    return parsed
   } finally {
     clearTimeout(timeout)
   }

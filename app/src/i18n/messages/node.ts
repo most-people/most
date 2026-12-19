@@ -334,6 +334,46 @@ export const nodeMessages = {
     'zh-TW': '日誌為空',
     en: 'No log entries',
   },
+  'node.diagnostics.paths': {
+    'zh-CN': '连接路径：{summary}',
+    'zh-TW': '連線路徑：{summary}',
+    en: 'Connection paths: {summary}',
+  },
+  'node.path.count': {
+    'zh-CN': '{label} {count}',
+    'zh-TW': '{label} {count}',
+    en: '{label} {count}',
+  },
+  'node.path.open': {
+    'zh-CN': '公网直连',
+    'zh-TW': '公網直連',
+    en: 'Public direct',
+  },
+  'node.path.lan': {
+    'zh-CN': '局域网',
+    'zh-TW': '區域網路',
+    en: 'LAN',
+  },
+  'node.path.holepunch': {
+    'zh-CN': '打洞',
+    'zh-TW': '打洞',
+    en: 'Hole punched',
+  },
+  'node.path.direct': {
+    'zh-CN': '对方直连',
+    'zh-TW': '對方直連',
+    en: 'Direct from peer',
+  },
+  'node.path.relay': {
+    'zh-CN': '中继',
+    'zh-TW': '中繼',
+    en: 'Relay',
+  },
+  'node.path.unknown': {
+    'zh-CN': '未知',
+    'zh-TW': '未知',
+    en: 'Unknown',
+  },
   'node.diagnostics.emptyBody': {
     'zh-CN': '核心状态变化和传输事件会记录在这里。',
     'zh-TW': '核心狀態變化和傳輸事件會記錄在這裡。',
@@ -542,6 +582,70 @@ export const nodeMessages = {
     'zh-TW': '未能修改裝置授權有效期',
     en: 'Could not change the device authorization period',
   },
+  'node.bootstrap.title': {
+    'zh-CN': 'DHT 引导节点（高级）',
+    'zh-TW': 'DHT 引導節點（進階）',
+    en: 'DHT bootstrap nodes (advanced)',
+  },
+  'node.bootstrap.desc': {
+    'zh-CN':
+      '留空使用默认的公共引导节点。群体也可以填写自己运行的引导节点，每行一个，格式为 host:port 或 ip@host:port。重启 App 后生效。',
+    'zh-TW':
+      '留空使用預設的公共引導節點。群體也可以填寫自己運行的引導節點，每行一個，格式為 host:port 或 ip@host:port。重新啟動 App 後生效。',
+    en: 'Leave empty to use the default public bootstrap nodes. A group can also enter bootstrap nodes it runs itself, one per line, as host:port or ip@host:port. Takes effect after the app restarts.',
+  },
+  'node.bootstrap.placeholder': {
+    'zh-CN': 'boot.example.org:49737',
+    'zh-TW': 'boot.example.org:49737',
+    en: 'boot.example.org:49737',
+  },
+  'node.bootstrap.save': {
+    'zh-CN': '保存',
+    'zh-TW': '儲存',
+    en: 'Save',
+  },
+  'node.bootstrap.saved': {
+    'zh-CN': '已保存，重启 App 后生效',
+    'zh-TW': '已儲存，重新啟動 App 後生效',
+    en: 'Saved. Restart the app to apply it.',
+  },
+  'node.bootstrap.invalid': {
+    'zh-CN': '这些条目格式不正确：{entries}',
+    'zh-TW': '這些項目格式不正確：{entries}',
+    en: 'These entries are not valid: {entries}',
+  },
+  'node.bootstrap.failed': {
+    'zh-CN': '未能保存引导节点',
+    'zh-TW': '未能儲存引導節點',
+    en: 'Could not save the bootstrap nodes',
+  },
+  'node.relay.title': {
+    'zh-CN': '盲中继（高级）',
+    'zh-TW': '盲中繼（進階）',
+    en: 'Blind relay (advanced)',
+  },
+  'node.relay.desc': {
+    'zh-CN':
+      '默认不使用中继。填写你运行或信任的盲中继公钥（64 位十六进制）后，本机网络无法打洞时连接经它转发。中继看不到消息和文件内容，但能看到双方 IP、公钥、连接时间和流量。留空即不使用。重启 App 后生效。',
+    'zh-TW':
+      '預設不使用中繼。填寫你運行或信任的盲中繼公鑰（64 位十六進位）後，本機網路無法打洞時連線經它轉發。中繼看不到訊息和檔案內容，但能看到雙方 IP、公鑰、連線時間和流量。留空即不使用。重新啟動 App 後生效。',
+    en: 'No relay is used by default. Enter the public key (64 hex characters) of a blind relay you run or trust; when this network cannot hole punch, connections go through it. The relay cannot read messages or files, but sees both peers’ IP addresses, public keys, connection times and traffic volume. Leave empty for no relay. Takes effect after the app restarts.',
+  },
+  'node.relay.placeholder': {
+    'zh-CN': '中继公钥',
+    'zh-TW': '中繼公鑰',
+    en: 'Relay public key',
+  },
+  'node.relay.invalid': {
+    'zh-CN': '公钥须为 64 位十六进制',
+    'zh-TW': '公鑰須為 64 位十六進位',
+    en: 'The public key must be 64 hex characters',
+  },
+  'node.relay.failed': {
+    'zh-CN': '未能保存中继',
+    'zh-TW': '未能儲存中繼',
+    en: 'Could not save the relay',
+  },
   'node.account.certExpiring': {
     'zh-CN': '这台设备访问节点的授权将于 {time} 到期，点此重新登录续期。',
     'zh-TW': '這台裝置存取節點的授權將於 {time} 到期，點此重新登入續期。',
@@ -576,47 +680,35 @@ export const nodeMessages = {
   },
   'node.sync.desc': {
     'zh-CN':
-      '让登录同一账号的其他设备和节点同步显示名称、频道和文件记录，文件内容不会被同步。',
+      '登录同一账号的设备会自动同步群、资料和文件列表。换设备时，只要还有一台旧设备在线，登录就能恢复。',
     'zh-TW':
-      '讓登入同一帳號的其他裝置與節點同步顯示名稱、頻道和檔案記錄，檔案內容不會被同步。',
-    en: 'Keep your display name, channels and file records in sync across devices and nodes. File content is never synced.',
-  },
-  'node.sync.automatic': {
-    'zh-CN': '本机节点已自动开启同步。',
-    'zh-TW': '本機節點已自動開啟同步。',
-    en: 'Sync is on automatically for this local node.',
-  },
-  'node.sync.remoteOn': {
-    'zh-CN': '已在此远程节点开启同步。',
-    'zh-TW': '已在此遠端節點開啟同步。',
-    en: 'Sync is on for this remote node.',
-  },
-  'node.sync.remoteWarning': {
-    'zh-CN':
-      '开启后，此节点会持有你的同步密钥，可以读取你的频道、资料和文件记录。仅在你信任该节点时开启。',
-    'zh-TW':
-      '開啟後，此節點會持有你的同步金鑰，可以讀取你的頻道、資料和檔案記錄。僅在你信任該節點時開啟。',
-    en: 'When on, this node holds your sync key and can read your channels, profile and file records. Only enable it for a node you trust.',
+      '登入同一帳號的裝置會自動同步群、資料和檔案列表。換裝置時，只要還有一台舊裝置在線，登入就能恢復。',
+    en: 'Devices signed in to the same account keep groups, profile and file list in sync. On a new device, sign in while any old device is online to get everything back.',
   },
   'node.sync.devices': {
-    'zh-CN': '已发现 {count} 个设备日志',
-    'zh-TW': '已發現 {count} 個裝置日誌',
-    en: '{count} device logs found',
+    'zh-CN': '已同步 {count} 台设备',
+    'zh-TW': '已同步 {count} 台裝置',
+    en: 'Devices synced: {count}',
   },
-  'node.sync.enable': {
-    'zh-CN': '在此节点开启同步',
-    'zh-TW': '在此節點開啟同步',
-    en: 'Turn on sync for this node',
+  'node.sync.onlyDevice': {
+    'zh-CN': '目前只有这一台设备。它丢失后数据无法找回，建议再登录一台设备。',
+    'zh-TW': '目前只有這一台裝置。它遺失後資料無法找回，建議再登入一台裝置。',
+    en: 'This is your only device. If you lose it, your data cannot be recovered. Sign in on another device too.',
   },
-  'node.sync.disable': {
-    'zh-CN': '关闭并移除同步密钥',
-    'zh-TW': '關閉並移除同步金鑰',
-    en: 'Turn off and remove the sync key',
+  'node.sync.keepAll': {
+    'zh-CN': '在这台设备上保存我的全部文件',
+    'zh-TW': '在這台裝置上保存我的全部檔案',
+    en: 'Keep all my files on this device',
   },
-  'node.sync.error': {
-    'zh-CN': '同步设置失败，请稍后重试',
-    'zh-TW': '同步設定失敗，請稍後重試',
-    en: 'Could not change sync settings. Try again.',
+  'node.sync.keepAllDesc': {
+    'zh-CN': '自动下载文件列表里的全部文件并做种，其他设备丢失时文件仍在这里。',
+    'zh-TW': '自動下載檔案列表裡的全部檔案並做種，其他裝置遺失時檔案仍在這裡。',
+    en: 'Downloads and seeds every file in your list, so your files survive losing another device.',
+  },
+  'node.sync.missingFiles': {
+    'zh-CN': '还有 {count} 个文件未保存到本机，有在线种子时会自动下载',
+    'zh-TW': '還有 {count} 個檔案未保存到本機，有在線種子時會自動下載',
+    en: '{count} files not on this device yet; they download when a seed is online',
   },
   'node.account.signOut': {
     'zh-CN': '退出登录',

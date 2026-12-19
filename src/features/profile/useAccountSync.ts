@@ -1,24 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
-import { isLocalBackendUrl } from '~server/src/utils/api'
 import {
   fetchAccountSyncStatus,
-  isAccountSyncAllowed,
   registerAccountSync,
-  setAccountSyncAllowed,
-  unregisterAccountSync,
+  setKeepAllFiles,
   type AccountSyncStatus,
 } from '~/lib/accountSync'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 
-/** 已授权（本机或用户开启）的节点：登录或连接后自动登记同步子密钥。 */
+/** 登录或连接节点后自动登记同步子密钥。 */
 export function useAccountSyncAutoRegister() {
   const syncKey = useUserStore(s => s.identity?.syncKey)
   const hasBackend = useAppStore(s => s.hasBackend)
   const nodeUrl = useAppStore(s => s.activeBackendUrl)
 
   useEffect(() => {
-    if (!syncKey || !hasBackend || !isAccountSyncAllowed(nodeUrl)) return
+    if (!syncKey || !hasBackend) return
     registerAccountSync(syncKey).catch(() => {})
   }, [syncKey, hasBackend, nodeUrl])
 }
@@ -28,10 +25,6 @@ export function useAccountSync() {
   const hasBackend = useAppStore(s => s.hasBackend)
   const nodeUrl = useAppStore(s => s.activeBackendUrl)
   const [status, setStatus] = useState<AccountSyncStatus | null>(null)
-  const [allowed, setAllowed] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const local = isLocalBackendUrl(nodeUrl)
 
   const refresh = useCallback(async () => {
     if (!syncKey || !hasBackend) {
@@ -39,46 +32,39 @@ export function useAccountSync() {
       return
     }
     try {
-      setStatus(await fetchAccountSyncStatus())
+      let next = await fetchAccountSyncStatus()
+      // 刚登录时自动登记可能还没完成；读到未登记就先登记（幂等）再读。
+      if (!next.registered) {
+        await registerAccountSync(syncKey)
+        next = await fetchAccountSyncStatus()
+      }
+      setStatus(next)
     } catch {
       setStatus(null)
     }
   }, [syncKey, hasBackend])
 
   useEffect(() => {
-    setAllowed(isAccountSyncAllowed(nodeUrl))
     void refresh()
   }, [nodeUrl, refresh])
 
-  const toggle = useCallback(async () => {
-    if (!syncKey || busy || local) return
-    setBusy(true)
-    setFailed(false)
-    try {
-      if (allowed) {
-        await unregisterAccountSync()
-        setAccountSyncAllowed(nodeUrl, false)
-        setAllowed(false)
-      } else {
-        await registerAccountSync(syncKey)
-        setAccountSyncAllowed(nodeUrl, true)
-        setAllowed(true)
+  const changeKeepAllFiles = useCallback(
+    async (enabled: boolean) => {
+      if (!syncKey) return
+      try {
+        await setKeepAllFiles(syncKey, enabled)
+      } finally {
+        await refresh()
       }
-      await refresh()
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }, [allowed, busy, local, nodeUrl, refresh, syncKey])
+    },
+    [syncKey, refresh]
+  )
 
   return {
     available: Boolean(syncKey && hasBackend),
-    local,
-    allowed,
-    status,
-    busy,
-    failed,
-    toggle,
+    devices: status?.registered ? (status.devices ?? 0) : 0,
+    keepAllFiles: status?.keepAllFiles === true,
+    missingFiles: status?.missingFiles ?? 0,
+    setKeepAllFiles: changeKeepAllFiles,
   }
 }

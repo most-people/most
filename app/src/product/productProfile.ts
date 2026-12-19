@@ -6,9 +6,10 @@ export type ProductFeatures = {
   chat: boolean
   voice: boolean
   remoteNode: boolean
-  mcp: boolean
   web3: boolean
   backgroundSeeding: boolean
+  /** 内置节点可配置盲中继；大陆商店版待合规评估（长期方案 3.7）。 */
+  relay: boolean
 }
 
 export type ProductProfile = {
@@ -23,6 +24,9 @@ export type ProductProfile = {
     terms: string
     support: string
   }
+  reportEmail: string
+  /** 中国大陆 APP 备案号，仅备案通过的发行版填写。 */
+  appFilingNumber?: string
   features: ProductFeatures
 }
 

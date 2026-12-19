@@ -54,6 +54,13 @@
 
 4. 收到 proof 时，challenge 必须等于本端挑战；只验证相关且本机持有的聊天 topic。通过后记录本连接授权，并立即发该频道 hello 和本机已有的已签名在线状态。
 
+时序说明（与参考实现一致，2026-12-02 补充）：
+
+- “与该连接相关的 topic”指：Hyperswarm 为这条连接报告的相遇 topic（通常只有经查找主动发起连接的一端非空，被连接的一端为空），加上对方 scope 中声明过的 topic；两者都只取本机持有的聊天 topic。
+- 第 2 步的 scope 只列出 Hyperswarm 报告的、本机持有的相遇 topic；没有可列的 topic 时不发 scope。被连接的一端因此可能完全不发 scope，只在收到对方 scope 后，对其中本机也持有的 topic 出示证明。
+- 第 3 步的证明在已知对方 challenge 后发出；先收到 scope、后收到 challenge 时，scope 中的 topic 先记下，收到 challenge 后再一并出示。之后新出现的相关 topic 只补发尚未证明过的项。
+- 第 4 步中的 hello 由**验证方**发出：本端验证了对方对某 topic 的证明后，才向对方发送该频道的 hello 与在线状态。双方各自验证、各自发送，因此一条连接上双向的 hello 通常各发一次。
+
 只接受 `chatTopic`，没有候选 topic。挑战或证明格式错误、challenge 不匹配、proof 列表无效或超过 256 项时忽略证明帧；第二个不同的 challenge 忽略。scope 的 `topics` 非数组或超过 256 项会抛出处理错误；当前两端外层逐帧捕获并记录，丢弃该帧而继续连接；合法 scope 中无效、重复或本机未知的 topic 忽略。授权不会扩展到同节点的另一条连接。
 
 ### 3.2 计算
@@ -87,6 +94,8 @@ proof = hex(MAC(proofKey, "channel/proof",
 ```
 
 只发送已授权的频道，没有授权就不发；不携带加入值或旧 `channelKey`、`type` 字段。`writerCoreKeys` 包含本机已知 key，每频道最多接收 256 个，每项须为 64 位十六进制。按频道拆分为不超过 128 KiB 的帧；单频道项过大则报错，不发送超限帧。
+
+字段细节（2026-12-02 补充）：`createdAt` 是发送方本机加入该频道的时间，不是频道创建时间；`lastMessageAt` 在没有消息时为空字符串 `""`；两者只作提示，接收方不得依赖。`memberAddresses` 是发送方所知的成员地址，接收方规范化为小写并去重，不设上限、不验证；`authorName` 只作显示提示，不校验。同一连接上可能多次收到 hello（授权、新 key、资料变化都会重发），接收方按幂等合并处理。`peerId` 只用于识别对端和诊断，复制历史不依赖它：双方经频道复制 topic 在文件 swarm 相遇即可（§5.2）。
 
 接收方忽略空或自身 peerId、未授权或本机未持有的频道。新的 writer key 加入本地记录并只读打开。两端学到新 key 后重发 hello，帮助多跳相识；连接建立、新 topic、新授权、writer 或成员资料变化也会触发发送。hello 只是元数据提示，`memberAddresses` 与 peerId 不证明用户身份。
 
@@ -145,6 +154,14 @@ API 可将 `body.id` 投影成 `clientMessageId`、`ts` 投影成 `timestamp`；
 
 `authorName` 最多 50 个 UTF-16 代码单元，空时显示地址前十字符；`avatar` 最多 4096 字符。`authorTag` 是最多 16 个语言标签或 `default` 到文本的映射，每项最多 50 个 Unicode 码点。
 
+`avatar` 按下列顺序解释，图案均在本地绘制，不为头像发起网络请求（第 3 种除外）：
+
+1. 空：地址头像，DiceBear `planets` 风格，种子为 `most.box@` 加作者地址。
+2. 匹配 `^(lorelei|jonna|jonna-kids|waves|landscape):[0-9A-Za-z_-]{1,64}$`：风格头像，用冒号前的同名 DiceBear 风格、以冒号后的文本为种子绘制。参考客户端在用户点选风格时以小写地址末 16 位为种子，掷骰时用 16 位随机十六进制，用户也可手动填写种子。
+3. 其他：按图片 URL 加载；加载失败时由实现降级显示。
+
+风格名单是固定登记项，两端参考实现（`server/src/utils/avatar.js`、`app/src/ui/styleAvatar.ts`）与本节同步修改。不认识的风格值按第 3 种处理，所以增删风格不影响验签，只影响显示。同一风格和种子在不同 DiceBear 主版本上可能画出不同图案，实现固定使用 DiceBear 11。
+
 节点接受客户端写入时要求可选字段已是规范形式且 author 等于认证账号。读取远端合法签名文本时，不合规范的可选字段只隐藏，不拒绝整个文本；未知字段保留用于验签，不参与显示。移动未实现的 mentions 不参与显示，不能因此丢弃合法消息。
 
 ### 6.4 附件
@@ -174,7 +191,7 @@ P2P 文字复制只传递附件引用，不包含附件内容。产品要求进�
 
 `kind: "profile"` 使用同样的签名公共字段，另含可选 displayName、avatar、tag。缺省字段不修改；`tag: null` 清除。按 createdAt 取最新，超过本机未来五分钟不生效；可选字段校验规则与消息一致。
 
-节点不写未签名的“成员加入”或“资料变更”条目。API 内部可以把已签名 profile 投影为 `system` 事件应用资料，这不允许把旧 system 对象追加为新 writer 条目。版本特定的旧只读文本快照按 [频道密钥](channel-keys.md) §7 处理，不与签名历史混淆。
+节点不写未签名的“成员加入”或“资料变更”条目。API 内部可以把已签名 profile 投影为 `system` 事件应用资料，这不允许把旧 system 对象追加为新 writer 条目。
 
 ### 6.7 排序、去重与重试
 
@@ -205,9 +222,11 @@ status 为 online、heartbeat、profile、offline；sessionId 必须是非空且
 
 客户端每 15 秒签发新 heartbeat，45 秒无更新过期；任一有效会话存在即在线。正常离开签发 offline。客户端异常断开时，节点仅清理其本地会话，不能伪造远端 offline，其他节点等待过期。在线状态不写入历史，不表示对方收到某条消息；收到回执当前不开发。
 
-## 8. 账号同步（仅桌面）
+## 8. 账号同步
 
-同一账号的多台设备同步个人资料、文件列表与频道列表。移动端没有实现；收到 `account-hello` 时按未知类型忽略。
+同一账号的多台设备同步个人资料、文件列表与频道列表；节点只保存 `syncKey`，不接触账号种子。参考实现中登录即同步，没有开关；账号日志是用户换设备时恢复群与文件列表的唯一来源（[换设备与恢复](../../account-recovery.md)），没有另外的备份格式。桌面与移动内置节点共用一份实现：`server/src/core/accountSyncLog.js`。
+
+topic 按[签名 §7.4](signatures.md#7-账号派生与同步密钥)派生：日志经文件 swarm 的 `syncTopic = H("topic/account-sync", syncKey)` 复制，`account-hello` 经聊天 swarm 的 `syncHelloTopic = H("topic/account-sync-chat", syncKey)` 发现；`syncKey` 以 32 字节原始值输入。向量见 [account-sync.json](../vectors/account-sync.json)。
 
 ### 8.1 信封
 
@@ -219,7 +238,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 - `entry = {v: 1, kind, id, deviceId, updatedAt, deleted, data}`；`deleted` 为 true 时 `data` 为 `null`（墓碑）。
 - 解密或解析失败、`v !== 1` 时忽略。
 
-桌面：`server/src/utils/accountSync.js:10-90`。
+实现：`server/src/core/accountSyncLog.js` 的 `sealAccountEntry` / `openAccountEntry`。
 
 ### 8.2 日志 core
 
@@ -227,7 +246,14 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 
 合并：按 `kind:id` 取最新，比较 `(updatedAt, deviceId, JSON(data))`。`updatedAt = max(本机时间, 已见最大 + 1)`。当前 `kind`：`profile`（id `self`）、`file`（id 为 CID）、`channel`（id 为频道公开 `channelId`）。每个账号最多 64 个 writer core。
 
-桌面：`server/src/node/accountSync.js:21`、`178-190`、`308-330`；`server/src/index.js:2700-2790`。
+应用规则（参考实现）：
+
+- `channel` 墓碑使本机退出该频道；新条目使本机加入，`data` 中带 `remark` / `pinned` 时覆盖本地设置。新设备第一次发布频道时省略空的 `remark` 与未置顶的 `pinned`，避免覆盖其他设备已有的设置。
+- `file` 条目进入本机文件列表，内容不随日志传输；本机按 CID 下载并校验（F1）。`file` 墓碑不删除其他设备的文件。
+- `profile` 只由有可编辑资料的客户端应用；移动内置节点保留条目但不应用。
+- 每台设备可单独开启“保存全部文件”：按 CID 下载文件列表中本机没有的全部文件并做种，失败的 10 分钟后重试。这是本地设置，不写入日志。
+
+实现：`server/src/core/accountSyncLog.js`（`AccountSyncLog`）；桌面绑定 `server/src/node/accountSync.js`，应用与发布在 `server/src/index.js` 的 `#applyAccountSyncChange` / `#reconcileAccountSync`；移动在 `app/backend/mobile-core.mjs` 的同名方法。
 
 ### 8.3 `account-hello`
 
@@ -240,7 +266,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 - 在每条聊天 swarm 连接建立时、为本机每个启用同步的账号各发一次，不经持有证明；没有 `syncKey` 的一方无法解密，也看不出属于哪个账号。
 - 接收方逐个账号尝试解密；成功则按 `appPublicKey` 在文件 swarm 上 `joinPeer` 拨号（[发现](discovery.md) §3.3），打开新的 writer core；学到新 core 时向所有连接重发 hello。
 
-桌面：`server/src/node/accountSync.js:16`、`192-225`、`233-247`、`410-440`。
+实现：`AccountSyncLog` 的 `attachStream` / `handleMessage`。
 
 ## 9. 实现与验证
 

@@ -14,7 +14,6 @@ import {
   getRemoteInviteExport,
   getRemoteNodesExport,
   getRemoteUrlExport,
-  getWebSocketUrl,
   setBackendInvite,
   setBackendUrl,
 } from '../../src/utils/api.js'
@@ -175,44 +174,50 @@ describe('api browser helpers', () => {
     })
   })
 
-  describe('getWebSocketUrl()', () => {
-    it('uses the localhost daemon by default on a local frontend', () => {
+  describe('getAuthenticatedWebSocketUrl() URL', () => {
+    it('uses the localhost daemon by default on a local frontend', async () => {
       installBrowserEnv({
         hostname: 'localhost',
         origin: 'http://localhost:3000',
       })
 
-      assert.strictEqual(getWebSocketUrl(), 'ws://localhost:1976/ws')
+      assert.strictEqual(
+        await getAuthenticatedWebSocketUrl(),
+        'ws://localhost:1976/ws'
+      )
     })
 
-    it('uses the current origin when no backend is configured remotely', () => {
-      assert.strictEqual(getWebSocketUrl(), 'wss://app.example.com/ws')
+    it('uses the current origin when no backend is configured remotely', async () => {
+      assert.strictEqual(
+        await getAuthenticatedWebSocketUrl(),
+        'wss://app.example.com/ws'
+      )
     })
 
-    it('preserves a configured backend base path', () => {
+    it('preserves a configured backend base path', async () => {
       configureBackend({
         url: 'http://node.example.com:1976/mostbox/',
         invite: '',
       })
 
       assert.strictEqual(
-        getWebSocketUrl('/ws'),
+        await getAuthenticatedWebSocketUrl('/ws'),
         'ws://node.example.com:1976/mostbox/ws'
       )
       assert.strictEqual(
-        getWebSocketUrl('events'),
+        await getAuthenticatedWebSocketUrl('events'),
         'ws://node.example.com:1976/mostbox/events'
       )
     })
 
-    it('uses wss for https backends', () => {
+    it('uses wss for https backends', async () => {
       configureBackend({
         url: 'https://node.example.com/base',
         invite: '',
       })
 
       assert.strictEqual(
-        getWebSocketUrl('/ws'),
+        await getAuthenticatedWebSocketUrl('/ws'),
         'wss://node.example.com/base/ws'
       )
     })

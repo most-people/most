@@ -12,7 +12,6 @@ import {
   StorageCapacityError,
   EngineNotInitializedError,
   PersistenceError,
-  isErrorWithCode,
 } from '../../src/utils/errors.js'
 
 describe('AppError', () => {
@@ -162,28 +161,5 @@ describe('StorageCapacityError details', () => {
       reason: 'INSUFFICIENT_DISK_SPACE',
       requiredBytes: 10,
     })
-  })
-})
-
-describe('isErrorWithCode', () => {
-  it('returns true for matching code', () => {
-    const err = new ValidationError('test')
-    assert.strictEqual(isErrorWithCode(err, 'VALIDATION_ERROR'), true)
-  })
-
-  it('returns false for non-matching code', () => {
-    const err = new ValidationError('test')
-    assert.strictEqual(isErrorWithCode(err, 'WRONG_CODE'), false)
-  })
-
-  it('returns falsy for null/undefined', () => {
-    assert.ok(!isErrorWithCode(null, 'CODE'))
-    assert.ok(!isErrorWithCode(undefined, 'CODE'))
-    assert.ok(!isErrorWithCode({}, 'CODE'))
-  })
-
-  it('works with any error-like object', () => {
-    const err = { code: 'CUSTOM_CODE', message: 'test' }
-    assert.strictEqual(isErrorWithCode(err, 'CUSTOM_CODE'), true)
   })
 })

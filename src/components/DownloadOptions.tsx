@@ -7,11 +7,13 @@ import {
   Cloud,
   Code,
   Download,
+  ExternalLink,
   Laptop,
   Loader2,
   Monitor,
   Smartphone,
   TabletSmartphone,
+  X,
 } from 'lucide-react'
 import {
   getReleaseAssetKey,
@@ -26,6 +28,7 @@ import {
   type DownloadManifest,
   type DownloadSource,
 } from '~/lib/downloadOptions'
+import { ModalOverlay } from '~/components/ui/ModalOverlay'
 import { formatMegabytes } from '~/lib/format'
 import { useI18n } from '~/lib/i18n'
 
@@ -74,15 +77,55 @@ const MOBILE_PLATFORMS = [
     key: 'android',
     nameKey: 'download.platform.android.name',
     descKey: 'download.platform.android.desc',
+    chooseDescKey: 'download.platform.android.chooseDesc',
+    store: 'Google Play',
+    storeUrl: 'https://play.google.com/store/apps/details?id=most.box',
     icon: TabletSmartphone,
   },
   {
     key: 'ios',
     nameKey: 'download.platform.ios.name',
     descKey: 'download.platform.ios.desc',
+    chooseDescKey: 'download.platform.ios.chooseDesc',
+    store: 'App Store',
+    storeUrl: 'https://apps.apple.com/app/id6843857137',
     icon: Smartphone,
   },
 ] as const
+
+type MobilePlatform = (typeof MOBILE_PLATFORMS)[number]
+
+// macOS 按芯片称呼，其他平台沿用架构名。
+function getArchLabel(
+  asset: DownloadAsset,
+  t: ReturnType<typeof useI18n>['t']
+) {
+  if (asset.platform === 'macos' && asset.arch === 'arm64') {
+    return t('download.platform.arch.macArm64')
+  }
+  if (asset.platform === 'macos' && asset.arch === 'x64') {
+    return t('download.platform.arch.macX64')
+  }
+  if (asset.arch === 'x64') return t('download.platform.arch.x64')
+  if (asset.arch === 'arm64') return t('download.platform.arch.arm64')
+  return asset.arch
+}
+
+const ARCH_HINT_KEYS = {
+  macos: 'download.platform.macChipHint',
+  windows: 'download.platform.windowsArchHint',
+  linux: 'download.platform.linuxArchHint',
+} as const
+
+function groupByPlatform(assets: DownloadAsset[]) {
+  const groups = new Map<DownloadAsset['platform'], DownloadAsset[]>()
+  for (const asset of assets) {
+    const group = groups.get(asset.platform)
+    if (group) group.push(asset)
+    else groups.set(asset.platform, [asset])
+  }
+  return [...groups.values()]
+}
 
 function detectCurrentKey() {
   if (typeof navigator === 'undefined') return null
@@ -153,7 +196,7 @@ function useDownloadOptionsController() {
     }
   }, [status])
 
-  const { currentAsset, otherAssets, hasR2Assets, activeSource } =
+  const { assets, currentAsset, otherAssets, hasR2Assets, activeSource } =
     getDownloadOptionsState({
       manifest,
       currentKey,
@@ -162,6 +205,7 @@ function useDownloadOptionsController() {
 
   return {
     activeSource,
+    assets,
     currentAsset,
     currentKey,
     hasR2Assets,
@@ -175,7 +219,43 @@ function useDownloadOptionsController() {
 
 export function ReceiverDownloadOption() {
   const { t } = useI18n()
-  const { activeSource, currentAsset, status } = useDownloadOptionsController()
+  const { activeSource, currentAsset, currentKey, status } =
+    useDownloadOptionsController()
+  const mobilePlatform = MOBILE_PLATFORMS.find(
+    platform => platform.key === currentKey?.split(':')[0]
+  )
+
+  if (mobilePlatform) {
+    const Icon = mobilePlatform.icon
+
+    return (
+      <div className="cid-client-download">
+        <div className="cid-client-download-copy">
+          <Icon size={22} />
+          <div>
+            <strong>{t('cid.client.install.detected')}</strong>
+            <span>{t(mobilePlatform.descKey)}</span>
+          </div>
+        </div>
+        <div className="cid-client-download-actions">
+          <a
+            href={mobilePlatform.storeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary"
+          >
+            <ExternalLink size={16} />
+            {t('download.platform.storeAction', {
+              store: mobilePlatform.store,
+            })}
+          </a>
+          <Link to="/download/" className="cid-client-other-platforms">
+            {t('cid.client.install.otherPlatforms')}
+          </Link>
+        </div>
+      </div>
+    )
+  }
 
   if (status === 'loading') {
     return (
@@ -207,7 +287,7 @@ export function ReceiverDownloadOption() {
   const Icon = meta.icon
   const resolvedAsset = resolveDownloadAsset(currentAsset, activeSource)
   const details = [
-    `${meta.name} ${currentAsset.arch}`,
+    `${meta.name} ${getArchLabel(currentAsset, t)}`,
     currentAsset.size ? formatMegabytes(currentAsset.size) : null,
     resolvedAsset.source === 'r2'
       ? t('download.source.r2Mirror')
@@ -242,15 +322,21 @@ export default function DownloadOptions() {
   const { t } = useI18n()
   const {
     activeSource,
+    assets,
     currentAsset,
     currentKey,
     hasR2Assets,
     isDetectionReady,
     manifest,
-    otherAssets,
     setDownloadSource,
     status,
   } = useDownloadOptionsController()
+  const [archPlatform, setArchPlatform] = useState<
+    DownloadAsset['platform'] | null
+  >(null)
+  const [storePlatform, setStorePlatform] = useState<MobilePlatform | null>(
+    null
+  )
 
   const getAssetSourceLabel = (asset: DownloadAsset) =>
     resolveDownloadAsset(asset, activeSource).source === 'r2'
@@ -282,7 +368,7 @@ export default function DownloadOptions() {
             </div>
             <div className="download-current-heading">
               <h3>{meta.name}</h3>
-              <span>{asset.arch}</span>
+              <span>{getArchLabel(asset, t)}</span>
             </div>
             <p>{t(meta.descKey)}</p>
             <dl className="download-current-meta">
@@ -306,12 +392,49 @@ export default function DownloadOptions() {
           </div>
         </div>
         <div className="download-current-actions">
-          <span>{t('download.platform.matchedSystem')}</span>
           <a href={getAssetDownloadUrl(asset)} className="btn btn-primary">
             <Download size={17} />
             {t('download.platform.action', { ext: meta.ext })}
           </a>
-          <p>{getAssetSourceLabel(asset)}</p>
+        </div>
+      </article>
+    )
+  }
+
+  const renderCurrentMobile = (platform: MobilePlatform) => {
+    const Icon = platform.icon
+
+    return (
+      <article className="download-current-card">
+        <div className="download-current-main">
+          <div className="download-current-icon">
+            <Icon size={34} />
+          </div>
+          <div className="download-current-copy">
+            <div className="download-current-labels">
+              <span className="download-current-kicker">
+                <CheckCircle2 size={14} />
+                {t('download.platform.currentSystem')}
+              </span>
+              <span className="download-current-recommended">
+                {t('download.platform.recommended')}
+              </span>
+            </div>
+            <div className="download-current-heading">
+              <h3>{t(platform.nameKey)}</h3>
+            </div>
+            <p>{t(platform.descKey)}</p>
+          </div>
+        </div>
+        <div className="download-current-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setStorePlatform(platform)}
+          >
+            <ExternalLink size={17} />
+            {t('download.platform.storeAction', { store: platform.store })}
+          </button>
         </div>
       </article>
     )
@@ -322,24 +445,19 @@ export default function DownloadOptions() {
     const mobilePlatform = MOBILE_PLATFORMS.find(
       platform => platform.key === platformKey
     )
+    if (mobilePlatform) return renderCurrentMobile(mobilePlatform)
+
     const detectedPlatform = currentKey
       ? PLATFORM_META[platformKey as keyof typeof PLATFORM_META]
       : null
-    const Icon = mobilePlatform?.icon || detectedPlatform?.icon || CircleHelp
-    const isComingSoon = Boolean(mobilePlatform)
-    const title = mobilePlatform
-      ? t(mobilePlatform.nameKey)
-      : detectedPlatform
-        ? detectedPlatform.name
-        : t('download.platform.unavailable')
-    const description = mobilePlatform
-      ? t(mobilePlatform.descKey)
-      : detectedPlatform
-        ? t('download.platform.unavailableDesc')
-        : t('download.platform.unmatchedDesc')
-    const statusLabel = isComingSoon
-      ? t('download.platform.comingSoon')
+    const Icon = detectedPlatform?.icon || CircleHelp
+    const title = detectedPlatform
+      ? detectedPlatform.name
       : t('download.platform.unavailable')
+    const description = detectedPlatform
+      ? t('download.platform.unavailableDesc')
+      : t('download.platform.unmatchedDesc')
+    const statusLabel = t('download.platform.unavailable')
 
     return (
       <article className="download-current-card is-unavailable">
@@ -370,88 +488,154 @@ export default function DownloadOptions() {
     )
   }
 
-  const renderAssetCard = (asset: DownloadAsset) => {
-    const meta = PLATFORM_META[asset.platform]
+  const currentPlatformKey = currentKey?.split(':')[0]
+  const desktopGroups = groupByPlatform(assets).filter(
+    group => group[0].platform !== currentPlatformKey || group.length > 1
+  )
+  const mobileTiles = MOBILE_PLATFORMS.filter(
+    platform => platform.key !== currentPlatformKey
+  )
+  const archChoices = archPlatform
+    ? assets.filter(asset => asset.platform === archPlatform)
+    : []
+
+  const renderDesktopTile = (assets: DownloadAsset[]) => {
+    const [first] = assets
+    const meta = PLATFORM_META[first.platform]
     const Icon = meta.icon
-    const key = getReleaseAssetKey(asset)
-    const isCurrent = key === currentKey
+    const content = (
+      <>
+        <span className="download-platform-icon">
+          <Icon size={28} />
+        </span>
+        {meta.name}
+      </>
+    )
+
+    if (assets.length === 1) {
+      return (
+        <a
+          key={first.platform}
+          href={getAssetDownloadUrl(first)}
+          className="download-platform-tile ui-glass-surface ui-glass-surface-interactive"
+        >
+          {content}
+        </a>
+      )
+    }
 
     return (
-      <article
-        key={key}
-        className={[
-          'download-platform-card',
-          'ui-glass-surface',
-          'ui-glass-surface-interactive',
-          isCurrent ? 'is-recommended' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+      <button
+        key={first.platform}
+        type="button"
+        className="download-platform-tile ui-glass-surface ui-glass-surface-interactive"
+        onClick={() => setArchPlatform(first.platform)}
       >
-        <div className="download-platform-icon">
-          <Icon size={32} />
-        </div>
-        <div className="download-platform-content">
-          <div className="download-platform-heading">
-            <h3>{meta.name}</h3>
-            <span>{asset.arch}</span>
-          </div>
-          <p>{t(meta.descKey)}</p>
-          <dl className="download-platform-meta">
-            <div>
-              <dt>{t('download.platform.source')}</dt>
-              <dd>{getAssetSourceLabel(asset)}</dd>
-            </div>
-            {asset.size ? (
-              <div>
-                <dt>{t('download.platform.size')}</dt>
-                <dd>{formatMegabytes(asset.size)}</dd>
-              </div>
-            ) : null}
-            {asset.cid ? (
-              <div>
-                <dt>CID</dt>
-                <dd>{asset.cid.slice(0, 12)}</dd>
-              </div>
-            ) : null}
-          </dl>
-          <div className="download-platform-actions">
-            <a href={getAssetDownloadUrl(asset)} className="btn btn-primary">
-              <Download size={16} />
-              {t('download.platform.action', { ext: meta.ext })}
-            </a>
-          </div>
-        </div>
-        {isCurrent ? (
-          <span className="download-recommended-badge">
-            {t('download.platform.current')}
-          </span>
-        ) : null}
-      </article>
+        {content}
+      </button>
     )
   }
 
-  const renderComingSoonCard = (
-    platform: (typeof MOBILE_PLATFORMS)[number]
-  ) => {
+  const renderMobileTile = (platform: MobilePlatform) => {
     const Icon = platform.icon
 
     return (
-      <article
+      <button
         key={platform.key}
-        className="download-coming-soon-card ui-glass-surface ui-glass-surface-subtle"
+        type="button"
+        className="download-platform-tile ui-glass-surface ui-glass-surface-interactive"
+        onClick={() => setStorePlatform(platform)}
       >
-        <div className="download-platform-icon download-coming-soon-icon">
-          <Icon size={32} />
-        </div>
-        <div className="download-platform-content">
-          <div className="download-platform-heading">
-            <h3>{t(platform.nameKey)}</h3>
-            <span>{t('download.platform.comingSoon')}</span>
+        <span className="download-platform-icon">
+          <Icon size={28} />
+        </span>
+        {platform.store}
+      </button>
+    )
+  }
+
+  // 大陆版「墨盒」尚未上架，先置灰占位。
+  const renderStoreModal = () => {
+    if (!storePlatform) return null
+    const close = () => setStorePlatform(null)
+
+    return (
+      <ModalOverlay onClose={close}>
+        <div className="download-arch-modal">
+          <div className="modal-header">
+            <h3>{t('download.platform.chooseApp')}</h3>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label={t('common.close')}
+              onClick={close}
+            >
+              <X size={18} />
+            </button>
           </div>
-          <p>{t(platform.descKey)}</p>
+          <p>{t(storePlatform.chooseDescKey)}</p>
+          <div className="modal-actions">
+            <a
+              href={storePlatform.storeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary"
+              onClick={close}
+            >
+              <ExternalLink size={16} />
+              MostBox
+            </a>
+            <button type="button" className="btn btn-secondary" disabled>
+              {t('download.platform.inkboxSoon')}
+            </button>
+          </div>
         </div>
-      </article>
+      </ModalOverlay>
+    )
+  }
+
+  const renderArchModal = () => {
+    if (!archPlatform || !archChoices.length) return null
+    const meta = PLATFORM_META[archPlatform]
+    const close = () => setArchPlatform(null)
+
+    return (
+      <ModalOverlay onClose={close}>
+        <div className="download-arch-modal">
+          <div className="modal-header">
+            <h3>
+              {t('download.platform.chooseArch', { platform: meta.name })}
+            </h3>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label={t('common.close')}
+              onClick={close}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <p>{t(meta.descKey)}</p>
+          {archPlatform !== 'android' ? (
+            <p className="download-arch-hint">
+              {t(ARCH_HINT_KEYS[archPlatform])}
+            </p>
+          ) : null}
+          <div className="modal-actions">
+            {archChoices.map(asset => (
+              <a
+                key={getReleaseAssetKey(asset)}
+                href={getAssetDownloadUrl(asset)}
+                className="btn btn-primary"
+                onClick={close}
+              >
+                <Download size={16} />
+                {getArchLabel(asset, t)}
+              </a>
+            ))}
+          </div>
+        </div>
+      </ModalOverlay>
     )
   }
 
@@ -517,24 +701,20 @@ export default function DownloadOptions() {
         </div>
       ) : null}
 
-      {otherAssets.length ? (
+      {desktopGroups.length || mobileTiles.length ? (
         <div className="download-other-platforms">
           <p className="download-other-platforms-title">
             {t('download.platform.otherPlatforms')}
           </p>
-          <div className="download-platform-grid">
-            {otherAssets.map(asset => renderAssetCard(asset))}
-          </div>
-          <div className="download-coming-soon">
-            <p className="download-coming-soon-title">
-              {t('download.platform.mobilePlatforms')}
-            </p>
-            <div className="download-coming-soon-grid">
-              {MOBILE_PLATFORMS.map(platform => renderComingSoonCard(platform))}
-            </div>
+          <div className="download-platform-tiles">
+            {desktopGroups.map(group => renderDesktopTile(group))}
+            {mobileTiles.map(platform => renderMobileTile(platform))}
           </div>
         </div>
       ) : null}
+
+      {renderArchModal()}
+      {renderStoreModal()}
     </div>
   )
 }

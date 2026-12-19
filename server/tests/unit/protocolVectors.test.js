@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 // Checks the desktop implementation against the shared protocol vectors in
 // docs/protocol/vectors/. The mobile tests read the same files.
 import { describe, it } from 'node:test'
@@ -7,7 +8,7 @@ import b4a from 'b4a'
 import c from 'compact-encoding'
 import Hyperswarm from 'hyperswarm'
 import { createRandomChannelId } from '../../../src/lib/chatRoom.js'
-import { chatTopicFor } from '../../src/node/accountSync.js'
+import { chatSwarmSeed, fileSwarmSeed } from '../../src/core/swarmKeys.js'
 import {
   buildMostLink,
   calculateCid,
@@ -27,34 +28,21 @@ import {
   parseSessionFeatures,
   sharedFeatures,
 } from '../../src/core/channelSession.js'
-import {
-  generateChannelChatDiscoveryKey,
-  generateChannelDiscoveryKey,
-  generateChannelIdDiscoveryKey,
-} from '../../src/core/channelIdentity.js'
-import {
-  buildChannelHelloMessages,
-  verifyChannelTopicProof,
-} from '../../src/core/channelHello.js'
+import {} from '../../src/core/channelIdentity.js'
+import { buildChannelHelloMessages } from '../../src/core/channelHello.js'
 import { consumeChannelFrames } from '../../src/core/channelFrames.js'
 import { normalizeChannelAttachment } from '../../src/core/channelAttachment.js'
 import {
   getChannelHistoryDedupeKey,
-  isChannelHistoryEntry,
   isChannelMemberProfileEventEntry,
   normalizeChannelMentionList,
   normalizeClientMessageId,
 } from '../../src/core/channelMessage.js'
 import { compareChannelHistoryEntries } from '../../src/core/channelHistory.js'
-import { normalizeChannelVoiceEvent } from '../../src/core/channelVoice.js'
-import {
-  deriveP2PPingTopic,
-  encodeP2PPingFrame,
-} from '../../src/core/p2pPing.js'
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
-  deriveAccountSyncKeys,
-  mergeAccountEntries,
+  compareAccountEntries,
+  deriveAccountSyncTopic,
   openAccountEntry,
   sealAccountEntry,
 } from '../../src/utils/accountSync.js'
@@ -150,7 +138,6 @@ describe('protocol vectors (desktop)', () => {
       const info = getCidInfo(item.cid)
       assert.equal(info.topicHex, item.topic, item.name)
       assert.equal(b4a.toString(info.wantKey, 'hex'), item.wantKey, item.name)
-      assert.equal(info.legacyDriveName, item.legacyDriveName, item.name)
     }
   })
 
@@ -175,62 +162,11 @@ describe('protocol vectors (desktop)', () => {
     }
   })
 
-  it('derives channel topics and verifies channel proofs', () => {
-    const vectors = readVectors('channels.json')
-    for (const item of vectors.topics) {
-      const hex = value => b4a.toString(value, 'hex')
-      assert.equal(
-        hex(generateChannelDiscoveryKey(item.channelId)),
-        item.replication
-      )
-      assert.equal(
-        hex(generateChannelChatDiscoveryKey(item.channelId)),
-        item.chat
-      )
-      assert.equal(
-        hex(generateChannelIdDiscoveryKey(item.channelId)),
-        item.candidates
-      )
-    }
-    for (const item of vectors.proofs) {
-      const { proof, ...input } = item
-      assert.equal(verifyChannelTopicProof(input, proof), true)
-    }
-  })
-
-  it('derives the P2P Ping topic and frames', () => {
-    const vectors = readVectors('v2/p2p-ping.json')
-    for (const [direction, topic] of Object.entries(vectors.topics)) {
-      assert.equal(
-        b4a.toString(deriveP2PPingTopic(vectors.code, direction), 'hex'),
-        topic
-      )
-    }
-    for (const [type, frame] of Object.entries(vectors.frames)) {
-      assert.equal(
-        encodeP2PPingFrame(
-          vectors.code,
-          vectors.direction,
-          type,
-          vectors.nonce
-        ),
-        `${frame}\n`
-      )
-    }
-  })
-
-  it('derives the account address and sync keys', () => {
+  it('derives the account address', () => {
     const vectors = readVectors('account.json')
     const wallet = mostWallet(vectors.username, vectors.password)
     assert.equal(wallet.danger, vectors.seed)
     assert.equal(wallet.address, vectors.address)
-    const { syncKey, topic } = deriveAccountSyncKeys(wallet.danger)
-    assert.equal(syncKey, vectors.syncKey)
-    assert.equal(topic, vectors.syncTopic)
-    assert.equal(
-      b4a.toString(chatTopicFor(topic), 'hex'),
-      vectors.syncChatTopic
-    )
   })
 
   it('creates random channel IDs as v2 credentials', () => {
@@ -253,19 +189,20 @@ describe('protocol vectors (desktop)', () => {
     }
   })
 
-  it('derives the file swarm key pair from the node seed', async () => {
+  it('derives both swarm key pairs from the node secret', async () => {
     const vectors = readVectors('node.json')
-    const swarm = new Hyperswarm({
-      seed: b4a.from(vectors.seed, 'hex'),
-      bootstrap: [],
-    })
-    try {
-      assert.equal(
-        b4a.toString(swarm.keyPair.publicKey, 'hex'),
-        vectors.publicKey
-      )
-    } finally {
-      await swarm.destroy()
+    const secret = b4a.from(vectors.seed, 'hex')
+    assert.equal(b4a.toString(chatSwarmSeed(secret), 'hex'), vectors.chatSeed)
+    for (const [seed, publicKey] of [
+      [fileSwarmSeed(secret), vectors.publicKey],
+      [chatSwarmSeed(secret), vectors.chatPublicKey],
+    ]) {
+      const swarm = new Hyperswarm({ seed, bootstrap: [] })
+      try {
+        assert.equal(b4a.toString(swarm.keyPair.publicKey, 'hex'), publicKey)
+      } finally {
+        await swarm.destroy()
+      }
     }
   })
 
@@ -350,7 +287,7 @@ describe('protocol vectors (desktop)', () => {
         _index: item.index,
         _id: item.id,
       }))
-      .filter(isChannelHistoryEntry)
+      .filter(entry => entry.type === 'message' || entry.type === 'system')
       .filter(message => {
         const key = getChannelHistoryDedupeKey(message)
         if (seen.has(key)) return false
@@ -367,6 +304,23 @@ describe('protocol vectors (desktop)', () => {
 
   it('opens and merges account sync entries', () => {
     const vectors = readVectors('account-sync.json')
+    // signatures.md §7.4, recomputed with plain SHA-256 as the oracle.
+    const keyBytes = Buffer.from(vectors.syncKey.slice(2), 'hex')
+    const topicOf = purpose =>
+      crypto
+        .createHash('sha256')
+        .update(Buffer.from(`most/v2/${purpose}\0`))
+        .update(keyBytes)
+        .digest('hex')
+    assert.equal(vectors.topics.syncTopic, topicOf('topic/account-sync'))
+    assert.equal(
+      vectors.topics.syncHelloTopic,
+      topicOf('topic/account-sync-chat')
+    )
+    assert.equal(
+      deriveAccountSyncTopic(vectors.syncKey),
+      vectors.topics.syncTopic
+    )
     assert.deepEqual(
       openAccountEntry(vectors.envelope, vectors.syncKey),
       vectors.entry
@@ -374,31 +328,15 @@ describe('protocol vectors (desktop)', () => {
     assert.equal(openAccountEntry(vectors.envelope, vectors.wrongSyncKey), null)
     const sealed = sealAccountEntry(vectors.entry, vectors.syncKey)
     assert.deepEqual(openAccountEntry(sealed, vectors.syncKey), vectors.entry)
-    const winners = mergeAccountEntries(vectors.merge.entries)
+    // AccountSync keeps, per kind:id, the entry compareAccountEntries ranks last.
+    const winners = new Map()
+    for (const entry of vectors.merge.entries) {
+      const key = `${entry.kind}:${entry.id}`
+      const current = winners.get(key)
+      if (!current || compareAccountEntries(entry, current) > 0) {
+        winners.set(key, entry)
+      }
+    }
     assert.deepEqual(Object.fromEntries(winners), vectors.merge.winners)
-  })
-
-  it('normalizes channel-voice events', () => {
-    const vectors = readVectors('voice.json')
-    const expand = value =>
-      JSON.parse(JSON.stringify(value), (_key, field) =>
-        field && typeof field === 'object' && 'repeat' in field
-          ? field.repeat.repeat(field.count)
-          : field
-      )
-    for (const item of vectors.valid) {
-      assert.deepEqual(
-        normalizeChannelVoiceEvent(item.channel, item.input, {
-          timestamp: item.timestamp,
-        }),
-        item.output
-      )
-    }
-    for (const item of vectors.invalid) {
-      assert.throws(
-        () => normalizeChannelVoiceEvent(item.channel, expand(item.input)),
-        item.reason
-      )
-    }
   })
 })

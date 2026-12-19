@@ -12,12 +12,19 @@ export const DOWNLOAD_TIMEOUT = 60000
 // P2P 设置
 export const GLOBAL_SHARED_SEED_STRING = 'most-box-global-shared-seed-v1'
 export const MAX_PEERS = 64
+// Parallel connection attempts per swarm (Hyperswarm default 3). Announces
+// of peers that went offline stay in the DHT for a while, and an attempt to
+// one behind NAT takes ~17 s to fail; with 3 slots a live peer waits behind
+// them (2026-12-07, real network).
+export const MAX_PARALLEL_CONNECTS = 16
 export const SWARM_KEEP_ALIVE_INTERVAL = 5000
 export const SWARM_RANDOM_PUNCH_INTERVAL = 20000
 
 // 驱动器超时（毫秒）
 export const DRIVE_ENTRY_TIMEOUT = 60000
 export const STREAM_READ_TIMEOUT = 10000
+// 同一来源在一次下载中停滞后最多再试几次（停滞可能只是连接短暂中断）
+export const SOURCE_STALL_RETRIES = 3
 
 // 文件写入块大小（字节）
 export const FILE_WRITE_CHUNK_SIZE = 64 * 1024
@@ -28,6 +35,9 @@ export const DOWNLOAD_POLL_INTERVAL_MAX = 2000
 export const DRIVE_UPDATE_INTERVAL = 2000
 // Re-run the DHT lookup for a topic this often while a download has no source.
 export const TOPIC_LOOKUP_INTERVAL = 5000
+// 刚加入频道且没有任何频道连接时的重新查找时刻（ms，相对加入时刻）。双方几乎同时
+// 加入时，各自的查找可能早于对方公告落地；没有重试就要等 Hyperswarm 默认的十分钟。
+export const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 
 // 启动时恢复做种 topic 的后台批处理
 export const HOLDING_REJOIN_BATCH_SIZE = 16
@@ -48,9 +58,5 @@ export const SWARM_BOOTSTRAP = [
   '138.68.147.8@node3.hyperdht.org:49737',
 ]
 
-export const CHANNEL_NAME_MIN_LENGTH = 3
-export const CHANNEL_NAME_MAX_LENGTH = 30
-export const CHANNEL_NAME_REGEX = /^[a-z0-9_-]+$/
-export const CHANNEL_NAME_PREFIX = 'most-box-room-'
 export const CHANNEL_MESSAGE_LIMIT = 100
 export const MAX_MESSAGE_LENGTH = 10000

@@ -1,0 +1,33 @@
+import { Avatar, Style } from '@dicebear/core'
+import jonnaKidsDefinition from '@dicebear/styles/jonna-kids.json'
+import jonnaDefinition from '@dicebear/styles/jonna.json'
+import landscapeDefinition from '@dicebear/styles/landscape.json'
+import loreleiDefinition from '@dicebear/styles/lorelei.json'
+import wavesDefinition from '@dicebear/styles/waves.json'
+
+// Style avatars are `<style>:<seed>` values drawn locally. The style list
+// mirrors server/src/utils/avatar.js and docs/protocol/v2/chat.md §6.3.
+const styleDefinitions = {
+  lorelei: loreleiDefinition,
+  jonna: jonnaDefinition,
+  'jonna-kids': jonnaKidsDefinition,
+  waves: wavesDefinition,
+  landscape: landscapeDefinition,
+}
+
+export const avatarStyles = Object.keys(styleDefinitions)
+
+const STYLE_AVATAR_PATTERN = /^([a-z-]+):([0-9A-Za-z_-]{1,64})$/
+const styles = new Map<string, Style>()
+
+export function styleAvatarXml(avatar?: string): string | null {
+  const match = STYLE_AVATAR_PATTERN.exec(String(avatar || '').trim())
+  if (!match || !Object.hasOwn(styleDefinitions, match[1])) return null
+  const name = match[1] as keyof typeof styleDefinitions
+  let style = styles.get(name)
+  if (!style) {
+    style = new Style(styleDefinitions[name])
+    styles.set(name, style)
+  }
+  return new Avatar(style, { seed: match[2] }).toString()
+}

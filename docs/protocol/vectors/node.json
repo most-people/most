@@ -1,5 +1,7 @@
 {
-  "description": "Desktop node seed to file swarm key pair (connection.md §2.1): ed25519 crypto_sign_seed_keypair. peerId is the public key in hex.",
+  "description": "Node secret to the two long-lived swarm key pairs (connection.md §2): ed25519 crypto_sign_seed_keypair. File swarm seed is the node secret (desktop node seed, mobile node-secret); chat swarm seed is KDF(secret, \"swarm/chat\"). peerId is the file swarm public key in hex.",
   "seed": "5555555555555555555555555555555555555555555555555555555555555555",
-  "publicKey": "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242"
+  "publicKey": "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242",
+  "chatSeed": "2d969b1b8fcaf15d8213ab7fce4298bc3d024f92fd3ed3f7f4063be1bb664fff",
+  "chatPublicKey": "e80880c76f97489ee0726190e329e540d10ba0c9ed0bd2c266718398eb71d2a9"
 }

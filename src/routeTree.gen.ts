@@ -14,17 +14,18 @@ import { Route as AboutIndexRouteImport } from './routes/about/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
+import { Route as ConnectIndexRouteImport } from './routes/connect/index'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DownloadIndexRouteImport } from './routes/download/index'
 import { Route as FileIndexRouteImport } from './routes/file/index'
-import { Route as HiIndexRouteImport } from './routes/hi/index'
+import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as PingIndexRouteImport } from './routes/ping/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as SendIndexRouteImport } from './routes/send/index'
+import { Route as StrangersIndexRouteImport } from './routes/strangers/index'
 import { Route as Web3IndexRouteImport } from './routes/web3/index'
 import { Route as ChatJoinIndexRouteImport } from './routes/chat/join/index'
 import { Route as CidCidIndexRouteImport } from './routes/cid/$cid/index'
-import { Route as DocsApiIndexRouteImport } from './routes/docs/api/index'
-import { Route as DocsMcpIndexRouteImport } from './routes/docs/mcp/index'
 import { Route as ChatJoinDemoIndexRouteImport } from './routes/chat/join/demo/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -52,6 +53,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
   path: '/chat/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/chat/index.lazy').then((d) => d.Route))
+const ConnectIndexRoute = ConnectIndexRouteImport.update({
+  id: '/connect/',
+  path: '/connect/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/connect/index.lazy').then((d) => d.Route))
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -69,11 +75,11 @@ const FileIndexRoute = FileIndexRouteImport.update({
   path: '/file/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/file/index.lazy').then((d) => d.Route))
-const HiIndexRoute = HiIndexRouteImport.update({
-  id: '/hi/',
-  path: '/hi/',
+const LoginIndexRoute = LoginIndexRouteImport.update({
+  id: '/login/',
+  path: '/login/',
   getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/hi/index.lazy').then((d) => d.Route))
+} as any).lazy(() => import('./routes/login/index.lazy').then((d) => d.Route))
 const PingIndexRoute = PingIndexRouteImport.update({
   id: '/ping/',
   path: '/ping/',
@@ -84,6 +90,18 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/profile/index.lazy').then((d) => d.Route))
+const SendIndexRoute = SendIndexRouteImport.update({
+  id: '/send/',
+  path: '/send/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/send/index.lazy').then((d) => d.Route))
+const StrangersIndexRoute = StrangersIndexRouteImport.update({
+  id: '/strangers/',
+  path: '/strangers/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() =>
+  import('./routes/strangers/index.lazy').then((d) => d.Route),
+)
 const Web3IndexRoute = Web3IndexRouteImport.update({
   id: '/web3/',
   path: '/web3/',
@@ -103,20 +121,6 @@ const CidCidIndexRoute = CidCidIndexRouteImport.update({
 } as any).lazy(() =>
   import('./routes/cid/$cid/index.lazy').then((d) => d.Route),
 )
-const DocsApiIndexRoute = DocsApiIndexRouteImport.update({
-  id: '/docs/api/',
-  path: '/docs/api/',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/docs/api/index.lazy').then((d) => d.Route),
-)
-const DocsMcpIndexRoute = DocsMcpIndexRouteImport.update({
-  id: '/docs/mcp/',
-  path: '/docs/mcp/',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/docs/mcp/index.lazy').then((d) => d.Route),
-)
 const ChatJoinDemoIndexRoute = ChatJoinDemoIndexRouteImport.update({
   id: '/chat/join/demo/',
   path: '/chat/join/demo/',
@@ -131,17 +135,18 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/chat/': typeof ChatIndexRoute
+  '/connect/': typeof ConnectIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
-  '/hi/': typeof HiIndexRoute
+  '/login/': typeof LoginIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
+  '/send/': typeof SendIndexRoute
+  '/strangers/': typeof StrangersIndexRoute
   '/web3/': typeof Web3IndexRoute
   '/chat/join/': typeof ChatJoinIndexRoute
   '/cid/$cid/': typeof CidCidIndexRoute
-  '/docs/api/': typeof DocsApiIndexRoute
-  '/docs/mcp/': typeof DocsMcpIndexRoute
   '/chat/join/demo/': typeof ChatJoinDemoIndexRoute
 }
 export interface FileRoutesByTo {
@@ -150,17 +155,18 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/chat': typeof ChatIndexRoute
+  '/connect': typeof ConnectIndexRoute
   '/docs': typeof DocsIndexRoute
   '/download': typeof DownloadIndexRoute
   '/file': typeof FileIndexRoute
-  '/hi': typeof HiIndexRoute
+  '/login': typeof LoginIndexRoute
   '/ping': typeof PingIndexRoute
   '/profile': typeof ProfileIndexRoute
+  '/send': typeof SendIndexRoute
+  '/strangers': typeof StrangersIndexRoute
   '/web3': typeof Web3IndexRoute
   '/chat/join': typeof ChatJoinIndexRoute
   '/cid/$cid': typeof CidCidIndexRoute
-  '/docs/api': typeof DocsApiIndexRoute
-  '/docs/mcp': typeof DocsMcpIndexRoute
   '/chat/join/demo': typeof ChatJoinDemoIndexRoute
 }
 export interface FileRoutesById {
@@ -170,17 +176,18 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/chat/': typeof ChatIndexRoute
+  '/connect/': typeof ConnectIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
-  '/hi/': typeof HiIndexRoute
+  '/login/': typeof LoginIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
+  '/send/': typeof SendIndexRoute
+  '/strangers/': typeof StrangersIndexRoute
   '/web3/': typeof Web3IndexRoute
   '/chat/join/': typeof ChatJoinIndexRoute
   '/cid/$cid/': typeof CidCidIndexRoute
-  '/docs/api/': typeof DocsApiIndexRoute
-  '/docs/mcp/': typeof DocsMcpIndexRoute
   '/chat/join/demo/': typeof ChatJoinDemoIndexRoute
 }
 export interface FileRouteTypes {
@@ -191,17 +198,18 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/chat/'
+    | '/connect/'
     | '/docs/'
     | '/download/'
     | '/file/'
-    | '/hi/'
+    | '/login/'
     | '/ping/'
     | '/profile/'
+    | '/send/'
+    | '/strangers/'
     | '/web3/'
     | '/chat/join/'
     | '/cid/$cid/'
-    | '/docs/api/'
-    | '/docs/mcp/'
     | '/chat/join/demo/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -210,17 +218,18 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/chat'
+    | '/connect'
     | '/docs'
     | '/download'
     | '/file'
-    | '/hi'
+    | '/login'
     | '/ping'
     | '/profile'
+    | '/send'
+    | '/strangers'
     | '/web3'
     | '/chat/join'
     | '/cid/$cid'
-    | '/docs/api'
-    | '/docs/mcp'
     | '/chat/join/demo'
   id:
     | '__root__'
@@ -229,17 +238,18 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/chat/'
+    | '/connect/'
     | '/docs/'
     | '/download/'
     | '/file/'
-    | '/hi/'
+    | '/login/'
     | '/ping/'
     | '/profile/'
+    | '/send/'
+    | '/strangers/'
     | '/web3/'
     | '/chat/join/'
     | '/cid/$cid/'
-    | '/docs/api/'
-    | '/docs/mcp/'
     | '/chat/join/demo/'
   fileRoutesById: FileRoutesById
 }
@@ -249,17 +259,18 @@ export interface RootRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AppIndexRoute: typeof AppIndexRoute
   ChatIndexRoute: typeof ChatIndexRoute
+  ConnectIndexRoute: typeof ConnectIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DownloadIndexRoute: typeof DownloadIndexRoute
   FileIndexRoute: typeof FileIndexRoute
-  HiIndexRoute: typeof HiIndexRoute
+  LoginIndexRoute: typeof LoginIndexRoute
   PingIndexRoute: typeof PingIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
+  SendIndexRoute: typeof SendIndexRoute
+  StrangersIndexRoute: typeof StrangersIndexRoute
   Web3IndexRoute: typeof Web3IndexRoute
   ChatJoinIndexRoute: typeof ChatJoinIndexRoute
   CidCidIndexRoute: typeof CidCidIndexRoute
-  DocsApiIndexRoute: typeof DocsApiIndexRoute
-  DocsMcpIndexRoute: typeof DocsMcpIndexRoute
   ChatJoinDemoIndexRoute: typeof ChatJoinDemoIndexRoute
 }
 
@@ -300,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/connect/': {
+      id: '/connect/'
+      path: '/connect'
+      fullPath: '/connect/'
+      preLoaderRoute: typeof ConnectIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/': {
       id: '/docs/'
       path: '/docs'
@@ -321,11 +339,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/hi/': {
-      id: '/hi/'
-      path: '/hi'
-      fullPath: '/hi/'
-      preLoaderRoute: typeof HiIndexRouteImport
+    '/login/': {
+      id: '/login/'
+      path: '/login'
+      fullPath: '/login/'
+      preLoaderRoute: typeof LoginIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ping/': {
@@ -340,6 +358,20 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile/'
       preLoaderRoute: typeof ProfileIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/send/': {
+      id: '/send/'
+      path: '/send'
+      fullPath: '/send/'
+      preLoaderRoute: typeof SendIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/strangers/': {
+      id: '/strangers/'
+      path: '/strangers'
+      fullPath: '/strangers/'
+      preLoaderRoute: typeof StrangersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/web3/': {
@@ -363,20 +395,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CidCidIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/docs/api/': {
-      id: '/docs/api/'
-      path: '/docs/api'
-      fullPath: '/docs/api/'
-      preLoaderRoute: typeof DocsApiIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/docs/mcp/': {
-      id: '/docs/mcp/'
-      path: '/docs/mcp'
-      fullPath: '/docs/mcp/'
-      preLoaderRoute: typeof DocsMcpIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/chat/join/demo/': {
       id: '/chat/join/demo/'
       path: '/chat/join/demo'
@@ -393,17 +411,18 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AppIndexRoute: AppIndexRoute,
   ChatIndexRoute: ChatIndexRoute,
+  ConnectIndexRoute: ConnectIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   DownloadIndexRoute: DownloadIndexRoute,
   FileIndexRoute: FileIndexRoute,
-  HiIndexRoute: HiIndexRoute,
+  LoginIndexRoute: LoginIndexRoute,
   PingIndexRoute: PingIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
+  SendIndexRoute: SendIndexRoute,
+  StrangersIndexRoute: StrangersIndexRoute,
   Web3IndexRoute: Web3IndexRoute,
   ChatJoinIndexRoute: ChatJoinIndexRoute,
   CidCidIndexRoute: CidCidIndexRoute,
-  DocsApiIndexRoute: DocsApiIndexRoute,
-  DocsMcpIndexRoute: DocsMcpIndexRoute,
   ChatJoinDemoIndexRoute: ChatJoinDemoIndexRoute,
 }
 export const routeTree = rootRouteImport

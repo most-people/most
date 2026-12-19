@@ -20,13 +20,6 @@ export type MobileIdentity = {
   address: string
   syncKey: string
   device: { publicKey: string; secretKey: string; cert: string }
-  /**
-   * The v1 account's signed approval to move its data on a node to this
-   * address (POST /api/user/migrate). Made at sign-in, where the password is
-   * known, and sent to every remote node this identity connects to; nodes
-   * ignore it once the data has moved. Contains no key material.
-   */
-  legacyMigration?: { oldAddress: string; signature: string }
 }
 
 export type RemoteNodeConfig = {
@@ -39,72 +32,20 @@ export type NodeHistoryItem = RemoteNodeConfig & {
   preferred: boolean
   current: boolean
   updatedAt: number
-  accountSync?: boolean
 }
 
 export type AccountSyncInfo = {
-  /** 已登录且连接着远程节点时才有账号同步可设置。 */
+  /** 已登录时，当前节点就是这个账号的一台设备，自动同步。 */
   available: boolean
-  /** 本机 daemon（回环地址）自动同步，不需要授权。 */
-  automatic: boolean
-  enabled: boolean
+  /** 已知的同账号设备数（含本机）；只有 1 台时界面提示风险。 */
   devices: number
+  /** 这台设备是否保存账号文件列表里的全部文件。 */
+  keepAllFiles: boolean
+  /** 文件列表里本机还没有内容的文件数。 */
+  missingFiles: number
 }
 
-export type P2PPingRole = 'host' | 'join'
-
-export type P2PPingDirectionName = 'hostToJoin' | 'joinToHost'
-
-export type P2PPingStatus =
-  | 'preparing'
-  | 'waiting'
-  | 'discovering'
-  | 'connecting'
-  | 'verifying'
-  | 'success'
-  | 'partial'
-  | 'failed'
-  | 'cancelled'
-  | 'expired'
-
-export type P2PPingErrorCode =
-  | 'ANNOUNCE_FAILED'
-  | 'PEER_NOT_FOUND'
-  | 'CONNECTION_FAILED'
-  | 'PING_FAILED'
-  | 'TIMEOUT'
-  | 'CANCELLED'
-
-export type P2PPingDirection = {
-  direction: P2PPingDirectionName
-  initiatorRole: P2PPingRole
-  status: Exclude<P2PPingStatus, 'partial'>
-  phase: Exclude<P2PPingStatus, 'partial'>
-  elapsedMs: number | null
-  discoveredPeers: number
-  localPeerKey: string | null
-  remotePeerKey: string | null
-  errorCode: P2PPingErrorCode | null
-  errorMessage: string | null
-}
-
-export type P2PPing = {
-  id: string
-  role: P2PPingRole
-  code: string
-  status: P2PPingStatus
-  phase: P2PPingStatus
-  createdAt: string
-  expiresAt: string
-  completedAt: string | null
-  elapsedMs: number | null
-  discoveredPeers: number
-  localPeerKey: string | null
-  remotePeerKey: string | null
-  errorCode: P2PPingErrorCode | null
-  errorMessage: string | null
-  directions: Record<P2PPingDirectionName, P2PPingDirection>
-}
+export type AccountSyncStatus = Omit<AccountSyncInfo, 'available'>
 
 export type MobileHolding = {
   cid: string
@@ -174,6 +115,7 @@ export type MobileChannelMessage = {
   type?: string
   author: string
   authorName: string
+  avatar?: string
   content: string
   timestamp: number
   attachment?: MobileChannelAttachment
@@ -193,9 +135,14 @@ export type MobileChannelPresence = {
   sessionId?: string
 }
 
+export type ConnectionPath =
+  'open' | 'lan' | 'holepunch' | 'direct' | 'relay' | 'unknown'
+
 export type NodeState = {
   status: NodeRuntimeStatus
   peerCount: number
+  /** 本机连接按路径计数（docs/connection-path-design.md）；远程节点模式缺省 */
+  connectionPaths?: Record<ConnectionPath, number>
   /** HyperDHT 是否能连上 P2P 网络；未知时缺省 */
   networkOnline?: boolean
   storagePath: string
@@ -211,24 +158,53 @@ export type NodeState = {
   fallbackFrom?: string
 }
 
+/** Device pairing (docs/protocol/v2/connection.md §4). */
+export type PairSessionStatus =
+  'waiting' | 'success' | 'expired' | 'failed' | 'cancelled'
+
+export type PairSession = {
+  id: string
+  role: 'host' | 'join'
+  code: string
+  status: PairSessionStatus
+  expiresAt: string
+  remotePublicKey: string | null
+  errorCode: string | null
+}
+
+export type PairedDevice = {
+  publicKey: string
+  pairedAt: number
+  online: boolean
+}
+
+export type PairOffer = {
+  id: string
+  from: string
+  link: string
+  cid: string
+  fileName: string
+  size: number
+  receivedAt: number
+}
+
+export type PairingState = {
+  localPublicKey: string
+  session: PairSession | null
+  devices: PairedDevice[]
+  offers: PairOffer[]
+}
+
 export type MobileCoreSnapshot = {
   node: NodeState
   holdings: MobileHolding[]
   transfers: MobileTransfer[]
-  p2pPing: P2PPing | null
+  /** Only the built-in node pairs devices; absent on a remote node. */
+  pairing?: PairingState | null
   logs: MobileLogEntry[]
   channels?: MobileChannel[]
   channelMessages?: Record<string, MobileChannelMessage[]>
   channelPresence?: Record<string, MobileChannelPresence[]>
-}
-
-export type StartP2PPingInput = {
-  role: P2PPingRole
-  code?: string
-}
-
-export type CancelP2PPingInput = {
-  id?: string
 }
 
 export type PublishFileInput = {
@@ -289,10 +265,6 @@ export type CreateChannelInput = { name: string; type?: string }
 export type LeaveChannelInput = { channelName: string }
 export type SetChannelRemarkInput = { channelName: string; remark: string }
 export type SetChannelPinnedInput = { channelName: string; pinned: boolean }
-export type LeaveChannelResult = {
-  channelKey: string
-  snapshot: MobileCoreSnapshot
-}
 /** A message body signed by this device (docs/protocol/v2/signatures.md §4). */
 export type SendChannelMessageInput = {
   channelName: string
@@ -320,8 +292,6 @@ export type CoreListener = (snapshot: MobileCoreSnapshot) => void
 export type MostBoxMobileCore = {
   start: () => Promise<void>
   stop: () => Promise<void>
-  startP2PPing: (input: StartP2PPingInput) => Promise<P2PPing>
-  cancelP2PPing: (input?: CancelP2PPingInput) => Promise<P2PPing | null>
   publishFile: (input: PublishFileInput) => Promise<MobileTransfer>
   shareFolder: (input: ShareFolderInput) => Promise<ShareFolderResult>
   downloadLink: (input: DownloadLinkInput) => Promise<MobileTransfer>
@@ -347,6 +317,26 @@ export type MostBoxMobileCore = {
   sendChannelMessage?: (
     input: SendChannelMessageInput
   ) => Promise<MobileChannelMessage>
+  /** Device pairing; only the built-in node has it. */
+  startPairing?: (input: {
+    role: 'host' | 'join'
+    code?: string
+  }) => Promise<PairSession>
+  cancelPairing?: () => Promise<void>
+  unpairDevice?: (publicKey: string) => Promise<void>
+  pingPairedDevice?: (publicKey: string) => Promise<number>
+  sendPairOffer?: (
+    publicKey: string,
+    input: { link: string; size: number }
+  ) => Promise<void>
+  dismissPairOffer?: (id: string) => Promise<void>
+  /** Account sync (docs/protocol/v2/chat.md §8): the signed-in account on this node. */
+  registerAccountSync: (
+    identity: MobileIdentity,
+    options?: { keepAllFiles?: boolean }
+  ) => Promise<void>
+  unregisterAccountSync: (address: string) => Promise<void>
+  getAccountSyncStatus: (address: string) => Promise<AccountSyncStatus>
 }
 
 export type MostBoxMobileClient = MostBoxMobileCore & {
@@ -365,9 +355,30 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   signOut: () => Promise<void>
   getNodeHistory: () => NodeHistoryItem[]
   getAccountSync: () => Promise<AccountSyncInfo>
-  setAccountSync: (enabled: boolean) => Promise<AccountSyncInfo>
+  /** Device pairing; rejects when the active node cannot pair (remote). */
+  startPairing: (input: {
+    role: 'host' | 'join'
+    code?: string
+  }) => Promise<PairSession>
+  cancelPairing: () => Promise<void>
+  unpairDevice: (publicKey: string) => Promise<void>
+  pingPairedDevice: (publicKey: string) => Promise<number>
+  sendPairOffer: (
+    publicKey: string,
+    input: { link: string; size: number }
+  ) => Promise<void>
+  dismissPairOffer: (id: string) => Promise<void>
+  setKeepAllFiles: (enabled: boolean) => Promise<void>
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>
+  /** DHT bootstrap of the built-in node; empty means the upstream default. */
+  getBootstrap?: () => Promise<string[]>
+  /** Saved for the next start of the built-in node. */
+  setBootstrap?: (bootstrap: string[]) => Promise<void>
+  /** Blind relay public key (hex) of the built-in node; empty means none. */
+  getRelayPublicKey?: () => Promise<string>
+  /** Saved for the next start of the built-in node. */
+  setRelayPublicKey?: (relayPublicKey: string) => Promise<void>
 }
 
 export type NativeScryptRun = {

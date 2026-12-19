@@ -3,12 +3,17 @@ import {
   isReleaseManifest,
   resolveReleaseAssetDownload,
 } from '../server/src/core/releaseManifest.js'
+import { RELEASE_PUBLIC_KEYS } from './releaseKeys.js'
+import { verifyManifestSignature } from './releaseSignature.js'
 import { isAllowedExternalHost } from './security.js'
 
 const DEFAULT_RELEASE_MANIFEST_URL =
   'https://download.most.box/releases/latest.json'
 
-const DEFAULT_RELEASE_DOWNLOAD_HOSTS = ['download.most.box', 'github.com']
+const DEFAULT_RELEASE_DOWNLOAD_HOSTS = ['download.most.box']
+
+// github.com 上只信任本项目 Releases 路径，避免清单指向任意仓库的文件。
+const GITHUB_RELEASE_PATH_PREFIX = '/most-people/most/releases/'
 
 const PLATFORM_BY_PROCESS = {
   darwin: 'macos',
@@ -18,6 +23,27 @@ const PLATFORM_BY_PROCESS = {
 
 export function getReleaseManifestUrl(env = process.env) {
   return env.MOSTBOX_RELEASE_MANIFEST_URL || DEFAULT_RELEASE_MANIFEST_URL
+}
+
+// The detached signature sits next to the manifest (docs/release-signing.md).
+export function getReleaseSignatureUrl(manifestUrl) {
+  return `${manifestUrl}.sig`
+}
+
+// Parses the manifest only when its exact bytes carry a valid signature.
+export function parseSignedManifest(
+  manifestBytes,
+  signature,
+  publicKeys = RELEASE_PUBLIC_KEYS
+) {
+  if (!verifyManifestSignature(manifestBytes, signature, publicKeys)) {
+    return null
+  }
+  try {
+    return JSON.parse(Buffer.from(manifestBytes).toString('utf8'))
+  } catch {
+    return null
+  }
 }
 
 export function getCurrentPlatform(processPlatform = process.platform) {
@@ -68,7 +94,9 @@ export function isSafeReleaseDownloadUrl(
   try {
     allowedHosts.add(new URL(manifestUrl).hostname.toLowerCase())
   } catch {}
-  return isAllowedExternalHost(value, allowedHosts)
+  if (isAllowedExternalHost(value, allowedHosts)) return true
+  if (!isAllowedExternalHost(value, new Set(['github.com']))) return false
+  return new URL(value).pathname.startsWith(GITHUB_RELEASE_PATH_PREFIX)
 }
 
 export function formatBytes(size) {

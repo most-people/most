@@ -4,10 +4,10 @@ import {
   ChevronRight,
   Download,
   Files,
+  Link2,
   ListChecks,
   MessageCircle,
   Network,
-  RadioTower,
 } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -20,7 +20,8 @@ type DiscoverScreenProps = {
   onOpenFiles: () => void
   onOpenTransfers: () => void
   onOpenNode: () => void
-  onOpenP2PPing: () => void
+  /** Absent when the node cannot pair devices (a remote node). */
+  onOpenPair?: () => void
 }
 
 export function DiscoverScreen({
@@ -30,7 +31,7 @@ export function DiscoverScreen({
   onOpenFiles,
   onOpenTransfers,
   onOpenNode,
-  onOpenP2PPing,
+  onOpenPair,
 }: DiscoverScreenProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -40,12 +41,16 @@ export function DiscoverScreen({
     if (reselectToken) scrollRef.current?.scrollTo({ y: 0, animated: true })
   }, [reselectToken])
   const actions = [
-    {
-      title: t('p2pPing.title'),
-      hint: t('p2pPing.entry'),
-      Icon: RadioTower,
-      onPress: onOpenP2PPing,
-    },
+    ...(onOpenPair
+      ? [
+          {
+            title: t('pair.title'),
+            hint: t('pair.entry'),
+            Icon: Link2,
+            onPress: onOpenPair,
+          },
+        ]
+      : []),
     ...(PRODUCT_PROFILE.features.chat
       ? [
           {

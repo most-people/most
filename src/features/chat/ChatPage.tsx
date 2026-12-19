@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '@mantine/hooks'
+import { useNavigate } from '@tanstack/react-router'
 import {
   ChevronRight,
   MessagesSquare,
@@ -35,15 +36,19 @@ import { InputModal, ConfirmModal, ModalOverlay } from '~/components/ui'
 import OpenSidebarButton from '~/components/OpenSidebarButton'
 import { AppTop } from '~/components/AppTop'
 import { LogoIcon } from '~/components/icons/LogoIcon'
-import {
-  api,
-  getApiErrorMessage,
-  getApiRequestHeaders,
-} from '~server/src/utils/api'
+import { api, getApiRequestHeaders } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
+import {
+  buildConnectHref,
+  buildLoginHref,
+  useRequireLogin,
+  useRequireNode,
+} from '~/lib/accessRedirect'
+import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { useDisclosure } from '~/hooks'
 import { useChannelMessages } from '~/hooks/useChannelMessages'
 import {
@@ -127,6 +132,7 @@ import {
   getLatestUnreadMentionMessage,
   getMentionCandidateBaseName,
   getRequestedChannelNameFromLocation,
+  isMessageGroupContinuation,
   getSocketEventChannelKeys,
   hasAddressSuffix,
   normalizeMemberAddress,
@@ -149,7 +155,21 @@ const CHAT_NOTIFICATION_SOUND_MIN_INTERVAL_MS = 1200
 const CHANNEL_HISTORY_SYNC_DEBOUNCE_MS = 800
 const CHANNEL_MENTION_UNREAD_SCAN_PAGE_SIZE = 100
 
-function ChatPage() {
+/**
+ * crypto.randomUUID only exists in secure contexts; a node's page opened over
+ * plain HTTP on a LAN address is not one, but getRandomValues still works.
+ */
+function randomUuid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0'))
+  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`
+}
+
+function ChatPageContent() {
+  const navigate = useNavigate()
   const hasBackend = useAppStore(s => s.hasBackend)
   const appearance = useAppStore(s => s.appearance)
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
@@ -158,9 +178,7 @@ function ChatPage() {
     prefersDark
   )
   const addToast = useAppStore(s => s.addToast)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const userIdentity = useUserStore(s => s.identity)
-  const openLoginModal = useUserStore(s => s.openLoginModal)
   const [channels, setChannels] = useState<Channel[]>([])
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null)
   const [requestedChannelName, setRequestedChannelName] = useState('')
@@ -179,6 +197,7 @@ function ChatPage() {
     useState('')
   const [mentionSelectedIndex, setMentionSelectedIndex] = useState(-1)
   const [showOpenChannel, openChannelModal] = useDisclosure(false)
+  const lastGeneratedChatIdRef = useRef('')
   const [openChatDefaultValue, setOpenChatDefaultValue] = useState('')
   const [myPeerId, setMyPeerId] = useState('')
   const [isOpeningChannel, setIsOpeningChannel] = useState(false)
@@ -241,7 +260,6 @@ function ChatPage() {
   const activeChannelNameRef = useRef('')
   const autoJoinChannelAttemptsRef = useRef(new Set<string>())
   const previousBackendReadyRef = useRef(false)
-  const autoLoginPromptedChannelsRef = useRef(new Set<string>())
   const notificationAudioContextRef = useRef<AudioContext | null>(null)
   const notificationAudioUnlockedRef = useRef(false)
   const lastNotificationSoundAtRef = useRef(0)
@@ -846,8 +864,6 @@ function ChatPage() {
     const membersByAuthor = new Map<string, DisplayedChannelMemberProfile>()
 
     channelMessages.forEach((message, index) => {
-      // Old-history snapshots share the placeholder author 'legacy'.
-      if (message.type === 'legacy') return
       const address = String(message.author || '').trim()
       if (!address) return
       const key = address.toLowerCase()
@@ -1034,7 +1050,7 @@ function ChatPage() {
     const profileBody = buildProfileBody({
       channelId: activeChannelKey,
       author: desiredAuthor,
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       displayName: desiredProfile.displayName,
       avatar: desiredProfile.avatar,
       ...(shouldSyncTag ? { tag: desiredProfile.tag ?? null } : {}),
@@ -1142,13 +1158,13 @@ function ChatPage() {
 
   function requireBackendReady() {
     if (isBackendReady) return true
-    openConnectModal()
+    void navigate({ href: buildConnectHref() })
     return false
   }
 
   function requireLogin() {
     if (userIdentity) return true
-    openLoginModal()
+    void navigate({ href: buildLoginHref() })
     return false
   }
 
@@ -1230,8 +1246,20 @@ function ChatPage() {
     }
   }, [])
 
+  // Jump straight to the latest message when a chat opens; a smooth scroll
+  // over the whole history gets cut short while the layout is still settling.
+  // New messages in the open chat still scroll smoothly.
+  const lastScrolledChannelKeyRef = useRef('')
   useEffect(() => {
-    channelMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const channelKey = activeChannel ? getChannelKey(activeChannel) : ''
+    const isNewChannel = channelKey !== lastScrolledChannelKeyRef.current
+    // Messages load after the chat switches; count it as opened only once
+    // they are on screen.
+    if (channelMessages.length > 0)
+      lastScrolledChannelKeyRef.current = channelKey
+    channelMessagesEndRef.current?.scrollIntoView({
+      behavior: isNewChannel ? 'auto' : 'smooth',
+    })
   }, [channelMessages])
 
   useEffect(() => {
@@ -1293,15 +1321,7 @@ function ChatPage() {
   useEffect(() => {
     if (!requestedChannelName) return
 
-    if (!userIdentity) {
-      if (!autoLoginPromptedChannelsRef.current.has(requestedChannelName)) {
-        autoLoginPromptedChannelsRef.current.add(requestedChannelName)
-        openLoginModal()
-      }
-      return
-    }
-
-    if (!isBackendReady || !hasLoadedChannels) return
+    if (!userIdentity || !isBackendReady || !hasLoadedChannels) return
 
     const found =
       channels.find(c => getChannelKey(c) === requestedChannelName) ||
@@ -1732,9 +1752,47 @@ function ChatPage() {
     return getChannelNameValidationError(channelId)
   }
 
+  function parseOpenChatInput(value: string) {
+    return parseChatChannelInput(
+      value,
+      typeof window === 'undefined' ? undefined : window.location.origin
+    )
+  }
+
+  // What confirming the join dialog will do with this input: open a chat we
+  // already have, create the private chat we just generated, or join one.
+  function getOpenChatIntent(value: string) {
+    const channelId = parseOpenChatInput(value)
+    if (!channelId) return 'join'
+    if (channels.some(channel => getChannelId(channel) === channelId)) {
+      return 'open'
+    }
+    if (channelId === lastGeneratedChatIdRef.current) return 'create'
+    return isChannelCredential(channelId) ? 'join' : 'joinPublic'
+  }
+
+  function getOpenChatHint(value: string) {
+    const intent = getOpenChatIntent(value)
+    if (intent === 'open') return t('chat.open.hint.open')
+    if (intent === 'create') return t('chat.open.hint.create')
+    if (intent === 'joinPublic') return t('chat.open.hint.joinPublic')
+    return t('chat.open.hint.join')
+  }
+
+  function getOpenChatConfirmText(value: string) {
+    const intent = getOpenChatIntent(value)
+    return intent === 'open'
+      ? t('chat.open.confirm.open')
+      : intent === 'create'
+        ? t('chat.open.confirm.create')
+        : t('chat.open.confirm')
+  }
+
   function generateChannelId() {
     try {
-      return createRandomChannelId()
+      const channelId = createRandomChannelId()
+      lastGeneratedChatIdRef.current = channelId
+      return channelId
     } catch {
       addToast(t('chat.error.randomId'), 'error')
       return ''
@@ -2464,6 +2522,14 @@ function ChatPage() {
     <AppShell
       className={chatLayoutClassName}
       defaultHide={isInviteUser}
+      openSidebarOnMobile={
+        !isInviteUser &&
+        !activeChannel &&
+        !requestedChannelName &&
+        !(
+          typeof window !== 'undefined' && getRequestedChannelNameFromLocation()
+        )
+      }
       hideAccountMenu={isInviteUser}
       languageTheme={isInviteUser ? 'st' : undefined}
       sidebar={({ closeSidebar }) => (
@@ -2530,6 +2596,11 @@ function ChatPage() {
                   mentionPreview={formatChannelMentionPreviewText(
                     channelMentionUnreadPreview[getChannelKey(channel)]
                   )}
+                  lastActivity={
+                    channel.lastMessageAt
+                      ? formatMessageTime(channel.lastMessageAt)
+                      : ''
+                  }
                   title={getChannelTitle(channel)}
                   menuClassName={stActionMenuClassName}
                   onSelect={() => {
@@ -2608,22 +2679,7 @@ function ChatPage() {
                 <p>{t('chat.empty.noMessages')}</p>
               </div>
             ) : (
-              channelMessages.map(msg => {
-                if (msg.type === 'legacy') {
-                  // Old v1 snapshot text: plain bubble, never parsed as an attachment.
-                  return (
-                    <ChatMessageItem
-                      key={msg.id}
-                      variant="other"
-                      avatarSrc={getCachedAvatar(msg.authorName)}
-                      author={msg.authorName || ''}
-                      time={formatMessageTime(msg.timestamp)}
-                      timeNote={t('chat.message.unsigned')}
-                    >
-                      <ChatTextBubble>{msg.content}</ChatTextBubble>
-                    </ChatMessageItem>
-                  )
-                }
+              channelMessages.map((msg, index) => {
                 if (isChannelMemberJoinedSystemMessage(msg)) {
                   const displayAuthor = getMessageDisplayAuthor(msg)
                   return (
@@ -2658,6 +2714,16 @@ function ChatPage() {
                   (isSelf ? userIdentity.avatar : undefined)
                 const displayAuthor = getMessageDisplayAuthor(msg)
                 const displayTag = getMessageDisplayTag(msg)
+                const previousMessage = channelMessages[index - 1]
+                const nextMessage = channelMessages[index + 1]
+                const groupedWithPrevious =
+                  Boolean(previousMessage) &&
+                  !isChannelMemberJoinedSystemMessage(previousMessage) &&
+                  isMessageGroupContinuation(previousMessage, msg)
+                const groupedWithNext =
+                  Boolean(nextMessage) &&
+                  !isChannelMemberJoinedSystemMessage(nextMessage) &&
+                  isMessageGroupContinuation(msg, nextMessage)
 
                 return (
                   <ChatMessageItem
@@ -2670,6 +2736,8 @@ function ChatPage() {
                     authorTag={displayTag}
                     mentioned={!isSelf && isMessageMentioningCurrentUser(msg)}
                     time={formatMessageTime(msg.timestamp)}
+                    groupedWithPrevious={groupedWithPrevious}
+                    groupedWithNext={groupedWithNext}
                   >
                     {renderMessageBubble(msg)}
                   </ChatMessageItem>
@@ -2721,10 +2789,11 @@ function ChatPage() {
       {showOpenChannel && (
         <InputModal
           title={t('chat.joinChat')}
-          hint={t('chat.open.hint')}
+          hint={getOpenChatHint}
           placeholder={t('chat.open.placeholder')}
           defaultValue={openChatDefaultValue}
-          confirmText={t('chat.open.confirm')}
+          confirmText={getOpenChatConfirmText}
+          selectOnFocus
           validate={getOpenChannelValidationError}
           onGenerateValue={generateChannelId}
           generateValueLabel={t('chat.open.generateId')}
@@ -2980,6 +3049,13 @@ function ChatPage() {
       )}
     </AppShell>
   )
+}
+
+function ChatPage() {
+  const node = useRequireNode()
+  const signedIn = useRequireLogin(node === 'ready')
+  if (node === 'checking') return <NodeCheckPending />
+  return node === 'ready' && signedIn ? <ChatPageContent /> : null
 }
 
 export default ChatPage

@@ -4,14 +4,19 @@ import { ChevronRight } from 'lucide-react'
 type ProfileCollapsibleProps = {
   title: string
   children: ReactNode
+  defaultOpen?: boolean
 }
 
 export function ProfileCollapsible({
   title,
   children,
+  defaultOpen = false,
 }: ProfileCollapsibleProps) {
   return (
-    <details className="profile-card profile-collapsible ui-glass-surface">
+    <details
+      className="profile-card profile-collapsible ui-glass-surface"
+      open={defaultOpen}
+    >
       <summary className="profile-row">
         <div className="profile-row-text">
           <h3>{title}</h3>

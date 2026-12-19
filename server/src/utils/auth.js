@@ -2,7 +2,6 @@ import { HDNodeWallet, decodeBase64, encodeBase64, verifyMessage } from 'ethers'
 import nacl from 'tweetnacl'
 import { normalizeAddress } from '../core/shared.js'
 import { mostMnemonic } from './mostWallet.js'
-import { buildAccountMigrationMessage } from './chatIdentity.js'
 
 export const AUTH_MAX_AGE_MS = 5 * 60 * 1000
 export const DEVICE_CERT_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -159,19 +158,6 @@ export function deviceCertRenewAt(cert) {
   )
 }
 
-/** 仅读取到期时间用于本机提前续期，不验证签名；是否有效以节点验证为准。 */
-export function readDeviceCertExpiry(cert) {
-  try {
-    const bytes = fromBase64Url(String(cert || '').split('.')[1])
-    const expiresAt = Number(
-      JSON.parse(new TextDecoder().decode(bytes)).expiresAt
-    )
-    return Number.isSafeInteger(expiresAt) ? expiresAt : 0
-  } catch {
-    return 0
-  }
-}
-
 /**
  * `checkTime: false` skips issue and expiry checks: P2P signatures are verified
  * without trusted time and must stay valid after a certificate expires
@@ -224,22 +210,6 @@ export function verifyDeviceCert(
     return { ok: true, address, devicePublicKey, expiresAt }
   } catch {
     return { ok: false, error: 'Invalid device certificate' }
-  }
-}
-
-/** True when `signature` is the v1 account `oldAddress` approving the move to `newAddress`. */
-export function verifyAccountMigration({ oldAddress, newAddress, signature }) {
-  const from = normalizeAddress(oldAddress)
-  const to = normalizeAddress(newAddress)
-  if (!from || !to || from === to) return false
-  try {
-    return (
-      normalizeAddress(
-        verifyMessage(buildAccountMigrationMessage(from, to), signature)
-      ) === from
-    )
-  } catch {
-    return false
   }
 }
 

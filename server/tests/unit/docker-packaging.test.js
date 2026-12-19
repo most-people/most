@@ -18,6 +18,15 @@ describe('Docker packaging', () => {
     assert.match(dockerfile, /^FROM node:24-bookworm AS build/m)
     assert.match(dockerfile, /^FROM node:24-bookworm AS runtime/m)
     assert.match(dockerfile, /RUN npm ci\b/)
+    // npm ci runs postinstall, which needs every runtime patch script.
+    const { postinstall } = JSON.parse(readRepoFile('package.json')).scripts
+    for (const script of postinstall.match(/scripts\/[\w-]+\.mjs/g)) {
+      assert.equal(
+        dockerfile.split(script).length - 1,
+        2,
+        `${script} is copied before both npm ci steps`
+      )
+    }
     assert.match(dockerfile, /RUN npm run build\b/)
     assert.match(dockerfile, /RUN npm ci --omit=dev\b/)
     assert.match(dockerfile, /ENV HOME=\/data/)

@@ -70,8 +70,16 @@ export function summarize(lines) {
   let rounds = 0
   let timeouts = 0
   let c5 = null
+  const c5Runs = []
+  // chat-chaos-net.js checks that each partition really isolated the groups.
+  let partitionLeaks = 0
+  let isolationChecks = 0
   const byRound = new Map()
   for (const event of lines) {
+    if (event.type === 'isolation') {
+      isolationChecks += 1
+      partitionLeaks += event.leaks
+    }
     if (event.type === 'confirm' && !confirmedAt.has(event.id)) {
       confirmedAt.set(event.id, confirmedAt.size)
       senderOf.set(event.id, event.node)
@@ -91,6 +99,9 @@ export function summarize(lines) {
       }
       const last = new Map()
       for (const id of event.ids) {
+        // C3 promises send order for confirmed messages only; a send cut off
+        // by a crash (chat-chaos-net.js) may still have been written.
+        if (!confirmedAt.has(id)) continue
         const sender = senderOf.get(id) ?? Number(id.slice(0, 8))
         const order = confirmedAt.get(id) ?? Infinity
         if (order < (last.get(sender) ?? -1)) {
@@ -99,12 +110,16 @@ export function summarize(lines) {
         last.set(sender, order)
       }
     }
-    if (event.type === 'converged') {
+    // C5 re-convergence is checked for C4 but is not a fault round.
+    if (event.type === 'converged' && !event.c5) {
       rounds += 1
       if (event.ms === null) timeouts += 1
       else convergence.push(event.ms)
     }
-    if (event.type === 'c5') c5 = event
+    if (event.type === 'c5') {
+      c5 = event
+      c5Runs.push(event)
+    }
   }
   for (const [round, observed] of byRound) {
     const sets = observed.map(o => [...o.ids].sort().join(','))
@@ -125,8 +140,12 @@ export function summarize(lines) {
     convergenceP50: percentile(convergence, 0.5),
     convergenceP95,
     c5,
+    c5Runs,
+    isolationChecks,
+    partitionLeaks,
     meetsThreshold:
       rounds >= THRESHOLDS.minRounds &&
+      partitionLeaks === 0 &&
       Object.values(counts).every(n => n === 0) &&
       convergenceP95 !== null &&
       convergenceP95 <= THRESHOLDS.convergenceP95,

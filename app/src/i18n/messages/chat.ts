@@ -6,11 +6,6 @@ export const chatMessages = {
       '公開頻道：任何知道這個名稱的人都能加入和閱讀。私密聊天請新建頻道，它會使用隨機憑證。',
     en: 'Public channel: anyone who knows this name can join and read it. For a private chat, create a new channel; it uses a random credential.',
   },
-  'chat.message.unsigned': {
-    'zh-CN': '未签名',
-    'zh-TW': '未簽署',
-    en: 'Unsigned',
-  },
   'chat.clearSearch': {
     'zh-CN': '清空搜索',
     'zh-TW': '清空搜尋',

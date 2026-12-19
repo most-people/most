@@ -1,0 +1,16 @@
+{
+  "description": "Device pairing most-pair/1 (v2/connection.md §5), computed with a standalone node:crypto script that does not import the implementation. The joining device sends pair-request, the host answers pair-accept. Frames are the protomux string payloads.",
+  "code": "123456",
+  "joinPublicKey": "0101010101010101010101010101010101010101010101010101010101010101",
+  "hostPublicKey": "0202020202020202020202020202020202020202020202020202020202020202",
+  "topic": "bc94cc8c8c839776c21482b29fa9d50642a604db3ae62970c9fa5c4108f5a566",
+  "key": "ccd515b283d8be75d5cf83bde1e473baa1ca7385e7aa08af0189bd6b44d1701f",
+  "frames": {
+    "pair-request": "{\"type\":\"pair-request\",\"version\":1,\"proof\":\"7f8a0a6c6465c2c2007af9924e0ce6daad1a2e7a0f89326bb75bfb42e18c985d\"}",
+    "pair-accept": "{\"type\":\"pair-accept\",\"version\":1,\"proof\":\"831ad9ba1853560bb8e640f20c4a596ab10dd1e283c5e62ece0b1d8707c42b87\"}",
+    "pair-ping": "{\"type\":\"pair-ping\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "pair-pong": "{\"type\":\"pair-pong\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "file-offer": "{\"type\":\"file-offer\",\"version\":1,\"id\":\"ffeeddccbbaa99887766554433221100\",\"link\":\"most://bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku?filename=hello.txt\",\"size\":5}",
+    "unpair": "{\"type\":\"unpair\",\"version\":1}"
+  }
+}

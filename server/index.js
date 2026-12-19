@@ -132,6 +132,9 @@ export function bindEngineEvents({
     safeBroadcastNodeStatus()
   })
   engine.on('connection', () => {
+    // Account sync joins its topic during start(), so peers can connect
+    // before the engine is initialized, when getNetworkStatus() throws.
+    if (!engineReadyForStatus) return
     wsBroadcast('network:status', engine.getNetworkStatus())
     safeBroadcastNodeStatus()
   })
@@ -410,14 +413,9 @@ export function createWebSocketServer({
   return wss
 }
 
-function bindShutdownSignals({ engine, wssRef, serverInstanceRef, closeMcp }) {
+function bindShutdownSignals({ engine, wssRef, serverInstanceRef }) {
   async function shutdown(message) {
     if (message) console.log(message)
-    try {
-      await closeMcp()
-    } catch (err) {
-      console.warn('[MostBox] Failed to close MCP transports:', err.message)
-    }
     await engine.stop()
     if (wssRef.current) wssRef.current.close()
     serverInstanceRef.current.close()
@@ -454,6 +452,7 @@ export async function main() {
     relayThrough: nodeConfig.relayPublicKey
       ? Buffer.from(nodeConfig.relayPublicKey, 'hex')
       : null,
+    bootstrap: nodeConfig.bootstrap.length > 0 ? nodeConfig.bootstrap : null,
   })
 
   const wssRef = { current: null }
@@ -507,12 +506,7 @@ export async function main() {
     cleanupWsSubscriptions: appRuntime.cleanupWsSubscriptions,
   })
 
-  bindShutdownSignals({
-    engine,
-    wssRef,
-    serverInstanceRef,
-    closeMcp: appRuntime.closeMcp,
-  })
+  bindShutdownSignals({ engine, wssRef, serverInstanceRef })
 
   return engine
 }

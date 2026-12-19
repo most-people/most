@@ -4,6 +4,7 @@ import { buildAuthHeaders, normalizeAuthPath } from './auth.js'
 const STORAGE_KEY = 'mostbox_backend_url'
 const INVITE_STORAGE_KEY = 'mostbox_backend_invite'
 const REMOTE_NODES_KEY = 'mostbox_remote_nodes'
+const DISCONNECTED_STORAGE_KEY = 'mostbox_backend_disconnected'
 const LOCALHOST_BACKEND_URL = 'http://localhost:1976'
 const MAX_REMOTE_NODES = 8
 
@@ -445,6 +446,9 @@ export function setBackendInvite(invite) {
 }
 
 export function configureBackend({ url, invite }) {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(DISCONNECTED_STORAGE_KEY)
+  }
   setBackendUrl(url)
   setBackendInvite(invite)
   if (isRemoteBackendUrl(url)) {
@@ -460,6 +464,20 @@ export function clearBackendConnection() {
   if (typeof window !== 'undefined') {
     clearActiveRemoteNode()
   }
+}
+
+// Explicit user disconnect: keep auto-detection from immediately reconnecting
+// to a running local node until the user chooses a node again.
+export function disconnectBackendConnection() {
+  clearBackendConnection()
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(DISCONNECTED_STORAGE_KEY, '1')
+  }
+}
+
+export function isBackendDisconnected() {
+  if (typeof window === 'undefined') return false
+  return localStorage.getItem(DISCONNECTED_STORAGE_KEY) === '1'
 }
 
 export function getBackendUrlExport() {
@@ -511,13 +529,6 @@ export async function getApiRequestHeaders(method = 'GET', path = '/') {
     // Callers that require auth will receive the server's 401 response.
   }
   return headers
-}
-
-export function getWebSocketUrl(path = '/ws') {
-  if (typeof window === 'undefined') return normalizePath(path)
-
-  const base = getBackendUrl() || window.location.origin
-  return buildWebSocketUrl(base, path)
 }
 
 export async function getAuthenticatedWebSocketUrl(path = '/ws') {
@@ -816,6 +827,19 @@ export async function checkBackendConnectionTarget({
   if (!httpResult.ok) return httpResult
   if (!wsResult.ok) return wsResult
   return { ok: true, url: cleanedUrl }
+}
+
+// True when the page itself is served by a MostBox node (e.g. opened at the
+// node's own domain), so the connect form can offer that host.
+export async function detectSameOriginNode(signal) {
+  const origin = getSameOriginBackendUrl()
+  if (!origin || isLocalFrontendOrigin()) return false
+  try {
+    const result = await probeMostBoxEndpoint(origin, signal)
+    return result.ok
+  } catch {
+    return false
+  }
 }
 
 export async function detectLocalhostBackend() {

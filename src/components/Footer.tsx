@@ -54,12 +54,21 @@ export function Footer() {
                 {t(link.labelKey)}
               </Link>
             ))}
+            <a
+              href="https://x.com/MostBoxApp"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="MostBox on X"
+            >
+              X
+            </a>
           </div>
           <span className="mkt-footer-copy">
             © {new Date().getFullYear()} MOST PEOPLE · MIT License
           </span>
           <div className="mkt-footer-meta">
-            <span
+            <Link
+              to="/connect/"
               className={`mkt-footer-node-status ${backendStatus}`}
               aria-label={backendStatusAriaLabel}
             >
@@ -73,7 +82,7 @@ export function Footer() {
               >
                 {backendStatusLabel}
               </span>
-            </span>
+            </Link>
             <span className="mkt-footer-build" translate="no">
               v{version}
             </span>

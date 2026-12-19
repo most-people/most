@@ -6,12 +6,13 @@ import os from 'node:os'
 import path from 'node:path'
 import Corestore from 'corestore'
 import { AccountSync } from '../../src/node/accountSync.js'
-import { deriveAccountSyncKeys } from '../../src/utils/accountSync.js'
+import { deriveAccountSyncTopic } from '../../src/utils/accountSync.js'
+import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 
 const SEED = '0x' + '11'.repeat(32)
 const OTHER_SEED = '0x' + '22'.repeat(32)
 const ADDRESS = '0x' + 'ab'.repeat(20)
-const { syncKey } = deriveAccountSyncKeys(SEED)
+const { syncKey } = chatAccountFromSeed(SEED)
 const cleanups = []
 
 afterEach(async () => {
@@ -77,10 +78,10 @@ describe('AccountSync (single node)', () => {
     const node = await createNode()
     const first = await node.sync.register(ADDRESS, syncKey)
     assert.equal(first.registered, true)
-    assert.equal(first.topic, deriveAccountSyncKeys(SEED).topic)
+    assert.equal(first.topic, deriveAccountSyncTopic(syncKey))
     assert.deepEqual(await node.sync.register(ADDRESS, syncKey), first)
     await assert.rejects(
-      node.sync.register(ADDRESS, deriveAccountSyncKeys(OTHER_SEED).syncKey),
+      node.sync.register(ADDRESS, chatAccountFromSeed(OTHER_SEED).syncKey),
       /different sync key/
     )
     await assert.rejects(node.sync.register('nope', syncKey), /address/)
@@ -265,7 +266,7 @@ describe('AccountSync (direct dialing)', () => {
     await a.sync.register(ADDRESS, syncKey)
     await stranger.sync.register(
       ADDRESS,
-      deriveAccountSyncKeys(OTHER_SEED).syncKey
+      chatAccountFromSeed(OTHER_SEED).syncKey
     )
     const stream = new EventEmitter()
     stream.write = line => {
@@ -341,7 +342,7 @@ describe('AccountSync (several devices)', () => {
     await a.sync.register(ADDRESS, syncKey)
     await stranger.sync.register(
       ADDRESS,
-      deriveAccountSyncKeys(OTHER_SEED).syncKey
+      chatAccountFromSeed(OTHER_SEED).syncKey
     )
     await stranger.sync.append(ADDRESS, {
       kind: 'channel',
@@ -364,5 +365,114 @@ describe('AccountSync (several devices)', () => {
     await a.sync.append(ADDRESS, { kind: 'channel', id: 'x', data: {} })
     await waitFor(() => c.sync.list(ADDRESS).some(entry => entry.id === 'x'))
     assert.equal(c.sync.status(ADDRESS).writerCores >= 2, true)
+  })
+})
+
+describe('AccountSync chat topic re-lookup', () => {
+  // docs/protocol/v2/discovery.md §4: a missed first lookup must not leave
+  // two devices of one account apart for Hyperswarm's ten-minute re-query.
+  async function createLookupNode(context) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'most-account-look-'))
+    const store = new Corestore(root, {
+      primaryKey: Buffer.alloc(32).fill('most-box-global-shared-seed-v1'),
+      unsafe: true,
+    })
+    await store.ready()
+    const discovery = {
+      refreshes: 0,
+      refresh: async () => discovery.refreshes++,
+    }
+    const sync = new AccountSync({
+      store,
+      dataPath: root,
+      swarm: { join() {}, keyPair: { publicKey: Buffer.alloc(32, 1) } },
+      chatSwarm: { join: () => discovery },
+    })
+    cleanups.push(async () => fs.rmSync(root, { recursive: true, force: true }))
+    cleanups.push(async () => {
+      context.mock.timers.reset()
+      await sync.stop()
+      await store.close()
+    })
+    return { sync, discovery }
+  }
+
+  const flush = () => new Promise(resolve => setImmediate(resolve))
+
+  it('looks the chat topic up again at 5, 15, 30 and 60 s while no device answers', async t => {
+    const node = await createLookupNode(t)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    await node.sync.register(ADDRESS, syncKey)
+    const lookups = []
+    for (const at of [5000, 15000, 30000, 60000, 120000]) {
+      t.mock.timers.tick(at - (lookups.at(-1)?.at || 0))
+      await flush()
+      lookups.push({ at, refreshes: node.discovery.refreshes })
+    }
+    // Each re-lookup waits for the query in flight and refreshes again.
+    assert.deepEqual(
+      lookups.map(item => item.refreshes),
+      [2, 4, 6, 8, 8]
+    )
+  })
+
+  it('stops once a hello from another device of the account arrives', async t => {
+    const node = await createLookupNode(t)
+    const other = await createLookupNode(t)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    await node.sync.register(ADDRESS, syncKey)
+    await other.sync.register(ADDRESS, syncKey)
+    t.mock.timers.tick(5000)
+    await flush()
+    assert.equal(node.discovery.refreshes, 2)
+    const stream = new EventEmitter()
+    stream.write = line => {
+      void node.sync.handleMessage(null, JSON.parse(line))
+      return true
+    }
+    other.sync.attachStream(stream)
+    await flush()
+    t.mock.timers.tick(55000)
+    await flush()
+    assert.equal(node.discovery.refreshes, 2)
+  })
+})
+
+describe('AccountSync device count', () => {
+  it('counts devices heard in the last 30 days and drops a lost one', async () => {
+    let now = 1_000_000
+    const nodes = []
+    for (let i = 0; i < 2; i++) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'most-account-dev-'))
+      const store = new Corestore(root, {
+        primaryKey: Buffer.alloc(32).fill('most-box-global-shared-seed-v1'),
+        unsafe: true,
+      })
+      await store.ready()
+      const sync = new AccountSync({
+        store,
+        dataPath: root,
+        swarm: { join() {}, keyPair: { publicKey: Buffer.alloc(32, i + 1) } },
+        chatSwarm: { join() {} },
+        now: () => now,
+      })
+      cleanups.push(async () => {
+        await sync.stop()
+        await store.close()
+        fs.rmSync(root, { recursive: true, force: true })
+      })
+      await sync.register(ADDRESS, syncKey)
+      nodes.push(sync)
+    }
+    assert.equal(nodes[0].status(ADDRESS).devices, 1)
+    const stream = new EventEmitter()
+    stream.write = line => {
+      void nodes[0].handleMessage(null, JSON.parse(String(line)))
+      return true
+    }
+    nodes[1].attachStream(stream)
+    await waitFor(() => nodes[0].status(ADDRESS).devices === 2)
+    now += 30 * 24 * 60 * 60 * 1000
+    assert.equal(nodes[0].status(ADDRESS).devices, 1)
   })
 })
