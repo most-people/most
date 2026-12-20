@@ -2,18 +2,22 @@
 
 All notable changes to MostBox are documented in this file.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-21
 
 ### Added
 
 - Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and the full mobile edition (Discover → Quick send). The 墨盒 (inkbox) store edition hides it for now, since it has no sign-in yet. Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Each file is fetched by itself only once per device, so a file you delete is not fetched again, and a file whose name you already use for something else is kept, or sent, as `name (1).ext`. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
+- Strangers: one tap pairs you with a random stranger for an anonymous text chat; messages are not saved (web page `/strangers/`, full edition only; protocol `most-strangers/1`, draft).
+- The connect page `/connect/` replaces the connect-node dialog and can share a node as a one-tap invite link or QR code. Opening an invite link for a node you have not used before asks before connecting.
 
 ### Removed
 
 - **Breaking:** the MCP server is gone. The daemon no longer serves `/mcp`, `/api/mcp/*` or `/api/admin/mcp/clients`, `most-box mcp` is no longer a command, and the node admin page and `/docs/mcp/` no longer exist. Automation should use the HTTP API described by `/api/openapi.json`. Existing MCP client records in the node config directory are no longer read and can be deleted.
+- **Breaking:** v1 compatibility is gone. Chat history saved before the v2 upgrade (0.5.x, kept in `legacy-history-*.json`) is no longer shown, and signing in no longer moves a 0.5.x account that has not signed in since its node upgraded to v2 to the new address. 26-character v1 channel IDs are now ordinary public channel names. The old files stay on disk and are not deleted.
 
 ### Changed
 
+- **Breaking for node operators:** node administration (the node admin page, `/api/admin/*`, `/api/config`, `/api/node/diagnostics`, `/api/node/holdings`, `/api/node/logs` and the other admin APIs) answers only requests from the node's own computer (127.0.0.x); other requests get 403 `ADMIN_LOOPBACK_REQUIRED`. Claiming administration from another device (`POST /api/admin/access`, `adminAddress`) is gone. Manage a NAS or server node through an SSH tunnel, or from inside its Docker container.
 - **Breaking for nodes used from the official web pages:** the daemon no longer trusts `https://most.box` and `https://pre.most.box` by default. A node that serves those pages (including a desktop daemon opened from them) must list them in `MOSTBOX_ALLOWED_ORIGINS`, for example `MOSTBOX_ALLOWED_ORIGINS=https://most.box`. Only local origins stay in the default list, so a domain that changes hands is not trusted by existing nodes.
 - Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
 - The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
