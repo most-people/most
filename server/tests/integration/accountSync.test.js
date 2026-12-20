@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { MostBoxEngine } from '../../src/index.js'
 import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
+import { calculateCid } from '../../src/core/cid.js'
 
 const ADDRESS = `0x${'ab'.repeat(20)}`
 const { syncKey } = chatAccountFromSeed(`0x${'11'.repeat(32)}`)
@@ -30,10 +31,11 @@ async function fixture(context) {
   })
   return {
     directory,
-    async engine(name = String(engines.length)) {
+    async engine(name = String(engines.length), options = {}) {
       const engine = new MostBoxEngine({
         dataPath: path.join(directory, name),
         disableNetwork: true,
+        ...options,
       })
       engines.push(engine)
       await engine.start()
@@ -72,6 +74,34 @@ describe('engine account sync', () => {
       first.getAccountSyncStatus(ADDRESS).deviceId,
       second.getAccountSyncStatus(ADDRESS).deviceId
     )
+  })
+
+  it('waits before trying again a file whose seeds are offline', async t => {
+    const fx = await fixture(t)
+    const engine = await fx.engine('offline', { downloadTimeout: 300 })
+    // A file in the account list that no online node holds.
+    const { cid } = await calculateCid(Buffer.from('nobody seeds this'))
+    await engine.importUserData(ADDRESS, {
+      type: 'mostbox.account-backup',
+      schemaVersion: 1,
+      ownerAddress: ADDRESS,
+      profile: null,
+      channels: [],
+      files: [{ cid, fileName: 'offline.txt', size: 17 }],
+    })
+    const attempts = []
+    const warn = console.warn
+    console.warn = (...args) => {
+      if (String(args[0]).includes('Keep-all download')) attempts.push(args[0])
+      else warn(...args)
+    }
+    t.after(() => {
+      console.warn = warn
+    })
+    await engine.registerAccountSync(ADDRESS, syncKey, { keepAllFiles: true })
+    await waitFor(() => attempts.length > 0, 'the first keep-all attempt')
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    assert.equal(attempts.length, 1)
   })
 
   it('ignores a device registered with a different sync key', async t => {

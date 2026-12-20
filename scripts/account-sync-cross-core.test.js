@@ -193,7 +193,8 @@ it(
     )
 
     // Deleting, on the phone, a file only in the account's list removes the
-    // record on every device; the desktop keeps its own copy.
+    // record on every device, the desktop's list included; the desktop keeps
+    // the content and goes on seeding it.
     await mobile.registerAccountSync({
       address: ADDRESS,
       syncKey,
@@ -228,10 +229,16 @@ it(
           .some(entry => entry.id === onlyDesktop.cid),
       'the record removal to reach the desktop'
     )
+    await waitFor(
+      () =>
+        !desktop
+          .exportUserData(ADDRESS)
+          .files.some(file => file.cid === onlyDesktop.cid),
+      'the record to leave the desktop list'
+    )
     assert.ok(
-      desktop
-        .exportUserData(ADDRESS)
-        .files.some(file => file.cid === onlyDesktop.cid)
+      desktop.listHoldings().some(item => item.cid === onlyDesktop.cid),
+      'the desktop keeps seeding the content'
     )
     await assert.rejects(
       mobile.deleteHolding({ cid: onlyDesktop.cid }),

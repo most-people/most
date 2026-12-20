@@ -100,11 +100,18 @@ type Translate = (
   params?: Record<string, string | number>
 ) => string
 
-async function publishFile(file: File, customName?: string) {
+async function publishFile(
+  file: File,
+  customName?: string,
+  options: { renameOnConflict?: boolean } = {}
+) {
   const formData = new FormData()
   formData.append('file', file, customName || file.name)
   const res = await api.post('/api/publish', {
     body: formData,
+    searchParams: options.renameOnConflict
+      ? { renameOnConflict: 'true' }
+      : undefined,
     timeout: false,
     throwHttpErrors: false,
   })

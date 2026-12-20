@@ -150,7 +150,10 @@ export function registerFileRoutes(
       const publishResult = await engine.publishFile(
         result.filePath,
         result.filename,
-        { ownerAddress: c.get('userAddress') }
+        {
+          ownerAddress: c.get('userAddress'),
+          renameOnConflict: c.req.query('renameOnConflict') === 'true',
+        }
       )
       return c.json({ success: true, ...publishResult })
     } finally {

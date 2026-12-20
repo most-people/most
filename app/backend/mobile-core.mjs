@@ -10,6 +10,7 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
 import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
   QUICK_SEND_KIND,
@@ -149,6 +150,9 @@ const ACCOUNT_SYNC_FILE = 'account-sync.json'
 const ACCOUNT_SYNC_RECONCILE_DELAY = 1000
 // "Keep all my files": retry files whose seeds were offline after this long.
 const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
+// A channel that found no peers is not looked up again on every closing
+// connection for this long (docs/protocol/v2/discovery.md §4).
+const CHANNEL_QUIET_REFRESH_INTERVAL = 10 * 60 * 1000
 const TRANSFERS_FILE = 'transfers.json'
 // Account files the user deleted on this device: "keep all my files" leaves
 // them alone until the user downloads one again. Local only, never synced.
@@ -590,6 +594,8 @@ export class MobileP2PCore {
   #channelPeers = new Map()
   #channelRefreshTimers = new Set()
   #channelRefreshActive = new Set()
+  // channelKey -> time until which peer loss does not refresh it.
+  #channelQuietUntil = new Map()
   #channelStreams = new Map()
   #channelMessageCache = new Map()
   #channelMessageQueues = new Map()
@@ -616,12 +622,15 @@ export class MobileP2PCore {
   // Quick send items this device auto-received (id → sentAt), read lazily.
   #quickSendReceived = null
   #keepAllSkipped = null
+  // Whether node-holdings.json was read in full at start.
+  #holdingsLoaded = false
   #accountSyncQueue = Promise.resolve()
   #openAccountSyncGate = null
   #accountSyncTimer = null
   #keepAllFilesTimer = null
   #keepAllFilesRun = null
-  #keepAllFilesAgain = false
+  // The delay asked for while a run was going; null when none was.
+  #keepAllFilesAgainDelay = null
   #createSwarm
   #relayThrough = null
   // 'store' unless the app says 'direct': store builds save executables
@@ -1517,6 +1526,7 @@ export class MobileP2PCore {
         }
       }
 
+      this.#assertDownloadActive(requestId)
       fs.renameSync(tempPath, savePath)
 
       if (!(await this.#hasLocalCidContent(drive, driveKey))) {
@@ -1617,6 +1627,9 @@ export class MobileP2PCore {
       if (addresses.length === 0) {
         throw new Error('This CID is not available in local holdings')
       }
+      // A download of it (keep-all or quick send) would record a holding
+      // and publish the record again: stop it first.
+      if (this.#activeDownloadCids.has(cid)) await this.cancelDownload({ cid })
       for (const address of addresses) {
         await this.#accountSync.append(address, {
           kind: 'file',
@@ -1881,7 +1894,10 @@ export class MobileP2PCore {
   // no chat connection and the data topic while none of its cores has a
   // replication peer, then stop (docs/protocol/v2/discovery.md §4).
   // The same schedule runs again whenever a connection closes (see
-  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time.
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time. A
+  // channel whose schedule ended without peers is quiet: a closing connection
+  // (of any channel or file) does not restart it for
+  // CHANNEL_QUIET_REFRESH_INTERVAL.
   #scheduleChannelJoinRefresh(channelKey) {
     if (this.#channelRefreshActive.has(channelKey)) return
     this.#channelRefreshActive.add(channelKey)
@@ -1889,7 +1905,15 @@ export class MobileP2PCore {
     let step = 0
     const next = () => {
       const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
-      if (delay === undefined) return done()
+      if (delay === undefined) {
+        // Still no peers: other connections closing do not start this
+        // channel's lookups again for a while.
+        this.#channelQuietUntil.set(
+          channelKey,
+          Date.now() + CHANNEL_QUIET_REFRESH_INTERVAL
+        )
+        return done()
+      }
       const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
       const timer = setTimeout(() => {
         this.#channelRefreshTimers.delete(timer)
@@ -1897,7 +1921,10 @@ export class MobileP2PCore {
         if (!chatDiscovery) return done()
         const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
         const needData = !this.#channelHasReplicationPeer(channelKey)
-        if (!needChat && !needData) return done()
+        if (!needChat && !needData) {
+          this.#channelQuietUntil.delete(channelKey)
+          return done()
+        }
         if (needData) this.#refreshChannelDataDiscovery(channelKey)
         if (needChat) freshLookup(chatDiscovery)
         next()
@@ -1974,7 +2001,9 @@ export class MobileP2PCore {
   // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
   #refreshChannelsAfterPeerLoss() {
     if (!this.#swarm || this.#swarm.destroyed) return
+    const now = Date.now()
     for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      if ((this.#channelQuietUntil.get(channelKey) || 0) > now) continue
       this.#scheduleChannelJoinRefresh(channelKey)
     }
   }
@@ -2982,6 +3011,8 @@ export class MobileP2PCore {
       if (!localChannel) continue
 
       const peers = this.#channelPeers.get(localChannel.channelKey)
+      // A channel with a peer again is no longer quiet: losing it refreshes.
+      this.#channelQuietUntil.delete(localChannel.channelKey)
       if (peers) {
         peers.set(peerId, {
           peerId,
@@ -3691,6 +3722,13 @@ export class MobileP2PCore {
   // F3: a crash after a download is saved but before its holding is written
   // leaves a file nothing points at; drop it while the core owns the folder.
   #removeStrayDownloads() {
+    // Only with a holdings list read in full: a missing or unreadable one
+    // would make every saved file look stray, and data is never removed
+    // silently.
+    if (!this.#holdingsLoaded) {
+      this.#log('warn', 'Holdings were not read; leaving downloads untouched')
+      return
+    }
     let names = []
     try {
       names = fs.readdirSync(this.#downloadPath)
@@ -3713,11 +3751,14 @@ export class MobileP2PCore {
 
   #loadHoldings() {
     const filePath = path.join(this.#storagePath, HOLDINGS_FILE)
+    this.#holdingsLoaded = false
     try {
       if (!fs.existsSync(filePath)) return []
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
       if (!Array.isArray(parsed)) return []
-      return parsed.map(record => this.#normalizeHolding(record))
+      const holdings = parsed.map(record => this.#normalizeHolding(record))
+      this.#holdingsLoaded = true
+      return holdings
     } catch (err) {
       this.#log('warn', `Failed to load holdings: ${err.message}`)
       return []
@@ -3736,9 +3777,15 @@ export class MobileP2PCore {
       if (!fs.existsSync(filePath)) return []
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
       if (!Array.isArray(parsed)) return []
-      return parsed
-        .map(record => normalizeChannelRecord(record))
-        .filter(Boolean)
+      const loaded = []
+      const unrecognized = []
+      for (const record of parsed) {
+        const channel = normalizeChannelRecord(record)
+        if (channel) loaded.push(channel)
+        else unrecognized.push(record)
+      }
+      keepUnrecognizedRecords(filePath, unrecognized)
+      return loaded
     } catch (err) {
       this.#log('warn', `Failed to load channels: ${err.message}`)
       return []
@@ -4042,7 +4089,10 @@ export class MobileP2PCore {
   // account's list this device does not hold; downloads seed as usual.
   #scheduleKeepAllFiles(delay = 0) {
     if (this.#keepAllFilesRun) {
-      this.#keepAllFilesAgain = true
+      this.#keepAllFilesAgainDelay = Math.min(
+        this.#keepAllFilesAgainDelay ?? delay,
+        delay
+      )
       return
     }
     clearTimeout(this.#keepAllFilesTimer)
@@ -4050,10 +4100,9 @@ export class MobileP2PCore {
       this.#keepAllFilesTimer = null
       this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
         this.#keepAllFilesRun = null
-        if (this.#keepAllFilesAgain) {
-          this.#keepAllFilesAgain = false
-          this.#scheduleKeepAllFiles()
-        }
+        const againDelay = this.#keepAllFilesAgainDelay
+        this.#keepAllFilesAgainDelay = null
+        if (againDelay !== null) this.#scheduleKeepAllFiles(againDelay)
       })
     }, delay)
     this.#keepAllFilesTimer.unref?.()

@@ -161,7 +161,9 @@ function SendTimeline() {
 
   const sendFile = (file: File) =>
     run('file', async () => {
-      const published = await fileApi.publishFile(file)
+      const published = await fileApi.publishFile(file, undefined, {
+        renameOnConflict: true,
+      })
       await api.post('api/send', { json: { cid: published.cid } })
     })
 

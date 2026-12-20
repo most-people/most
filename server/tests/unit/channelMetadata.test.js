@@ -41,7 +41,7 @@ describe('channel metadata', () => {
     })
   })
 
-  it('keeps v2 records and drops records without a matching secret key', () => {
+  it('loads v2 records and keeps the others aside instead of dropping them', () => {
     withTempDir(directory => {
       const v2Key = Buffer.alloc(32, 7)
       fs.writeFileSync(
@@ -83,6 +83,15 @@ describe('channel metadata', () => {
           writerCoreKeys: ['v2-core'],
         },
       ])
+      const sidePath = path.join(directory, 'channels-unrecognized.json')
+      const kept = JSON.parse(fs.readFileSync(sidePath, 'utf8'))
+      assert.deepEqual(
+        kept.map(record => record?.channelId ?? null),
+        ['team-room', 'mismatch', null]
+      )
+      // Loading again does not copy the same records twice.
+      loadChannelsMetadata(directory)
+      assert.equal(JSON.parse(fs.readFileSync(sidePath, 'utf8')).length, 3)
     })
   })
 

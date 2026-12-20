@@ -142,6 +142,19 @@ describe('quick send', () => {
       'photo.jpg',
       { ownerAddress: ADDRESS }
     )
+    // Sending another photo.jpg publishes it under a numbered name too.
+    await assert.rejects(
+      first.publishFile(Buffer.from('a third photo'), 'photo.jpg', {
+        ownerAddress: ADDRESS,
+      }),
+      { code: 'CONFLICT' }
+    )
+    const third = await first.publishFile(
+      Buffer.from('a third photo'),
+      'photo.jpg',
+      { ownerAddress: ADDRESS, renameOnConflict: true }
+    )
+    assert.equal(third.fileName, 'photo (1).jpg')
     const sent = await first.sendQuickSend(ADDRESS, { cid: published.cid })
     await waitFor(
       () =>

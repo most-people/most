@@ -288,6 +288,9 @@ const ACCOUNT_SYNC_RECONCILE_DELAY = 400
 // "Keep all my files": how long to wait before trying files whose seeds
 // were offline again.
 const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
+// A channel that found no peers is not looked up again on every closing
+// connection for this long (docs/protocol/v2/discovery.md §4).
+const CHANNEL_QUIET_REFRESH_INTERVAL = 10 * 60 * 1000
 // 只改了 lastMessageAt 时，合并到这个间隔内最多写一次 channels.json。
 const CHANNEL_ACTIVITY_SAVE_DELAY = 2000
 
@@ -321,6 +324,8 @@ export class MostBoxEngine extends EventEmitter {
   #channelChatDiscoveries = new Map()
   #channelRefreshTimers = new Set()
   #channelRefreshActive = new Set()
+  // channelKey -> time until which peer loss does not refresh it.
+  #channelQuietUntil = new Map()
   #channelTopicMap = null
   #channelTopicMapVersion = 0
   #channelPeers = new Map()
@@ -335,7 +340,8 @@ export class MostBoxEngine extends EventEmitter {
   #openInitializedGate = null
   #keepAllFilesTimer = null
   #keepAllFilesRun = null
-  #keepAllFilesAgain = false
+  // The delay asked for while a run was going; null when none was.
+  #keepAllFilesAgainDelay = null
   // CIDs quick send is fetching now, so one file is not downloaded twice.
   #quickSendDownloads = new Set()
   // Quick send items this device auto-received (id → sentAt), read lazily.
@@ -1186,7 +1192,14 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
 
-      if (addToLibrary) {
+      if (addToLibrary && options.renameOnConflict) {
+        // Quick send: a name the library already uses for other content
+        // gets a number instead of failing.
+        safeFileName = this.#availableDisplayName(safeFileName, {
+          ownerAddress,
+          excludeCid: cidString,
+        })
+      } else if (addToLibrary) {
         this.#assertDisplayNameAvailable(safeFileName, {
           ownerAddress,
           excludeCid: repairingMissingContent ? cidString : undefined,
@@ -2993,6 +3006,7 @@ export class MostBoxEngine extends EventEmitter {
     const applied = []
     const channels = []
     const files = []
+    const removedFiles = new Set()
     let profile = null
     for (const [key, entry] of latest) {
       if (entry.kind === 'channel') {
@@ -3023,6 +3037,16 @@ export class MostBoxEngine extends EventEmitter {
             this.#getRecordUpdatedAt(existing) + 1
           ),
         })
+      } else if (entry.kind === 'file') {
+        // A record removed on another device leaves this device's list too,
+        // unless this device changed it later. The content stays: the
+        // holding keeps seeding and the node admin can still remove it.
+        const existing = this.#getPublishedBucket(address).find(
+          file => file.cid === entry.id
+        )
+        if (existing && this.#getRecordUpdatedAt(existing) > entry.updatedAt)
+          continue
+        removedFiles.add(entry.id)
       } else if (entry.kind === 'profile' && !entry.deleted) {
         profile = { ...entry.data, updatedAt: entry.updatedAt }
       } else {
@@ -3040,6 +3064,18 @@ export class MostBoxEngine extends EventEmitter {
       )
     }
     if (files.length > 0) this.#scheduleKeepAllFiles()
+    if (removedFiles.size > 0) {
+      const bucket = this.#getPublishedBucket(address)
+      const kept = bucket.filter(file => !removedFiles.has(file.cid))
+      if (kept.length !== bucket.length) {
+        this.#setPublishedBucket(address, kept)
+        this.#savePublishedMetadata()
+        this.emit('user:metadata:updated', {
+          ownerAddress: address,
+          scope: 'files',
+        })
+      }
+    }
 
     // 记录应用后的本地内容哈希，避免把刚收到的变更再发布回去。
     const published = this.#accountSync.getPublished(address)
@@ -3115,7 +3151,10 @@ export class MostBoxEngine extends EventEmitter {
   // seeds are offline are tried again later.
   #scheduleKeepAllFiles(delay = 0) {
     if (this.#keepAllFilesRun) {
-      this.#keepAllFilesAgain = true
+      this.#keepAllFilesAgainDelay = Math.min(
+        this.#keepAllFilesAgainDelay ?? delay,
+        delay
+      )
       return
     }
     clearTimeout(this.#keepAllFilesTimer)
@@ -3123,10 +3162,9 @@ export class MostBoxEngine extends EventEmitter {
       this.#keepAllFilesTimer = null
       this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
         this.#keepAllFilesRun = null
-        if (this.#keepAllFilesAgain) {
-          this.#keepAllFilesAgain = false
-          this.#scheduleKeepAllFiles()
-        }
+        const againDelay = this.#keepAllFilesAgainDelay
+        this.#keepAllFilesAgainDelay = null
+        if (againDelay !== null) this.#scheduleKeepAllFiles(againDelay)
       })
     }, delay)
     this.#keepAllFilesTimer.unref?.()
@@ -5033,7 +5071,10 @@ export class MostBoxEngine extends EventEmitter {
   // times, the chat topic while it has no chat connection and the data topic
   // while none of its cores has a replication peer, then stop.
   // The same schedule runs again whenever a connection closes (see
-  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time.
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time. A
+  // channel whose schedule ended without peers is quiet: a closing connection
+  // (of any channel or file) does not restart it for
+  // CHANNEL_QUIET_REFRESH_INTERVAL.
   #scheduleChannelJoinRefresh(channelKey) {
     if (this.#channelRefreshActive.has(channelKey)) return
     this.#channelRefreshActive.add(channelKey)
@@ -5041,7 +5082,15 @@ export class MostBoxEngine extends EventEmitter {
     let step = 0
     const next = () => {
       const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
-      if (delay === undefined) return done()
+      if (delay === undefined) {
+        // Still no peers: other connections closing do not start this
+        // channel's lookups again for a while.
+        this.#channelQuietUntil.set(
+          channelKey,
+          Date.now() + CHANNEL_QUIET_REFRESH_INTERVAL
+        )
+        return done()
+      }
       const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
       const timer = setTimeout(() => {
         this.#channelRefreshTimers.delete(timer)
@@ -5049,7 +5098,10 @@ export class MostBoxEngine extends EventEmitter {
         if (!chatDiscovery) return done()
         const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
         const needData = !this.#channelHasReplicationPeer(channelKey)
-        if (!needChat && !needData) return done()
+        if (!needChat && !needData) {
+          this.#channelQuietUntil.delete(channelKey)
+          return done()
+        }
         if (needData) this.#refreshChannelDataDiscovery(channelKey)
         if (needChat) freshLookup(chatDiscovery)
         next()
@@ -5067,7 +5119,9 @@ export class MostBoxEngine extends EventEmitter {
   // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
   #refreshChannelsAfterPeerLoss() {
     if (!this.#swarm || this.#swarm.destroyed) return
+    const now = Date.now()
     for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      if ((this.#channelQuietUntil.get(channelKey) || 0) > now) continue
       this.#scheduleChannelJoinRefresh(channelKey)
     }
   }
@@ -7590,6 +7644,8 @@ export class MostBoxEngine extends EventEmitter {
       if (!localChannel) continue
 
       const peers = this.#channelPeers.get(localChannel.channelKey)
+      // A channel with a peer again is no longer quiet: losing it refreshes.
+      this.#channelQuietUntil.delete(localChannel.channelKey)
       if (peers) {
         peers.set(peerId, {
           peerId,

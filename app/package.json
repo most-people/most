@@ -56,7 +56,7 @@
     "hypercore": "^11.42.1",
     "hypercore-crypto": "^3.7.0",
     "hyperdrive": "^13.3.4",
-    "hyperswarm": "^4.17.2",
+    "hyperswarm": "4.17.2",
     "ipfs-unixfs": "13.1.2",
     "ipfs-unixfs-importer": "17.1.1",
     "lucide-react-native": "^1.93.0",
@@ -82,5 +82,8 @@
     "ninja-runtime": "1.13.2",
     "tsx": "^4.23.16",
     "typescript": "6.0.3"
+  },
+  "overrides": {
+    "hyperdht": "6.37.0"
   }
 }

@@ -713,6 +713,54 @@ describe('mobile file downloads', () => {
     assert.equal(available.transfer.status, 'completed')
   })
 
+  it('stops a download of a record it deletes from the account list', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-delete-downloading-')
+    )
+    const core = new MobileP2PCore({
+      storagePath,
+      createSwarm: createRecordingSwarmFactory([]),
+    })
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    await core.start()
+    const address = `0x${'ab'.repeat(20)}`
+    await core.registerAccountSync({ address, syncKey: `0x${'5e'.repeat(32)}` })
+    const filePath = path.join(storagePath, 'note.txt')
+    await fs.writeFile(filePath, 'a record in the account list')
+    const published = await core.publishFile({ filePath, name: 'note.txt' })
+    const cid = published.holding.cid
+    // Let the record reach the account list (reconcile runs after 1s).
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    // Only the account list has it now, as if another device held it.
+    await core.deleteHolding({ cid })
+    await waitFor(
+      () => core.getSnapshot().holdings.some(item => item.accountOnly),
+      'the record to stay in the account list',
+      5000
+    )
+
+    const download = core.downloadLink({
+      link: published.transfer.link,
+      timeout: 30000,
+    })
+    download.catch(() => {})
+    await waitFor(
+      () =>
+        core
+          .getSnapshot()
+          .transfers.some(
+            item => item.cid === cid && item.status === 'running'
+          ),
+      'the download to start'
+    )
+    await core.deleteHolding({ cid })
+    await assert.rejects(download, /cancelled/)
+    assert.ok(!core.getSnapshot().holdings.some(item => item.cid === cid))
+  })
+
   it('recognizes complete zero-byte files after restart', async t => {
     const storagePath = await fs.mkdtemp(
       path.join(os.tmpdir(), 'mostbox-mobile-empty-file-')
@@ -829,6 +877,81 @@ describe('mobile file downloads', () => {
       assert.equal(result.holding.fileName, expected, String(distribution))
       await core.stop()
     }
+  })
+
+  it('keeps channel records it cannot read in a side file', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-unrecognized-channels-')
+    )
+    const newCore = () =>
+      new MobileP2PCore({
+        storagePath,
+        createSwarm: createRecordingSwarmFactory([]),
+      })
+    // A device that has run before.
+    const first = newCore()
+    await first.start()
+    await first.stop()
+    const core = newCore()
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    const legacy = {
+      channelId: 'old-room',
+      channelKey: 'old-room',
+      remark: 'x',
+    }
+    await fs.writeFile(
+      path.join(storagePath, CHANNELS_FILE),
+      JSON.stringify([legacy])
+    )
+    await core.start()
+    assert.deepEqual(core.getSnapshot().channels, [])
+    assert.deepEqual(
+      JSON.parse(
+        await fs.readFile(
+          path.join(storagePath, 'mobile-channels-unrecognized.json'),
+          'utf8'
+        )
+      ),
+      [legacy]
+    )
+  })
+
+  it('leaves downloads alone when the holdings list cannot be read', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-unread-holdings-')
+    )
+    const cores = []
+    t.after(async () => {
+      await Promise.allSettled(cores.map(core => core.stop()))
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    const startCore = async () => {
+      const core = new MobileP2PCore({
+        storagePath,
+        createSwarm: createRecordingSwarmFactory([]),
+      })
+      cores.push(core)
+      await core.start()
+      return core
+    }
+    // A device that has run before.
+    await (await startCore()).stop()
+    const saved = path.join(storagePath, 'downloads', 'saved.bin')
+    await fs.mkdir(path.dirname(saved), { recursive: true })
+    await fs.writeFile(saved, 'a file the user received')
+
+    // A torn write: the list exists but does not parse.
+    await fs.writeFile(path.join(storagePath, 'node-holdings.json'), '[{"ci')
+    await (await startCore()).stop()
+    assert.equal(await fs.readFile(saved, 'utf8'), 'a file the user received')
+
+    // A list read in full that does not name the file: it is stray.
+    await fs.writeFile(path.join(storagePath, 'node-holdings.json'), '[]')
+    await startCore()
+    await assert.rejects(fs.stat(saved), { code: 'ENOENT' })
   })
 
   it('does not treat holding metadata alone as local content', async t => {

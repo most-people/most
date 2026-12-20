@@ -6,7 +6,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Added
 
-- Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and the full mobile edition (Discover → Quick send). The 墨盒 (inkbox) store edition hides it for now, since it has no sign-in yet. Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Each file is fetched by itself only once per device, so a file you delete is not fetched again, and a file whose name you already use for something else is kept as `name (1).ext`. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
+- Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and the full mobile edition (Discover → Quick send). The 墨盒 (inkbox) store edition hides it for now, since it has no sign-in yet. Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Each file is fetched by itself only once per device, so a file you delete is not fetched again, and a file whose name you already use for something else is kept, or sent, as `name (1).ext`. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
 
 ### Removed
 
@@ -24,6 +24,12 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- Channel records this version cannot read (for example old v1 channels without a secret key) are no longer dropped on start: they are kept in `channels-unrecognized.json` (`mobile-channels-unrecognized.json` on mobile) next to the channel list.
+- The mobile app no longer removes its received files on start when its holdings list cannot be read (for example after a power loss during a write).
+- "Keep all my files on this device" waits 10 minutes before trying again a file whose seeds are offline, instead of trying again at once.
+- A file record deleted on one device leaves the file list on the account's other devices too; devices that hold the file keep it and go on seeding. Deleting a record on the phone while that file is downloading stops the download.
+- A channel that found no peers is no longer looked up again on every closing connection, which kept nodes in many quiet channels issuing DHT lookups while they seeded files.
+- Hyperswarm and HyperDHT are pinned to the versions the runtime patches were checked against. Installed as a dependency (`npx most-box`), an unchecked version now skips the patch with a warning instead of failing the install.
 - A download whose only seed keeps stalling now fails with the stall about 10 seconds after the seed's last retry, instead of waiting out the rest of the download deadline (minutes on slow links); if another seed turns up in those 10 seconds, the download moves to it.
 - A download no longer fails when its only seed stalls for a moment. A seed that sends nothing for 10 seconds used to be dropped for the rest of the download, so a brief connection loss with one seed online ended in an error at the deadline. Desktop and mobile now try such a seed again, after any other seed and at most three more times; seeds that send wrong bytes are still dropped.
 - A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.

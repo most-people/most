@@ -3,6 +3,7 @@ import path from 'node:path'
 import b4a from 'b4a'
 import { uniqueStrings } from '../core/channelIdentity.js'
 import { channelIdFromKey } from '../core/channelKeysV2.js'
+import { keepUnrecognizedRecords } from '../core/keepUnrecognized.js'
 import { readMetadataFile } from './metadataFile.js'
 
 export function getChannelsMetadataPath(dataPath) {
@@ -36,10 +37,18 @@ export function loadChannelsMetadata(dataPath) {
       if (!Array.isArray(channels)) {
         throw new TypeError('channels metadata must be an array')
       }
-      return channels
-        .filter(channel => channel && typeof channel === 'object')
-        .map(normalizeChannelRecord)
-        .filter(Boolean)
+      const loaded = []
+      const unrecognized = []
+      for (const channel of channels) {
+        const record =
+          channel && typeof channel === 'object'
+            ? normalizeChannelRecord(channel)
+            : null
+        if (record) loaded.push(record)
+        else unrecognized.push(channel)
+      }
+      keepUnrecognizedRecords(getChannelsMetadataPath(dataPath), unrecognized)
+      return loaded
     },
   })
 }
@@ -47,7 +56,8 @@ export function loadChannelsMetadata(dataPath) {
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
 
 // Records carry the channel secret key and derive the public channel key
-// from it; a record whose key does not match is dropped.
+// from it; a record whose key does not match is not loaded and is kept
+// in channels-unrecognized.json.
 function normalizeChannelRecord(channel) {
   if (
     typeof channel.secretKey !== 'string' ||

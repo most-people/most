@@ -1560,6 +1560,16 @@ export function createOpenApiSpec({
           summary: 'Publish a file and start seeding by CID',
           sideEffect: 'write',
           security: signedSecurity,
+          parameters: [
+            {
+              name: 'renameOnConflict',
+              in: 'query',
+              required: false,
+              description:
+                'true: a name the library already uses for other content gets a number, name (1).ext, instead of 409.',
+              schema: { type: 'string', enum: ['true'] },
+            },
+          ],
           requestBody: {
             required: true,
             content: {

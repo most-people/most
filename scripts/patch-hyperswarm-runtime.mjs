@@ -57,4 +57,22 @@ async function main() {
   console.log(`Discovery retry patch applied (Hyperswarm ${version}).`)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main()
+// In this repository an unchecked version fails the install, so an upgrade
+// is revalidated first. Installed as a dependency (npx most-box), the
+// lockfile and overrides do not apply: warn and run unpatched instead of
+// failing the whole install.
+function failOrWarn(err) {
+  if (
+    fileURLToPath(import.meta.url)
+      .split(/[\\/]/)
+      .includes('node_modules')
+  ) {
+    console.warn(`Discovery retry patch skipped: ${err.message}`)
+    return
+  }
+  throw err
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await main().catch(failOrWarn)
+}
