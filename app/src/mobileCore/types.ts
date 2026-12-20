@@ -61,6 +61,8 @@ export type MobileHolding = {
   shareLink: string
   localAvailable?: boolean
   localPath?: string
+  /** Only in the account's file list: another device has the file. */
+  accountOnly?: boolean
 }
 
 export type MobileTransfer = {

@@ -1606,7 +1606,28 @@ export class MobileP2PCore {
     const { cid, driveName } = this.#getCidInfo(input.cid)
     const existing = this.#holdings.find(holding => holding.cid === cid)
     if (!existing) {
-      throw new Error('This CID is not available in local holdings')
+      // A file only in the account's list (another device has it): remove
+      // the record from the list on every device, as desktop deletion does.
+      // Files other devices hold stay where they are.
+      const addresses = (this.#accountSync?.addresses() || []).filter(address =>
+        this.#accountSync
+          .list(address, { kind: 'file' })
+          .some(entry => entry.id === cid)
+      )
+      if (addresses.length === 0) {
+        throw new Error('This CID is not available in local holdings')
+      }
+      for (const address of addresses) {
+        await this.#accountSync.append(address, {
+          kind: 'file',
+          id: cid,
+          deleted: true,
+        })
+      }
+      if (this.#getKeepAllSkipped().delete(cid)) this.#saveKeepAllSkipped()
+      this.#log('info', `Removed account file record ${cid.slice(0, 16)}`)
+      this.#emitSnapshot()
+      return { cid, snapshot: this.getSnapshot() }
     }
 
     await this.#leaveCidTopic(cid)
@@ -4232,6 +4253,7 @@ export class MobileP2PCore {
             entry.data?.source === 'published' ? 'published' : 'downloaded',
           shareLink: buildMostLink(entry.id, fileName),
           localAvailable: false,
+          accountOnly: true,
         }
       })
   }

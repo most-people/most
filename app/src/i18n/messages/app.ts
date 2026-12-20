@@ -234,6 +234,23 @@ export const appMessages = {
     'zh-TW': '已刪除本機檔案並停止做種',
     en: 'Local file deleted and seeding stopped',
   },
+  'app.holding.deleteRecordTitle': {
+    'zh-CN': '删除文件记录',
+    'zh-TW': '刪除檔案記錄',
+    en: 'Delete file record',
+  },
+  'app.holding.deleteRecordBody': {
+    'zh-CN':
+      '这台设备上没有 {fileName}。将从你所有设备的文件列表中删除这条记录，已保存在其他设备上的文件不会被删除。',
+    'zh-TW':
+      '這台裝置上沒有 {fileName}。將從你所有裝置的檔案列表中刪除這條記錄，已儲存在其他裝置上的檔案不會被刪除。',
+    en: '{fileName} is not on this device. This removes its record from the file list on all your devices; copies other devices hold are not deleted.',
+  },
+  'app.holding.recordDeleted': {
+    'zh-CN': '已从文件列表删除',
+    'zh-TW': '已從檔案列表刪除',
+    en: 'Removed from the file list',
+  },
   'app.holding.deleteFailedTitle': {
     'zh-CN': '删除失败',
     'zh-TW': '刪除失敗',

@@ -1004,9 +1004,17 @@ function MostBoxApp() {
 
   const handleDeleteHolding = (holding: MobileHolding) => {
     if (!guardReady()) return
+    const accountOnly = holding.accountOnly === true
     alert(
-      t('app.holding.deleteTitle'),
-      t('app.holding.deleteBody', { fileName: holding.fileName }),
+      t(
+        accountOnly
+          ? 'app.holding.deleteRecordTitle'
+          : 'app.holding.deleteTitle'
+      ),
+      t(
+        accountOnly ? 'app.holding.deleteRecordBody' : 'app.holding.deleteBody',
+        { fileName: holding.fileName }
+      ),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -1016,13 +1024,20 @@ function MostBoxApp() {
             setDeletingCid(holding.cid)
             void core
               .deleteHolding({ cid: holding.cid })
-              .then(() => toast(t('app.holding.deleted'), 'success'))
+              .then(() =>
+                toast(
+                  t(
+                    accountOnly
+                      ? 'app.holding.recordDeleted'
+                      : 'app.holding.deleted'
+                  ),
+                  'success'
+                )
+              )
               .catch(error => {
                 alert(
                   t('app.holding.deleteFailedTitle'),
-                  error instanceof Error
-                    ? error.message
-                    : t('app.holding.deleteFailedBody')
+                  getFriendlyCoreError(error, locale)
                 )
               })
               .finally(() => setDeletingCid(null))

@@ -192,6 +192,52 @@ it(
       'the left group to be left on the phone'
     )
 
+    // Deleting, on the phone, a file only in the account's list removes the
+    // record on every device; the desktop keeps its own copy.
+    await mobile.registerAccountSync({
+      address: ADDRESS,
+      syncKey,
+      keepAllFiles: false,
+    })
+    const onlyDesktopPath = path.join(directory, 'only-desktop.txt')
+    fs.writeFileSync(onlyDesktopPath, 'a file only the desktop holds')
+    const onlyDesktop = await desktop.publishFile(
+      onlyDesktopPath,
+      'only-desktop.txt',
+      { ownerAddress: ADDRESS }
+    )
+    await waitFor(
+      () =>
+        mobile
+          .getSnapshot()
+          .holdings.find(item => item.cid === onlyDesktop.cid),
+      'the desktop-only file record to reach the phone'
+    )
+    const accountOnlyOnPhone = mobile
+      .getSnapshot()
+      .holdings.find(item => item.cid === onlyDesktop.cid)
+    assert.equal(accountOnlyOnPhone?.accountOnly, true)
+    await mobile.deleteHolding({ cid: onlyDesktop.cid })
+    assert.ok(
+      !mobile.getSnapshot().holdings.some(item => item.cid === onlyDesktop.cid)
+    )
+    await waitFor(
+      () =>
+        !desktop
+          .listAccountSyncEntries(ADDRESS, { kind: 'file' })
+          .some(entry => entry.id === onlyDesktop.cid),
+      'the record removal to reach the desktop'
+    )
+    assert.ok(
+      desktop
+        .exportUserData(ADDRESS)
+        .files.some(file => file.cid === onlyDesktop.cid)
+    )
+    await assert.rejects(
+      mobile.deleteHolding({ cid: onlyDesktop.cid }),
+      /not available/
+    )
+
     assert.equal(desktop.getAccountSyncStatus(ADDRESS).devices, 2)
     assert.equal(desktop.getAccountSyncStatus(ADDRESS).writerCores, 2)
     assert.equal(
