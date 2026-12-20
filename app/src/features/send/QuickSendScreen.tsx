@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as Clipboard from 'expo-clipboard'
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -75,6 +77,10 @@ export function QuickSendScreen({
   const { alert, toast } = useFeedback()
   const theme = useMostBoxTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
+  // Where this screen starts on screen: it sits below the app header, and
+  // the keyboard avoiding view needs that distance to size itself.
+  const frameRef = useRef<View>(null)
+  const [top, setTop] = useState(0)
   const [items, setItems] = useState<QuickSendItem[]>([])
   const [nextBefore, setNextBefore] = useState<string | null>(null)
   const [text, setText] = useState('')
@@ -191,148 +197,165 @@ export function QuickSendScreen({
   }
 
   return (
-    <View style={styles.page}>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => {
-          if (stickToEnd.current)
-            scrollRef.current?.scrollToEnd({ animated: false })
-        }}
+    <View
+      ref={frameRef}
+      onLayout={() =>
+        frameRef.current?.measureInWindow((_x, y) => setTop(Math.max(0, y)))
+      }
+      style={styles.page}
+    >
+      {/* Keeps the composer above the keyboard. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={top}
+        style={styles.page}
       >
-        {nextBefore ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy === 'earlier'}
-            onPress={loadEarlier}
-            style={styles.earlier}
-          >
-            <Text style={styles.earlierText}>{t('quickSend.loadEarlier')}</Text>
-          </Pressable>
-        ) : null}
-        {items.length === 0 ? (
-          <Text style={styles.hint}>{t('quickSend.empty')}</Text>
-        ) : null}
-        {items.map(item => (
-          <View
-            key={item.id}
-            style={[styles.row, item.mine ? styles.rowMine : null]}
-          >
-            <Text style={styles.meta}>
-              {item.mine
-                ? t('quickSend.thisDevice')
-                : t(`quickSend.from.${item.from.platform}` as MessageKey)}
-              {' · '}
-              {formatTime(item.sentAt, locale)}
-            </Text>
-            <View style={[styles.bubble, item.mine ? styles.bubbleMine : null]}>
-              {item.type === 'text' ? (
-                <Text selectable style={styles.text}>
-                  {item.text}
-                </Text>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => openFile(item)}
-                  style={styles.file}
-                >
-                  <File color={theme.colors.textSecondary} size={22} />
-                  <View style={styles.fileBody}>
-                    <Text numberOfLines={2} style={styles.text}>
-                      {item.fileName}
-                    </Text>
-                    <Text style={styles.meta}>
-                      {formatAttachmentSize(item.size || 0)}
-                      {' · '}
-                      {item.localAvailable
-                        ? t('quickSend.open')
-                        : item.receiving
-                          ? t('quickSend.receiving')
-                          : t('quickSend.receive')}
-                    </Text>
-                  </View>
-                  {item.receiving ? (
-                    <ActivityIndicator color={theme.colors.textSecondary} />
-                  ) : item.localAvailable ? null : (
-                    <Download color={theme.colors.textSecondary} size={18} />
-                  )}
-                </Pressable>
-              )}
-            </View>
-            <View style={[styles.actions, item.mine ? styles.rowMine : null]}>
-              {item.type === 'text' ? (
-                <Pressable
-                  accessibilityLabel={t('quickSend.copy')}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={async () => {
-                    await Clipboard.setStringAsync(item.text || '')
-                    toast(t('quickSend.copied'), 'success')
-                  }}
-                >
-                  <Copy color={theme.colors.textMuted} size={16} />
-                </Pressable>
-              ) : null}
-              <Pressable
-                accessibilityLabel={t('quickSend.delete')}
-                accessibilityRole="button"
-                disabled={busy === `delete:${item.id}`}
-                hitSlop={8}
-                onPress={() => confirmDelete(item)}
-              >
-                <Trash2 color={theme.colors.textMuted} size={16} />
-              </Pressable>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
-
-      <View style={styles.composer}>
-        <Pressable
-          accessibilityLabel={t('quickSend.attach')}
-          accessibilityRole="button"
-          disabled={Boolean(busy)}
-          onPress={sendFile}
-          style={styles.iconButton}
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (stickToEnd.current)
+              scrollRef.current?.scrollToEnd({ animated: false })
+          }}
         >
-          {busy === 'file' ? (
-            <ActivityIndicator color={theme.colors.text} />
-          ) : (
-            <Paperclip color={theme.colors.text} size={20} />
-          )}
-        </Pressable>
-        {textEnabled ? (
-          <>
-            <TextInput
-              maxLength={4000}
-              multiline
-              onChangeText={setText}
-              placeholder={t('quickSend.placeholder')}
-              placeholderTextColor={theme.colors.textMuted}
-              style={styles.input}
-              value={text}
-            />
+          {nextBefore ? (
             <Pressable
-              accessibilityLabel={t('quickSend.send')}
               accessibilityRole="button"
-              disabled={Boolean(busy) || !text.trim()}
-              onPress={sendText}
-              style={[
-                styles.iconButton,
-                styles.sendButton,
-                !text.trim() ? styles.disabled : null,
-              ]}
+              disabled={busy === 'earlier'}
+              onPress={loadEarlier}
+              style={styles.earlier}
             >
-              <Send color={theme.colors.onAccent} size={18} />
+              <Text style={styles.earlierText}>
+                {t('quickSend.loadEarlier')}
+              </Text>
             </Pressable>
-          </>
-        ) : (
-          <Text style={[styles.hint, styles.fileOnly]}>
-            {t('quickSend.attach')}
-          </Text>
-        )}
-      </View>
+          ) : null}
+          {items.length === 0 ? (
+            <Text style={styles.hint}>{t('quickSend.empty')}</Text>
+          ) : null}
+          {items.map(item => (
+            <View
+              key={item.id}
+              style={[styles.row, item.mine ? styles.rowMine : null]}
+            >
+              <Text style={styles.meta}>
+                {item.mine
+                  ? t('quickSend.thisDevice')
+                  : t(`quickSend.from.${item.from.platform}` as MessageKey)}
+                {' · '}
+                {formatTime(item.sentAt, locale)}
+              </Text>
+              <View
+                style={[styles.bubble, item.mine ? styles.bubbleMine : null]}
+              >
+                {item.type === 'text' ? (
+                  <Text selectable style={styles.text}>
+                    {item.text}
+                  </Text>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => openFile(item)}
+                    style={styles.file}
+                  >
+                    <File color={theme.colors.textSecondary} size={22} />
+                    <View style={styles.fileBody}>
+                      <Text numberOfLines={2} style={styles.text}>
+                        {item.fileName}
+                      </Text>
+                      <Text style={styles.meta}>
+                        {formatAttachmentSize(item.size || 0)}
+                        {' · '}
+                        {item.localAvailable
+                          ? t('quickSend.open')
+                          : item.receiving
+                            ? t('quickSend.receiving')
+                            : t('quickSend.receive')}
+                      </Text>
+                    </View>
+                    {item.receiving ? (
+                      <ActivityIndicator color={theme.colors.textSecondary} />
+                    ) : item.localAvailable ? null : (
+                      <Download color={theme.colors.textSecondary} size={18} />
+                    )}
+                  </Pressable>
+                )}
+              </View>
+              <View style={[styles.actions, item.mine ? styles.rowMine : null]}>
+                {item.type === 'text' ? (
+                  <Pressable
+                    accessibilityLabel={t('quickSend.copy')}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={async () => {
+                      await Clipboard.setStringAsync(item.text || '')
+                      toast(t('quickSend.copied'), 'success')
+                    }}
+                  >
+                    <Copy color={theme.colors.textMuted} size={16} />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityLabel={t('quickSend.delete')}
+                  accessibilityRole="button"
+                  disabled={busy === `delete:${item.id}`}
+                  hitSlop={8}
+                  onPress={() => confirmDelete(item)}
+                >
+                  <Trash2 color={theme.colors.textMuted} size={16} />
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+
+        <View style={styles.composer}>
+          <Pressable
+            accessibilityLabel={t('quickSend.attach')}
+            accessibilityRole="button"
+            disabled={Boolean(busy)}
+            onPress={sendFile}
+            style={styles.iconButton}
+          >
+            {busy === 'file' ? (
+              <ActivityIndicator color={theme.colors.text} />
+            ) : (
+              <Paperclip color={theme.colors.text} size={20} />
+            )}
+          </Pressable>
+          {textEnabled ? (
+            <>
+              <TextInput
+                maxLength={4000}
+                multiline
+                onChangeText={setText}
+                placeholder={t('quickSend.placeholder')}
+                placeholderTextColor={theme.colors.textMuted}
+                style={styles.input}
+                value={text}
+              />
+              <Pressable
+                accessibilityLabel={t('quickSend.send')}
+                accessibilityRole="button"
+                disabled={Boolean(busy) || !text.trim()}
+                onPress={sendText}
+                style={[
+                  styles.iconButton,
+                  styles.sendButton,
+                  !text.trim() ? styles.disabled : null,
+                ]}
+              >
+                <Send color={theme.colors.onAccent} size={18} />
+              </Pressable>
+            </>
+          ) : (
+            <Text style={[styles.hint, styles.fileOnly]}>
+              {t('quickSend.attach')}
+            </Text>
+          )}
+        </View>
+      </KeyboardAvoidingView>
     </View>
   )
 }
