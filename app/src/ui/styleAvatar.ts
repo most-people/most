@@ -17,6 +17,14 @@ const styleDefinitions = {
 
 export const avatarStyles = Object.keys(styleDefinitions)
 
+// Lorelei is black line art on a transparent canvas, unreadable on the dark
+// theme, so it gets a white background. Mirrors server/src/utils/avatar.js.
+const styleOptions: Partial<
+  Record<keyof typeof styleDefinitions, { backgroundColor: string }>
+> = {
+  lorelei: { backgroundColor: '#ffffff' },
+}
+
 const STYLE_AVATAR_PATTERN = /^([a-z-]+):([0-9A-Za-z_-]{1,64})$/
 const styles = new Map<string, Style>()
 
@@ -29,5 +37,5 @@ export function styleAvatarXml(avatar?: string): string | null {
     style = new Style(styleDefinitions[name])
     styles.set(name, style)
   }
-  return new Avatar(style, { seed: match[2] }).toString()
+  return new Avatar(style, { ...styleOptions[name], seed: match[2] }).toString()
 }

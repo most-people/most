@@ -23,6 +23,12 @@ const styleLoaders = {
 
 export const avatarStyles = Object.keys(styleLoaders)
 
+// Lorelei is black line art on a transparent canvas, unreadable on the dark
+// theme, so it gets a white background. Mirrors app/src/ui/styleAvatar.ts.
+const styleOptions = {
+  lorelei: { backgroundColor: '#ffffff' },
+}
+
 const styles = new Map()
 const loadingStyles = new Map()
 const styleListeners = new Set()
@@ -65,7 +71,7 @@ function createStyleAvatar(style, seed) {
     loadAvatarStyle(style).catch(() => {})
     return ''
   }
-  return new Avatar(instance, { seed }).toDataUri()
+  return new Avatar(instance, { ...styleOptions[style], seed }).toDataUri()
 }
 
 function parseRandomAvatar(avatar) {
