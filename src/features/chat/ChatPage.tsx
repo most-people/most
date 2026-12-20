@@ -39,7 +39,7 @@ import { LogoIcon } from '~/components/icons/LogoIcon'
 import { api, getApiRequestHeaders } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMostLink } from '~server/src/core/mostLink.js'
-import { getCachedAvatar } from '~/lib/avatarCache'
+import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import {
@@ -169,6 +169,7 @@ function randomUuid() {
 }
 
 function ChatPageContent() {
+  useAvatarStyles()
   const navigate = useNavigate()
   const hasBackend = useAppStore(s => s.hasBackend)
   const appearance = useAppStore(s => s.appearance)

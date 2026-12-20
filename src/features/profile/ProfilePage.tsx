@@ -20,7 +20,7 @@ import { ProfileCollapsible } from '~/features/profile/ProfileCollapsible'
 import { ProfileAccountSyncPanel } from '~/features/profile/ProfileAccountSyncPanel'
 import { useAccountSync } from '~/features/profile/useAccountSync'
 import { ProfileDeviceCertPanel } from '~/features/profile/ProfileDeviceCertPanel'
-import { getCachedAvatar } from '~/lib/avatarCache'
+import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
 import {
   loadRecentCustomAvatar,
   saveRecentCustomAvatar,
@@ -29,6 +29,7 @@ import { api } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
 import {
   avatarStyles,
+  loadAvatarStyle,
   createRandomAvatarValue,
   createStyleAvatarValue,
   getRandomAvatarStyle,
@@ -54,7 +55,8 @@ function getStylePreview(value: string) {
   let preview = stylePreviews.get(value)
   if (!preview) {
     preview = getCachedAvatar('', value)
-    stylePreviews.set(value, preview)
+    // Keep only drawn previews: a style still loading gives a placeholder.
+    if (preview.startsWith('data:')) stylePreviews.set(value, preview)
   }
   return preview
 }
@@ -70,6 +72,11 @@ function isSupportedAvatarValue(value: string) {
 }
 
 export default function ProfilePage() {
+  useAvatarStyles()
+  // The style picker shows every style.
+  useEffect(() => {
+    for (const style of avatarStyles) loadAvatarStyle(style).catch(() => {})
+  }, [])
   const { locale, localeName, t } = useI18n()
   const addToast = useAppStore(s => s.addToast)
   const hasBackend = useAppStore(s => s.hasBackend)

@@ -7,7 +7,7 @@ import {
   Signal,
 } from 'lucide-react'
 import { SafeImage } from '~/components/SafeImage'
-import { getCachedAvatar } from '~/lib/avatarCache'
+import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
 import { type VoiceParticipant } from '~/hooks/useVoiceRoom'
 import { useI18n } from '~/lib/i18n'
 
@@ -26,6 +26,7 @@ interface ChatVoiceRoomPanelProps {
 }
 
 function VoiceMemberCard({ participant }: { participant: VoiceParticipant }) {
+  useAvatarStyles()
   const { t } = useI18n()
   const failed = !participant.local && participant.connectionState === 'failed'
   const statusLabel = participant.local

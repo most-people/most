@@ -1,4 +1,4 @@
-import { describe, it, test } from 'node:test'
+import { before, describe, it, test } from 'node:test'
 import assert from 'node:assert'
 import {
   avatarStyles,
@@ -9,9 +9,29 @@ import {
   getRandomAvatarStyle,
   getStyleAvatarSeed,
   isRandomAvatarValue,
+  loadAvatarStyle,
+  subscribeAvatarStyles,
 } from '../../src/utils/avatar.js'
 
+test('a style still loading shows the address avatar, then itself', async () => {
+  const address = '0x' + 'cd'.repeat(20)
+  const value = 'waves:0123456789abcdef'
+  let notified = 0
+  const unsubscribe = subscribeAvatarStyles(() => {
+    notified += 1
+  })
+  assert.equal(generateAvatar(address, value), createAddressAvatar(address))
+  assert.equal(generateAvatar('', value), '/avatar.png')
+  await loadAvatarStyle('waves')
+  unsubscribe()
+  assert.ok(notified >= 1)
+  assert.ok(generateAvatar(address, value).startsWith('data:image/svg+xml'))
+  assert.notEqual(generateAvatar(address, value), createAddressAvatar(address))
+})
+
 describe('generateAvatar', () => {
+  before(() => Promise.all(avatarStyles.map(loadAvatarStyle)))
+
   it('returns default image for empty address', () => {
     const result = generateAvatar('')
     assert.strictEqual(result, '/avatar.png')

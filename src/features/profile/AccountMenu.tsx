@@ -3,9 +3,10 @@ import { User } from 'lucide-react'
 import { SafeImage } from '~/components/SafeImage'
 import { useI18n } from '~/lib/i18n'
 import { useUserStore } from '~/stores/userStore'
-import { getCachedAvatar } from '~/lib/avatarCache'
+import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
 
 export function AccountMenuButton() {
+  useAvatarStyles()
   const { t } = useI18n()
   const identity = useUserStore(s => s.identity)
   const avatarSrc = getCachedAvatar(identity?.address, identity?.avatar)

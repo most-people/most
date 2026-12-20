@@ -26,7 +26,6 @@ function generateChannelDiscoveryKey(handle) {
   return channelTopics(resolveChannelHandle(handle).key).replication
 }
 import { MobileP2PCore } from './mobile-core.mjs'
-import { chatAccountFromSeed } from '../../server/src/utils/chatIdentity.js'
 import { Wallet } from 'ethers'
 import { buildSignedEntry } from './channel-signed-entry.mjs'
 import {
@@ -690,7 +689,8 @@ describe('mobile file downloads', () => {
     const address = `0x${'ab'.repeat(20)}`
     await core.registerAccountSync({
       address,
-      syncKey: chatAccountFromSeed(`0x${'5e'.repeat(32)}`).syncKey,
+      // Any 32-byte key will do; the test only needs sync set up.
+      syncKey: `0x${'5e'.repeat(32)}`,
     })
     await assert.rejects(
       core.sendQuickSend({ address, cid }),
