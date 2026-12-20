@@ -3804,13 +3804,15 @@ export class MobileP2PCore {
   }
 
   /**
-   * Whether this device can serve `cid`: a holding whose content was found
-   * readable at `/<cid>` (seed state), not the holding record alone.
+   * Whether this device can serve `cid`: a holding whose content was not
+   * found missing. Holdings are checked at `/<cid>` when seeding resumes
+   * after start; until then the record stands, once the check fails it no
+   * longer does.
    */
   #holds(cid) {
     return (
       this.#holdings.some(holding => holding.cid === cid) &&
-      this.#seedStates.get(cid)?.localAvailable === true
+      this.#seedStates.get(cid)?.localAvailable !== false
     )
   }
 

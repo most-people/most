@@ -5,6 +5,8 @@ import * as Clipboard from 'expo-clipboard'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -87,6 +89,21 @@ export function QuickSendScreen({
   const [busy, setBusy] = useState('')
   const scrollRef = useRef<ScrollView>(null)
   const stickToEnd = useRef(true)
+  // Follow new items only while the user is at the bottom. Judged when the
+  // user's own scroll ends: layout and scrollToEnd also report scrolls.
+  // Android drops a scrollToEnd made before the new content is laid out,
+  // so it waits a frame.
+  const followNewItems = () => {
+    if (!stickToEnd.current) return
+    requestAnimationFrame(() =>
+      scrollRef.current?.scrollToEnd({ animated: false })
+    )
+  }
+  const followIfAtEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
+    stickToEnd.current =
+      contentSize.height - contentOffset.y - layoutMeasurement.height < 48
+  }
 
   const fail = useCallback(
     (error: unknown) =>
@@ -214,19 +231,10 @@ export function QuickSendScreen({
           ref={scrollRef}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
-          scrollEventThrottle={100}
-          onScroll={event => {
-            // Follow new items only while the user is at the bottom.
-            const { contentOffset, contentSize, layoutMeasurement } =
-              event.nativeEvent
-            stickToEnd.current =
-              contentSize.height - contentOffset.y - layoutMeasurement.height <
-              48
-          }}
-          onContentSizeChange={() => {
-            if (stickToEnd.current)
-              scrollRef.current?.scrollToEnd({ animated: false })
-          }}
+          onScrollEndDrag={followIfAtEnd}
+          onMomentumScrollEnd={followIfAtEnd}
+          onContentSizeChange={followNewItems}
+          onLayout={followNewItems}
         >
           {nextBefore ? (
             <Pressable
