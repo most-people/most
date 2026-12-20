@@ -1458,6 +1458,7 @@ function MostBoxApp() {
                       ? 'quickSend.signedOut'
                       : null
                 }
+                onSignIn={openNodeStatus}
                 revision={currentSnapshot.quickSendRevision || 0}
                 textEnabled={PRODUCT_PROFILE.features.quickSendText}
                 load={options => core.loadQuickSend(options)}

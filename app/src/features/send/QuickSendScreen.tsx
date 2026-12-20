@@ -33,6 +33,8 @@ import { useFeedback } from '../../ui/feedback'
 type QuickSendScreenProps = {
   /** Why quick send cannot be used here, or null when it can. */
   blockedReason: MessageKey | null
+  /** Opens the sign-in panel; shown when the user is signed out. */
+  onSignIn?: () => void
   /** Changes when items change on this device or arrive from another. */
   revision: number
   textEnabled: boolean
@@ -60,6 +62,7 @@ function formatTime(sentAt: number, locale: string) {
 
 export function QuickSendScreen({
   blockedReason,
+  onSignIn,
   revision,
   textEnabled,
   load,
@@ -171,6 +174,18 @@ export function QuickSendScreen({
     return (
       <View style={styles.blocked}>
         <Text style={styles.hint}>{t(blockedReason)}</Text>
+        {blockedReason === 'quickSend.signedOut' && onSignIn ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSignIn}
+            style={({ pressed }) => [
+              styles.signIn,
+              pressed ? styles.disabled : null,
+            ]}
+          >
+            <Text style={styles.signInText}>{t('node.account.signIn')}</Text>
+          </Pressable>
+        ) : null}
       </View>
     )
   }
@@ -326,7 +341,14 @@ function createStyles(theme: MostBoxTheme) {
   const { colors, radii } = theme
   return StyleSheet.create({
     page: { flex: 1 },
-    blocked: { padding: 24 },
+    blocked: { alignItems: 'center', gap: 16, padding: 24 },
+    signIn: {
+      backgroundColor: colors.accent,
+      borderRadius: radii.full,
+      paddingHorizontal: 28,
+      paddingVertical: 10,
+    },
+    signInText: { color: colors.onAccent, fontSize: 15, fontWeight: '600' },
     list: { gap: 14, padding: 16, paddingBottom: 24 },
     hint: {
       color: colors.textSecondary,

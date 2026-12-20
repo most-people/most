@@ -40,16 +40,20 @@ export function DiscoverScreen({
     if (reselectToken) scrollRef.current?.scrollTo({ y: 0, animated: true })
   }, [reselectToken])
   const actions = [
-    {
-      title: t('quickSend.title'),
-      hint: t(
-        PRODUCT_PROFILE.features.quickSendText
-          ? 'quickSend.entry'
-          : 'quickSend.entryFiles'
-      ),
-      Icon: Send,
-      onPress: onOpenQuickSend,
-    },
+    ...(PRODUCT_PROFILE.features.quickSend
+      ? [
+          {
+            title: t('quickSend.title'),
+            hint: t(
+              PRODUCT_PROFILE.features.quickSendText
+                ? 'quickSend.entry'
+                : 'quickSend.entryFiles'
+            ),
+            Icon: Send,
+            onPress: onOpenQuickSend,
+          },
+        ]
+      : []),
     ...(PRODUCT_PROFILE.features.chat
       ? [
           {
