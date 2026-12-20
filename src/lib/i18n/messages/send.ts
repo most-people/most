@@ -1,11 +1,11 @@
 // Quick send (docs/protocol/v2/chat.md §8.4).
 export const zhCNSendMessages = {
   'send.meta.title': 'MostBox - 快传',
-  'send.meta.desc': '在登录同一账号的设备之间互发文字和文件',
+  'send.meta.desc': '在你的手机、电脑和网页之间传文字和文件',
   'send.title': '快传',
   'send.subtitle':
-    '发到这里的内容会出现在你登录同一账号的其他设备上；50 MB 以内的文件对方在线时自动接收。',
-  'send.signedOut': '登录后，就能在你登录同一账号的设备之间互发内容。',
+    '登录同一账号的设备都能看到这里的内容。50 MB 以内的文件，设备在线时会自动接收。',
+  'send.signedOut': '登录后，就能在你的手机、电脑和网页之间传文字和文件。',
   'send.login': '登录',
   'send.syncRequired':
     '这个节点还没有为你的账号开启账号同步，请重新登录后再试。',
@@ -34,11 +34,11 @@ export const zhCNSendMessages = {
 
 export const zhTWSendMessages = {
   'send.meta.title': 'MostBox - 快傳',
-  'send.meta.desc': '在登入同一帳號的裝置之間互傳文字和檔案',
+  'send.meta.desc': '在你的手機、電腦和網頁之間傳文字和檔案',
   'send.title': '快傳',
   'send.subtitle':
-    '傳到這裡的內容會出現在你登入同一帳號的其他裝置上；50 MB 以內的檔案對方在線時自動接收。',
-  'send.signedOut': '登入後，就能在你登入同一帳號的裝置之間互傳內容。',
+    '登入同一帳號的裝置都能看到這裡的內容。50 MB 以內的檔案，裝置在線時會自動接收。',
+  'send.signedOut': '登入後，就能在你的手機、電腦和網頁之間傳文字和檔案。',
   'send.login': '登入',
   'send.syncRequired':
     '這個節點還沒有為你的帳號開啟帳號同步，請重新登入後再試。',
@@ -68,12 +68,12 @@ export const zhTWSendMessages = {
 export const enSendMessages = {
   'send.meta.title': 'MostBox - Quick send',
   'send.meta.desc':
-    'Send text and files between devices signed in to your account',
+    'Move text and files between your phones, computers and browsers',
   'send.title': 'Quick send',
   'send.subtitle':
-    'What you send here appears on your other signed-in devices; files up to 50 MB are received automatically while they are online.',
+    'Every device signed in to this account sees what is here. Files up to 50 MB are received automatically while a device is online.',
   'send.signedOut':
-    'Sign in to send things between the devices signed in to your account.',
+    'Sign in to move text and files between your phones, computers and browsers.',
   'send.login': 'Sign in',
   'send.syncRequired':
     'Account sync is not on for your account on this node. Sign in again and retry.',
