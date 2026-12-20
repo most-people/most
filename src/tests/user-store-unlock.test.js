@@ -130,7 +130,7 @@ test('logging out clears the seed and rejects unlocking', async () => {
   const state = () => useUserStore.getState()
 
   const pendingBefore = (state().initializeUser(), state().unlockSeed())
-  state().logoutUser()
+  await state().logoutUser()
   assert.equal(await pendingBefore, null)
   assert.equal(state().seed, null)
   assert.equal(state().identity, null)
@@ -209,4 +209,40 @@ test('a stored v1 identity is dropped so the user signs in again', async () => {
   useUserStore.getState().initializeUser()
   assert.equal(useUserStore.getState().identity, null)
   assert.equal(localStorage.getItem('mostbox_identity'), null)
+})
+
+test('logging out asks the node to stop syncing the account first', async () => {
+  const { useUserStore } = await loadModules()
+  await signIn(useUserStore)
+  const state = () => useUserStore.getState()
+  const requests = []
+  const realFetch = globalThis.fetch
+  // The API layer needs a page and a node address to build request URLs.
+  globalThis.window = { location: new URL('http://127.0.0.1:2020/') }
+  localStorage.setItem('mostbox_backend_url', 'http://127.0.0.1:1976')
+  globalThis.fetch = async input => {
+    const request = input instanceof Request ? input : new Request(input)
+    requests.push({
+      method: request.method,
+      path: new URL(request.url).pathname,
+      signed: Boolean(request.headers.get('authorization')),
+      signedIn: Boolean(state().identity),
+    })
+    return new Response('{"success":true}', {
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+  try {
+    await state().logoutUser()
+  } finally {
+    globalThis.fetch = realFetch
+    delete globalThis.window
+  }
+  const unregister = requests.find(
+    item => item.method === 'DELETE' && item.path === '/api/user/sync'
+  )
+  assert.ok(unregister, 'DELETE /api/user/sync was not sent')
+  assert.equal(unregister.signed, true)
+  assert.equal(unregister.signedIn, true)
+  assert.equal(state().identity, null)
 })

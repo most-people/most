@@ -73,10 +73,17 @@ export function createAddressAvatar(address) {
   return new Avatar(addressStyle, { seed: 'most.box@' + address }).toDataUri()
 }
 
+// The built-in pictures (0.8.5 and earlier) are gone; profiles and member
+// records that still name one get the address avatar instead of a 404.
+const RETIRED_DEFAULT_AVATAR_PATTERN = /^\/avatars\/default\/[^/]+\.svg$/
+
 export function generateAvatar(address, avatar) {
   const random = parseRandomAvatar(avatar)
   if (random) return createStyleAvatar(random.style, random.seed)
-  if (avatar) return avatar
+  const retired =
+    typeof avatar === 'string' &&
+    RETIRED_DEFAULT_AVATAR_PATTERN.test(avatar.trim())
+  if (avatar && !retired) return avatar
   if (!address) return '/avatar.png'
   return createAddressAvatar(address)
 }

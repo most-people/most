@@ -100,6 +100,63 @@ describe('quick send', () => {
     assert.ok(second.listHoldings().some(h => h.cid === published.cid))
   })
 
+  it('does not fetch a deleted file again after a restart', async t => {
+    const { first, second, make, connections } = await pair(t)
+    const content = Buffer.from('deleted after it arrived')
+    const published = await first.publishFile(content, 'note.txt', {
+      ownerAddress: ADDRESS,
+    })
+    const sent = await first.sendQuickSend(ADDRESS, { cid: published.cid })
+    await waitFor(
+      () =>
+        second
+          .listQuickSend(ADDRESS)
+          .items.find(item => item.id === sent.id && item.localAvailable),
+      'the second engine to download the file'
+    )
+    await second.deletePublishedFile(published.cid, { ownerAddress: ADDRESS })
+    assert.ok(!second.listHoldings().some(h => h.cid === published.cid))
+
+    for (const connection of connections.splice(0)) connection.close()
+    await second.stop()
+    const restarted = await make('second')
+    connections.push(first.replicateWith(restarted))
+    await waitFor(
+      () =>
+        restarted
+          .listQuickSend(ADDRESS)
+          .items.some(item => item.id === sent.id),
+      'the restarted engine to read the item'
+    )
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    assert.ok(!restarted.listHoldings().some(h => h.cid === published.cid))
+  })
+
+  it('keeps a file whose name is taken under a numbered name', async t => {
+    const { first, second } = await pair(t)
+    await second.publishFile(Buffer.from('the older photo'), 'photo.jpg', {
+      ownerAddress: ADDRESS,
+    })
+    const published = await first.publishFile(
+      Buffer.from('the newer photo'),
+      'photo.jpg',
+      { ownerAddress: ADDRESS }
+    )
+    const sent = await first.sendQuickSend(ADDRESS, { cid: published.cid })
+    await waitFor(
+      () =>
+        second
+          .listQuickSend(ADDRESS)
+          .items.find(item => item.id === sent.id && item.localAvailable),
+      'the second engine to download the file'
+    )
+    const names = second
+      .listPublishedFiles({ ownerAddress: ADDRESS })
+      .map(file => file.fileName)
+      .sort()
+    assert.deepEqual(names, ['photo (1).jpg', 'photo.jpg'])
+  })
+
   it('keeps accounts apart and needs account sync', async t => {
     const { first, make, connections } = await pair(t)
     const stranger = await make('stranger')

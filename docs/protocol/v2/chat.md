@@ -251,7 +251,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 - `channel` 墓碑使本机退出该频道；新条目使本机加入，`data` 中带 `remark` / `pinned` 时覆盖本地设置。新设备第一次发布频道时省略空的 `remark` 与未置顶的 `pinned`，避免覆盖其他设备已有的设置。
 - `file` 条目进入本机文件列表，内容不随日志传输；本机按 CID 下载并校验（F1）。`file` 墓碑不删除其他设备的文件。
 - `profile` 只由有可编辑资料的客户端应用；移动内置节点保留条目但不应用。
-- 每台设备可单独开启“保存全部文件”：按 CID 下载文件列表中本机没有的全部文件并做种，失败的 10 分钟后重试。这是本地设置，不写入日志。
+- 每台设备可单独开启“保存全部文件”：按 CID 下载文件列表中本机没有的全部文件并做种，失败的 10 分钟后重试。这是本地设置，不写入日志。用户在本机删掉的文件记入本机的跳过列表，“保存全部文件”不再取回，直到用户再次主动下载它；跳过列表同样只在本机。
 
 实现：`server/src/core/accountSyncLog.js`（`AccountSyncLog`）；桌面绑定 `server/src/node/accountSync.js`，应用与发布在 `server/src/index.js` 的 `#applyAccountSyncChange` / `#reconcileAccountSync`；移动在 `app/backend/mobile-core.mjs` 的同名方法。
 
@@ -279,7 +279,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
   - `from = {platform}`，`platform` 为 `android`、`ios`、`windows`、`macos`、`linux`、`web` 之一，只用于显示。不写设备名、型号或主机名。
 - 不合以上规则的 `send` 条目不显示、不下载。
 - 排序按 `(updatedAt, id)` 升序；界面分页读取，每页最多 100 条，不截断、不过期。
-- 自动接收：其他设备发来的文件，若 `size` ≤ 50 MiB（52428800 字节）、`updatedAt` 在本机时间 24 小时以内、本机还没有可读的 `/<cid>`，在线设备收到即下载；更大的或更早的由用户点击后下载。24 小时的限制让新登录的设备不会把历史文件全部下载一遍。下载完成即按常规做种。
+- 自动接收：其他设备发来的文件，若 `size` ≤ 50 MiB（52428800 字节）、`updatedAt` 在本机时间 24 小时以内、本机还没有可读的 `/<cid>`，在线设备收到即下载；更大的或更早的由用户点击后下载。24 小时的限制让新登录的设备不会把历史文件全部下载一遍。下载完成即按常规做种。每个条目在每台设备上最多自动下载一次：设备在本地记下已自动下载（或到达时本机已有）的条目 id，重启后不再下载，用户之后删掉的文件不会被自动取回；这份记录只在本机，不写入日志。
 - 商店版保存到系统可见位置时仍按发行版规则处理文件名（如可执行文件加 `.1`），不影响 CID。
 
 向量见 [account-sync.json](../vectors/account-sync.json) 的 `quickSend`。实现：`server/src/core/quickSend.js`（两端共用），桌面 `server/src/index.js` 与移动 `app/backend/mobile-core.mjs` 的 `#applyAccountSyncChange`。

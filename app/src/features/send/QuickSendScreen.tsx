@@ -214,6 +214,15 @@ export function QuickSendScreen({
           ref={scrollRef}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={100}
+          onScroll={event => {
+            // Follow new items only while the user is at the bottom.
+            const { contentOffset, contentSize, layoutMeasurement } =
+              event.nativeEvent
+            stickToEnd.current =
+              contentSize.height - contentOffset.y - layoutMeasurement.height <
+              48
+          }}
           onContentSizeChange={() => {
             if (stickToEnd.current)
               scrollRef.current?.scrollToEnd({ animated: false })

@@ -10,13 +10,17 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
   QUICK_SEND_KIND,
+  QUICK_SEND_RECEIVED_FILE,
   QuickSendError,
   buildQuickSendData,
   isQuickSendId,
   newQuickSendId,
   pageQuickSendItems,
+  parseAutoReceived,
+  serializeAutoReceived,
   shouldAutoReceive,
   toQuickSendItem,
 } from '../../server/src/core/quickSend.js'
@@ -146,6 +150,9 @@ const ACCOUNT_SYNC_RECONCILE_DELAY = 1000
 // "Keep all my files": retry files whose seeds were offline after this long.
 const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
 const TRANSFERS_FILE = 'transfers.json'
+// Account files the user deleted on this device: "keep all my files" leaves
+// them alone until the user downloads one again. Local only, never synced.
+const KEEP_ALL_SKIPPED_FILE = 'keep-all-skipped.json'
 const CID_TOPIC_JOIN_OPTIONS = Object.freeze({
   server: true,
   client: true,
@@ -606,6 +613,9 @@ export class MobileP2PCore {
   #quickSendRevision = 0
   // CIDs quick send is fetching now, so one file is not downloaded twice.
   #quickSendDownloads = new Set()
+  // Quick send items this device auto-received (id → sentAt), read lazily.
+  #quickSendReceived = null
+  #keepAllSkipped = null
   #accountSyncQueue = Promise.resolve()
   #openAccountSyncGate = null
   #accountSyncTimer = null
@@ -614,6 +624,9 @@ export class MobileP2PCore {
   #keepAllFilesAgain = false
   #createSwarm
   #relayThrough = null
+  // 'store' unless the app says 'direct': store builds save executables
+  // with an inert '.1' suffix on every download path.
+  #distribution = 'store'
   #bootstrap = SWARM_BOOTSTRAP
   #node = {
     status: 'idle',
@@ -629,6 +642,7 @@ export class MobileP2PCore {
     this.#createSwarm =
       options.createSwarm || (swarmOptions => new Hyperswarm(swarmOptions))
     this.#relayThrough = options.relayThrough || null
+    this.#distribution = resolveDistribution(options.distribution)
     this.#bootstrap =
       Array.isArray(options.bootstrap) && options.bootstrap.length > 0
         ? options.bootstrap
@@ -1304,10 +1318,14 @@ export class MobileP2PCore {
     this.#ensureReady()
     const parsed = splitMostLink(input.link)
     const cid = parsed.cid
-    const fileName = sanitizeFilename(parsed.fileName)
+    const fileName = storeReceivedFileName(
+      sanitizeFilename(parsed.fileName),
+      this.#distribution
+    )
     const { driveName } = this.#getCidInfo(cid)
     const driveKey = `/${cid}`
     const tempPath = path.join(this.#downloadPath, `${cid}.part`)
+    if (this.#getKeepAllSkipped().delete(cid)) this.#saveKeepAllSkipped()
 
     if (this.#activeDownloadCids.has(cid)) {
       throw new Error('A download for this CID is already running')
@@ -1605,6 +1623,10 @@ export class MobileP2PCore {
     }
 
     this.#removeHolding(cid)
+    if (this.#inAccountFileList(cid)) {
+      this.#getKeepAllSkipped().add(cid)
+      this.#saveKeepAllSkipped()
+    }
     this.#log('info', `Deleted local holding ${cid.slice(0, 16)}`)
 
     return {
@@ -3781,8 +3803,15 @@ export class MobileP2PCore {
     return address
   }
 
+  /**
+   * Whether this device can serve `cid`: a holding whose content was found
+   * readable at `/<cid>` (seed state), not the holding record alone.
+   */
   #holds(cid) {
-    return this.#holdings.some(holding => holding.cid === cid)
+    return (
+      this.#holdings.some(holding => holding.cid === cid) &&
+      this.#seedStates.get(cid)?.localAvailable === true
+    )
   }
 
   listQuickSend(input = {}) {
@@ -3816,7 +3845,7 @@ export class MobileP2PCore {
     let data
     if (input.cid !== undefined) {
       const holding = this.#holdings.find(item => item.cid === input.cid)
-      if (!holding) {
+      if (!holding || !this.#holds(holding.cid)) {
         throw new QuickSendError(
           'Publish the file on this device before sending it'
         )
@@ -3860,20 +3889,61 @@ export class MobileP2PCore {
     this.#emitSnapshot()
   }
 
-  /** Fetches small, recent files another device sent (chat.md §8.4). */
+  #getQuickSendReceived() {
+    if (!this.#quickSendReceived) {
+      let text = ''
+      try {
+        text = fs.readFileSync(
+          path.join(this.#storagePath, QUICK_SEND_RECEIVED_FILE),
+          'utf8'
+        )
+      } catch {}
+      this.#quickSendReceived = parseAutoReceived(text)
+    }
+    return this.#quickSendReceived
+  }
+
+  #markQuickSendReceived(items) {
+    const received = this.#getQuickSendReceived()
+    for (const item of items) received.set(item.id, item.sentAt)
+    try {
+      atomicWrite(
+        path.join(this.#storagePath, QUICK_SEND_RECEIVED_FILE),
+        serializeAutoReceived(received)
+      )
+    } catch (err) {
+      this.#log(
+        'warn',
+        `Failed to save auto-received quick send items: ${err.message}`
+      )
+    }
+  }
+
+  /**
+   * Fetches small, recent files another device sent (chat.md §8.4), once per
+   * item: an item fetched before, or already here when it arrived, is
+   * recorded and not fetched again, so a file deleted later stays deleted.
+   */
   #autoReceiveQuickSend(address, entries) {
     const localDeviceId = this.#accountSync?.deviceIdFor(address)
+    const received = this.#getQuickSendReceived()
+    const alreadyHere = []
     for (const entry of entries) {
       const item = toQuickSendItem(entry, localDeviceId)
       if (
         !item ||
         this.#quickSendDownloads.has(item.cid) ||
-        !shouldAutoReceive(item, { held: this.#holds(item.cid) })
+        !shouldAutoReceive(item, { received })
       ) {
+        continue
+      }
+      if (this.#holds(item.cid)) {
+        alreadyHere.push(item)
         continue
       }
       this.#quickSendDownloads.add(item.cid)
       this.downloadLink({ link: buildMostLink(item.cid, item.fileName) })
+        .then(() => this.#markQuickSendReceived([item]))
         .catch(err => {
           this.#log(
             'warn',
@@ -3886,6 +3956,7 @@ export class MobileP2PCore {
           this.#emitSnapshot()
         })
     }
+    if (alreadyHere.length > 0) this.#markQuickSendReceived(alreadyHere)
   }
 
   getAccountSyncStatus(input = {}) {
@@ -3893,7 +3964,55 @@ export class MobileP2PCore {
     const status = this.#accountSync.status(input.address)
     if (!status.registered) return status
     const address = String(input.address).toLowerCase()
-    return { ...status, missingFiles: this.#syncedFiles(address).length }
+    return {
+      ...status,
+      missingFiles: this.#keepAllCandidates(address).length,
+    }
+  }
+
+  #getKeepAllSkipped() {
+    if (!this.#keepAllSkipped) {
+      this.#keepAllSkipped = new Set()
+      try {
+        const parsed = JSON.parse(
+          fs.readFileSync(
+            path.join(this.#storagePath, KEEP_ALL_SKIPPED_FILE),
+            'utf8'
+          )
+        )
+        if (Array.isArray(parsed)) {
+          for (const cid of parsed) {
+            if (typeof cid === 'string') this.#keepAllSkipped.add(cid)
+          }
+        }
+      } catch {}
+    }
+    return this.#keepAllSkipped
+  }
+
+  #saveKeepAllSkipped() {
+    try {
+      atomicWrite(
+        path.join(this.#storagePath, KEEP_ALL_SKIPPED_FILE),
+        JSON.stringify([...this.#getKeepAllSkipped()])
+      )
+    } catch (err) {
+      this.#log('warn', `Failed to save keep-all skip list: ${err.message}`)
+    }
+  }
+
+  #inAccountFileList(cid) {
+    return (this.#accountSync?.addresses() || []).some(address =>
+      this.#accountSync
+        .list(address, { kind: 'file' })
+        .some(entry => entry.id === cid)
+    )
+  }
+
+  /** Account files "keep all" would fetch: missing here, not deleted here. */
+  #keepAllCandidates(address) {
+    const skipped = this.#getKeepAllSkipped()
+    return this.#syncedFiles(address).filter(file => !skipped.has(file.cid))
   }
 
   // "Keep all my files on this device": download, by CID, every file in the
@@ -3921,7 +4040,7 @@ export class MobileP2PCore {
     let missing = 0
     for (const address of this.#accountSync?.addresses() || []) {
       if (!this.#accountSync.keepsAllFiles(address)) continue
-      for (const file of this.#syncedFiles(address)) {
+      for (const file of this.#keepAllCandidates(address)) {
         if (!this.#accountSync?.keepsAllFiles(address)) return
         try {
           await this.downloadLink({ link: file.shareLink })

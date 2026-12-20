@@ -6,7 +6,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Added
 
-- Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and the full mobile edition (Discover → Quick send). The 墨盒 (inkbox) store edition hides it for now, since it has no sign-in yet. Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
+- Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and the full mobile edition (Discover → Quick send). The 墨盒 (inkbox) store edition hides it for now, since it has no sign-in yet. Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Each file is fetched by itself only once per device, so a file you delete is not fetched again, and a file whose name you already use for something else is kept as `name (1).ext`. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
 
 ### Removed
 
@@ -18,6 +18,7 @@ All notable changes to MostBox are documented in this file.
 - Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
 - The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
 - The report email comes from the product profile.
+- The built-in picture avatars (panda, owl and the others) are gone; profiles that still name one show the address avatar.
 - The desktop app accepts a release manifest only with a valid Ed25519 signature (`latest.json.sig`) from a key listed in `electron/releaseKeys.js`; the release signer signs offline and CI only uploads the signature.
 - Dependencies are upgraded, including Electron 45, Hono 5, compact-encoding 3 and HyperDHT 6.37; desktop and mobile now run the same versions of the P2P stack (HyperDHT, Hyperswarm, Hypercore, Corestore, Hyperdrive, Protomux, compact-encoding). Wire protocol and data formats are unchanged.
 

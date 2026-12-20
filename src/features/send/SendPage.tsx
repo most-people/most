@@ -168,7 +168,9 @@ function SendTimeline() {
   const receive = (item: QuickSendItem) =>
     run(`receive:${item.id}`, async () => {
       await fileApi.downloadFileInBackground(
-        `most://${item.cid}?filename=${encodeURIComponent(item.fileName || '')}`
+        `most://${item.cid}?filename=${encodeURIComponent(item.fileName || '')}`,
+        undefined,
+        { renameOnConflict: true }
       )
     })
 
@@ -198,7 +200,17 @@ function SendTimeline() {
   return (
     <div className="send-timeline">
       <p className="send-hint">{t('send.subtitle')}</p>
-      <div className="send-list" ref={listRef}>
+      <div
+        className="send-list"
+        ref={listRef}
+        onScroll={event => {
+          // Follow new items only while the user is at the bottom; reading
+          // older items is not interrupted by the poll.
+          const list = event.currentTarget
+          stickToEnd.current =
+            list.scrollHeight - list.scrollTop - list.clientHeight < 48
+        }}
+      >
         {nextBefore ? (
           <button
             className="btn btn-ghost btn-sm send-earlier"

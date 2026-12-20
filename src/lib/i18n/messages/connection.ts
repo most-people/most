@@ -29,6 +29,12 @@ export const zhCNConnectionMessages = {
     '本机节点只能在这台设备上访问，无法分享给朋友。部署到公网并设置邀请码后再分享。',
   'connect.share.unavailableTitle': '本地节点',
   'connect.share.gotIt': '知道了',
+  'connect.invite.confirmTitle': '连接到这个节点？',
+  'connect.invite.confirmDesc':
+    '只连接你信任的节点。节点能看到你经它发送和接收的内容。',
+  'connect.invite.confirmSync':
+    '你已登录：连接后，你的账号会在这个节点上同步，包括群、文件列表和快传内容。',
+  'connect.invite.confirm': '连接',
   'connect.disconnected': '已断开与当前节点的连接',
   'connect.share.title': '邀请链接',
   'connect.share.desc':
@@ -95,6 +101,12 @@ export const zhTWConnectionMessages = {
     '本機節點只能在這個裝置上存取，無法分享給朋友。部署到公網並設定邀請碼後再分享。',
   'connect.share.unavailableTitle': '本機節點',
   'connect.share.gotIt': '知道了',
+  'connect.invite.confirmTitle': '連線到這個節點？',
+  'connect.invite.confirmDesc':
+    '只連線你信任的節點。節點能看到你經它傳送和接收的內容。',
+  'connect.invite.confirmSync':
+    '你已登入：連線後，你的帳號會在這個節點上同步，包括群、檔案列表和快傳內容。',
+  'connect.invite.confirm': '連線',
   'connect.disconnected': '已中斷與目前節點的連線',
   'connect.share.title': '邀請連結',
   'connect.share.desc':
@@ -166,6 +178,12 @@ export const enConnectionMessages = {
     'A local node is only reachable from this device and can’t be shared with friends. Deploy it publicly with an invite code to share it.',
   'connect.share.unavailableTitle': 'Local node',
   'connect.share.gotIt': 'Got it',
+  'connect.invite.confirmTitle': 'Connect to this node?',
+  'connect.invite.confirmDesc':
+    'Only connect to nodes you trust. A node can see what you send and receive through it.',
+  'connect.invite.confirmSync':
+    'You are signed in: once connected, your account syncs on this node, including groups, the file list and quick send items.',
+  'connect.invite.confirm': 'Connect',
   'connect.disconnected': 'Disconnected from the current node',
   'connect.share.title': 'Invite link',
   'connect.share.desc':

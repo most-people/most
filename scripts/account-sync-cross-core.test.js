@@ -149,6 +149,35 @@ it(
     )
     assert.equal(desktop.getAccountSyncStatus(ADDRESS).keepAllFiles, true)
 
+    // A file deleted on the phone stays deleted there: keeping all files
+    // does not fetch it again, until the user downloads it again.
+    await mobile.deleteHolding({ cid: published.cid })
+    assert.equal(
+      mobile.getAccountSyncStatus({ address: ADDRESS }).missingFiles,
+      0
+    )
+    await mobile.registerAccountSync({
+      address: ADDRESS,
+      syncKey,
+      keepAllFiles: true,
+    })
+    await new Promise(resolve => setTimeout(resolve, 3000))
+    assert.ok(
+      !mobile
+        .getSnapshot()
+        .holdings.some(
+          item => item.cid === published.cid && item.localAvailable === true
+        ),
+      'the deleted file was fetched again'
+    )
+    await mobile.downloadLink({
+      link: `most://${published.cid}?filename=from-desktop.txt`,
+    })
+    assert.equal(
+      mobile.getAccountSyncStatus({ address: ADDRESS }).missingFiles,
+      0
+    )
+
     // Leaving the desktop group on the desktop leaves it on the phone.
     await desktop.leaveChannel(desktopGroup, { ownerAddress: ADDRESS })
     await waitFor(

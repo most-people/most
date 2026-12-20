@@ -195,12 +195,19 @@ export const fileApi = {
         json: selectedPaths?.length ? { link, selectedPaths } : { link },
       })
       .json<DownloadFileResult>(),
-  downloadFileInBackground: (link: string, selectedPaths?: string[]) =>
+  downloadFileInBackground: (
+    link: string,
+    selectedPaths?: string[],
+    options: { renameOnConflict?: boolean } = {}
+  ) =>
     api
       .post('/api/download', {
-        json: selectedPaths?.length
-          ? { link, selectedPaths, background: true }
-          : { link, background: true },
+        json: {
+          link,
+          ...(selectedPaths?.length ? { selectedPaths } : {}),
+          background: true,
+          ...(options.renameOnConflict ? { renameOnConflict: true } : {}),
+        },
       })
       .json<DownloadFileResult>(),
   listDownloadTasks: () =>

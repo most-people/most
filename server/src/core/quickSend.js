@@ -159,18 +159,59 @@ export function pageQuickSendItems(entries, options = {}) {
 /**
  * Whether this device fetches a received file without being asked: a file
  * from another device, at most QUICK_SEND_AUTO_RECEIVE_BYTES, sent in the
- * last QUICK_SEND_AUTO_RECEIVE_WINDOW_MS, and not held here already.
+ * last QUICK_SEND_AUTO_RECEIVE_WINDOW_MS, not held here already, and not
+ * auto-received here before (`received`, see parseAutoReceived): a file the
+ * user deleted after it arrived is not fetched again.
  */
 export function shouldAutoReceive(
   item,
-  { held = false, now = Date.now() } = {}
+  { held = false, received = null, now = Date.now() } = {}
 ) {
   return (
     Boolean(item) &&
     item.type === 'file' &&
     !item.mine &&
     !held &&
+    !received?.has(item.id) &&
     item.size <= QUICK_SEND_AUTO_RECEIVE_BYTES &&
     now - item.sentAt <= QUICK_SEND_AUTO_RECEIVE_WINDOW_MS
   )
+}
+
+/**
+ * The items this device has auto-received, kept in its own data folder as
+ * `{ "<id>": <sentAt> }` so that a restart (which reports every entry
+ * again) does not fetch a file the user has since deleted. Only items still
+ * inside the auto-receive window are kept: older ones are never fetched
+ * anyway. Unreadable content counts as empty.
+ */
+export const QUICK_SEND_RECEIVED_FILE = 'quick-send-received.json'
+
+export function parseAutoReceived(text, now = Date.now()) {
+  const received = new Map()
+  let data
+  try {
+    data = JSON.parse(String(text || ''))
+  } catch {
+    return received
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return received
+  for (const [id, sentAt] of Object.entries(data)) {
+    if (
+      isQuickSendId(id) &&
+      Number.isFinite(sentAt) &&
+      now - sentAt <= QUICK_SEND_AUTO_RECEIVE_WINDOW_MS
+    ) {
+      received.set(id, sentAt)
+    }
+  }
+  return received
+}
+
+export function serializeAutoReceived(received, now = Date.now()) {
+  const kept = {}
+  for (const [id, sentAt] of received) {
+    if (now - sentAt <= QUICK_SEND_AUTO_RECEIVE_WINDOW_MS) kept[id] = sentAt
+  }
+  return JSON.stringify(kept)
 }

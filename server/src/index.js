@@ -124,12 +124,15 @@ import { createOfflineSwarm } from './node/offlineSwarm.js'
 import { readMetadataFile, writeMetadataFile } from './node/metadataFile.js'
 import {
   QUICK_SEND_KIND,
+  QUICK_SEND_RECEIVED_FILE,
   QuickSendError,
   buildQuickSendData,
   isQuickSendId,
   newQuickSendId,
   pageQuickSendItems,
+  parseAutoReceived,
   platformFromNode,
+  serializeAutoReceived,
   shouldAutoReceive,
   toQuickSendItem,
 } from './core/quickSend.js'
@@ -335,6 +338,8 @@ export class MostBoxEngine extends EventEmitter {
   #keepAllFilesAgain = false
   // CIDs quick send is fetching now, so one file is not downloaded twice.
   #quickSendDownloads = new Set()
+  // Quick send items this device auto-received (id → sentAt), read lazily.
+  #quickSendReceived = null
   #accountSyncTimer = null
   #accountSyncDirtyAll = false
   #accountSyncDirty = new Set()
@@ -1620,7 +1625,14 @@ export class MostBoxEngine extends EventEmitter {
       const cidString = parsed.cid
       console.log(`[MostBox] Parsed CID: ${cidString}`)
       const { driveName: name, topicHex } = this.#getCidInfo(cidString)
-      const linkFileName = sanitizeFilename(parsed.fileName)
+      // Quick send: a file arriving under a name the library already uses
+      // for other content is kept under a numbered name instead of failing.
+      const linkFileName = options.renameOnConflict
+        ? this.#availableDisplayName(parsed.fileName, {
+            ownerAddress,
+            excludeCid: cidString,
+          })
+        : sanitizeFilename(parsed.fileName)
 
       const localContent = await this.#getLocalCidContent(cidString, {
         ownerAddress,
@@ -3252,24 +3264,63 @@ export class MostBoxEngine extends EventEmitter {
     })
   }
 
-  /** Fetches small, recent files another device sent (chat.md §8.4). */
+  #getQuickSendReceived() {
+    if (!this.#quickSendReceived) {
+      let text = ''
+      try {
+        text = fs.readFileSync(
+          path.join(this.#options.dataPath, QUICK_SEND_RECEIVED_FILE),
+          'utf8'
+        )
+      } catch {}
+      this.#quickSendReceived = parseAutoReceived(text)
+    }
+    return this.#quickSendReceived
+  }
+
+  #markQuickSendReceived(items) {
+    const received = this.#getQuickSendReceived()
+    for (const item of items) received.set(item.id, item.sentAt)
+    try {
+      writeMetadataFile(
+        path.join(this.#options.dataPath, QUICK_SEND_RECEIVED_FILE),
+        serializeAutoReceived(received)
+      )
+    } catch (err) {
+      console.warn(
+        `[MostBox] Failed to save auto-received quick send items: ${err.message}`
+      )
+    }
+  }
+
+  /**
+   * Fetches small, recent files another device sent (chat.md §8.4), once per
+   * item: an item fetched before, or already here when it arrived, is
+   * recorded and not fetched again, so a file deleted later stays deleted.
+   */
   #autoReceiveQuickSend(address, entries) {
     const localDeviceId = this.#accountSync?.deviceIdFor(address)
+    const received = this.#getQuickSendReceived()
+    const alreadyHere = []
     for (const entry of entries) {
       const item = toQuickSendItem(entry, localDeviceId)
       if (
         !item ||
         this.#quickSendDownloads.has(item.cid) ||
-        !shouldAutoReceive(item, {
-          held: this.#isLocalHoldingAvailable(item.cid),
-        })
+        !shouldAutoReceive(item, { received })
       ) {
+        continue
+      }
+      if (this.#isLocalHoldingAvailable(item.cid)) {
+        alreadyHere.push(item)
         continue
       }
       this.#quickSendDownloads.add(item.cid)
       this.downloadFile(buildMostLink(item.cid, item.fileName), null, {
         ownerAddress: address,
+        renameOnConflict: true,
       })
+        .then(() => this.#markQuickSendReceived([item]))
         .catch(err => {
           console.warn(
             `[MostBox] Quick send download of ${item.cid} failed: ${err.message}`
@@ -3277,6 +3328,7 @@ export class MostBoxEngine extends EventEmitter {
         })
         .finally(() => this.#quickSendDownloads.delete(item.cid))
     }
+    if (alreadyHere.length > 0) this.#markQuickSendReceived(alreadyHere)
   }
 
   getUserProfile(ownerAddressInput) {
@@ -6668,13 +6720,12 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  #assertDisplayNameAvailable(fileName, options = {}) {
+  #hasDisplayNameConflict(safeFileName, options = {}) {
     const ownerAddress = normalizeOwnerAddress(options.ownerAddress)
     const files = this.#getPublishedBucket(ownerAddress)
-    const safeFileName = sanitizeFilename(fileName)
     const folder = getDisplayPathFolder(safeFileName)
     const baseName = getPathBaseName(safeFileName)
-    const conflict = files.find(file => {
+    return files.some(file => {
       if (options.excludeCid && file.cid === options.excludeCid) {
         return false
       }
@@ -6684,9 +6735,32 @@ export class MostBoxEngine extends EventEmitter {
         getPathBaseName(existingFileName) === baseName
       )
     })
-    if (conflict) {
+  }
+
+  #assertDisplayNameAvailable(fileName, options = {}) {
+    const safeFileName = sanitizeFilename(fileName)
+    if (this.#hasDisplayNameConflict(safeFileName, options)) {
       throw new ConflictError(`已有同名文件: ${safeFileName}`)
     }
+  }
+
+  /** `name.ext`, or the first free `name (n).ext`. */
+  #availableDisplayName(fileName, options = {}) {
+    const safeFileName = sanitizeFilename(fileName)
+    if (!this.#hasDisplayNameConflict(safeFileName, options)) {
+      return safeFileName
+    }
+    const slash = safeFileName.lastIndexOf('/')
+    const folder = safeFileName.slice(0, slash + 1)
+    const baseName = safeFileName.slice(slash + 1)
+    const dot = baseName.lastIndexOf('.')
+    const stem = dot > 0 ? baseName.slice(0, dot) : baseName
+    const extension = dot > 0 ? baseName.slice(dot) : ''
+    for (let n = 1; n < 10000; n += 1) {
+      const candidate = sanitizeFilename(`${folder}${stem} (${n})${extension}`)
+      if (!this.#hasDisplayNameConflict(candidate, options)) return candidate
+    }
+    return safeFileName
   }
 
   #hasPublishedReference(cid) {

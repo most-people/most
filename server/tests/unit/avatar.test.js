@@ -1,7 +1,8 @@
-import { describe, it } from 'node:test'
+import { describe, it, test } from 'node:test'
 import assert from 'node:assert'
 import {
   avatarStyles,
+  createAddressAvatar,
   createRandomAvatarValue,
   createStyleAvatarValue,
   generateAvatar,
@@ -115,4 +116,19 @@ describe('generateAvatar', () => {
     assert.match(svg, /^<svg\b/)
     assert.match(svg, /<(?:path|circle|rect)\b/)
   })
+})
+
+test('retired built-in avatar paths fall back to the address avatar', () => {
+  const address = '0x' + 'ab'.repeat(20)
+  for (const value of [
+    '/avatars/default/panda.svg',
+    ' /avatars/default/snow-mountain.svg ',
+  ]) {
+    assert.equal(generateAvatar(address, value), createAddressAvatar(address))
+  }
+  assert.equal(generateAvatar('', '/avatars/default/owl.svg'), '/avatar.png')
+  assert.equal(
+    generateAvatar(address, 'https://example.com/me.png'),
+    'https://example.com/me.png'
+  )
 })

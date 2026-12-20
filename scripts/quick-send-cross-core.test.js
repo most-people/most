@@ -47,12 +47,16 @@ it(
     })
     await desktop.start()
     nodes.push(desktop)
-    const mobile = new MobileP2PCore({
-      storagePath: path.join(directory, 'mobile'),
-      createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
-    })
-    await mobile.start()
-    nodes.push(mobile)
+    const startMobile = async () => {
+      const core = new MobileP2PCore({
+        storagePath: path.join(directory, 'mobile'),
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      await core.start()
+      nodes.push(core)
+      return core
+    }
+    let mobile = await startMobile()
     await desktop.registerAccountSync(ADDRESS, syncKey)
     await mobile.registerAccountSync({ address: ADDRESS, syncKey })
     const phoneItems = () =>
@@ -126,6 +130,25 @@ it(
     await waitFor(
       () => !phoneItems().some(item => item.id === text.id),
       'the deletion to reach the phone'
+    )
+
+    // A received file the phone deletes stays deleted after a restart, even
+    // though the restart reports every quick send item again.
+    await mobile.deleteHolding({ cid: published.cid })
+    await mobile.stop()
+    mobile = await startMobile()
+    await waitFor(
+      () => phoneItems().some(item => item.id === fileItem.id),
+      'the restarted phone to list the item'
+    )
+    await new Promise(resolve => setTimeout(resolve, 3000))
+    assert.ok(
+      !mobile
+        .getSnapshot()
+        .holdings.some(
+          item => item.cid === published.cid && item.localAvailable === true
+        ),
+      'the deleted file was fetched again'
     )
   }
 )

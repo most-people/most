@@ -21,6 +21,7 @@ import {
 import type { ChatJoinInvitePayload } from '~/lib/chatJoinInvite'
 import type { MessageKey } from '~/lib/i18n'
 import { clearRecentCustomAvatar } from '~/lib/recentCustomAvatar'
+import { unregisterAccountSync } from '~/lib/accountSync'
 import { normalizeLocalizedTag, type LocalizedTag } from '~/lib/localizedTag'
 
 type UserIdentityTheme = NonNullable<ChatJoinInvitePayload['theme']>
@@ -88,7 +89,7 @@ interface UserState {
   > | null>
   loginUser: () => Promise<UserIdentity | null>
   setUserIdentity: (identity: UserIdentity, seed?: string) => void
-  logoutUser: () => void
+  logoutUser: () => Promise<void>
   unlockSeed: () => Promise<string | null>
   submitUnlock: (password: string) => Promise<void>
   cancelUnlock: () => void
@@ -336,7 +337,11 @@ export const useUserStore = create<UserState>((set, get) => ({
     }))
   },
 
-  logoutUser: () => {
+  logoutUser: async () => {
+    // The node must stop syncing for an account that has signed out; ask it
+    // while the identity can still sign the request. Best effort: a node
+    // that cannot be reached must not keep the user signed in.
+    if (get().identity) await unregisterAccountSync().catch(() => {})
     clearIdentity()
     clearRecentCustomAvatar()
     settleUnlock(null)

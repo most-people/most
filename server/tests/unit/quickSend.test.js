@@ -9,7 +9,9 @@ import {
   buildQuickSendData,
   newQuickSendId,
   pageQuickSendItems,
+  parseAutoReceived,
   platformFromNode,
+  serializeAutoReceived,
   shouldAutoReceive,
   toQuickSendItem,
 } from '../../src/core/quickSend.js'
@@ -186,10 +188,35 @@ describe('quick send auto receive', () => {
     assert.equal(shouldAutoReceive(file(1, now, LOCAL), { now }), false)
     assert.equal(shouldAutoReceive(file(1), { now, held: true }), false)
     assert.equal(
+      shouldAutoReceive(file(1), { now, received: new Map([[idOf(1), now]]) }),
+      false
+    )
+    assert.equal(
       shouldAutoReceive(toQuickSendItem(entry(idOf(2), now, text), LOCAL), {
         now,
       }),
       false
     )
+  })
+
+  it('keeps the auto-received record only inside the window', () => {
+    const fresh = now - 1000
+    const old = now - QUICK_SEND_AUTO_RECEIVE_WINDOW_MS - 1
+    const text = serializeAutoReceived(
+      new Map([
+        [idOf(1), fresh],
+        [idOf(2), old],
+      ]),
+      now
+    )
+    assert.deepEqual(JSON.parse(text), { [idOf(1)]: fresh })
+    const parsed = parseAutoReceived(
+      JSON.stringify({ [idOf(1)]: fresh, [idOf(2)]: old, bad: now }),
+      now
+    )
+    assert.deepEqual([...parsed], [[idOf(1), fresh]])
+    for (const broken of ['', 'not json', '[]', 'null']) {
+      assert.equal(parseAutoReceived(broken, now).size, 0)
+    }
   })
 })

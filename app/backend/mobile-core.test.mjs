@@ -26,6 +26,7 @@ function generateChannelDiscoveryKey(handle) {
   return channelTopics(resolveChannelHandle(handle).key).replication
 }
 import { MobileP2PCore } from './mobile-core.mjs'
+import { chatAccountFromSeed } from '../../server/src/utils/chatIdentity.js'
 import { Wallet } from 'ethers'
 import { buildSignedEntry } from './channel-signed-entry.mjs'
 import {
@@ -685,6 +686,16 @@ describe('mobile file downloads', () => {
       core.exportHolding({ cid }),
       /not available for export/
     )
+    // Quick send does not offer content this device cannot read.
+    const address = `0x${'ab'.repeat(20)}`
+    await core.registerAccountSync({
+      address,
+      syncKey: chatAccountFromSeed(`0x${'5e'.repeat(32)}`).syncKey,
+    })
+    await assert.rejects(
+      core.sendQuickSend({ address, cid }),
+      /Publish the file on this device/
+    )
     await assert.rejects(
       core.downloadLink({ link: published.transfer.link, timeout: 1000 }),
       /No online seed was found/
@@ -770,6 +781,54 @@ describe('mobile file downloads', () => {
     const result = await restartedCore.downloadLink({ link })
     assert.equal(result.transfer.status, 'completed')
     assert.equal(await fs.readFile(result.savedPath, 'utf8'), content)
+  })
+
+  it('adds the inert .1 suffix to executables on store builds only', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-store-name-')
+    )
+    const cores = []
+    t.after(async () => {
+      await Promise.allSettled(cores.map(core => core.stop()))
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    const createCore = distribution => {
+      const core = new MobileP2PCore({
+        storagePath,
+        distribution,
+        createSwarm: createRecordingSwarmFactory([]),
+      })
+      cores.push(core)
+      return core
+    }
+
+    const publisher = createCore('direct')
+    await publisher.start()
+    const published = await publisher.publishFile({
+      name: 'app.apk',
+      contentBase64: b4a.toString(b4a.from('not really an apk'), 'base64'),
+    })
+    assert.equal(published.holding.fileName, 'app.apk')
+    await publisher.stop()
+
+    for (const [distribution, expected] of [
+      [undefined, 'app.apk.1'],
+      ['store', 'app.apk.1'],
+      ['direct', 'app.apk'],
+    ]) {
+      await fs.rm(path.join(storagePath, 'node-holdings.json'), {
+        force: true,
+      })
+      const core = createCore(distribution)
+      await core.start()
+      // Quick send and keep-all-files build links from the sender's name.
+      const result = await core.downloadLink({
+        link: published.transfer.link,
+      })
+      assert.equal(result.transfer.status, 'completed')
+      assert.equal(result.holding.fileName, expected, String(distribution))
+      await core.stop()
+    }
   })
 
   it('does not treat holding metadata alone as local content', async t => {

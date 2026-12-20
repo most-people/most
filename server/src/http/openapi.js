@@ -492,6 +492,11 @@ const schemas = {
         items: { type: 'string' },
       },
       background: { type: 'boolean' },
+      renameOnConflict: {
+        type: 'boolean',
+        description:
+          'Keep the file under the first free "name (n).ext" when the library already has other content under its name (quick send).',
+      },
     },
   },
   DownloadTask: {

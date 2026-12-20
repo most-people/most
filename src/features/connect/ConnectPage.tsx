@@ -24,6 +24,7 @@ import {
   parseNodeInviteHash,
 } from '~/lib/nodeInviteLink'
 import { useAppStore } from '~/stores/useAppStore'
+import { useUserStore } from '~/stores/userStore'
 import {
   checkBackendConnectionTarget,
   clearBackendConnection,
@@ -101,6 +102,15 @@ export default function ConnectPage() {
   const [shareOpen, setShareOpen] = useState(false)
   const [shareNoticeOpen, setShareNoticeOpen] = useState(false)
   const inviteLinkHandled = useRef(false)
+  const signedIn = useUserStore(s => Boolean(s.identity))
+  // An invite link to a node this browser has not used: wait for the user to
+  // confirm, so a crafted link cannot move them (and their account sync) to
+  // a node of someone else's choosing.
+  const [pendingInvite, setPendingInvite] = useState<{
+    node: string
+    invite: string
+    to?: string
+  } | null>(null)
   const isConnecting = Boolean(connectingUrl)
 
   // A shared invite link (#node=…&invite=…&to=…): take the values out of the
@@ -113,7 +123,11 @@ export default function ConnectPage() {
     if (!link) return
     const { pathname, search } = window.location
     window.history.replaceState(window.history.state, '', pathname + search)
-    void connect(link.node, link.invite, link.to)
+    const known = getNodeHistoryExport().some(
+      node => normalizeNodeUrl(node.url) === normalizeNodeUrl(link.node)
+    )
+    if (known) void connect(link.node, link.invite, link.to)
+    else setPendingInvite(link)
     // Runs once, for the link the page was opened with.
   }, [])
 
@@ -315,6 +329,53 @@ export default function ConnectPage() {
                   <QRCodeSVG value={shareLink} size={160} />
                 </div>
               </section>
+            )}
+
+            {pendingInvite && (
+              <ModalOverlay
+                onClose={() => {
+                  setUrlInput(pendingInvite.node)
+                  setInviteInput(pendingInvite.invite)
+                  setPendingInvite(null)
+                }}
+              >
+                <div className="confirm-modal">
+                  <div className="modal-header">
+                    <h3>{t('connect.invite.confirmTitle')}</h3>
+                  </div>
+                  <p>
+                    <strong translate="no">
+                      {formatNodeHost(pendingInvite.node)}
+                    </strong>
+                  </p>
+                  <p>{t('connect.invite.confirmDesc')}</p>
+                  {signedIn && <p>{t('connect.invite.confirmSync')}</p>}
+                  <div className="modal-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setUrlInput(pendingInvite.node)
+                        setInviteInput(pendingInvite.invite)
+                        setPendingInvite(null)
+                      }}
+                    >
+                      {t('common.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => {
+                        const link = pendingInvite
+                        setPendingInvite(null)
+                        void connect(link.node, link.invite, link.to)
+                      }}
+                    >
+                      {t('connect.invite.confirm')}
+                    </button>
+                  </div>
+                </div>
+              </ModalOverlay>
             )}
 
             {shareNoticeOpen && (

@@ -266,8 +266,8 @@ export default function ProfilePage() {
   }
 
   function handleLogout() {
-    logoutUser()
     setShowLogoutConfirm(false)
+    void logoutUser()
   }
 
   return (

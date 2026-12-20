@@ -3,6 +3,7 @@ import { stopBackgroundService } from './backgroundService'
 import { Platform } from 'react-native'
 import { Worklet } from 'react-native-bare-kit'
 import { COMMANDS, EVENTS } from '../../rpc-commands.mjs'
+import { DISTRIBUTION } from './storeFilePolicy'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
@@ -266,7 +267,12 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
         : ''
       await this.#request(
         COMMANDS.NODE_START,
-        { storagePath: this.#options.storagePath, bootstrap, relayPublicKey },
+        {
+          storagePath: this.#options.storagePath,
+          bootstrap,
+          relayPublicKey,
+          distribution: DISTRIBUTION,
+        },
         [EVENTS.NODE_READY],
         30000
       )
