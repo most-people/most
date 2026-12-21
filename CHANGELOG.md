@@ -18,7 +18,6 @@ All notable changes to MostBox are documented in this file.
 ### Changed
 
 - **Breaking for node operators:** node administration (the node admin page, `/api/admin/*`, `/api/config`, `/api/node/diagnostics`, `/api/node/holdings`, `/api/node/logs` and the other admin APIs) answers only requests from the node's own computer (127.0.0.x); other requests get 403 `ADMIN_LOOPBACK_REQUIRED`. Claiming administration from another device (`POST /api/admin/access`, `adminAddress`) is gone. Manage a NAS or server node through an SSH tunnel, or from inside its Docker container.
-- **Breaking for nodes used from the official web pages:** the daemon no longer trusts `https://most.box` and `https://pre.most.box` by default. A node that serves those pages (including a desktop daemon opened from them) must list them in `MOSTBOX_ALLOWED_ORIGINS`, for example `MOSTBOX_ALLOWED_ORIGINS=https://most.box`. Only local origins stay in the default list, so a domain that changes hands is not trusted by existing nodes.
 - Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
 - The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
 - The report email comes from the product profile.
