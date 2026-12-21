@@ -249,7 +249,7 @@ console.log(`[android] release version: ${version}`)
 console.log(`[android] distribution: ${distribution}`)
 await withAutolinkingExclude(projectDir, autolinkingExclude, async () => {
   ensureAndroidProject()
-  syncNativeAndroidProject({
+  await syncNativeAndroidProject({
     version,
     playSigningRequired: releaseSigningRequired,
   })

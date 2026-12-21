@@ -26,6 +26,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import type { VoiceRecording } from './src/features/chat/voiceRecordingSession'
 import * as IntentLauncher from 'expo-intent-launcher'
 import * as Sharing from 'expo-sharing'
+import * as SplashScreen from 'expo-splash-screen'
 import { saveFileToDirectory } from './src/files/nativeFileExport'
 import b4a from 'b4a'
 import {
@@ -258,17 +259,30 @@ function triggerWebFile(fileUri: string, fileName: string, open = false) {
   }
 }
 
+// 原生开屏（见 app.json 的 expo-splash-screen 配置）保持到 React 首帧完成布局，
+// 避免 JS 启动期间露出空白的原生窗口。
+void SplashScreen.preventAutoHideAsync().catch(() => {})
+SplashScreen.setOptions({ duration: 250, fade: true })
+
+const rootLayoutStyle = { flex: 1 }
+
 export default function App() {
+  const hideSplashScreen = useCallback(() => {
+    void SplashScreen.hideAsync()
+  }, [])
+
   return (
-    <ThemeProvider>
-      <I18nProvider>
-        <FeedbackProvider>
-          <PrivacyConsentGate>
-            <MostBoxApp />
-          </PrivacyConsentGate>
-        </FeedbackProvider>
-      </I18nProvider>
-    </ThemeProvider>
+    <View style={rootLayoutStyle} onLayout={hideSplashScreen}>
+      <ThemeProvider>
+        <I18nProvider>
+          <FeedbackProvider>
+            <PrivacyConsentGate>
+              <MostBoxApp />
+            </PrivacyConsentGate>
+          </FeedbackProvider>
+        </I18nProvider>
+      </ThemeProvider>
+    </View>
   )
 }
 

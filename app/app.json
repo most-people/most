@@ -85,6 +85,15 @@
       }
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#1D1D1F",
+          "imageWidth": 220,
+          "resizeMode": "contain"
+        }
+      ],
       "./scripts/with-local-notifications.mjs",
       ["expo-notifications", { "enableBackgroundRemoteNotifications": false }],
       [
