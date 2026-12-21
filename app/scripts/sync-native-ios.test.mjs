@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, it } from 'node:test'
 
 import {
   applyIosNetworkPolicy,
   applyIosMediaPermissions,
   applyIosVersionInfo,
+  resolveIosAppIconFilename,
+  syncIosAppIcon,
+  syncNativeIosProject,
 } from './sync-native-ios.mjs'
 
 const staleInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
@@ -72,5 +78,82 @@ describe('iOS native project synchronization', () => {
     )
     assert.equal((updated.match(/NSCameraUsageDescription/g) || []).length, 1)
     assert.throws(() => applyIosMediaPermissions('<plist/>', descriptions))
+  })
+
+  it('finds the 1024 app icon entry in the asset catalog', () => {
+    const filename = resolveIosAppIconFilename({
+      images: [
+        {
+          filename: 'Dark-1024.png',
+          size: '1024x1024',
+          appearances: [{ appearance: 'luminosity', value: 'dark' }],
+        },
+        { filename: 'App-Icon-1024x1024@1x.png', size: '1024x1024' },
+      ],
+    })
+    assert.equal(filename, 'App-Icon-1024x1024@1x.png')
+    assert.throws(() => resolveIosAppIconFilename({ images: [] }))
+    assert.throws(() =>
+      resolveIosAppIconFilename({
+        images: [{ filename: '../App-Icon.png', size: '1024x1024' }],
+      })
+    )
+  })
+
+  it('copies the app icon into the iOS asset catalog only when it changed', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mostbox-ios-icon-'))
+    try {
+      const appIconSetDir = path.join(root, 'AppIcon.appiconset')
+      fs.mkdirSync(appIconSetDir)
+      fs.writeFileSync(
+        path.join(appIconSetDir, 'Contents.json'),
+        JSON.stringify({
+          images: [
+            {
+              filename: 'App-Icon-1024x1024@1x.png',
+              idiom: 'universal',
+              platform: 'ios',
+              size: '1024x1024',
+            },
+          ],
+        })
+      )
+      const iconSource = path.join(root, 'icon.png')
+      fs.writeFileSync(iconSource, 'new-icon-bytes')
+
+      assert.equal(syncIosAppIcon({ iconSource, appIconSetDir }), true)
+      assert.equal(
+        fs.readFileSync(
+          path.join(appIconSetDir, 'App-Icon-1024x1024@1x.png'),
+          'utf8'
+        ),
+        'new-icon-bytes'
+      )
+      assert.equal(syncIosAppIcon({ iconSource, appIconSetDir }), false)
+
+      assert.throws(() =>
+        syncIosAppIcon({
+          iconSource: path.join(root, 'missing.png'),
+          appIconSetDir,
+        })
+      )
+      assert.throws(() =>
+        syncIosAppIcon({
+          iconSource,
+          appIconSetDir: path.join(root, 'missing.appiconset'),
+        })
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('skips the native project when Info.plist is absent', () => {
+    assert.equal(
+      syncNativeIosProject({
+        infoPlistPath: '/tmp/mostbox-missing-Info.plist',
+      }),
+      false
+    )
   })
 })

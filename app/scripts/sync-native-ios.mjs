@@ -10,6 +10,13 @@ const defaultInfoPlistPath = path.join(
   'MostBox',
   'Info.plist'
 )
+const defaultAppIconSetDir = path.join(
+  projectDir,
+  'ios',
+  'MostBox',
+  'Images.xcassets',
+  'AppIcon.appiconset'
+)
 const appJson = JSON.parse(
   fs.readFileSync(path.join(projectDir, 'app.json'), 'utf8')
 ).expo
@@ -74,10 +81,52 @@ export function applyIosMediaPermissions(infoPlist, permissions = {}) {
   return result
 }
 
+export function resolveIosAppIconFilename(contents) {
+  const images = Array.isArray(contents?.images) ? contents.images : []
+  const icons = images.filter(
+    image =>
+      typeof image?.filename === 'string' &&
+      image.filename.trim() &&
+      image.size === '1024x1024'
+  )
+  const icon =
+    icons.find(
+      image => !Array.isArray(image.appearances) || !image.appearances.length
+    ) || icons[0]
+  const filename = String(icon?.filename || '').trim()
+  if (!filename || path.basename(filename) !== filename) {
+    throw new Error('Unable to find the iOS app icon in Contents.json')
+  }
+  return filename
+}
+
+export function syncIosAppIcon({ iconSource, appIconSetDir }) {
+  const contentsPath = path.join(appIconSetDir, 'Contents.json')
+  if (!fs.existsSync(contentsPath)) {
+    throw new Error(`iOS app icon set is missing: ${contentsPath}`)
+  }
+  if (!fs.existsSync(iconSource)) {
+    throw new Error(`iOS icon source is missing: ${iconSource}`)
+  }
+
+  const contents = JSON.parse(fs.readFileSync(contentsPath, 'utf8'))
+  const targetPath = path.join(
+    appIconSetDir,
+    resolveIosAppIconFilename(contents)
+  )
+  const icon = fs.readFileSync(iconSource)
+  if (fs.existsSync(targetPath) && fs.readFileSync(targetPath).equals(icon)) {
+    return false
+  }
+  fs.writeFileSync(targetPath, icon)
+  return true
+}
+
 export function syncNativeIosProject({
   version = appJson.version,
   buildNumber = appJson.ios?.buildNumber,
   infoPlistPath = defaultInfoPlistPath,
+  appIconSetDir = defaultAppIconSetDir,
 } = {}) {
   if (!fs.existsSync(infoPlistPath)) {
     console.log(
@@ -105,10 +154,19 @@ export function syncNativeIosProject({
     fs.writeFileSync(infoPlistPath, nextInfoPlist)
   }
 
+  const iconSource = resolveProjectAsset(appJson.icon || './assets/icon.png')
+  syncIosAppIcon({ iconSource, appIconSetDir })
+
   console.log(
     `[ios] native project synced: version=${version}, buildNumber=${buildNumber}`
   )
   return true
+}
+
+function resolveProjectAsset(assetPath) {
+  const value = String(assetPath || '').trim()
+  if (!value) return ''
+  return path.resolve(projectDir, value)
 }
 
 function replacePlistString(infoPlist, key, value) {
