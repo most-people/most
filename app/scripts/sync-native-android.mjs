@@ -864,7 +864,21 @@ export function applySplashColorsXml(colorsXml, backgroundColor) {
       entry
     )
   }
-  return colorsXml.replace(/<\/resources>/, `  ${entry}\n</resources>`)
+  return appendResourceEntry(colorsXml, entry)
+}
+
+// 也接受空文件或自闭合的 <resources/>，否则新条目会被静默丢掉。
+function appendResourceEntry(resourcesXml, entry) {
+  const expanded = resourcesXml.trim()
+    ? resourcesXml.replace(
+        /<resources([^>]*?)\s*\/>/,
+        '<resources$1>\n</resources>'
+      )
+    : '<resources>\n</resources>\n'
+  if (!/<\/resources>/.test(expanded)) {
+    throw new Error('Android resources XML has no <resources> element')
+  }
+  return expanded.replace(/<\/resources>/, `  ${entry}\n</resources>`)
 }
 
 export function applySplashStringsXml(stringsXml, resizeMode) {
@@ -877,7 +891,7 @@ export function applySplashStringsXml(stringsXml, resizeMode) {
       entry
     )
   }
-  return stringsXml.replace(/<\/resources>/, `  ${entry}\n</resources>`)
+  return appendResourceEntry(stringsXml, entry)
 }
 
 export function applySplashStylesXml(stylesXml) {
@@ -924,7 +938,10 @@ export function applySplashMainActivity(source) {
       '$1SplashScreenManager.registerOnActivity(this)\n$1super.onCreate(null)'
     )
   }
-  if (!next.includes('SplashScreenManager.registerOnActivity(this)')) {
+  if (
+    !next.includes('import expo.modules.splashscreen.SplashScreenManager') ||
+    !next.includes('SplashScreenManager.registerOnActivity(this)')
+  ) {
     throw new Error('Unable to register expo-splash-screen in MainActivity')
   }
   return next
@@ -939,12 +956,11 @@ const splashLayerDrawable = `<?xml version="1.0" encoding="utf-8"?>
 </layer-list>
 `
 
-async function syncSplashScreen() {
-  const splashProps = resolveSplashPluginProps(appJson)
-  if (!splashProps || !splashProps.image) return
-
+// 这两个函数来自 expo-splash-screen 的插件构建产物，不是公开 API；
+// 升级 expo-splash-screen 后由 sync-native-android.test.mjs 检查它们仍可用。
+export function loadSplashPluginHelpers(root = projectDir) {
   const splashPackageJson = require.resolve('expo-splash-screen/package.json', {
-    paths: [projectDir],
+    paths: [root],
   })
   const splashPluginBuildDir = path.join(
     path.dirname(splashPackageJson),
@@ -957,6 +973,21 @@ async function syncSplashScreen() {
   const { setSplashImageDrawablesAsync } = require(
     path.join(splashPluginBuildDir, 'withAndroidSplashImages.js')
   )
+  if (
+    typeof getAndroidSplashConfig !== 'function' ||
+    typeof setSplashImageDrawablesAsync !== 'function'
+  ) {
+    throw new Error('expo-splash-screen plugin helpers are unavailable')
+  }
+  return { getAndroidSplashConfig, setSplashImageDrawablesAsync }
+}
+
+async function syncSplashScreen() {
+  const splashProps = resolveSplashPluginProps(appJson)
+  if (!splashProps || !splashProps.image) return
+
+  const { getAndroidSplashConfig, setSplashImageDrawablesAsync } =
+    loadSplashPluginHelpers()
   const splash = getAndroidSplashConfig(splashProps)
   await setSplashImageDrawablesAsync(splash, projectDir)
 
@@ -975,7 +1006,7 @@ async function syncSplashScreen() {
   if (splash.dark?.backgroundColor) {
     const nightColorsXml = fs.existsSync(colorsNightXmlPath)
       ? fs.readFileSync(colorsNightXmlPath, 'utf8')
-      : '<resources/>\n'
+      : fallback
     fs.mkdirSync(path.dirname(colorsNightXmlPath), { recursive: true })
     writeIfChanged(
       colorsNightXmlPath,

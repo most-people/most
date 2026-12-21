@@ -60,7 +60,9 @@ node scripts/android-real-p2p-seed.mjs --handoff-check
 **依赖与构建**
 
 - 根目录不要在依赖不完整时运行 `npm install`：`package-lock.json` 含 `registry.npmmirror.com` 的 remote tarball，受限环境会拒绝拉取，且失败会清空 `node_modules`。恢复办法：临时把 lock 里的 npmmirror 地址换成 `registry.npmjs.org`，运行 `npm ci --ignore-scripts`，`git checkout package-lock.json` 还原，再运行 `node scripts/patch-unixfs-runtime.mjs`。
+- `app/package.json` 的 `overrides` 把 `bare-assert` 固定在 1.2.0、`bare-type` 固定在 1.1.1：`bare-type` 1.5.0 起要求 `bare >= 1.37.0`，`bare-assert` 1.3.0 依赖 `bare-type ^1.3.0`（要求 `bare >= 1.32.0`），装上新版后 Android 上 Bare Worklet 启动即崩溃（388ee51 修复）。升级 `react-native-bare-kit` 后，先去掉这两条 override，在真机冷启动验证 Worklet 正常再提交；`sodium-native` 也经这条 override 使用 `bare-assert`。
 - `--ignore-scripts` 不会下载 Electron 二进制，桌面端验收前需补装（国内可设 `ELECTRON_MIRROR`）后运行 `node node_modules/electron/install.js`。
+- 开屏图由 `scripts/sync-native-android.mjs` 调用 `expo-splash-screen` 插件构建产物里的内部函数生成（非公开 API）。升级 `expo-splash-screen` 后先跑 `node --test scripts/sync-native-android.test.mjs`，再重新构建 APK，确认冷启动开屏正常。
 - 模拟器启动报 `No initial system image` 时，系统镜像目录缺 `system.img`：删除 `system-images/android-36/google_apis/x86_64` 后用 `sdkmanager --install` 重装。
 
 **数据隔离**

@@ -100,6 +100,19 @@ export function resolveIosAppIconFilename(contents) {
   return filename
 }
 
+// Expo 中 ios.icon 优先于顶层 icon；ios.icon 也可以是 { light, dark, tinted }。
+export function resolveIosIconPath(expoConfig) {
+  const iosIcon = expoConfig?.ios?.icon
+  const candidates = [
+    typeof iosIcon === 'string' ? iosIcon : iosIcon?.light,
+    expoConfig?.icon,
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate
+  }
+  return './assets/icon.png'
+}
+
 export function syncIosAppIcon({ iconSource, appIconSetDir }) {
   const contentsPath = path.join(appIconSetDir, 'Contents.json')
   if (!fs.existsSync(contentsPath)) {
@@ -154,7 +167,7 @@ export function syncNativeIosProject({
     fs.writeFileSync(infoPlistPath, nextInfoPlist)
   }
 
-  const iconSource = resolveProjectAsset(appJson.icon || './assets/icon.png')
+  const iconSource = resolveProjectAsset(resolveIosIconPath(appJson))
   syncIosAppIcon({ iconSource, appIconSetDir })
 
   console.log(

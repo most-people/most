@@ -14,6 +14,7 @@ import {
   applySplashStringsXml,
   applySplashStylesXml,
   isStaleAndroidPackage,
+  loadSplashPluginHelpers,
   removePlayReleaseSigningConfig,
   repairMissingReleaseGradleConfig,
   resolveProductProfile,
@@ -444,5 +445,54 @@ class MainActivity : ReactActivity() {
       /SplashScreenManager\.registerOnActivity\(this\)\n\s+super\.onCreate\(null\)/
     )
     assert.equal(applySplashMainActivity(result), result)
+  })
+})
+
+describe('Android splash screen edge cases', () => {
+  it('adds splash resources to empty or self-closing resource files', () => {
+    for (const source of ['', '<resources/>\n', '<resources />\n']) {
+      const colors = applySplashColorsXml(source, '#000000')
+      assert.match(
+        colors,
+        /<resources>\n {2}<color name="splashscreen_background">#000000<\/color>\n<\/resources>/
+      )
+      assert.equal(applySplashColorsXml(colors, '#000000'), colors)
+
+      const strings = applySplashStringsXml(source, 'contain')
+      assert.match(
+        strings,
+        /<string name="expo_splash_screen_resize_mode" translatable="false">contain<\/string>\n<\/resources>/
+      )
+    }
+    assert.throws(() => applySplashColorsXml('<colors/>', '#000000'))
+  })
+
+  it('fails when the SplashScreenManager import cannot be added', () => {
+    const mainActivity = `package most.people
+
+class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
+}
+`
+    assert.throws(
+      () => applySplashMainActivity(mainActivity),
+      /Unable to register expo-splash-screen/
+    )
+  })
+
+  it('loads the expo-splash-screen plugin helpers used by the sync script', () => {
+    const { getAndroidSplashConfig, setSplashImageDrawablesAsync } =
+      loadSplashPluginHelpers()
+    assert.equal(typeof setSplashImageDrawablesAsync, 'function')
+
+    const appJson = JSON.parse(
+      fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')
+    ).expo
+    const splash = getAndroidSplashConfig(resolveSplashPluginProps(appJson))
+    assert.equal(splash.backgroundColor, '#1D1D1F')
+    assert.equal(splash.resizeMode, 'contain')
+    assert.equal(splash.xxxhdpi, './assets/splash-icon.png')
   })
 })

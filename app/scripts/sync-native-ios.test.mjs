@@ -9,6 +9,7 @@ import {
   applyIosMediaPermissions,
   applyIosVersionInfo,
   resolveIosAppIconFilename,
+  resolveIosIconPath,
   syncIosAppIcon,
   syncNativeIosProject,
 } from './sync-native-ios.mjs'
@@ -155,5 +156,33 @@ describe('iOS native project synchronization', () => {
       }),
       false
     )
+  })
+})
+
+describe('iOS app icon source', () => {
+  it('prefers ios.icon over the shared icon like Expo does', () => {
+    assert.equal(
+      resolveIosIconPath({ icon: './assets/icon.png' }),
+      './assets/icon.png'
+    )
+    assert.equal(
+      resolveIosIconPath({
+        icon: './assets/icon.png',
+        ios: { icon: './assets/ios-icon.png' },
+      }),
+      './assets/ios-icon.png'
+    )
+    assert.equal(
+      resolveIosIconPath({
+        icon: './assets/icon.png',
+        ios: { icon: { light: './assets/ios-light.png' } },
+      }),
+      './assets/ios-light.png'
+    )
+    assert.equal(
+      resolveIosIconPath({ icon: './assets/icon.png', ios: { icon: ' ' } }),
+      './assets/icon.png'
+    )
+    assert.equal(resolveIosIconPath({}), './assets/icon.png')
   })
 })
