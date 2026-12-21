@@ -410,6 +410,7 @@ export function ChannelMemberGrid({
 export function ChatComposer({
   message,
   placeholder,
+  maxLength,
   disabled = false,
   isSendingMessage = false,
   isPublishingAttachment = false,
@@ -429,6 +430,7 @@ export function ChatComposer({
 }: {
   message: string
   placeholder: string
+  maxLength?: number
   disabled?: boolean
   isSendingMessage?: boolean
   isPublishingAttachment?: boolean
@@ -541,6 +543,7 @@ export function ChatComposer({
         ref={inputRef}
         className="textarea chat-composer-input"
         placeholder={placeholder}
+        maxLength={maxLength}
         value={message}
         disabled={disabled}
         rows={1}

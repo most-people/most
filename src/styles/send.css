@@ -117,31 +117,17 @@
   opacity: 0.7;
 }
 
-.send-composer {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-color);
-}
-
-.send-input {
-  flex: 1;
-  min-height: 40px;
-  max-height: 160px;
-  resize: vertical;
-}
-
-.send-file-input {
-  display: none;
+/* 复用聊天输入区，但在快传页融入页面：无背景、无分隔线，与消息左右对齐 */
+.send-timeline .chat-input-area {
+  padding: var(--space-2) 0 0;
+  border-top: none;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media (max-width: 480px) {
   .send-page {
     padding: var(--space-4) var(--space-3);
-  }
-
-  .send-composer .btn-primary span {
-    display: none;
   }
 }

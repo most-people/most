@@ -2,9 +2,10 @@
 // devices signed in to one account, like a file transfer assistant.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Copy, Download, File, Paperclip, Send, Trash2 } from 'lucide-react'
+import { Copy, Download, File, Trash2 } from 'lucide-react'
 import AppShell from '~/components/AppShell'
 import { AppTop } from '~/components/AppTop'
+import { ChatComposer } from '~/components/ChatUi'
 import { ConfirmModal } from '~/components/ui'
 import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { buildLoginHref, useRequireNode } from '~/lib/accessRedirect'
@@ -38,6 +39,8 @@ type QuickSendItem = {
 type QuickSendPage = { items: QuickSendItem[]; nextBefore: string | null }
 
 const POLL_MS = 3000
+// Same limit as QUICK_SEND_TEXT_MAX in server/src/core/quickSend.js.
+const QUICK_SEND_TEXT_MAX = 4000
 
 function formatTime(sentAt: number) {
   const date = new Date(sentAt)
@@ -68,7 +71,7 @@ function SendTimeline() {
   const [busy, setBusy] = useState('')
   const [deleting, setDeleting] = useState<QuickSendItem | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const attachmentInputRef = useRef<HTMLInputElement>(null)
   const stickToEnd = useRef(true)
 
   const fail = useCallback(
@@ -201,7 +204,6 @@ function SendTimeline() {
 
   return (
     <div className="send-timeline">
-      <p className="send-hint">{t('send.subtitle')}</p>
       <div
         className="send-list"
         ref={listRef}
@@ -291,53 +293,22 @@ function SendTimeline() {
         ))}
       </div>
 
-      <div className="send-composer">
-        <input
-          ref={fileInputRef}
-          className="send-file-input"
-          type="file"
-          onChange={event => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) void sendFile(file)
-          }}
-        />
-        <button
-          className="btn btn-icon"
-          aria-label={t('send.attach')}
-          title={t('send.attach')}
-          disabled={Boolean(busy)}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Paperclip size={18} />
-        </button>
-        <textarea
-          className="input send-input"
-          maxLength={4000}
-          rows={1}
-          placeholder={t('send.placeholder')}
-          value={text}
-          onChange={event => setText(event.target.value)}
-          onKeyDown={event => {
-            if (
-              event.key === 'Enter' &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault()
-              sendText()
-            }
-          }}
-        />
-        <button
-          className="btn btn-primary"
-          disabled={Boolean(busy) || !text.trim()}
-          onClick={sendText}
-        >
-          <Send size={16} />
-          {t('send.send')}
-        </button>
-      </div>
+      <ChatComposer
+        message={text}
+        placeholder={t('send.placeholder')}
+        maxLength={QUICK_SEND_TEXT_MAX}
+        isSendingMessage={busy === 'text'}
+        isPublishingAttachment={busy === 'file'}
+        attachmentButtonTitle={t('send.attach')}
+        attachmentInputRef={attachmentInputRef}
+        showVoiceRoom={false}
+        onMessageChange={setText}
+        onSend={sendText}
+        onSelectAttachmentFiles={files => {
+          const file = files?.[0]
+          if (file) void sendFile(file)
+        }}
+      />
 
       {deleting ? (
         <ConfirmModal
