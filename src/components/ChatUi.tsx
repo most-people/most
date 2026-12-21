@@ -163,7 +163,6 @@ export function ChatChannelNavItem({
   unread = false,
   mentionUnread = false,
   mentionPreview = '',
-  lastActivity = '',
   title,
   menuClassName,
   onSelect,
@@ -178,8 +177,6 @@ export function ChatChannelNavItem({
   unread?: boolean
   mentionUnread?: boolean
   mentionPreview?: string
-  /** Formatted time of the last message, shown under the title. */
-  lastActivity?: string
   title: string
   menuClassName?: string
   onSelect?: () => void
@@ -244,9 +241,6 @@ export function ChatChannelNavItem({
               </span>
             )}
           </span>
-        )}
-        {!mentionUnread && lastActivity && (
-          <span className="chat-channel-subtitle">{lastActivity}</span>
         )}
       </span>
       {hasActions && (
