@@ -382,6 +382,9 @@ export function ChatScreen({
   const [voiceError, setVoiceError] = useState('')
   const [callSheetOpen, setCallSheetOpen] = useState(false)
   const [actionSheetOpen, setActionSheetOpen] = useState(false)
+  // iOS：弹层关闭动画未结束就弹出系统相册/相机会失败且 Promise 不返回，
+  // 所以等 Modal onDismiss 后再执行。
+  const pendingSheetActionRef = useRef<(() => void) | null>(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [composerMode, setComposerMode] = useState<'keyboard' | 'voice'>(
     'keyboard'
@@ -1299,6 +1302,12 @@ export function ChatScreen({
     }
   }
 
+  const runAfterSheetClose = (action: () => void) => {
+    if (Platform.OS === 'ios') pendingSheetActionRef.current = action
+    setActionSheetOpen(false)
+    if (Platform.OS !== 'ios') action()
+  }
+
   const sendAttachment = async (
     source: 'file' | 'photos' | 'camera' = 'file'
   ) => {
@@ -1621,7 +1630,8 @@ export function ChatScreen({
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       enabled={!joinSheetOpen}
-      keyboardVerticalOffset={Platform.OS === 'android' ? insets.top : 0}
+      // KAV 按相对父级的 frame.y 计算遮挡，需补上外层 SafeAreaView 的顶部安全区。
+      keyboardVerticalOffset={insets.top}
       style={[styles.container, chatOpen ? styles.detailContainer : null]}
     >
       {!chatOpen ? (
@@ -2363,6 +2373,11 @@ export function ChatScreen({
           </Modal>
           <Modal
             animationType="slide"
+            onDismiss={() => {
+              const action = pendingSheetActionRef.current
+              pendingSheetActionRef.current = null
+              action?.()
+            }}
             onRequestClose={() => setActionSheetOpen(false)}
             transparent
             visible={actionSheetOpen}
@@ -2398,8 +2413,7 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.attach')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      void sendAttachment()
+                      runAfterSheetClose(() => void sendAttachment())
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2415,8 +2429,7 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.cameraAction')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      void sendAttachment('camera')
+                      runAfterSheetClose(() => void sendAttachment('camera'))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2432,8 +2445,7 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.photosAction')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      void sendAttachment('photos')
+                      runAfterSheetClose(() => void sendAttachment('photos'))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
