@@ -904,6 +904,10 @@ export function ChatScreen({
 
   useEffect(() => {
     if (!localMode || !channel) return
+    // A passive effect queued for the previous render can flush after
+    // loadChannel() already switched channels; never merge another channel's
+    // cached snapshot messages into the newly selected conversation.
+    if (selectedChannelRef.current !== channel) return
     const items = snapshot.channelMessages?.[channel]
     if (items) setMessages(current => mergeChatMessages(current, items))
   }, [channel, localMode, snapshot.channelMessages])
