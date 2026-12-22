@@ -1603,113 +1603,16 @@ export class MostBoxEngine extends EventEmitter {
           })
         : sanitizeFilename(parsed.fileName)
 
-      const localContent = await this.#getLocalCidContent(cidString, {
+      const localResult = await this.#adoptLocalDownload(cidString, {
+        driveName: name,
+        linkFileName,
         ownerAddress,
-        public: true,
-        allowHoldingFallback: true,
+        addToLibrary,
+        taskId,
+        taskState,
+        options,
       })
-      if (localContent) {
-        const localCollection =
-          localContent.fileRecord?.kind === 'collection'
-            ? await this.#readCollectionFromDrive(
-                cidString,
-                localContent.drive,
-                linkFileName
-              )
-            : await this.#tryReadCollectionFromDrive(
-                cidString,
-                localContent.drive,
-                linkFileName
-              )
-        if (localCollection) {
-          if (
-            this.#isCollectionPublishedInOwnerLibrary(
-              localCollection,
-              ownerAddress
-            )
-          ) {
-            return {
-              kind: 'collection',
-              taskId,
-              cid: localCollection.cid,
-              fileName: localCollection.fileName,
-              fileCount: localCollection.fileCount,
-              files: localCollection.files,
-              localAvailable: true,
-              alreadyExists: true,
-            }
-          }
-          const result = await this.#downloadCollectionFiles(
-            localCollection,
-            taskId,
-            {
-              ...options,
-              ownerAddress,
-              fileName: linkFileName,
-              taskState,
-            }
-          )
-          return result
-        }
-
-        const existingFile = localContent.fileRecord
-        const publishedBucket = this.#getPublishedBucket(ownerAddress, true)
-        const existingIndex = publishedBucket.findIndex(
-          f => f.cid === cidString
-        )
-        const alreadyInOwnerLibrary = existingIndex !== -1
-        console.log(
-          `[MostBox] CID content already exists locally: ${cidString}`
-        )
-        const existingHolding = this.#holdings.find(
-          item => item.cid === cidString
-        )
-        const localSize =
-          Number(existingHolding?.size) ||
-          (Number.isFinite(localContent.size) ? localContent.size : 0)
-        const addRecord = addToLibrary && !alreadyInOwnerLibrary
-        if (addRecord) {
-          this.#assertDisplayNameAvailable(linkFileName, {
-            ownerAddress,
-            excludeCid: cidString,
-          })
-        }
-        await this.#joinCidTopicInternal(cidString)
-        this.#upsertHolding({
-          cid: cidString,
-          fileName:
-            existingHolding?.fileName ||
-            (alreadyInOwnerLibrary ? existingFile?.fileName : linkFileName) ||
-            linkFileName,
-          size: localSize,
-          driveName: name,
-          source:
-            existingHolding?.source ||
-            (alreadyInOwnerLibrary ? existingFile?.source : 'downloaded') ||
-            'downloaded',
-        })
-        if (addRecord) {
-          const syncUpdatedAt = Date.now()
-          publishedBucket.push({
-            fileName: linkFileName,
-            cid: cidString,
-            driveName: name,
-            size: localSize,
-            source: 'downloaded',
-            publishedAt: new Date(syncUpdatedAt).toISOString(),
-            starred: false,
-            syncUpdatedAt,
-          })
-          this.#savePublishedMetadata()
-        }
-        return {
-          taskId,
-          cid: cidString,
-          fileName: linkFileName,
-          localAvailable: true,
-          alreadyExists: alreadyInOwnerLibrary,
-        }
-      }
+      if (localResult) return localResult
 
       if (addToLibrary) {
         this.#assertDisplayNameAvailable(linkFileName, {
@@ -1780,26 +1683,7 @@ export class MostBoxEngine extends EventEmitter {
         try {
           if (!entry) {
             if (sourceMismatch) throw sourceMismatch
-            console.log(`[MostBox] Expected drive entry ${driveKey} not found`)
-
-            const peerCount = this.#swarm.connections.size
-            let errorMessage = `Expected file ${driveKey} was not found. `
-
-            if (peerCount === 0) {
-              errorMessage +=
-                'Could not connect to any peers. This may be due to:\n'
-              errorMessage += '1. Network firewall blocking P2P connections\n'
-              errorMessage += '2. DHT bootstrap nodes unreachable\n'
-              errorMessage += '3. NAT traversal failed (try port forwarding)\n'
-              errorMessage += '4. No peers are currently sharing this file'
-            } else {
-              errorMessage += `Connected to ${peerCount} peers but no file data was found. This may be due to:\n`
-              errorMessage += '1. Publisher node offline\n'
-              errorMessage += '2. File may have been removed by publisher\n'
-              errorMessage += '3. File link may be invalid or corrupted'
-            }
-
-            throw new PeerNotFoundError(errorMessage)
+            throw this.#noSourceFoundError(driveKey)
           }
 
           if (taskState.aborted) throw new Error('Download cancelled')
@@ -1896,98 +1780,11 @@ export class MostBoxEngine extends EventEmitter {
                 size: totalBytes ? formatFileSize(totalBytes) : null,
               })
 
-              const rs = sourceDrive.createReadStream(entry.key)
-              const ws = fs.createWriteStream(tempPath)
-
-              taskState.readStream = rs
-              taskState.writeStream = ws
-
-              let loadedBytes = 0
-              let lastProgressUpdate = 0
-
-              const transferError = await new Promise((resolve, reject) => {
-                let settled = false
-                let readTimer = null
-
-                const clearReadTimer = () => {
-                  if (readTimer) {
-                    clearTimeout(readTimer)
-                    readTimer = null
-                  }
-                }
-
-                const fail = err => {
-                  if (settled) return
-                  settled = true
-                  clearReadTimer()
-                  rs.destroy(err)
-                  ws.destroy()
-                  fs.unlink(tempPath, () => {})
-                  reject(err)
-                }
-
-                const complete = () => {
-                  if (settled) return
-                  settled = true
-                  clearReadTimer()
-                  resolve()
-                }
-
-                const resetReadTimer = () => {
-                  clearReadTimer()
-                  if (streamReadTimeout > 0) {
-                    readTimer = setTimeout(() => {
-                      const stalled = new Error(
-                        `Download stalled: no data received for ${streamReadTimeout / 1000}s`
-                      )
-                      stalled.code = 'SOURCE_STALLED'
-                      fail(stalled)
-                    }, streamReadTimeout)
-                  }
-                }
-
-                resetReadTimer()
-
-                rs.on('data', chunk => {
-                  if (taskState.aborted) {
-                    fail(new Error('Download cancelled'))
-                    return
-                  }
-                  resetReadTimer()
-                  loadedBytes += chunk.length
-                  const now = Date.now()
-                  if (
-                    totalBytes > 0 &&
-                    now - lastProgressUpdate > PROGRESS_THROTTLE
-                  ) {
-                    lastProgressUpdate = now
-                    const percent = Math.round((loadedBytes / totalBytes) * 100)
-                    this.emit('download:progress', {
-                      taskId,
-                      loaded: loadedBytes,
-                      total: totalBytes,
-                      percent,
-                    })
-                  }
-                })
-
-                rs.pipe(ws)
-                ws.on('finish', complete)
-                ws.on('error', fail)
-                rs.on('error', fail)
-                rs.on('close', () => {
-                  if (taskState.aborted) {
-                    fail(new Error('Download cancelled'))
-                  }
-                })
-                ws.on('close', () => {
-                  if (taskState.aborted) {
-                    fail(new Error('Download cancelled'))
-                  }
-                })
-              }).then(
-                () => null,
-                err => err
+              const transferError = await this.#receiveToFile(
+                sourceDrive,
+                entry.key,
+                tempPath,
+                { totalBytes, streamReadTimeout, taskId, taskState }
               )
               // A seed that stops sending may only have lost its connection
               // for a moment: other seeds go first, then it is tried again
@@ -2033,90 +1830,18 @@ export class MostBoxEngine extends EventEmitter {
                 continue findSource
               }
 
-              const driveKey = '/' + cidString
-              const existingEntry = await drive.entry(driveKey, { wait: false })
-              const hasDriveContent =
-                Boolean(existingEntry?.value?.blob) &&
-                (await this.#hasLocalDriveContent(drive, driveKey))
-              if (!hasDriveContent) {
-                await pipeline(
-                  fs.createReadStream(tempPath),
-                  drive.createWriteStream(driveKey)
-                )
-              }
-              const verifyEntry = await drive.entry(driveKey, { wait: false })
-              const verifiedDriveContent =
-                Boolean(verifyEntry?.value?.blob) &&
-                (await this.#hasLocalDriveContent(drive, driveKey))
-              if (!verifiedDriveContent) {
-                throw new IntegrityError(
-                  `Failed to write file to Hyperdrive for seeding: ${driveKey}`
-                )
-              }
-              await this.#joinCidTopicInternal(cidString)
-
-              const result = {
-                taskId,
-                cid: cidString,
-                fileName: sanitizedFileName,
-                localAvailable: true,
-              }
-
-              const publishedBucket = addToLibrary
-                ? this.#getPublishedBucket(ownerAddress, true)
-                : []
-              const existingIndex = publishedBucket.findIndex(
-                f => f.cid === cidString
-              )
-              if (addToLibrary) {
-                this.#assertDisplayNameAvailable(sanitizedFileName, {
-                  ownerAddress,
-                  excludeCid: cidString,
-                })
-              }
-              const savedSize =
-                totalBytes || downloadedSize || fs.statSync(tempPath).size
-              const syncUpdatedAt =
-                existingIndex !== -1
-                  ? getNextSyncTimestamp(
-                      publishedBucket[existingIndex].syncUpdatedAt
-                    )
-                  : Date.now()
-              this.#upsertHolding({
-                cid: cidString,
-                fileName: sanitizedFileName,
-                size: savedSize,
+              return await this.#storeVerifiedDownload(cidString, {
+                drive,
                 driveName: name,
-                source: 'downloaded',
+                fileName: sanitizedFileName,
+                tempPath,
+                totalBytes,
+                downloadedSize,
+                ownerAddress,
+                addToLibrary,
+                taskId,
+                options,
               })
-              if (addToLibrary) {
-                if (existingIndex !== -1) {
-                  const existing = publishedBucket[existingIndex]
-                  existing.fileName = sanitizedFileName
-                  existing.driveName = name
-                  existing.size = savedSize
-                  existing.source = 'downloaded'
-                  existing.publishedAt = new Date(syncUpdatedAt).toISOString()
-                  existing.syncUpdatedAt = syncUpdatedAt
-                } else {
-                  publishedBucket.push({
-                    fileName: sanitizedFileName,
-                    cid: cidString,
-                    driveName: name,
-                    size: savedSize,
-                    source: 'downloaded',
-                    publishedAt: new Date(syncUpdatedAt).toISOString(),
-                    starred: false,
-                    syncUpdatedAt,
-                  })
-                }
-                this.#savePublishedMetadata()
-              }
-
-              if (!options.suppressSuccessEvent) {
-                this.emit('download:success', result)
-              }
-              return result
             } finally {
               taskState.readStream = null
               taskState.writeStream = null
@@ -2133,6 +1858,340 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
+  // Content this node can already read by CID: seed it and record it as a
+  // holding and in the library, or fetch the files of a collection. Null
+  // when the content is not here.
+  async #adoptLocalDownload(
+    cidString,
+    {
+      driveName: name,
+      linkFileName,
+      ownerAddress,
+      addToLibrary,
+      taskId,
+      taskState,
+      options,
+    }
+  ) {
+    const localContent = await this.#getLocalCidContent(cidString, {
+      ownerAddress,
+      public: true,
+      allowHoldingFallback: true,
+    })
+    if (!localContent) return null
+
+    const localCollection =
+      localContent.fileRecord?.kind === 'collection'
+        ? await this.#readCollectionFromDrive(
+            cidString,
+            localContent.drive,
+            linkFileName
+          )
+        : await this.#tryReadCollectionFromDrive(
+            cidString,
+            localContent.drive,
+            linkFileName
+          )
+    if (localCollection) {
+      if (
+        this.#isCollectionPublishedInOwnerLibrary(localCollection, ownerAddress)
+      ) {
+        return {
+          kind: 'collection',
+          taskId,
+          cid: localCollection.cid,
+          fileName: localCollection.fileName,
+          fileCount: localCollection.fileCount,
+          files: localCollection.files,
+          localAvailable: true,
+          alreadyExists: true,
+        }
+      }
+      const result = await this.#downloadCollectionFiles(
+        localCollection,
+        taskId,
+        {
+          ...options,
+          ownerAddress,
+          fileName: linkFileName,
+          taskState,
+        }
+      )
+      return result
+    }
+
+    const existingFile = localContent.fileRecord
+    const publishedBucket = this.#getPublishedBucket(ownerAddress, true)
+    const existingIndex = publishedBucket.findIndex(f => f.cid === cidString)
+    const alreadyInOwnerLibrary = existingIndex !== -1
+    console.log(`[MostBox] CID content already exists locally: ${cidString}`)
+    const existingHolding = this.#holdings.find(item => item.cid === cidString)
+    const localSize =
+      Number(existingHolding?.size) ||
+      (Number.isFinite(localContent.size) ? localContent.size : 0)
+    const addRecord = addToLibrary && !alreadyInOwnerLibrary
+    if (addRecord) {
+      this.#assertDisplayNameAvailable(linkFileName, {
+        ownerAddress,
+        excludeCid: cidString,
+      })
+    }
+    await this.#joinCidTopicInternal(cidString)
+    this.#upsertHolding({
+      cid: cidString,
+      fileName:
+        existingHolding?.fileName ||
+        (alreadyInOwnerLibrary ? existingFile?.fileName : linkFileName) ||
+        linkFileName,
+      size: localSize,
+      driveName: name,
+      source:
+        existingHolding?.source ||
+        (alreadyInOwnerLibrary ? existingFile?.source : 'downloaded') ||
+        'downloaded',
+    })
+    if (addRecord) {
+      const syncUpdatedAt = Date.now()
+      publishedBucket.push({
+        fileName: linkFileName,
+        cid: cidString,
+        driveName: name,
+        size: localSize,
+        source: 'downloaded',
+        publishedAt: new Date(syncUpdatedAt).toISOString(),
+        starred: false,
+        syncUpdatedAt,
+      })
+      this.#savePublishedMetadata()
+    }
+    return {
+      taskId,
+      cid: cidString,
+      fileName: linkFileName,
+      localAvailable: true,
+      alreadyExists: alreadyInOwnerLibrary,
+    }
+  }
+
+  #noSourceFoundError(driveKey) {
+    console.log(`[MostBox] Expected drive entry ${driveKey} not found`)
+
+    const peerCount = this.#swarm.connections.size
+    let errorMessage = `Expected file ${driveKey} was not found. `
+
+    if (peerCount === 0) {
+      errorMessage += 'Could not connect to any peers. This may be due to:\n'
+      errorMessage += '1. Network firewall blocking P2P connections\n'
+      errorMessage += '2. DHT bootstrap nodes unreachable\n'
+      errorMessage += '3. NAT traversal failed (try port forwarding)\n'
+      errorMessage += '4. No peers are currently sharing this file'
+    } else {
+      errorMessage += `Connected to ${peerCount} peers but no file data was found. This may be due to:\n`
+      errorMessage += '1. Publisher node offline\n'
+      errorMessage += '2. File may have been removed by publisher\n'
+      errorMessage += '3. File link may be invalid or corrupted'
+    }
+
+    return new PeerNotFoundError(errorMessage)
+  }
+
+  // Streams one drive entry to tempPath. Resolves with null once written,
+  // or with the error that stopped it (SOURCE_STALLED, cancel, I/O).
+  #receiveToFile(
+    sourceDrive,
+    entryKey,
+    tempPath,
+    { totalBytes, streamReadTimeout, taskId, taskState }
+  ) {
+    const rs = sourceDrive.createReadStream(entryKey)
+    const ws = fs.createWriteStream(tempPath)
+
+    taskState.readStream = rs
+    taskState.writeStream = ws
+
+    let loadedBytes = 0
+    let lastProgressUpdate = 0
+
+    return new Promise((resolve, reject) => {
+      let settled = false
+      let readTimer = null
+
+      const clearReadTimer = () => {
+        if (readTimer) {
+          clearTimeout(readTimer)
+          readTimer = null
+        }
+      }
+
+      const fail = err => {
+        if (settled) return
+        settled = true
+        clearReadTimer()
+        rs.destroy(err)
+        ws.destroy()
+        fs.unlink(tempPath, () => {})
+        reject(err)
+      }
+
+      const complete = () => {
+        if (settled) return
+        settled = true
+        clearReadTimer()
+        resolve()
+      }
+
+      const resetReadTimer = () => {
+        clearReadTimer()
+        if (streamReadTimeout > 0) {
+          readTimer = setTimeout(() => {
+            const stalled = new Error(
+              `Download stalled: no data received for ${streamReadTimeout / 1000}s`
+            )
+            stalled.code = 'SOURCE_STALLED'
+            fail(stalled)
+          }, streamReadTimeout)
+        }
+      }
+
+      resetReadTimer()
+
+      rs.on('data', chunk => {
+        if (taskState.aborted) {
+          fail(new Error('Download cancelled'))
+          return
+        }
+        resetReadTimer()
+        loadedBytes += chunk.length
+        const now = Date.now()
+        if (totalBytes > 0 && now - lastProgressUpdate > PROGRESS_THROTTLE) {
+          lastProgressUpdate = now
+          const percent = Math.round((loadedBytes / totalBytes) * 100)
+          this.emit('download:progress', {
+            taskId,
+            loaded: loadedBytes,
+            total: totalBytes,
+            percent,
+          })
+        }
+      })
+
+      rs.pipe(ws)
+      ws.on('finish', complete)
+      ws.on('error', fail)
+      rs.on('error', fail)
+      rs.on('close', () => {
+        if (taskState.aborted) {
+          fail(new Error('Download cancelled'))
+        }
+      })
+      ws.on('close', () => {
+        if (taskState.aborted) {
+          fail(new Error('Download cancelled'))
+        }
+      })
+    }).then(
+      () => null,
+      err => err
+    )
+  }
+
+  // After the CID check passed: write the content to the drive, seed it,
+  // and record it as a holding and in the library.
+  async #storeVerifiedDownload(
+    cidString,
+    {
+      drive,
+      driveName: name,
+      fileName: sanitizedFileName,
+      tempPath,
+      totalBytes,
+      downloadedSize,
+      ownerAddress,
+      addToLibrary,
+      taskId,
+      options,
+    }
+  ) {
+    const driveKey = '/' + cidString
+    const existingEntry = await drive.entry(driveKey, { wait: false })
+    const hasDriveContent =
+      Boolean(existingEntry?.value?.blob) &&
+      (await this.#hasLocalDriveContent(drive, driveKey))
+    if (!hasDriveContent) {
+      await pipeline(
+        fs.createReadStream(tempPath),
+        drive.createWriteStream(driveKey)
+      )
+    }
+    const verifyEntry = await drive.entry(driveKey, { wait: false })
+    const verifiedDriveContent =
+      Boolean(verifyEntry?.value?.blob) &&
+      (await this.#hasLocalDriveContent(drive, driveKey))
+    if (!verifiedDriveContent) {
+      throw new IntegrityError(
+        `Failed to write file to Hyperdrive for seeding: ${driveKey}`
+      )
+    }
+    await this.#joinCidTopicInternal(cidString)
+
+    const result = {
+      taskId,
+      cid: cidString,
+      fileName: sanitizedFileName,
+      localAvailable: true,
+    }
+
+    const publishedBucket = addToLibrary
+      ? this.#getPublishedBucket(ownerAddress, true)
+      : []
+    const existingIndex = publishedBucket.findIndex(f => f.cid === cidString)
+    if (addToLibrary) {
+      this.#assertDisplayNameAvailable(sanitizedFileName, {
+        ownerAddress,
+        excludeCid: cidString,
+      })
+    }
+    const savedSize = totalBytes || downloadedSize || fs.statSync(tempPath).size
+    const syncUpdatedAt =
+      existingIndex !== -1
+        ? getNextSyncTimestamp(publishedBucket[existingIndex].syncUpdatedAt)
+        : Date.now()
+    this.#upsertHolding({
+      cid: cidString,
+      fileName: sanitizedFileName,
+      size: savedSize,
+      driveName: name,
+      source: 'downloaded',
+    })
+    if (addToLibrary) {
+      if (existingIndex !== -1) {
+        const existing = publishedBucket[existingIndex]
+        existing.fileName = sanitizedFileName
+        existing.driveName = name
+        existing.size = savedSize
+        existing.source = 'downloaded'
+        existing.publishedAt = new Date(syncUpdatedAt).toISOString()
+        existing.syncUpdatedAt = syncUpdatedAt
+      } else {
+        publishedBucket.push({
+          fileName: sanitizedFileName,
+          cid: cidString,
+          driveName: name,
+          size: savedSize,
+          source: 'downloaded',
+          publishedAt: new Date(syncUpdatedAt).toISOString(),
+          starred: false,
+          syncUpdatedAt,
+        })
+      }
+      this.#savePublishedMetadata()
+    }
+
+    if (!options.suppressSuccessEvent) {
+      this.emit('download:success', result)
+    }
+    return result
+  }
   /**
    * 快速检查 most:// 链接对应的 CID 内容是否已在本机可读。
    */
