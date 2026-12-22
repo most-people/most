@@ -88,7 +88,6 @@ import {
   verifyChannelProof,
 } from './core/channelKeysV2.js'
 import {
-  CHANNEL_MEMBER_PROFILE_TIME_FUTURE_TOLERANCE_MS,
   CHANNEL_MEMBER_PROFILE_UPDATED_EVENT,
   getChannelHistoryDedupeKey,
   isChannelMemberProfileEventEntry,
@@ -158,10 +157,7 @@ import {
   checkDirectoryWritable,
   formatFileSize,
 } from './utils/security.js'
-import {
-  normalizeChatMemberTagPatch,
-  normalizeLocalizedChatTag,
-} from './utils/chatLabels.js'
+import { normalizeLocalizedChatTag } from './utils/chatLabels.js'
 import {
   ValidationError,
   PathSecurityError,
@@ -199,6 +195,31 @@ import {
   DEFAULT_READ_LIMIT,
   CHANNEL_MESSAGE_LIMIT,
 } from './config.js'
+import {
+  isClosedSessionError,
+  isReadOnlySessionError,
+  isRecoverableChannelAppendError,
+  isPublishWriteTimeoutError,
+  isRecoverablePublishWriteError,
+  createPublishWriteTimeoutError,
+  withTimeout,
+} from './core/sessionErrors.js'
+import {
+  normalizeMemberProfileUpdatedAt,
+  channelHasMember,
+  upsertChannelMember,
+  normalizeChannelMemberProfileEvent,
+  getChannelMembers,
+  getChannelMemberAddresses,
+} from './core/channelMembers.js'
+import {
+  hashAccountSyncRecord,
+  stripEmptyChannelSettings,
+  formatAccountChannelForBackup,
+  normalizeAccountProfileRecord,
+  getRecordUpdatedAt,
+  getOwnerFolded,
+} from './core/accountRecords.js'
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
@@ -217,11 +238,6 @@ function hasOwnProperty(value, key) {
 }
 
 // 折叠是三态：true/false 为用户手动设置，undefined 表示交给前端自动判断。
-function getOwnerFolded(channel, owner) {
-  const value = owner ? channel?.foldedBy?.[owner] : undefined
-  return typeof value === 'boolean' ? value : undefined
-}
-
 function getDirectoryBlockBytes(directory) {
   let bytes = 0
   for (const block of directory?.blocks?.values?.() || []) {
@@ -500,49 +516,6 @@ export class MostBoxEngine extends EventEmitter {
     return this.#channelPresence.prune()
   }
 
-  #isClosedSessionError(err) {
-    if (!err || typeof err !== 'object') return false
-    const code = String(err.code || '')
-    const message = String(err.message || '')
-    return (
-      code === 'SESSION_CLOSED' ||
-      message.includes('SESSION_CLOSED') ||
-      message.includes('closed session')
-    )
-  }
-
-  #isReadOnlySessionError(err) {
-    if (!err || typeof err !== 'object') return false
-    const code = String(err.code || '')
-    const message = String(err.message || '').toLowerCase()
-    return (
-      code === 'SESSION_NOT_WRITABLE' ||
-      message.includes('session_not_writable') ||
-      message.includes('readonly core') ||
-      message.includes('not writable')
-    )
-  }
-
-  #isRecoverableChannelAppendError(err) {
-    return this.#isClosedSessionError(err) || this.#isReadOnlySessionError(err)
-  }
-
-  #isPublishWriteTimeoutError(err) {
-    return err?.code === 'PUBLISH_WRITE_TIMEOUT'
-  }
-
-  #isRecoverablePublishWriteError(err) {
-    return (
-      this.#isClosedSessionError(err) || this.#isPublishWriteTimeoutError(err)
-    )
-  }
-
-  #createPublishWriteTimeoutError(driveKey) {
-    const err = new Error(`Publish write timed out while writing ${driveKey}`)
-    err.code = 'PUBLISH_WRITE_TIMEOUT'
-    return err
-  }
-
   #getPublishBufferWriteTimeout(byteLength) {
     const baseTimeout = Number(this.#options.publishWriteStallTimeout)
     if (!Number.isFinite(baseTimeout) || baseTimeout <= 0) return 0
@@ -555,28 +528,6 @@ export class MostBoxEngine extends EventEmitter {
         1000 +
       baseTimeout
     return Math.max(baseTimeout, scaledTimeout)
-  }
-
-  #withTimeout(promise, timeoutMs, message, code = 'OPERATION_TIMEOUT') {
-    const timeout = Number(timeoutMs)
-    if (!Number.isFinite(timeout) || timeout <= 0) {
-      return promise
-    }
-
-    promise.catch(() => {})
-    let timeoutId
-    const timeoutPromise = new Promise((_, reject) => {
-      timeoutId = setTimeout(() => {
-        const err = new Error(message)
-        err.code = code
-        reject(err)
-      }, timeout)
-      timeoutId.unref?.()
-    })
-
-    return Promise.race([promise, timeoutPromise]).finally(() => {
-      clearTimeout(timeoutId)
-    })
   }
 
   #createPublishWriteWatchdog(streams, driveKey) {
@@ -596,7 +547,7 @@ export class MostBoxEngine extends EventEmitter {
       clearTimeout(timer)
       timer = setTimeout(() => {
         if (stopped) return
-        const err = this.#createPublishWriteTimeoutError(driveKey)
+        const err = createPublishWriteTimeoutError(driveKey)
         for (const stream of streams) {
           stream?.destroy?.(err)
         }
@@ -1254,18 +1205,18 @@ export class MostBoxEngine extends EventEmitter {
         try {
           await this.#writeDriveFile(drive, driveKey, content, cleanPath)
         } catch (err) {
-          if (!this.#isRecoverablePublishWriteError(err)) {
+          if (!isRecoverablePublishWriteError(err)) {
             throw err
           }
           this.emit('publish:progress', {
-            stage: this.#isPublishWriteTimeoutError(err)
+            stage: isPublishWriteTimeoutError(err)
               ? 'resetting-drive'
               : 'reopening-drive',
             file: safeFileName,
             cid: cidString,
             size: fileSize,
           })
-          drive = this.#isPublishWriteTimeoutError(err)
+          drive = isPublishWriteTimeoutError(err)
             ? await this.#resetDriveAfterPublishTimeout(name, drive, {
                 server: true,
                 client: false,
@@ -2937,35 +2888,20 @@ export class MostBoxEngine extends EventEmitter {
     return records
   }
 
-  #hashAccountSyncRecord(record) {
-    return crypto
-      .createHash('sha256')
-      .update(JSON.stringify(record))
-      .digest('hex')
-  }
-
-  #stripEmptyChannelSettings(record) {
-    const data = { ...record }
-    if (!data.remark) delete data.remark
-    if (!data.pinned) delete data.pinned
-    if (typeof data.folded !== 'boolean') delete data.folded
-    return data
-  }
-
   async #reconcileAccountSync(address) {
     if (!address || !this.#accountSync?.has(address)) return
     const records = this.#toAccountSyncRecords(address)
     const published = this.#accountSync.getPublished(address)
     let changed = false
     for (const [key, record] of records) {
-      const hash = this.#hashAccountSyncRecord(record)
+      const hash = hashAccountSyncRecord(record)
       if (published.get(key) === hash) continue
       const [kind, ...rest] = key.split(':')
       // 首次发布的频道记录不带空的备注/置顶：否则新开启同步的节点会用空值
       // 覆盖其他设备上已有的设置（最后写入者胜出）。之后的变化仍显式发布，包括清空。
       const data =
         kind === 'channel' && !published.has(key)
-          ? this.#stripEmptyChannelSettings(record)
+          ? stripEmptyChannelSettings(record)
           : record
       await this.#accountSync.append(address, {
         kind,
@@ -3019,7 +2955,7 @@ export class MostBoxEngine extends EventEmitter {
           item => item.channelKey === entry.id
         )
         if (entry.deleted) {
-          if (channel && this.#channelHasMember(channel, address)) {
+          if (channel && channelHasMember(channel, address)) {
             await this.leaveChannel(entry.id, { ownerAddress: address })
           }
         } else {
@@ -3027,7 +2963,7 @@ export class MostBoxEngine extends EventEmitter {
             ...entry.data,
             updatedAt: Math.max(
               entry.updatedAt,
-              this.#getRecordUpdatedAt(channel) + 1
+              getRecordUpdatedAt(channel) + 1
             ),
           })
         }
@@ -3039,7 +2975,7 @@ export class MostBoxEngine extends EventEmitter {
           ...entry.data,
           updatedAt: Math.max(
             entry.updatedAt,
-            this.#getRecordUpdatedAt(existing) + 1
+            getRecordUpdatedAt(existing) + 1
           ),
         })
       } else if (entry.kind === 'file') {
@@ -3049,8 +2985,7 @@ export class MostBoxEngine extends EventEmitter {
         const existing = this.#getPublishedBucket(address).find(
           file => file.cid === entry.id
         )
-        if (existing && this.#getRecordUpdatedAt(existing) > entry.updatedAt)
-          continue
+        if (existing && getRecordUpdatedAt(existing) > entry.updatedAt) continue
         removedFiles.add(entry.id)
       } else if (entry.kind === 'profile' && !entry.deleted) {
         profile = { ...entry.data, updatedAt: entry.updatedAt }
@@ -3087,7 +3022,7 @@ export class MostBoxEngine extends EventEmitter {
     const records = this.#toAccountSyncRecords(address)
     for (const key of applied) {
       const record = records.get(key)
-      if (record) published.set(key, this.#hashAccountSyncRecord(record))
+      if (record) published.set(key, hashAccountSyncRecord(record))
       else published.delete(key)
     }
     this.#accountSync.setPublished(address, published)
@@ -3391,7 +3326,7 @@ export class MostBoxEngine extends EventEmitter {
       throw new ValidationError('valid owner address is required')
     }
     const existing = this.getUserProfile(ownerAddress)
-    const profile = this.#normalizeAccountProfileRecord(
+    const profile = normalizeAccountProfileRecord(
       ownerAddress,
       profileInput,
       getNextSyncTimestamp(existing?.updatedAt)
@@ -3444,10 +3379,8 @@ export class MostBoxEngine extends EventEmitter {
       .map(file => this.#formatAccountFileForBackup(file))
       .filter(Boolean)
     const channels = this.#channels
-      .filter(channel => this.#channelHasMember(channel, ownerAddress))
-      .map(channel =>
-        this.#formatAccountChannelForBackup(channel, ownerAddress)
-      )
+      .filter(channel => channelHasMember(channel, ownerAddress))
+      .map(channel => formatAccountChannelForBackup(channel, ownerAddress))
       .filter(Boolean)
 
     return {
@@ -4216,7 +4149,7 @@ export class MostBoxEngine extends EventEmitter {
     try {
       return await drive.has(key)
     } catch (err) {
-      if (this.#isClosedSessionError(err)) {
+      if (isClosedSessionError(err)) {
         throw err
       }
       return false
@@ -4244,7 +4177,7 @@ export class MostBoxEngine extends EventEmitter {
     const timeoutCode = 'LOCAL_CONTENT_PROBE_TIMEOUT'
     const withProbeTimeout = (promise, message) =>
       timeoutEnabled
-        ? this.#withTimeout(promise, probeTimeoutMs, message, timeoutCode)
+        ? withTimeout(promise, probeTimeoutMs, message, timeoutCode)
         : promise
     const targetDriveName = driveName
     let drive = await this.#getOrCreateDrive(targetDriveName, {
@@ -4290,7 +4223,7 @@ export class MostBoxEngine extends EventEmitter {
           },
         }
       } catch (err) {
-        if (attempt === 0 && this.#isClosedSessionError(err)) {
+        if (attempt === 0 && isClosedSessionError(err)) {
           drive = await this.#reopenDrive(targetDriveName, {
             server: true,
             client: false,
@@ -4369,7 +4302,7 @@ export class MostBoxEngine extends EventEmitter {
   }
 
   async #joinExistingChannel(existing, options) {
-    const memberChanged = this.#upsertChannelMember(existing, options)
+    const memberChanged = upsertChannelMember(existing, options)
     if (memberChanged) {
       existing.syncUpdatedAt = getNextSyncTimestamp(existing.syncUpdatedAt)
       this.#saveChannelsMetadata([options.ownerAddress])
@@ -4580,7 +4513,7 @@ export class MostBoxEngine extends EventEmitter {
     return this.#channels
       .filter(c => {
         if (!ownerAddress) return true
-        return this.#channelHasMember(c, ownerAddress)
+        return channelHasMember(c, ownerAddress)
       })
       .filter(c => {
         if (type) return c.type === type
@@ -4734,7 +4667,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     if (
-      this.#upsertChannelMember(channel, {
+      upsertChannelMember(channel, {
         ownerAddress: body.author,
         displayName: body.authorName,
         ...(hasOwnProperty(body, 'avatar') ? { avatar: body.avatar } : {}),
@@ -4764,11 +4697,11 @@ export class MostBoxEngine extends EventEmitter {
     try {
       await core.append(entry)
     } catch (err) {
-      if (!this.#isRecoverableChannelAppendError(err)) {
+      if (!isRecoverableChannelAppendError(err)) {
         throw err
       }
       const reopenedCore = await this.#reopenChannelLocalWriter(channel, {
-        forceNamedWriter: this.#isReadOnlySessionError(err),
+        forceNamedWriter: isReadOnlySessionError(err),
       })
       await reopenedCore.append(entry)
     }
@@ -4830,7 +4763,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#ensureInitialized()
     this.#assertChannelMember(channelKeyInput, options.ownerAddress)
     const channel = this.#resolveChannel(channelKeyInput, options.ownerAddress)
-    return this.#getChannelMembers(channel)
+    return getChannelMembers(channel)
   }
 
   /**
@@ -4857,7 +4790,7 @@ export class MostBoxEngine extends EventEmitter {
       )
       // Applying fails for a createdAt too far ahead; refuse it unwritten.
       const profileEvent = readSignedProfileEntry(entry, channel.channelKey)
-      if (!this.#normalizeChannelMemberProfileEvent(profileEvent)) {
+      if (!normalizeChannelMemberProfileEvent(profileEvent)) {
         throw new ValidationError('createdAt is too far ahead')
       }
       await this.#appendLocalChannelEntry(channel, entry)
@@ -4871,7 +4804,7 @@ export class MostBoxEngine extends EventEmitter {
       )
       return {
         success: true,
-        member: this.#getChannelMembers(channel).find(
+        member: getChannelMembers(channel).find(
           member => member.address === author
         ),
         event,
@@ -4919,7 +4852,7 @@ export class MostBoxEngine extends EventEmitter {
     channel = this.#channels.find(
       c => c.channelId === value || c.channelKey === resolvedKey
     )
-    if (channel && (!owner || this.#channelHasMember(channel, owner))) {
+    if (channel && (!owner || channelHasMember(channel, owner))) {
       return channel
     }
     throw new Error('频道不存在')
@@ -4942,7 +4875,7 @@ export class MostBoxEngine extends EventEmitter {
       syncUpdatedAt: Date.now(),
     }
 
-    this.#upsertChannelMember(channelInfo, options)
+    upsertChannelMember(channelInfo, options)
     const ownerAddress = normalizeOwnerAddress(options.ownerAddress)
     const remark = String(options.remark || '').trim()
     if (ownerAddress && remark) {
@@ -5164,206 +5097,14 @@ export class MostBoxEngine extends EventEmitter {
     if (!normalizedOwner) return
 
     const channel = this.#resolveChannel(name)
-    if (!this.#channelHasMember(channel, normalizedOwner)) {
+    if (!channelHasMember(channel, normalizedOwner)) {
       throw new PermissionError('未加入该频道')
-    }
-  }
-
-  #channelHasMember(channel, ownerAddress) {
-    const normalizedOwner = normalizeOwnerAddress(ownerAddress)
-    if (!normalizedOwner || !Array.isArray(channel?.members)) return false
-    return channel.members.some(
-      member => normalizeOwnerAddress(member?.address) === normalizedOwner
-    )
-  }
-
-  #upsertChannelMember(channel, options = {}) {
-    const address = normalizeOwnerAddress(options.ownerAddress)
-    if (!address) return false
-
-    if (!Array.isArray(channel.members)) {
-      channel.members = []
-    }
-
-    const hasDisplayName = hasOwnProperty(options, 'displayName')
-    const displayName = normalizeChannelDisplayName(
-      options.displayName,
-      address
-    )
-    const hasTag = hasOwnProperty(options, 'tag')
-    const tagPatch = normalizeChatMemberTagPatch(options.tag, hasTag)
-    if (tagPatch.action === 'invalid') {
-      throw new ValidationError('Invalid member tag')
-    }
-    const avatar = normalizeChannelAvatar(options.avatar)
-    const profileUpdatedAt = this.#normalizeMemberProfileUpdatedAt(
-      options.profileUpdatedAt,
-      { strict: false }
-    )
-    const existing = channel.members.find(
-      member => normalizeOwnerAddress(member?.address) === address
-    )
-
-    if (existing) {
-      let changed = false
-      if (existing.address !== address) {
-        existing.address = address
-        changed = true
-      }
-      if (
-        hasDisplayName &&
-        displayName &&
-        existing.displayName !== displayName
-      ) {
-        existing.displayName = displayName
-        changed = true
-      }
-      if (Object.prototype.hasOwnProperty.call(options, 'avatar')) {
-        const currentAvatar = normalizeChannelAvatar(existing.avatar)
-        if (currentAvatar !== avatar) {
-          if (avatar) {
-            existing.avatar = avatar
-          } else {
-            delete existing.avatar
-          }
-          changed = true
-        }
-      }
-      if (tagPatch.action === 'set') {
-        if (
-          JSON.stringify(normalizeLocalizedChatTag(existing.tag) || {}) !==
-          JSON.stringify(tagPatch.tag)
-        ) {
-          existing.tag = tagPatch.tag
-          changed = true
-        }
-      } else if (tagPatch.action === 'clear') {
-        if (existing.tag !== null) {
-          existing.tag = null
-          changed = true
-        }
-      }
-      if (
-        profileUpdatedAt > 0 &&
-        this.#normalizeMemberProfileUpdatedAt(existing.profileUpdatedAt) !==
-          profileUpdatedAt
-      ) {
-        existing.profileUpdatedAt = profileUpdatedAt
-        changed = true
-      }
-      if (!existing.joinedAt) {
-        existing.joinedAt = new Date().toISOString()
-        changed = true
-      }
-      return changed
-    }
-
-    const member = {
-      address,
-      displayName,
-      joinedAt: new Date().toISOString(),
-    }
-    if (avatar) {
-      member.avatar = avatar
-    }
-    if (tagPatch.action === 'set') {
-      member.tag = tagPatch.tag
-    } else if (tagPatch.action === 'clear') {
-      member.tag = null
-    }
-    if (profileUpdatedAt > 0) {
-      member.profileUpdatedAt = profileUpdatedAt
-    }
-    channel.members.push(member)
-    return true
-  }
-
-  #normalizeMemberProfileUpdatedAt(input, { strict = false } = {}) {
-    if (input === undefined || input === null || input === '') return 0
-    const value = Number(input)
-    if (!Number.isFinite(value) || value <= 0) {
-      if (strict) throw new ValidationError('Invalid profileUpdatedAt')
-      return 0
-    }
-    return Math.floor(value)
-  }
-
-  #normalizeChannelMemberProfileEvent(message, { strict = false } = {}) {
-    if (!isChannelMemberProfileEventEntry(message)) {
-      if (strict) throw new ValidationError('Invalid member profile event')
-      return null
-    }
-
-    const member = message?.member
-    if (!member || typeof member !== 'object' || Array.isArray(member)) {
-      if (strict) throw new ValidationError('Invalid member profile payload')
-      return null
-    }
-
-    const author = normalizeOwnerAddress(message.author)
-    const address = normalizeOwnerAddress(member.address)
-    if (!author || !address || author !== address) {
-      if (strict) {
-        throw new ValidationError('member profile author mismatch')
-      }
-      return null
-    }
-
-    const profileUpdatedAt = this.#normalizeMemberProfileUpdatedAt(
-      member.profileUpdatedAt,
-      { strict }
-    )
-    if (!profileUpdatedAt) {
-      return null
-    }
-    if (
-      profileUpdatedAt >
-      Date.now() + CHANNEL_MEMBER_PROFILE_TIME_FUTURE_TOLERANCE_MS
-    ) {
-      if (strict) throw new ValidationError('profileUpdatedAt is too far ahead')
-      return null
-    }
-
-    const hasDisplayName = hasOwnProperty(member, 'displayName')
-    const hasAvatar = hasOwnProperty(member, 'avatar')
-    const hasTag = hasOwnProperty(member, 'tag')
-    const tagPatch = normalizeChatMemberTagPatch(member.tag, hasTag)
-    if (tagPatch.action === 'invalid') {
-      if (strict) throw new ValidationError('Invalid member tag')
-      return null
-    }
-
-    const profile = {
-      address,
-      ownerAddress: address,
-      profileUpdatedAt,
-    }
-    if (hasDisplayName) {
-      profile.displayName = normalizeChannelDisplayName(
-        member.displayName,
-        address
-      )
-    }
-    if (hasAvatar) {
-      profile.avatar = normalizeChannelAvatar(member.avatar)
-    }
-    if (tagPatch.action === 'set') {
-      profile.tag = tagPatch.tag
-    } else if (tagPatch.action === 'clear') {
-      profile.tag = null
-    }
-
-    return {
-      profile,
-      hasDisplayName,
-      hasAvatar,
-      hasTag,
     }
   }
 
   #applyChannelMemberProfileEvent(channel, message, options = {}) {
     if (!channel) return null
-    const normalized = this.#normalizeChannelMemberProfileEvent(message)
+    const normalized = normalizeChannelMemberProfileEvent(message)
     if (!normalized) return null
 
     const { profile, hasDisplayName, hasAvatar, hasTag } = normalized
@@ -5372,13 +5113,13 @@ export class MostBoxEngine extends EventEmitter {
           member => normalizeOwnerAddress(member?.address) === profile.address
         )
       : null
-    const currentUpdatedAt = this.#normalizeMemberProfileUpdatedAt(
+    const currentUpdatedAt = normalizeMemberProfileUpdatedAt(
       existing?.profileUpdatedAt
     )
     let changed = false
 
     if (profile.profileUpdatedAt > currentUpdatedAt) {
-      changed = this.#upsertChannelMember(channel, {
+      changed = upsertChannelMember(channel, {
         ownerAddress: profile.address,
         ...(hasDisplayName ? { displayName: profile.displayName } : {}),
         ...(hasAvatar ? { avatar: profile.avatar } : {}),
@@ -5396,7 +5137,7 @@ export class MostBoxEngine extends EventEmitter {
       }
     }
 
-    const member = this.#getChannelMembers(channel).find(
+    const member = getChannelMembers(channel).find(
       item => item.address === profile.address
     ) || {
       address: profile.address,
@@ -5455,45 +5196,6 @@ export class MostBoxEngine extends EventEmitter {
       }
     }
     return this.#applyChannelMemberProfileEntries(channel, entries, options)
-  }
-
-  #getChannelMembers(channel) {
-    const members = Array.isArray(channel?.members) ? channel.members : []
-    return members
-      .map((member, index) => ({
-        address: normalizeOwnerAddress(member?.address),
-        displayName: normalizeChannelDisplayName(
-          member?.displayName,
-          normalizeOwnerAddress(member?.address)
-        ),
-        avatar: normalizeChannelAvatar(member?.avatar),
-        tag:
-          member?.tag === null ? null : normalizeLocalizedChatTag(member?.tag),
-        profileUpdatedAt: this.#normalizeMemberProfileUpdatedAt(
-          member?.profileUpdatedAt
-        ),
-        joinedAt: String(member?.joinedAt || ''),
-        _index: index,
-      }))
-      .filter(member => member.address && member.joinedAt)
-      .sort((a, b) => {
-        const timeDiff =
-          new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
-        return timeDiff || a._index - b._index
-      })
-      .map(({ _index, ...member }) => {
-        const next = member.avatar ? member : { ...member, avatar: undefined }
-        if (next.tag === undefined) delete next.tag
-        if (!next.profileUpdatedAt) delete next.profileUpdatedAt
-        return next
-      })
-  }
-
-  #getChannelMemberAddresses(channel) {
-    const members = Array.isArray(channel?.members) ? channel.members : []
-    return uniqueStrings(
-      members.map(member => normalizeOwnerAddress(member?.address))
-    )
   }
 
   /**
@@ -5674,57 +5376,9 @@ export class MostBoxEngine extends EventEmitter {
     return record
   }
 
-  #formatAccountChannelForBackup(channel, ownerAddress) {
-    const owner = normalizeOwnerAddress(ownerAddress)
-    if (!channel || !owner || !this.#channelHasMember(channel, owner)) {
-      return null
-    }
-    const updatedAt = getSyncTimestamp(
-      channel.updatedAt ||
-        channel.syncUpdatedAt ||
-        channel.lastMessageAt ||
-        channel.createdAt
-    )
-    return {
-      channelId: channel.channelId,
-      channelKey: channel.channelKey,
-      type: channel.type,
-      createdAt: channel.createdAt,
-      lastMessageAt: channel.lastMessageAt || '',
-      writerCoreKeys: uniqueStrings(channel.writerCoreKeys),
-      member: this.#getChannelMembers(channel).find(
-        member => member.address === owner
-      ),
-      remark: channel.remarks?.[owner] || '',
-      pinned: Boolean(channel.pinnedBy?.[owner]),
-      folded: getOwnerFolded(channel, owner),
-      updatedAt,
-    }
-  }
-
-  #normalizeAccountProfileRecord(ownerAddress, record, timestamp = Date.now()) {
-    const owner = normalizeOwnerAddress(ownerAddress)
-    if (!owner || !record || typeof record !== 'object') return null
-    const hasTag = hasOwnProperty(record, 'tag')
-    const tagPatch = normalizeChatMemberTagPatch(record.tag, hasTag)
-    if (tagPatch.action === 'invalid') return null
-    const updatedAt = getSyncTimestamp(
-      record.updatedAt || record.syncUpdatedAt,
-      timestamp
-    )
-    const profile = {
-      displayName: normalizeChannelDisplayName(record.displayName, owner),
-      avatar: normalizeChannelAvatar(record.avatar),
-      updatedAt,
-    }
-    if (tagPatch.action === 'set') profile.tag = tagPatch.tag
-    if (tagPatch.action === 'clear') profile.tag = null
-    return profile
-  }
-
   #mergeAccountProfileRecord(ownerAddress, record, options = {}) {
     const owner = normalizeOwnerAddress(ownerAddress)
-    const profile = this.#normalizeAccountProfileRecord(owner, record)
+    const profile = normalizeAccountProfileRecord(owner, record)
     if (!profile) return { changed: false, skipped: true }
     const existing = this.#accountMetadata.profiles?.[owner]
     if (
@@ -5801,16 +5455,6 @@ export class MostBoxEngine extends EventEmitter {
     return normalized
   }
 
-  #getRecordUpdatedAt(record) {
-    return getSyncTimestamp(
-      record?.updatedAt ||
-        record?.syncUpdatedAt ||
-        record?.deletedAt ||
-        record?.publishedAt,
-      0
-    )
-  }
-
   #mergeAccountFileRecord(ownerAddress, record) {
     const owner = normalizeOwnerAddress(ownerAddress)
     const normalized = this.#normalizeAccountFileRecord(record)
@@ -5824,7 +5468,7 @@ export class MostBoxEngine extends EventEmitter {
     )
     const existingActive =
       publishedIndex === -1 ? null : publishedFiles[publishedIndex]
-    const existingUpdatedAt = this.#getRecordUpdatedAt(existingActive)
+    const existingUpdatedAt = getRecordUpdatedAt(existingActive)
     if (normalized.updatedAt <= existingUpdatedAt) {
       return { changed: false, added: false, updated: false }
     }
@@ -5874,7 +5518,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const updatedAt = getSyncTimestamp(record.updatedAt || record.syncUpdatedAt)
     let channel = this.#channels.find(item => item.channelKey === channelKey)
-    const existingUpdatedAt = this.#getRecordUpdatedAt(channel)
+    const existingUpdatedAt = getRecordUpdatedAt(channel)
     if (channel && updatedAt <= existingUpdatedAt) {
       return { changed: false, added: false, updated: false }
     }
@@ -5925,7 +5569,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     if (
-      this.#upsertChannelMember(channel, {
+      upsertChannelMember(channel, {
         ownerAddress: owner,
         displayName: record.member?.displayName || record.remark || '',
         avatar: record.member?.avatar || '',
@@ -5976,9 +5620,9 @@ export class MostBoxEngine extends EventEmitter {
     if (!owner || !profile) return false
     let changed = false
     for (const channel of this.#channels) {
-      if (!this.#channelHasMember(channel, owner)) continue
+      if (!channelHasMember(channel, owner)) continue
       changed =
-        this.#upsertChannelMember(channel, {
+        upsertChannelMember(channel, {
           ownerAddress: owner,
           displayName: profile.displayName,
           avatar: profile.avatar,
@@ -6562,7 +6206,7 @@ export class MostBoxEngine extends EventEmitter {
     let timeoutId
     const timeoutPromise = new Promise((_, reject) => {
       timeoutId = setTimeout(() => {
-        reject(this.#createPublishWriteTimeoutError(driveKey))
+        reject(createPublishWriteTimeoutError(driveKey))
       }, timeout)
       timeoutId.unref?.()
     })
@@ -6921,7 +6565,7 @@ export class MostBoxEngine extends EventEmitter {
         .catch(() => {})
     }
 
-    return this.#withTimeout(
+    return withTimeout(
       pending,
       openTimeoutMs,
       `Timed out while opening drive ${name}`,
@@ -7019,7 +6663,7 @@ export class MostBoxEngine extends EventEmitter {
         const profiles = {}
         for (const [owner, profile] of Object.entries(parsed.profiles || {})) {
           const ownerAddress = normalizeOwnerAddress(owner)
-          const normalized = this.#normalizeAccountProfileRecord(
+          const normalized = normalizeAccountProfileRecord(
             ownerAddress,
             profile,
             profile?.updatedAt || profile?.syncUpdatedAt
@@ -7377,7 +7021,7 @@ export class MostBoxEngine extends EventEmitter {
       channelId: channel.channelKey,
       createdAt: channel.createdAt,
       lastMessageAt: channel.lastMessageAt || '',
-      memberAddresses: this.#getChannelMemberAddresses(channel),
+      memberAddresses: getChannelMemberAddresses(channel),
       writerCoreKeys: uniqueStrings([
         ...(channel.writerCoreKeys || []),
         this.#channelLocalCoreKey.get(channel.channelKey),
@@ -7869,7 +7513,7 @@ export class MostBoxEngine extends EventEmitter {
         const remaining = deadline - now
         if (remaining <= 0) return
         try {
-          await this.#withTimeout(
+          await withTimeout(
             drive.update({ timeout: remaining, wait: true }),
             remaining,
             `Drive update timed out while waiting for ${key}`
@@ -7902,7 +7546,7 @@ export class MostBoxEngine extends EventEmitter {
       if (remaining <= 0) break
 
       try {
-        const entry = await this.#withTimeout(
+        const entry = await withTimeout(
           drive.entry(key, {
             update: false,
             timeout: remaining,
