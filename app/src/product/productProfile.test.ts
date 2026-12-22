@@ -16,7 +16,6 @@ test('resolves the international and mainland product profiles', () => {
   const most = getProductProfile('most')
   assert.equal(most.displayName, 'MostBox')
   assert.equal(most.scheme, 'most')
-  assert.equal(most.features.web3, true)
   assert.equal(most.features.relay, true)
   assert.equal(most.reportEmail, 'dev@most.box')
 

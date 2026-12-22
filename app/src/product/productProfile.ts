@@ -6,7 +6,6 @@ export type ProductFeatures = {
   chat: boolean
   voice: boolean
   remoteNode: boolean
-  web3: boolean
   backgroundSeeding: boolean
   /** 内置节点可配置盲中继；大陆商店版待合规评估（长期方案 3.7）。 */
   relay: boolean
