@@ -355,17 +355,77 @@ const schemas = {
       },
     ],
   },
-  StrangersState: {
+  GomokuGame: {
     type: 'object',
-    required: ['status', 'endReason', 'lobbyPeers', 'messages'],
+    required: [
+      'cells',
+      'turn',
+      'myColor',
+      'lastMove',
+      'moves',
+      'winLine',
+      'result',
+    ],
+    properties: {
+      cells: {
+        type: 'array',
+        minItems: 225,
+        maxItems: 225,
+        description:
+          '0 empty, 1 black, 2 white, 3 blocked; index row * 15 + column',
+        items: { type: 'integer', enum: [0, 1, 2, 3] },
+      },
+      turn: {
+        oneOf: [{ type: 'string', enum: ['black', 'white'] }, { type: 'null' }],
+      },
+      myColor: { type: 'string', enum: ['black', 'white'] },
+      lastMove: {
+        oneOf: [
+          { type: 'integer', minimum: 0, maximum: 224 },
+          { type: 'null' },
+        ],
+      },
+      moves: { type: 'integer', minimum: 0 },
+      winLine: {
+        oneOf: [
+          {
+            type: 'array',
+            minItems: 5,
+            items: { type: 'integer', minimum: 0, maximum: 224 },
+          },
+          { type: 'null' },
+        ],
+      },
+      result: {
+        oneOf: [
+          { type: 'string', enum: ['win', 'lose', 'draw'] },
+          { type: 'null' },
+        ],
+      },
+    },
+  },
+  GomokuModeRequest: {
+    type: 'object',
+    properties: {
+      mode: {
+        type: 'string',
+        enum: ['normal', 'opening', 'blocked'],
+        description: 'Leave out to keep the current mode',
+      },
+    },
+  },
+  GomokuState: {
+    type: 'object',
+    required: ['status', 'mode', 'endReason', 'lobbyPeers', 'messages', 'game'],
     properties: {
       status: {
         type: 'string',
         enum: ['idle', 'searching', 'matched', 'ended'],
       },
+      mode: { type: 'string', enum: ['normal', 'opening', 'blocked'] },
       endReason: {
         oneOf: [
-          { type: 'string', enum: ['left', 'disconnected'] },
+          { type: 'string', enum: ['left', 'disconnected', 'invalid'] },
           { type: 'null' },
         ],
       },
@@ -376,31 +436,37 @@ const schemas = {
           type: 'object',
           required: ['from', 'seq', 'text', 'at'],
           properties: {
-            from: { type: 'string', enum: ['me', 'stranger'] },
+            from: { type: 'string', enum: ['me', 'opponent'] },
             seq: { type: 'integer', minimum: 1 },
             text: { type: 'string' },
             at: { type: 'integer' },
           },
         },
       },
+      game: { oneOf: [ref('GomokuGame'), { type: 'null' }] },
     },
   },
-  StrangersResponse: {
+  GomokuResponse: {
     allOf: [
       successSchema,
       {
         type: 'object',
-        required: ['strangers'],
-        properties: { strangers: ref('StrangersState') },
+        required: ['gomoku'],
+        properties: { gomoku: ref('GomokuState') },
       },
     ],
   },
-  StrangerMessageRequest: {
+  GomokuMoveRequest: {
+    type: 'object',
+    required: ['cell'],
+    properties: { cell: { type: 'integer', minimum: 0, maximum: 224 } },
+  },
+  GomokuMessageRequest: {
     type: 'object',
     required: ['text'],
     properties: { text: { type: 'string', minLength: 1 } },
   },
-  StrangerMessageResponse: {
+  GomokuMessageResponse: {
     allOf: [
       successSchema,
       {
@@ -1290,100 +1356,115 @@ export function createOpenApiSpec({
           ),
         }),
       },
-      '/api/strangers': {
+      '/api/games/gomoku': {
         get: operation({
           tag: 'Node',
-          operationId: 'getStrangers',
-          summary: 'Read the stranger chat state and messages',
+          operationId: 'getGomoku',
+          summary: 'Read the Gomoku match state, board and chat',
           description:
-            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
           security: signedSecurity,
           responses: responses(
             {
-              200: jsonResponse(
-                'Stranger chat state',
-                ref('StrangersResponse')
-              ),
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
             },
             [401, 500]
           ),
         }),
       },
-      '/api/strangers/start': {
+      '/api/games/gomoku/start': {
         post: operation({
           tag: 'Node',
-          operationId: 'startStrangers',
-          summary: 'Enter the lobby with a new random key pair',
+          operationId: 'startGomoku',
+          summary:
+            'Enter the Gomoku lobby of a mode with a new random key pair',
           description:
-            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
           security: signedSecurity,
           sideEffect: 'write',
+          requestBody: {
+            required: false,
+            ...jsonContent(ref('GomokuModeRequest'), { mode: 'blocked' }),
+          },
           responses: responses(
             {
-              200: jsonResponse(
-                'Stranger chat state',
-                ref('StrangersResponse')
-              ),
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
             },
             [401, 503, 500]
           ),
         }),
       },
-      '/api/strangers/next': {
+      '/api/games/gomoku/next': {
         post: operation({
           tag: 'Node',
-          operationId: 'nextStranger',
-          summary: 'End the current chat and look for a new stranger',
+          operationId: 'nextGomoku',
+          summary: 'End the current game and look for a new opponent',
           description:
-            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
           security: signedSecurity,
           sideEffect: 'write',
+          requestBody: {
+            required: false,
+            ...jsonContent(ref('GomokuModeRequest'), { mode: 'blocked' }),
+          },
           responses: responses(
             {
-              200: jsonResponse(
-                'Stranger chat state',
-                ref('StrangersResponse')
-              ),
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
             },
             [401, 503, 500]
           ),
         }),
       },
-      '/api/strangers/leave': {
+      '/api/games/gomoku/leave': {
         post: operation({
           tag: 'Node',
-          operationId: 'leaveStrangers',
-          summary: 'Leave the chat and the lobby and forget the messages',
+          operationId: 'leaveGomoku',
+          summary: 'Leave the game and the lobby and forget everything',
           description:
-            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
           security: signedSecurity,
           sideEffect: 'write',
           responses: responses(
             {
-              200: jsonResponse(
-                'Stranger chat state',
-                ref('StrangersResponse')
-              ),
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
             },
             [401, 500]
           ),
         }),
       },
-      '/api/strangers/messages': {
+      '/api/games/gomoku/moves': {
         post: operation({
           tag: 'Node',
-          operationId: 'sendStrangerMessage',
-          summary: 'Send a text message to the matched stranger',
+          operationId: 'playGomokuMove',
+          summary: 'Place a stone on the board',
           description:
-            'Stranger chat (docs/protocol/v2/strangers.md, draft): one chat per signed-in user, messages in memory only. A chat not read for 60 s is left.',
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
           security: signedSecurity,
           sideEffect: 'write',
-          requestBody: jsonRequest(ref('StrangerMessageRequest'), {
+          requestBody: jsonRequest(ref('GomokuMoveRequest'), { cell: 112 }),
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [400, 401, 409, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/messages': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'sendGomokuMessage',
+          summary: 'Send a text message to the opponent',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: jsonRequest(ref('GomokuMessageRequest'), {
             text: 'hello',
           }),
           responses: responses(
             {
-              201: jsonResponse('Message sent', ref('StrangerMessageResponse')),
+              201: jsonResponse('Message sent', ref('GomokuMessageResponse')),
             },
             [400, 401, 409, 500]
           ),

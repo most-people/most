@@ -42,12 +42,12 @@ test('round-trips node, invite and a destination page', () => {
     base: 'https://app.most.box',
     node: 'https://x.most.red',
     invite: 'a&b=c #码',
-    to: '/strangers/',
+    to: '/games/',
   })
   assert.deepEqual(parseNodeInviteHash(new URL(link).hash), {
     node: 'https://x.most.red',
     invite: 'a&b=c #码',
-    to: '/strangers/',
+    to: '/games/',
   })
 })
 
@@ -83,7 +83,7 @@ test('only follows same-site destinations', () => {
     '//evil.example/',
     '/\\evil.example',
     'javascript:alert(1)',
-    'strangers/',
+    'games/',
   ]) {
     const hash = `#node=x.most.red&to=${encodeURIComponent(to)}`
     assert.equal(parseNodeInviteHash(hash).to, '/', to)

@@ -33,7 +33,7 @@ import { registerChannelRoutes } from './routes/channelRoutes.js'
 import { registerFileRoutes } from './routes/fileRoutes.js'
 import { registerNodeRoutes } from './routes/nodeRoutes.js'
 import { registerSeedRoutes } from './routes/seedRoutes.js'
-import { registerStrangersRoutes } from './routes/strangersRoutes.js'
+import { registerGomokuRoutes } from './routes/gomokuRoutes.js'
 import { registerSendRoutes } from './routes/sendRoutes.js'
 import { createDownloadTaskRegistry } from './downloadTasks.js'
 
@@ -364,7 +364,7 @@ export function createApp(engine, options = {}) {
     serverInstanceRef,
   })
   registerSeedRoutes(app, { engine, appendNodeLog, broadcastNodeStatus })
-  registerStrangersRoutes(app, { engine })
+  registerGomokuRoutes(app, { engine })
   registerSendRoutes(app, { engine })
   registerFileRoutes(app, {
     engine,

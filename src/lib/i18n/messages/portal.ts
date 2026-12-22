@@ -15,9 +15,9 @@ export const zhCNPortalMessages = {
   'portal.feature.chat.desc': '按频道 ID 打开频道，消息在在线节点间同步。',
   'portal.feature.web3.title': 'Web3',
   'portal.feature.web3.desc': '本地生成账户、助记词、以太坊地址和 PEM。',
-  'portal.feature.strangers.title': '陌生人',
-  'portal.feature.strangers.desc':
-    '一键随机匹配一位陌生人，匿名纯文字聊天，消息不保存。',
+  'portal.feature.games.title': '游戏',
+  'portal.feature.games.desc':
+    '随机匹配一位玩家下五子棋，可选随机开局、随机禁区，边下边聊。',
 } as const
 
 export const zhTWPortalMessages = {
@@ -37,9 +37,9 @@ export const zhTWPortalMessages = {
   'portal.feature.chat.desc': '按頻道 ID 開啟頻道，訊息在線上節點間同步。',
   'portal.feature.web3.title': 'Web3',
   'portal.feature.web3.desc': '本機生成帳戶、助記詞、以太坊地址和 PEM。',
-  'portal.feature.strangers.title': '陌生人',
-  'portal.feature.strangers.desc':
-    '一鍵隨機配對一位陌生人，匿名純文字聊天，訊息不保存。',
+  'portal.feature.games.title': '遊戲',
+  'portal.feature.games.desc':
+    '隨機配對一位玩家下五子棋，可選隨機開局、隨機禁區，邊下邊聊。',
 } as const
 
 export const enPortalMessages = {
@@ -63,7 +63,7 @@ export const enPortalMessages = {
   'portal.feature.web3.title': 'Web3',
   'portal.feature.web3.desc':
     'Generate accounts, mnemonics, Ethereum addresses, and PEM locally.',
-  'portal.feature.strangers.title': 'Strangers',
-  'portal.feature.strangers.desc':
-    'Get matched with a random stranger for an anonymous text chat that is never stored.',
+  'portal.feature.games.title': 'Games',
+  'portal.feature.games.desc':
+    'Play Gomoku with a random opponent, with optional random openings or blocked points, and chat as you play.',
 } as const

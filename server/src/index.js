@@ -64,8 +64,8 @@ import {
   sharedFeatures,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
-import { StrangersChat } from './core/strangers.js'
-import { StrangersSessions } from './node/strangersSessions.js'
+import { GomokuMatch } from './core/gomokuMatch.js'
+import { GomokuSessions } from './node/gomokuSessions.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
@@ -354,7 +354,7 @@ export class MostBoxEngine extends EventEmitter {
   #accountMetadata = { profiles: {} }
 
   #chatSwarm = null
-  #strangers = null
+  #gomoku = null
 
   /**
    * 创建新的 MostBoxEngine 实例
@@ -788,11 +788,11 @@ export class MostBoxEngine extends EventEmitter {
       })
     }
 
-    // Stranger chat (docs/protocol/v2/strangers.md): every lobby visit gets
-    // its own swarm with a random key pair, never the node's own keys.
-    this.#strangers = new StrangersSessions({
-      createChat: () =>
-        new StrangersChat({
+    // Random-match Gomoku (docs/protocol/v2/gomoku.md): every lobby visit
+    // gets its own swarm with a random key pair, never the node's own keys.
+    this.#gomoku = new GomokuSessions({
+      createMatch: () =>
+        new GomokuMatch({
           createSwarm: () => {
             if (this.#options.disableNetwork) {
               return createOfflineSwarm(crypto.randomBytes(32))
@@ -809,7 +809,7 @@ export class MostBoxEngine extends EventEmitter {
           Protomux,
           c,
           b4a,
-          log: event => console.log(`[Strangers] ${event}`),
+          log: event => console.log(`[Gomoku] ${event}`),
         }),
     })
 
@@ -961,8 +961,8 @@ export class MostBoxEngine extends EventEmitter {
       this.#accountSync = null
     }
 
-    this.#strangers?.destroy()
-    this.#strangers = null
+    this.#gomoku?.destroy()
+    this.#gomoku = null
 
     if (this.#swarm) {
       await this.#swarm.destroy()
@@ -1040,30 +1040,35 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  // Stranger chat (docs/protocol/v2/strangers.md), one per signed-in user.
-  getStrangers(ownerAddress) {
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md), one per signed-in user.
+  getGomoku(ownerAddress) {
     this.#ensureInitialized()
-    return this.#strangers.getState(ownerAddress)
+    return this.#gomoku.getState(ownerAddress)
   }
 
-  startStrangers(ownerAddress) {
+  startGomoku(ownerAddress, mode) {
     this.#ensureInitialized()
-    return this.#strangers.start(ownerAddress)
+    return this.#gomoku.start(ownerAddress, mode)
   }
 
-  nextStranger(ownerAddress) {
+  nextGomoku(ownerAddress, mode) {
     this.#ensureInitialized()
-    return this.#strangers.next(ownerAddress)
+    return this.#gomoku.next(ownerAddress, mode)
   }
 
-  leaveStrangers(ownerAddress) {
+  leaveGomoku(ownerAddress) {
     this.#ensureInitialized()
-    return this.#strangers.leave(ownerAddress)
+    return this.#gomoku.leave(ownerAddress)
   }
 
-  sendStrangerMessage(ownerAddress, text) {
+  sendGomokuMessage(ownerAddress, text) {
     this.#ensureInitialized()
-    return this.#strangers.send(ownerAddress, text)
+    return this.#gomoku.send(ownerAddress, text)
+  }
+
+  playGomokuMove(ownerAddress, cell) {
+    this.#ensureInitialized()
+    return this.#gomoku.move(ownerAddress, cell)
   }
 
   /**

@@ -32,8 +32,8 @@ export function requiresUserAuth(path) {
     path.startsWith('/api/collections/') ||
     path.startsWith('/api/files/') ||
     path.startsWith('/api/channels') ||
-    path === '/api/strangers' ||
-    path.startsWith('/api/strangers/') ||
+    path === '/api/games/gomoku' ||
+    path.startsWith('/api/games/gomoku/') ||
     path === '/api/send' ||
     path.startsWith('/api/send/')
   )

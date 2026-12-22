@@ -1,0 +1,413 @@
+/* Games page (/games/): random-match Gomoku, docs/protocol/v2/gomoku.md. */
+.games-page {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-8) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.games-container {
+  width: 100%;
+  max-width: 960px;
+}
+
+.games-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 560px;
+}
+
+.games-intro-title {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.games-intro-subtitle {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.games-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.games-notice,
+.games-status-meta,
+.games-practice-title,
+.games-chat-waiting,
+.games-messages-empty {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.games-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.games-play {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.games-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.games-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.games-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.games-board-column,
+.games-chat-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* === Mode switch === */
+.games-modes {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.games-mode {
+  padding: 6px var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.games-mode:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.games-mode.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.games-mode:disabled {
+  cursor: not-allowed;
+}
+
+.games-mode:disabled:not(.is-active) {
+  opacity: 0.5;
+}
+
+.games-mode-desc {
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.games-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+/* === Board: 15 x 15 intersections === */
+.gomoku-board {
+  --gomoku-wood: #dcb46c;
+  --gomoku-line: rgb(60 40 10 / 70%);
+
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-rows: repeat(15, minmax(0, 1fr));
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 2.5%;
+  border-radius: var(--radius-md);
+  background: var(--gomoku-wood);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+  position: relative;
+}
+
+/* The 15 lines each way, from the first point's center to the last's:
+   padding 2.5% plus half of one point (95% / 15 / 2). */
+.gomoku-board::before {
+  content: '';
+  position: absolute;
+  inset: calc(2.5% + 95% / 30);
+  border-right: 1px solid var(--gomoku-line);
+  border-bottom: 1px solid var(--gomoku-line);
+  background:
+    linear-gradient(to right, var(--gomoku-line) 1px, transparent 1px) 0 0 /
+      calc(100% / 14) 100%,
+    linear-gradient(to bottom, var(--gomoku-line) 1px, transparent 1px) 0 0 /
+      100% calc(100% / 14);
+  pointer-events: none;
+}
+
+.gomoku-point {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.gomoku-point:disabled {
+  opacity: 1;
+}
+
+.gomoku-point.is-star::after {
+  content: '';
+  position: absolute;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--gomoku-line);
+}
+
+.gomoku-point.is-blocked::after {
+  content: '';
+  position: absolute;
+  width: 64%;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background:
+    linear-gradient(45deg, transparent 44%, #8a3b2a 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, #8a3b2a 44% 56%, transparent 56%),
+    rgb(120 60 30 / 22%);
+}
+
+.gomoku-point.is-playable {
+  cursor: pointer;
+}
+
+/* A faint stone under the pointer where a move would go. */
+.gomoku-point.is-playable:hover::after {
+  content: '';
+  position: absolute;
+  width: 80%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 22%);
+}
+
+.gomoku-stone {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 86%;
+  max-height: 86%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+
+.gomoku-stone.is-black {
+  background: radial-gradient(circle at 35% 30%, #666, #111 60%);
+}
+
+.gomoku-stone.is-white {
+  background: radial-gradient(circle at 35% 30%, #fff, #d6d6d6 70%);
+}
+
+.gomoku-point.is-last .gomoku-stone::after {
+  content: '';
+  position: absolute;
+  inset: 36%;
+  border-radius: 50%;
+  background: #e5484d;
+}
+
+.gomoku-point.is-win .gomoku-stone {
+  box-shadow:
+    0 0 0 2px #e5484d,
+    0 1px 3px rgb(0 0 0 / 40%);
+}
+
+/* === Players and turn === */
+.gomoku-players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.gomoku-player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition: border-color 0.2s ease;
+}
+
+.gomoku-player.is-turn {
+  border-color: var(--accent);
+}
+
+.gomoku-player .gomoku-stone {
+  width: 18px;
+  flex: 0 0 auto;
+}
+
+.gomoku-player-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.games-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 32px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+/* === Chat === */
+.games-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 360px;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.games-messages-empty {
+  margin: auto;
+}
+
+.games-message {
+  display: flex;
+  flex-direction: column;
+  max-width: 80%;
+  gap: 2px;
+}
+
+.games-message-me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.games-message-opponent {
+  align-self: flex-start;
+}
+
+.games-message-author {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.games-message-text {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.games-message-me .games-message-text {
+  background: var(--accent-soft);
+}
+
+.games-chat-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 360px;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+/* Reuses the chat composer, blended into the page like /send/. */
+.games-chat-column .chat-input-area {
+  padding: 0;
+  border-top: none;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* === Actions === */
+.games-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.games-invite-action {
+  margin-left: auto;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-border));
+  color: var(--accent);
+}
+
+.games-invite-action:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .games-page {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .games-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .games-messages,
+  .games-chat-waiting {
+    height: 220px;
+  }
+}

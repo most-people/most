@@ -305,7 +305,7 @@ describe('frontend smoke checks', () => {
       '/login/',
       '/profile/',
       '/send/',
-      '/strangers/',
+      '/games/',
       '/web3/',
     ])
     assert.ok(!routes.some(route => route.includes('$')))

@@ -419,6 +419,7 @@ export function ChatComposer({
   inputRef,
   mentionMenu,
   attachmentMenuClassName,
+  showAttachments = true,
   showVoiceRoom = true,
   onMessageChange,
   onSelectionChange,
@@ -439,6 +440,8 @@ export function ChatComposer({
   inputRef?: RefObject<HTMLTextAreaElement | null>
   mentionMenu?: ReactNode
   attachmentMenuClassName?: string
+  /** Text-only composers (game chat) leave out the attachment menu. */
+  showAttachments?: boolean
   showVoiceRoom?: boolean
   onMessageChange: (
     value: string,
@@ -488,56 +491,60 @@ export function ChatComposer({
 
   return (
     <div className="chat-input-area">
-      <input
-        ref={attachmentInputRef}
-        type="file"
-        accept={DEFAULT_ATTACHMENT_ACCEPT}
-        className="chat-file-input"
-        onChange={event => handleFileInput(event, onSelectAttachmentFiles)}
-      />
-      <ActionMenu
-        ariaLabel={t('chat.attachmentType')}
-        placement="top-start"
-        disabled={toolsDisabled}
-        menuClassName={attachmentMenuClassName}
-        items={[
-          ...ATTACHMENT_MENU_OPTIONS.map(option => {
-            const Icon = option.icon
-            return {
-              key: option.key,
-              label: t(option.labelKey),
-              icon: <Icon size={16} />,
-              onSelect: () => openAttachmentPicker(option.accept),
-            }
-          }),
-          ...(showVoiceRoom
-            ? [
-                {
-                  key: VOICE_MENU_OPTION.key,
-                  label: t(VOICE_MENU_OPTION.labelKey),
-                  icon: <Mic size={16} />,
-                  onSelect: () => onOpenVoiceRoom?.(),
-                },
-              ]
-            : []),
-        ]}
-        renderTrigger={triggerProps => (
-          <button
-            {...triggerProps}
-            className="btn btn-circle chat-tool-btn"
-            aria-label={attachmentTitle}
-          >
-            {isPublishingAttachment ? (
-              <Loader
-                size={18}
-                className="ui-spinner chat-attachment-spinner"
-              />
-            ) : (
-              <Plus size={18} />
+      {showAttachments && (
+        <>
+          <input
+            ref={attachmentInputRef}
+            type="file"
+            accept={DEFAULT_ATTACHMENT_ACCEPT}
+            className="chat-file-input"
+            onChange={event => handleFileInput(event, onSelectAttachmentFiles)}
+          />
+          <ActionMenu
+            ariaLabel={t('chat.attachmentType')}
+            placement="top-start"
+            disabled={toolsDisabled}
+            menuClassName={attachmentMenuClassName}
+            items={[
+              ...ATTACHMENT_MENU_OPTIONS.map(option => {
+                const Icon = option.icon
+                return {
+                  key: option.key,
+                  label: t(option.labelKey),
+                  icon: <Icon size={16} />,
+                  onSelect: () => openAttachmentPicker(option.accept),
+                }
+              }),
+              ...(showVoiceRoom
+                ? [
+                    {
+                      key: VOICE_MENU_OPTION.key,
+                      label: t(VOICE_MENU_OPTION.labelKey),
+                      icon: <Mic size={16} />,
+                      onSelect: () => onOpenVoiceRoom?.(),
+                    },
+                  ]
+                : []),
+            ]}
+            renderTrigger={triggerProps => (
+              <button
+                {...triggerProps}
+                className="btn btn-circle chat-tool-btn"
+                aria-label={attachmentTitle}
+              >
+                {isPublishingAttachment ? (
+                  <Loader
+                    size={18}
+                    className="ui-spinner chat-attachment-spinner"
+                  />
+                ) : (
+                  <Plus size={18} />
+                )}
+              </button>
             )}
-          </button>
-        )}
-      />
+          />
+        </>
+      )}
       {mentionMenu}
       <textarea
         ref={inputRef}

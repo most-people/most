@@ -34,34 +34,37 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 
 ### 3.3 v2 用到的全部标签
 
-| 标签 `purpose`                                           | 用途                                         | 定义处          |
-| -------------------------------------------------------- | -------------------------------------------- | --------------- |
-| `topic/file`                                             | 文件 topic                                   | file-privacy §3 |
-| `file/want-key`                                          | `want` 证明密钥                              | file-privacy §4 |
-| `file/want`                                              | `want` 证明                                  | file-privacy §4 |
-| `cid-drive/name`                                         | 本节点 CID drive 名                          | file-privacy §6 |
-| `swarm/chat`                                             | 聊天 swarm 密钥种子                          | connection §2.2 |
-| `channel/id`                                             | 频道公开 ID                                  | channel-keys §3 |
-| `channel/public`                                         | 公开频道凭证（由名字派生）                   | channel-keys §4 |
-| `channel/legacy`                                         | 已停用（原 v1 频道迁移），不得复用           | channel-keys §7 |
-| `topic/channel-replication`                              | 频道复制 topic（文件 swarm）                 | channel-keys §3 |
-| `topic/channel-chat`                                     | 频道聊天 topic（聊天 swarm）                 | channel-keys §3 |
-| `channel/proof-key`                                      | 持有证明密钥                                 | channel-keys §5 |
-| `channel/proof`                                          | 持有证明                                     | channel-keys §5 |
-| `channel/writer`                                         | 本节点 writer core 密钥种子                  | channel-keys §6 |
-| `channel/encryption`                                     | 预留：频道加密密钥                           | channel-keys §6 |
-| `chat/message`                                           | 消息签名                                     | signatures §4   |
-| `chat/profile`                                           | 成员资料签名                                 | signatures §4   |
-| `chat/presence`                                          | 在线状态签名                                 | signatures §4   |
-| `chat/voice`                                             | 语音事件签名                                 | voice §3        |
-| `identity`                                               | 聊天身份 scrypt 盐（H）                      | signatures §7   |
-| `password`                                               | 聊天身份 scrypt 密码输入前缀                 | signatures §7   |
-| `account/sync-key`                                       | 账号同步子密钥                               | signatures §7   |
-| `topic/account-sync`                                     | 账号同步 topic（文件 swarm）                 | signatures §7   |
-| `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm）           | signatures §7   |
-| `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | 已停用（2026-12-14 移除 P2P Ping），不得复用 | —               |
-| `pair/topic`、`pair/key`、`pair/proof`                   | 已停用（2026-12-20 移除设备配对），不得复用  | —               |
-| `strangers/lobby`                                        | 陌生人聊天大厅 topic（草案，临时 swarm）     | strangers §3    |
+| 标签 `purpose`                                           | 用途                                              | 定义处          |
+| -------------------------------------------------------- | ------------------------------------------------- | --------------- |
+| `topic/file`                                             | 文件 topic                                        | file-privacy §3 |
+| `file/want-key`                                          | `want` 证明密钥                                   | file-privacy §4 |
+| `file/want`                                              | `want` 证明                                       | file-privacy §4 |
+| `cid-drive/name`                                         | 本节点 CID drive 名                               | file-privacy §6 |
+| `swarm/chat`                                             | 聊天 swarm 密钥种子                               | connection §2.2 |
+| `channel/id`                                             | 频道公开 ID                                       | channel-keys §3 |
+| `channel/public`                                         | 公开频道凭证（由名字派生）                        | channel-keys §4 |
+| `channel/legacy`                                         | 已停用（原 v1 频道迁移），不得复用                | channel-keys §7 |
+| `topic/channel-replication`                              | 频道复制 topic（文件 swarm）                      | channel-keys §3 |
+| `topic/channel-chat`                                     | 频道聊天 topic（聊天 swarm）                      | channel-keys §3 |
+| `channel/proof-key`                                      | 持有证明密钥                                      | channel-keys §5 |
+| `channel/proof`                                          | 持有证明                                          | channel-keys §5 |
+| `channel/writer`                                         | 本节点 writer core 密钥种子                       | channel-keys §6 |
+| `channel/encryption`                                     | 预留：频道加密密钥                                | channel-keys §6 |
+| `chat/message`                                           | 消息签名                                          | signatures §4   |
+| `chat/profile`                                           | 成员资料签名                                      | signatures §4   |
+| `chat/presence`                                          | 在线状态签名                                      | signatures §4   |
+| `chat/voice`                                             | 语音事件签名                                      | voice §3        |
+| `identity`                                               | 聊天身份 scrypt 盐（H）                           | signatures §7   |
+| `password`                                               | 聊天身份 scrypt 密码输入前缀                      | signatures §7   |
+| `account/sync-key`                                       | 账号同步子密钥                                    | signatures §7   |
+| `topic/account-sync`                                     | 账号同步 topic（文件 swarm）                      | signatures §7   |
+| `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm）                | signatures §7   |
+| `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | 已停用（2026-12-14 移除 P2P Ping），不得复用      | —               |
+| `pair/topic`、`pair/key`、`pair/proof`                   | 已停用（2026-12-20 移除设备配对），不得复用       | —               |
+| `strangers/lobby`                                        | 已停用（2026-12-22 陌生人聊天改为游戏），不得复用 | —               |
+| `gomoku/lobby`                                           | 五子棋各模式大厅 topic（草案，临时 swarm）        | gomoku §3       |
+| `gomoku/setup`                                           | 五子棋开局种子                                    | gomoku §5.1     |
+| `gomoku/draw`                                            | 五子棋开局抽签字流                                | gomoku §5.2     |
 
 以后新增用途只能加新标签，不得复用。
 

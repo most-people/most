@@ -18,11 +18,11 @@ import { Route as ConnectIndexRouteImport } from './routes/connect/index'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DownloadIndexRouteImport } from './routes/download/index'
 import { Route as FileIndexRouteImport } from './routes/file/index'
+import { Route as GamesIndexRouteImport } from './routes/games/index'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as PingIndexRouteImport } from './routes/ping/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as SendIndexRouteImport } from './routes/send/index'
-import { Route as StrangersIndexRouteImport } from './routes/strangers/index'
 import { Route as Web3IndexRouteImport } from './routes/web3/index'
 import { Route as ChatJoinIndexRouteImport } from './routes/chat/join/index'
 import { Route as CidCidIndexRouteImport } from './routes/cid/$cid/index'
@@ -75,6 +75,11 @@ const FileIndexRoute = FileIndexRouteImport.update({
   path: '/file/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/file/index.lazy').then((d) => d.Route))
+const GamesIndexRoute = GamesIndexRouteImport.update({
+  id: '/games/',
+  path: '/games/',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/games/index.lazy').then((d) => d.Route))
 const LoginIndexRoute = LoginIndexRouteImport.update({
   id: '/login/',
   path: '/login/',
@@ -95,13 +100,6 @@ const SendIndexRoute = SendIndexRouteImport.update({
   path: '/send/',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/send/index.lazy').then((d) => d.Route))
-const StrangersIndexRoute = StrangersIndexRouteImport.update({
-  id: '/strangers/',
-  path: '/strangers/',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/strangers/index.lazy').then((d) => d.Route),
-)
 const Web3IndexRoute = Web3IndexRouteImport.update({
   id: '/web3/',
   path: '/web3/',
@@ -139,11 +137,11 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
+  '/games/': typeof GamesIndexRoute
   '/login/': typeof LoginIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/send/': typeof SendIndexRoute
-  '/strangers/': typeof StrangersIndexRoute
   '/web3/': typeof Web3IndexRoute
   '/chat/join/': typeof ChatJoinIndexRoute
   '/cid/$cid/': typeof CidCidIndexRoute
@@ -159,11 +157,11 @@ export interface FileRoutesByTo {
   '/docs': typeof DocsIndexRoute
   '/download': typeof DownloadIndexRoute
   '/file': typeof FileIndexRoute
+  '/games': typeof GamesIndexRoute
   '/login': typeof LoginIndexRoute
   '/ping': typeof PingIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/send': typeof SendIndexRoute
-  '/strangers': typeof StrangersIndexRoute
   '/web3': typeof Web3IndexRoute
   '/chat/join': typeof ChatJoinIndexRoute
   '/cid/$cid': typeof CidCidIndexRoute
@@ -180,11 +178,11 @@ export interface FileRoutesById {
   '/docs/': typeof DocsIndexRoute
   '/download/': typeof DownloadIndexRoute
   '/file/': typeof FileIndexRoute
+  '/games/': typeof GamesIndexRoute
   '/login/': typeof LoginIndexRoute
   '/ping/': typeof PingIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/send/': typeof SendIndexRoute
-  '/strangers/': typeof StrangersIndexRoute
   '/web3/': typeof Web3IndexRoute
   '/chat/join/': typeof ChatJoinIndexRoute
   '/cid/$cid/': typeof CidCidIndexRoute
@@ -202,11 +200,11 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/download/'
     | '/file/'
+    | '/games/'
     | '/login/'
     | '/ping/'
     | '/profile/'
     | '/send/'
-    | '/strangers/'
     | '/web3/'
     | '/chat/join/'
     | '/cid/$cid/'
@@ -222,11 +220,11 @@ export interface FileRouteTypes {
     | '/docs'
     | '/download'
     | '/file'
+    | '/games'
     | '/login'
     | '/ping'
     | '/profile'
     | '/send'
-    | '/strangers'
     | '/web3'
     | '/chat/join'
     | '/cid/$cid'
@@ -242,11 +240,11 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/download/'
     | '/file/'
+    | '/games/'
     | '/login/'
     | '/ping/'
     | '/profile/'
     | '/send/'
-    | '/strangers/'
     | '/web3/'
     | '/chat/join/'
     | '/cid/$cid/'
@@ -263,11 +261,11 @@ export interface RootRouteChildren {
   DocsIndexRoute: typeof DocsIndexRoute
   DownloadIndexRoute: typeof DownloadIndexRoute
   FileIndexRoute: typeof FileIndexRoute
+  GamesIndexRoute: typeof GamesIndexRoute
   LoginIndexRoute: typeof LoginIndexRoute
   PingIndexRoute: typeof PingIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   SendIndexRoute: typeof SendIndexRoute
-  StrangersIndexRoute: typeof StrangersIndexRoute
   Web3IndexRoute: typeof Web3IndexRoute
   ChatJoinIndexRoute: typeof ChatJoinIndexRoute
   CidCidIndexRoute: typeof CidCidIndexRoute
@@ -339,6 +337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/': {
+      id: '/games/'
+      path: '/games'
+      fullPath: '/games/'
+      preLoaderRoute: typeof GamesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login/': {
       id: '/login/'
       path: '/login'
@@ -365,13 +370,6 @@ declare module '@tanstack/react-router' {
       path: '/send'
       fullPath: '/send/'
       preLoaderRoute: typeof SendIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/strangers/': {
-      id: '/strangers/'
-      path: '/strangers'
-      fullPath: '/strangers/'
-      preLoaderRoute: typeof StrangersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/web3/': {
@@ -415,11 +413,11 @@ const rootRouteChildren: RootRouteChildren = {
   DocsIndexRoute: DocsIndexRoute,
   DownloadIndexRoute: DownloadIndexRoute,
   FileIndexRoute: FileIndexRoute,
+  GamesIndexRoute: GamesIndexRoute,
   LoginIndexRoute: LoginIndexRoute,
   PingIndexRoute: PingIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   SendIndexRoute: SendIndexRoute,
-  StrangersIndexRoute: StrangersIndexRoute,
   Web3IndexRoute: Web3IndexRoute,
   ChatJoinIndexRoute: ChatJoinIndexRoute,
   CidCidIndexRoute: CidCidIndexRoute,

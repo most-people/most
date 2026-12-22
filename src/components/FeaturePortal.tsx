@@ -3,20 +3,19 @@ import { Link } from '@tanstack/react-router'
 import {
   ArrowUpRight,
   FolderOpen,
+  Gamepad2,
   HardDrive,
   Link2,
   MessagesSquare,
   Rocket,
   Server,
-  UserRoundSearch,
   Wallet,
 } from 'lucide-react'
 import { useIsDesktopClient } from '~/hooks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 
-type InternalRoutePath =
-  '/send/' | '/file/' | '/chat/' | '/strangers/' | '/web3/'
+type InternalRoutePath = '/send/' | '/file/' | '/chat/' | '/games/' | '/web3/'
 
 interface FeatureDef {
   id: string
@@ -49,11 +48,11 @@ const features: FeatureDef[] = [
     path: '/chat/',
   },
   {
-    id: 'strangers',
-    titleKey: 'portal.feature.strangers.title',
-    descKey: 'portal.feature.strangers.desc',
-    icon: <UserRoundSearch size={28} />,
-    path: '/strangers/',
+    id: 'games',
+    titleKey: 'portal.feature.games.title',
+    descKey: 'portal.feature.games.desc',
+    icon: <Gamepad2 size={28} />,
+    path: '/games/',
   },
   {
     id: 'web3',
@@ -64,7 +63,7 @@ const features: FeatureDef[] = [
   },
 ]
 
-const featureOrder = ['send', 'chat', 'app', 'strangers', 'web3']
+const featureOrder = ['send', 'chat', 'app', 'games', 'web3']
 
 type PortalBackendStatus = 'checking' | 'connected' | 'disconnected'
 
