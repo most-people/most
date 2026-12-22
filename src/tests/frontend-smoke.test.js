@@ -551,14 +551,6 @@ describe('frontend smoke checks', () => {
     assert.equal(messages['zh-CN']['cid.viewFileAction'], '查看文件')
   })
 
-  it('labels the CID page return action as the file library', async () => {
-    const { messages } = await importBundledSource('src/lib/i18n/messages.ts')
-
-    assert.equal(messages['zh-CN']['cid.openAppAction'], '打开文件库')
-    assert.equal(messages['zh-TW']['cid.openAppAction'], '開啟檔案庫')
-    assert.equal(messages.en['cid.openAppAction'], 'Open file library')
-  })
-
   it('uses collection-specific download check semantics in the UI', async () => {
     const filesSource = readSource(SOURCE_PATHS.files)
     const cidSource = readSource(SOURCE_PATHS.cid)

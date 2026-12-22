@@ -65,50 +65,6 @@ export function most25519(danger) {
   }
 }
 
-export async function mostSignMessage(danger, message) {
-  const account = HDNodeWallet.fromPhrase(mostMnemonic(danger))
-  return {
-    address: account.address,
-    signature: await account.signMessage(message),
-  }
-}
-
-export function mostEncode(text, danger) {
-  const bytes = new TextEncoder().encode(text)
-  const nonce = nacl.randomBytes(nacl.secretbox.nonceLength)
-  const key = getBytes(danger).slice(0, nacl.secretbox.keyLength)
-  const encrypted = nacl.secretbox(bytes, nonce, key)
-
-  return ['mp://1', encodeBase64(nonce), encodeBase64(encrypted)].join('.')
-}
-
-export function mostDecode(data, danger) {
-  const result = tryMostDecode(data, danger)
-  return result.ok ? result.content : ''
-}
-
-export function tryMostDecode(data, danger) {
-  try {
-    const [prefix, nonce64, encrypted64] = String(data || '').split('.')
-    if (prefix !== 'mp://1' || !nonce64 || !encrypted64) {
-      return { ok: false, content: '' }
-    }
-
-    const key = getBytes(danger).slice(0, nacl.secretbox.keyLength)
-    const decrypted = nacl.secretbox.open(
-      decodeBase64(encrypted64),
-      decodeBase64(nonce64),
-      key
-    )
-
-    return decrypted
-      ? { ok: true, content: new TextDecoder().decode(decrypted) }
-      : { ok: false, content: '' }
-  } catch {
-    return { ok: false, content: '' }
-  }
-}
-
 function concatBytes(parts) {
   const total = parts.reduce((sum, part) => sum + part.length, 0)
   const output = new Uint8Array(total)

@@ -18,16 +18,16 @@ test('all supported locales define every message', () => {
 
 test('message interpolation uses the selected locale', () => {
   assert.equal(
-    translateMessage('node.fileCount', 'zh-TW', { count: 2 }),
-    '2 個檔案'
+    translateMessage('files.details.peers', 'zh-TW', { count: 2 }),
+    '2 個節點'
   )
   assert.equal(
-    translateMessage('app.node.openStatus', 'en', { status: 'Online' }),
-    'Online. View node status'
+    translateMessage('chat.unreadCount', 'en', { count: 3 }),
+    '3 unread messages'
   )
   assert.equal(
-    translateMessage('node.fileCount.one', 'en', { count: 1 }),
-    '1 file'
+    translateMessage('files.details.peers.one', 'en', { count: 1 }),
+    '1 peer'
   )
 })
 

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { verifyMessage } from 'ethers'
 import {
-  DEFAULT_DEVICE_CERT_TTL,
   DEVICE_CERT_TTL_MS,
   DEVICE_CERT_TTL_OPTIONS,
   deviceCertRenewAt,
@@ -148,7 +147,6 @@ describe('mobile remote identity', () => {
       '1d': 24 * 60 * 60 * 1000,
       '30d': DEVICE_CERT_TTL_MS,
     })
-    assert.equal(DEFAULT_DEVICE_CERT_TTL, '30d')
     const hour = 60 * 60 * 1000
     for (const [ttlMs, leadMs] of [
       [DEVICE_CERT_TTL_OPTIONS['30d'], 72 * hour],

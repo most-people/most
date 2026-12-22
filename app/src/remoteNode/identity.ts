@@ -27,7 +27,6 @@ export type DeviceCertTtl = keyof typeof DEVICE_CERT_TTL_OPTIONS
 export const DEVICE_CERT_TTL_CHOICES = Object.keys(
   DEVICE_CERT_TTL_OPTIONS
 ) as DeviceCertTtl[]
-export const DEFAULT_DEVICE_CERT_TTL: DeviceCertTtl = '30d'
 /** Warn when this share of the validity period is left (30d -> 3 days). */
 export const DEVICE_CERT_RENEW_FRACTION = 0.1
 const DEVICE_CERT_PREFIX = 'dc1'

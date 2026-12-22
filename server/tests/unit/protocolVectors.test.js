@@ -48,11 +48,11 @@ import {
 import { compareChannelHistoryEntries } from '../../src/core/channelHistory.js'
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
-  compareAccountEntries,
   deriveAccountSyncTopic,
   openAccountEntry,
   sealAccountEntry,
 } from '../../src/utils/accountSync.js'
+import { compareAccountEntries } from '../../src/core/accountSyncLog.js'
 
 function readVectors(name) {
   const url = new URL(`../../../docs/protocol/vectors/${name}`, import.meta.url)

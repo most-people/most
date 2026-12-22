@@ -336,11 +336,6 @@ export const appMessages = {
     'zh-TW': '節點啟動中',
     en: 'Node starting',
   },
-  'app.node.openStatus': {
-    'zh-CN': '{status}，查看节点状态',
-    'zh-TW': '{status}，查看節點狀態',
-    en: '{status}. View node status',
-  },
   'app.receive.confirmTitle': {
     'zh-CN': '确认接收',
     'zh-TW': '確認接收',

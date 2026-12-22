@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
-import { avatar, formatTime, getEdKeyPair } from '../../src/utils/mp.js'
+import { generateAvatar as avatar } from '../../src/utils/avatar.js'
+import { formatTime } from '../../src/utils/dateTime.js'
+import { getEdKeyPair } from '../../src/utils/mp.js'
 
 describe('avatar', () => {
   it('returns avatar URL for valid address', () => {

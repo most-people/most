@@ -4,13 +4,12 @@ import {
   ACCOUNT_SYNC_ENVELOPE_PREFIX,
   hexToBytes,
   normalizeSyncKey,
-  compareAccountEntries,
   openAccountEntry as openWith,
   sealAccountEntry as sealWith,
 } from '../core/accountSyncLog.js'
 import { label } from '../core/protocolV2.js'
 
-export { ACCOUNT_SYNC_ENVELOPE_PREFIX, compareAccountEntries }
+export { ACCOUNT_SYNC_ENVELOPE_PREFIX }
 
 /**
  * signatures.md §7.4 sync topic (file swarm), as hex: the same value as

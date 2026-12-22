@@ -1,20 +1,15 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
-import { verifyMessage } from 'ethers'
 import {
   DEFAULT_PBKDF2_ITERATIONS,
   MAX_PBKDF2_ITERATIONS,
   MIN_PBKDF2_ITERATIONS,
   mostBoxDecrypt,
   mostBoxEncrypt,
-  mostDecode,
-  mostEncode,
   mostWallet,
   mostMnemonic,
-  mostSignMessage,
   most25519,
   parseMostBoxToken,
-  tryMostDecode,
 } from '../../src/utils/mostWallet.js'
 
 describe('mostWallet', () => {
@@ -108,68 +103,6 @@ describe('most25519', () => {
     const k1 = most25519(w.danger)
     const k2 = most25519(w.danger)
     assert.deepStrictEqual(k1, k2)
-  })
-})
-
-describe('mostSignMessage', () => {
-  it('signs messages with the derived ethereum wallet', async () => {
-    const w = mostWallet('test', 'pass')
-    const message = '1234567890:GET:/auth/backup'
-    const signed = await mostSignMessage(w.danger, message)
-    const recovered = verifyMessage(message, signed.signature)
-
-    assert.strictEqual(signed.address, w.address)
-    assert.strictEqual(recovered, w.address)
-    assert.match(signed.signature, /^0x[a-fA-F0-9]+$/)
-  })
-})
-
-describe('mostEncode / mostDecode', () => {
-  // Written by the mobile app's encryptBackupText
-  // (app/src/backup/backupCrypto.ts); the app test reads the reverse vector.
-  it('reads backups written by the mobile app', () => {
-    const seed = '0x' + '11'.repeat(32)
-    const encrypted =
-      'mp://1.FAaOwZ0MmR38O46+1QlOE7maf7x3830j.Z5Pj9n4NHbbZ4Ny1MCXrzphhy3w/JFVnLFXw13ZTUNSDQYjEogBlytFONYy1w+XFxxklpQFhjX5Ail2mazY='
-    assert.strictEqual(
-      mostDecode(encrypted, seed),
-      JSON.stringify({ type: 'mostbox.account-backup', v: '中文' })
-    )
-  })
-
-  it('round-trips private note content', () => {
-    const w = mostWallet('test', 'pass')
-    const encrypted = mostEncode('hello note', w.danger)
-
-    assert.ok(encrypted.startsWith('mp://1.'))
-    assert.strictEqual(mostDecode(encrypted, w.danger), 'hello note')
-  })
-
-  it('returns an empty string with the wrong key', () => {
-    const encrypted = mostEncode('secret', mostWallet('a', 'b').danger)
-
-    assert.strictEqual(mostDecode(encrypted, mostWallet('a', 'c').danger), '')
-  })
-
-  it('returns an empty string for malformed encrypted content', () => {
-    assert.strictEqual(
-      mostDecode('mp://1.invalid.invalid', mostWallet('a', 'b').danger),
-      ''
-    )
-  })
-
-  it('distinguishes encrypted empty content from a decryption failure', () => {
-    const wallet = mostWallet('empty-note', 'pass')
-    const encrypted = mostEncode('', wallet.danger)
-
-    assert.deepStrictEqual(tryMostDecode(encrypted, wallet.danger), {
-      ok: true,
-      content: '',
-    })
-    assert.deepStrictEqual(
-      tryMostDecode(encrypted, mostWallet('empty-note', 'wrong').danger),
-      { ok: false, content: '' }
-    )
   })
 })
 

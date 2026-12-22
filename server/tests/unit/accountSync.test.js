@@ -2,10 +2,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mostWallet } from '../../src/utils/mostWallet.js'
 import {
-  compareAccountEntries,
   openAccountEntry,
   sealAccountEntry,
 } from '../../src/utils/accountSync.js'
+import { compareAccountEntries } from '../../src/core/accountSyncLog.js'
 import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 
 const { danger } = mostWallet('alice', 'a-long-enough-poem-line', 1)

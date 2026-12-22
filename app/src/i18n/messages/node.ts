@@ -172,16 +172,6 @@ export const nodeMessages = {
     'zh-TW': '開啟',
     en: 'On',
   },
-  'node.fileCount': {
-    'zh-CN': '{count} 个文件',
-    'zh-TW': '{count} 個檔案',
-    en: '{count} files',
-  },
-  'node.fileCount.one': {
-    'zh-CN': '{count} 个文件',
-    'zh-TW': '{count} 個檔案',
-    en: '{count} file',
-  },
   'node.holding.topicJoined': {
     'zh-CN': 'Topic 已加入',
     'zh-TW': 'Topic 已加入',
