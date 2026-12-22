@@ -21,17 +21,17 @@ node scripts/release-signing.mjs keygen --out <离线目录>/mostbox-release-key
 ## 每次发版
 
 1. Release workflow 照常完成，`releases/latest.json` 已更新。此时签名还是上一版的，桌面客户端不会提示新版本。
-2. 下载清单并核对版本号、文件名、大小和 CID（可用 MostBox 计算 GitHub Release 资产的 CID 对照）：
+2. 在保管私钥的电脑上运行（wrangler 已登录持有 R2 桶的 Cloudflare 账号；登录有多个账号时设 `CLOUDFLARE_ACCOUNT_ID`）：
 
    ```bash
-   curl -o latest.json https://download.most.box/releases/latest.json
-   node scripts/release-signing.mjs sign --manifest latest.json --key <离线目录>/mostbox-release-key.pem
+   npm run release:sign -- --key <离线目录>/mostbox-release-key.pem
    ```
 
-   命令打印签名，并写出 `latest.json.sig`。
+   命令（`scripts/publish-release-signature.mjs`）依次：下载线上清单，核对版本号等于 tag（默认取 `package.json` 的版本，可用 `--tag` 指定），且每个资产的文件名和大小与 GitHub Release 一致，不一致就不签；用私钥对清单原始字节签名并对照 `electron/releaseKeys.js` 验签；用 wrangler 把签名上传为 R2 的 `releases/latest.json.sig`；再从公开地址读回，直到与刚签的一致且验签通过。`--key` 也可用环境变量 `MOSTBOX_RELEASE_KEY`；加 `--dry-run` 只核对和签名、不上传。私钥不离开这台电脑。
 
-3. 在 GitHub Actions 手动运行 **Publish Release Manifest Signature**，把签名填入 `signature`（或 `gh workflow run sign-release-manifest.yml -f signature=<签名>`）。工作流先用仓库里的公钥对线上清单验签，通过后上传 `latest.json.sig`，再从公开地址复核。
-4. 本机复核：`node scripts/release-signing.mjs verify --manifest https://download.most.box/releases/latest.json --sig https://download.most.box/releases/latest.json.sig`。
+   需要更仔细时，可用 MostBox 计算 GitHub Release 资产的 CID，与清单里的 `cid` 对照。
+
+没有 wrangler 时的手动方式：`node scripts/release-signing.mjs sign --manifest latest.json --key <私钥>` 得到签名，在 GitHub Actions 手动运行 **Publish Release Manifest Signature**（工作流须已在默认分支上）把签名填入 `signature`；它先验签，再上传并从公开地址复核。之后可用 `node scripts/release-signing.mjs verify --manifest https://download.most.box/releases/latest.json --sig https://download.most.box/releases/latest.json.sig` 复核。
 
 ## 换钥与丢钥
 

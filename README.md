@@ -398,7 +398,7 @@ git push origin vx.x.x
 4. **Linux 打包** — 构建 `.AppImage` 安装包（x64 + arm64）并上传 Release
 5. **Android 打包** — 使用固定的永久 App Signing Key 构建 Android `.apk` 和 SHA256 校验文件并上传 Release
 6. **下载镜像** — 将 Release 资产同步到 Cloudflare R2，生成 `releases/latest.json`，并在新版本校验成功后删除旧版本安装包
-7. **清单签名（手动）** — 负责人离线签名 `latest.json`，再运行 `Publish Release Manifest Signature` 上传 `latest.json.sig`；签名上传前桌面客户端不会提示新版本，步骤见[更新清单签名](docs/release-signing.md)
+7. **清单签名（半自动）** — Release 完成后，负责人在保管私钥的电脑上运行 `npm run release:sign -- --key <私钥>`：核对清单与 GitHub Release、离线签名、上传 `latest.json.sig` 并从公开地址复核；签名上传前桌面客户端不会提示新版本，步骤见[更新清单签名](docs/release-signing.md)
 
 GitHub Release 是可信备用源；下载页优先读取 R2 的 `releases/latest.json` 并使用 R2 下载链接。
 
