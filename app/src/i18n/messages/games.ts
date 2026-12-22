@@ -18,11 +18,6 @@ export const gamesMessages = {
       '隨機配對一位玩家對弈，先連成五子者勝，邊下邊聊。配對期間先和 AI 練手。',
     en: 'Get matched with a random player; five in a row wins. Chat while you play, and warm up against the AI while you wait.',
   },
-  'games.mode.label': {
-    'zh-CN': '模式',
-    'zh-TW': '模式',
-    en: 'Mode',
-  },
   'games.mode.normal': {
     'zh-CN': '正常',
     'zh-TW': '正常',
@@ -52,11 +47,6 @@ export const gamesMessages = {
     'zh-CN': '随机封掉 6–10 个点不能落子，挡住常见的连线。',
     'zh-TW': '隨機封掉 6–10 個點不能落子，擋住常見的連線。',
     en: '6–10 random points are closed and break up the usual lines.',
-  },
-  'games.mode.locked': {
-    'zh-CN': '这局下完才能换模式',
-    'zh-TW': '這局下完才能換模式',
-    en: 'Finish this game before changing the mode',
   },
   'games.notice': {
     'zh-CN': '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。',
@@ -172,31 +162,6 @@ export const gamesMessages = {
     'zh-CN': '执白',
     'zh-TW': '執白',
     en: 'White',
-  },
-  'games.cell.empty': {
-    'zh-CN': '{cell} 空',
-    'zh-TW': '{cell} 空',
-    en: '{cell} empty',
-  },
-  'games.cell.black': {
-    'zh-CN': '{cell} 黑子',
-    'zh-TW': '{cell} 黑子',
-    en: '{cell} black',
-  },
-  'games.cell.white': {
-    'zh-CN': '{cell} 白子',
-    'zh-TW': '{cell} 白子',
-    en: '{cell} white',
-  },
-  'games.cell.blocked': {
-    'zh-CN': '{cell} 禁区',
-    'zh-TW': '{cell} 禁區',
-    en: '{cell} blocked',
-  },
-  'games.cell.win': {
-    'zh-CN': '{cell} 连五',
-    'zh-TW': '{cell} 連五',
-    en: '{cell} five in a row',
   },
   'games.chat.placeholder': {
     'zh-CN': '和对手说点什么',

@@ -1,7 +1,6 @@
 export const zhCNChatMessages = {
   'chat.unread': '有新消息',
   'chat.yesterday': '昨天',
-  'chat.mentionUnread': '有人 @ 你',
   'chat.mentionUnreadTag': '有人@我',
   'chat.mentionSuggestions': '选择要 @ 的成员',
   'chat.channelActions': '聊天操作',
@@ -68,7 +67,6 @@ export const zhCNChatMessages = {
   'chat.empty.noChannels': '暂无聊天',
   'chat.empty.noMatches': '未找到聊天',
   'chat.joinChat': '加入聊天',
-  'chat.openChannel': '打开频道',
   'chat.channelSettings': '聊天设置',
   'chat.empty.noMessages': '暂无消息，开始聊天吧！',
   'chat.composer.placeholder': '输入消息...',
@@ -128,7 +126,6 @@ export const zhCNChatMessages = {
 export const zhTWChatMessages = {
   'chat.unread': '有新訊息',
   'chat.yesterday': '昨天',
-  'chat.mentionUnread': '有人 @ 你',
   'chat.mentionUnreadTag': '有人@我',
   'chat.mentionSuggestions': '選擇要 @ 的成員',
   'chat.channelActions': '聊天操作',
@@ -195,7 +192,6 @@ export const zhTWChatMessages = {
   'chat.empty.noChannels': '暫無聊天',
   'chat.empty.noMatches': '未找到聊天',
   'chat.joinChat': '加入聊天',
-  'chat.openChannel': '開啟頻道',
   'chat.channelSettings': '聊天設定',
   'chat.empty.noMessages': '暫無訊息，開始聊天吧！',
   'chat.composer.placeholder': '輸入訊息...',
@@ -255,7 +251,6 @@ export const zhTWChatMessages = {
 export const enChatMessages = {
   'chat.unread': 'New messages',
   'chat.yesterday': 'Yesterday',
-  'chat.mentionUnread': 'Someone mentioned you',
   'chat.mentionUnreadTag': '有人@我',
   'chat.mentionSuggestions': 'Mention a member',
   'chat.channelActions': 'Chat actions',
@@ -322,7 +317,6 @@ export const enChatMessages = {
   'chat.empty.noChannels': 'No chats yet',
   'chat.empty.noMatches': 'No chats found',
   'chat.joinChat': 'Join chat',
-  'chat.openChannel': 'Open channel',
   'chat.channelSettings': 'Chat settings',
   'chat.empty.noMessages': 'No messages yet. Start the conversation.',
   'chat.composer.placeholder': 'Type a message...',

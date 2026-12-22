@@ -65,7 +65,6 @@ export const zhCNFilesMessages = {
   'app.transferProgress': '{fileName} 传输进度',
   'app.deleteSelectedPermanent':
     '确定要永久删除选中的 {count} 个项目吗？此操作不可恢复！',
-  'app.deleteSelected': '确定要删除选中的 {count} 个项目吗？',
   'app.renameFolder': '重命名文件夹',
   'app.renameFile': '重命名文件',
   'app.enterNewName': '请输入新名称',
@@ -78,7 +77,6 @@ export const zhCNFilesMessages = {
   'app.toast.unfavorited': '已取消收藏',
   'app.toast.actionFailed': '操作失败',
   'app.toast.deletedPermanently': '已永久删除',
-  'app.toast.deleted': '已删除',
   'app.toast.deleteFailed': '删除失败',
   'app.toast.moved': '已移动',
   'app.toast.moveFailed': '移动失败',
@@ -158,7 +156,6 @@ export const zhTWFilesMessages = {
   'app.transferProgress': '{fileName} 傳輸進度',
   'app.deleteSelectedPermanent':
     '確定要永久刪除選中的 {count} 個項目嗎？此操作不可恢復！',
-  'app.deleteSelected': '確定要刪除選中的 {count} 個項目嗎？',
   'app.renameFolder': '重新命名資料夾',
   'app.renameFile': '重新命名檔案',
   'app.enterNewName': '請輸入新名稱',
@@ -171,7 +168,6 @@ export const zhTWFilesMessages = {
   'app.toast.unfavorited': '已取消收藏',
   'app.toast.actionFailed': '操作失敗',
   'app.toast.deletedPermanently': '已永久刪除',
-  'app.toast.deleted': '已刪除',
   'app.toast.deleteFailed': '刪除失敗',
   'app.toast.moved': '已移動',
   'app.toast.moveFailed': '移動失敗',
@@ -255,7 +251,6 @@ export const enFilesMessages = {
   'app.transferProgress': '{fileName} transfer progress',
   'app.deleteSelectedPermanent':
     'Permanently delete {count} selected items? This cannot be undone.',
-  'app.deleteSelected': 'Delete {count} selected items?',
   'app.renameFolder': 'Rename folder',
   'app.renameFile': 'Rename file',
   'app.enterNewName': 'Enter a new name',
@@ -268,7 +263,6 @@ export const enFilesMessages = {
   'app.toast.unfavorited': 'Removed from favorites',
   'app.toast.actionFailed': 'Action failed',
   'app.toast.deletedPermanently': 'Deleted permanently',
-  'app.toast.deleted': 'Deleted',
   'app.toast.deleteFailed': 'Delete failed',
   'app.toast.moved': 'Moved',
   'app.toast.moveFailed': 'Move failed',

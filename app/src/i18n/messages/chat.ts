@@ -180,11 +180,6 @@ export const chatMessages = {
       '輸入頻道名稱即可加入。朋友使用相同名稱時，線上節點之間會同步訊息。',
     en: 'Enter a channel name to join. Online peers using the same name will sync messages.',
   },
-  'chat.restoringConnection': {
-    'zh-CN': '正在恢复连接并同步消息…',
-    'zh-TW': '正在恢復連線並同步訊息…',
-    en: 'Restoring the connection and syncing messages…',
-  },
   'chat.sendOffline': {
     'zh-CN': '节点未连接，消息未发送。草稿已保留，连接恢复后再点发送。',
     'zh-TW': '節點未連線，訊息未傳送。草稿已保留，連線恢復後再點傳送。',
@@ -435,11 +430,6 @@ export const chatMessages = {
     'zh-TW': '暫無其他成員加入',
     en: 'No other participants have joined',
   },
-  'chat.voiceTitle': {
-    'zh-CN': '语音信令',
-    'zh-TW': '語音信令',
-    en: 'Voice signaling',
-  },
   'chat.voiceJoin': {
     'zh-CN': '加入语音',
     'zh-TW': '加入語音',
@@ -460,11 +450,6 @@ export const chatMessages = {
     'zh-TW': '取消靜音',
     en: 'Unmute',
   },
-  'chat.voiceMuted': {
-    'zh-CN': '已静音',
-    'zh-TW': '已靜音',
-    en: 'muted',
-  },
   'chat.voiceConnecting': {
     'zh-CN': '连接中',
     'zh-TW': '連線中',
@@ -482,30 +467,10 @@ export const chatMessages = {
     'zh-TW': '語音連線失敗',
     en: 'Could not connect to voice signaling',
   },
-  'chat.callOptions': {
-    'zh-CN': '通话选项',
-    'zh-TW': '通話選項',
-    en: 'Call options',
-  },
-  'chat.callTitle': {
-    'zh-CN': '发起通话',
-    'zh-TW': '發起通話',
-    en: 'Start a call',
-  },
-  'chat.videoCall': {
-    'zh-CN': '视频通话',
-    'zh-TW': '視訊通話',
-    en: 'Video call',
-  },
   'chat.voiceRequiresRemote': {
     'zh-CN': '语音通话需要连接远程节点',
     'zh-TW': '語音通話需要連線遠端節點',
     en: 'Voice calls require a remote node',
-  },
-  'chat.videoUnavailable': {
-    'zh-CN': '视频通话暂未接入',
-    'zh-TW': '視訊通話尚未接入',
-    en: 'Video calls are not connected yet',
   },
   'chat.switchToVoice': {
     'zh-CN': '切换到按住说话',
@@ -521,16 +486,6 @@ export const chatMessages = {
     'zh-CN': '按住说话',
     'zh-TW': '按住說話',
     en: 'Hold to talk',
-  },
-  'chat.releaseToSend': {
-    'zh-CN': '松开结束',
-    'zh-TW': '放開結束',
-    en: 'Release to finish',
-  },
-  'chat.voiceMessageUnavailable': {
-    'zh-CN': '语音消息暂未接入',
-    'zh-TW': '語音訊息尚未接入',
-    en: 'Voice messages are not connected yet',
   },
   'chat.emoji': {
     'zh-CN': '表情',
@@ -556,10 +511,5 @@ export const chatMessages = {
     'zh-CN': '拍摄',
     'zh-TW': '拍攝',
     en: 'Camera',
-  },
-  'chat.mediaUnavailable': {
-    'zh-CN': '相机和相册暂未接入',
-    'zh-TW': '相機和相簿尚未接入',
-    en: 'Camera and photo library are not connected yet',
   },
 } as const

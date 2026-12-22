@@ -2,7 +2,6 @@ export const zhCNCidMessages = {
   'cid.meta.title': 'CID 下载检查 - MostBox',
   'cid.meta.fileTitle': '{fileName} - MostBox',
   'cid.meta.desc': '检查 MostBox CID 是否有在线种子，并在确认后开始下载。',
-  'cid.title': '检查分享文件',
   'cid.transfer.kicker': 'MostBox Transfer',
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
@@ -133,7 +132,6 @@ export const zhTWCidMessages = {
   'cid.meta.title': 'CID 下載檢查 - MostBox',
   'cid.meta.fileTitle': '{fileName} - MostBox',
   'cid.meta.desc': '檢查 MostBox CID 是否有線上種子，並在確認後開始下載。',
-  'cid.title': '檢查分享檔案',
   'cid.transfer.kicker': 'MostBox Transfer',
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
@@ -265,7 +263,6 @@ export const enCidMessages = {
   'cid.meta.fileTitle': '{fileName} - MostBox',
   'cid.meta.desc':
     'Check whether a MostBox CID has online seeders, then start the download after confirming it.',
-  'cid.title': 'Check shared file',
   'cid.transfer.kicker': 'MostBox Transfer',
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':

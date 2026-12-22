@@ -172,11 +172,6 @@ export const nodeMessages = {
     'zh-TW': '開啟',
     en: 'On',
   },
-  'node.section.seeding': {
-    'zh-CN': '正在做种',
-    'zh-TW': '正在做種',
-    en: 'Seeding',
-  },
   'node.fileCount': {
     'zh-CN': '{count} 个文件',
     'zh-TW': '{count} 個檔案',
@@ -207,11 +202,6 @@ export const nodeMessages = {
     'zh-TW': '複製連結',
     en: 'Copy link',
   },
-  'node.action.processing': {
-    'zh-CN': '处理中',
-    'zh-TW': '處理中',
-    en: 'Processing',
-  },
   'node.action.saveToFiles': {
     'zh-CN': '存到文件',
     'zh-TW': '儲存到檔案',
@@ -231,61 +221,6 @@ export const nodeMessages = {
     'zh-CN': '发布或下载完成后，文件会自动加入做种列表。',
     'zh-TW': '發佈或下載完成後，檔案會自動加入做種清單。',
     en: 'Published and downloaded files are automatically added to the seeding list.',
-  },
-  'node.section.activeTransfers': {
-    'zh-CN': '进行中',
-    'zh-TW': '進行中',
-    en: 'In progress',
-  },
-  'node.taskCount': {
-    'zh-CN': '{count} 个任务',
-    'zh-TW': '{count} 個任務',
-    en: '{count} tasks',
-  },
-  'node.taskCount.one': {
-    'zh-CN': '{count} 个任务',
-    'zh-TW': '{count} 個任務',
-    en: '{count} task',
-  },
-  'node.empty.transfersTitle': {
-    'zh-CN': '当前没有传输',
-    'zh-TW': '目前沒有傳輸',
-    en: 'No current transfers',
-  },
-  'node.empty.transfersBody': {
-    'zh-CN': '新的发布和下载任务会显示在这里。',
-    'zh-TW': '新的發佈和下載任務會顯示在這裡。',
-    en: 'New publish and download tasks will appear here.',
-  },
-  'node.section.failedTransfers': {
-    'zh-CN': '需要处理',
-    'zh-TW': '需要處理',
-    en: 'Needs attention',
-  },
-  'node.failedTaskCount': {
-    'zh-CN': '{count} 个失败任务',
-    'zh-TW': '{count} 個失敗任務',
-    en: '{count} failed tasks',
-  },
-  'node.failedTaskCount.one': {
-    'zh-CN': '{count} 个失败任务',
-    'zh-TW': '{count} 個失敗任務',
-    en: '{count} failed task',
-  },
-  'node.section.completedTransfers': {
-    'zh-CN': '最近完成',
-    'zh-TW': '最近完成',
-    en: 'Recently completed',
-  },
-  'node.recordCount': {
-    'zh-CN': '{count} 条记录',
-    'zh-TW': '{count} 筆記錄',
-    en: '{count} records',
-  },
-  'node.recordCount.one': {
-    'zh-CN': '{count} 条记录',
-    'zh-TW': '{count} 筆記錄',
-    en: '{count} record',
   },
   'node.devtools.scrypt': {
     'zh-CN': 'scrypt 基准测试',
@@ -328,11 +263,6 @@ export const nodeMessages = {
     'zh-CN': '暂无日志',
     'zh-TW': '暫無日誌',
     en: 'No logs',
-  },
-  'node.diagnostics.emptyTitle': {
-    'zh-CN': '日志为空',
-    'zh-TW': '日誌為空',
-    en: 'No log entries',
   },
   'node.diagnostics.paths': {
     'zh-CN': '连接路径：{summary}',
@@ -428,11 +358,6 @@ export const nodeMessages = {
     'zh-CN': '连接节点',
     'zh-TW': '連線節點',
     en: 'Connect node',
-  },
-  'node.connection.url': {
-    'zh-CN': '节点地址',
-    'zh-TW': '節點地址',
-    en: 'Node URL',
   },
   'node.connection.invite': {
     'zh-CN': '邀请码',
@@ -754,16 +679,6 @@ export const nodeMessages = {
     'zh-CN': '文件库',
     'zh-TW': '檔案庫',
     en: 'File library',
-  },
-  'files.entryCount': {
-    'zh-CN': '{count} 项',
-    'zh-TW': '{count} 項',
-    en: '{count} items',
-  },
-  'files.entryCount.one': {
-    'zh-CN': '{count} 项',
-    'zh-TW': '{count} 項',
-    en: '{count} item',
   },
   'files.folder.type': {
     'zh-CN': '文件夹',
