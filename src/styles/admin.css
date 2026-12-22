@@ -13,7 +13,6 @@
 .admin-metric,
 .admin-capacity-row,
 .admin-address-list,
-.admin-log-row,
 .admin-table-pagination,
 .admin-table-page-size,
 .admin-table-page-actions {
@@ -35,14 +34,6 @@
 .admin-title-group h1 {
   font-size: 24px;
   line-height: 1.2;
-  letter-spacing: 0;
-}
-
-.admin-kicker {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0;
 }
 
@@ -543,13 +534,6 @@
   color: var(--danger);
 }
 
-.admin-log-list {
-  display: grid;
-  gap: 8px;
-  max-height: 360px;
-  overflow: auto;
-}
-
 .admin-log-filter {
   display: inline-flex;
   width: fit-content;
@@ -582,35 +566,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-.admin-log-row {
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  background: var(--glass-bg-subtle);
-  font-size: 13px;
-}
-
-.admin-log-row time {
-  flex: 0 0 76px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.admin-log-row strong {
-  flex: 0 1 210px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.admin-log-row span:last-child {
-  min-width: 0;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-}
-
 .admin-log-level {
   flex: 0 0 auto;
   padding: 3px 7px;
@@ -640,59 +595,6 @@
   gap: 10px;
   margin-bottom: 12px;
   color: var(--danger);
-}
-
-.admin-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-  color: var(--warning);
-}
-
-.admin-security-warning {
-  border-color: rgba(255, 149, 0, 0.35);
-  background: rgba(255, 149, 0, 0.08);
-}
-
-.admin-warning svg {
-  flex: 0 0 auto;
-}
-
-.admin-warning div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.admin-warning strong {
-  color: var(--text-primary);
-  font-size: 14px;
-}
-
-.admin-warning span {
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.admin-warning-list {
-  display: grid;
-  gap: 4px;
-  margin: 2px 0 0;
-  padding-left: 18px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.admin-warning-list code {
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: var(--glass-bg-subtle);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 
 @media (max-width: 1040px) {
@@ -735,15 +637,6 @@
   .admin-capacity-row {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .admin-log-row {
-    display: grid;
-    grid-template-columns: 72px 56px minmax(0, 1fr);
-  }
-
-  .admin-log-row span:last-child {
-    grid-column: 1 / -1;
   }
 }
 

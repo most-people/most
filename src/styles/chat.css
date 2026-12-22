@@ -221,11 +221,6 @@
     }
   }
 
-  .input-pill {
-    min-width: 0;
-    flex: 1;
-  }
-
   .chat-composer-input {
     min-width: 0;
     min-height: 44px;
@@ -636,10 +631,6 @@
   margin: 8px;
 }
 
-.chat-create-actions {
-  padding: 8px;
-}
-
 .channel-detail-copy-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -651,36 +642,6 @@
   min-width: 0;
   padding-inline: 8px;
   font-size: 12px;
-}
-
-.chat-create-actions .create-channel-btn {
-  min-width: 0;
-  margin: 0;
-  padding-inline: 8px;
-  font-size: 12px;
-}
-
-.chat-header-title-row {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.chat-header-title-row .header-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-header-title-row svg {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-}
-
-.chat-header-title-row svg.is-ready {
-  color: var(--success);
 }
 
 /* === Channel List === */
@@ -831,40 +792,8 @@
 }
 
 /* === Mobile === */
-.chat-sidebar-overlay {
-  display: none;
-}
 
 @media (max-width: 768px) {
-  .chat-sidebar {
-    position: fixed;
-    left: -240px;
-    top: 0;
-    bottom: 0;
-    z-index: 50;
-    transition: left var(--transition);
-
-    &.open {
-      left: 0;
-    }
-  }
-
-  .chat-sidebar-overlay {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.4);
-    z-index: 40;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--transition);
-
-    &.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-  }
-
   .chat-messages {
     padding: 16px;
   }
@@ -969,13 +898,6 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-}
-
-.channel-detail-hint {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
 }
 
 .channel-members-section {
@@ -1561,18 +1483,6 @@
   width: min(100%, 560px);
 }
 
-.chat-join-helper {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 24px;
-  border-radius: var(--radius-lg);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: var(--blur-md);
-  backdrop-filter: var(--blur-md);
-  border: 1px solid var(--glass-border);
-}
-
 .chat-join-helper-title {
   display: flex;
   align-items: center;
@@ -1733,77 +1643,6 @@
   flex-wrap: wrap;
 }
 
-.chat-join-test-account-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.chat-join-test-account {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 0;
-  border-top: 1px solid var(--glass-border);
-}
-
-.chat-join-test-account:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.chat-join-test-account:last-child {
-  padding-bottom: 0;
-}
-
-.chat-join-test-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  object-fit: cover;
-  border: 1px solid var(--glass-border);
-}
-
-.chat-join-test-account-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  code,
-  p {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-
-  code {
-    font-family: var(--font-mono);
-  }
-}
-
-.chat-join-test-account-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-
-  strong {
-    color: var(--text-primary);
-    font-size: 14px;
-    overflow-wrap: anywhere;
-  }
-
-  span {
-    flex: 0 0 auto;
-    color: var(--accent);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    text-transform: uppercase;
-  }
-}
-
 @media (max-width: 560px) {
   .chat-voice-room-header,
   .chat-voice-room-body,
@@ -1825,15 +1664,6 @@
   }
 
   .chat-join-demo-actions .btn {
-    width: 100%;
-  }
-
-  .chat-join-test-account {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .chat-join-test-account .btn {
-    grid-column: 1 / -1;
     width: 100%;
   }
 }
