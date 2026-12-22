@@ -118,9 +118,9 @@ export const quickSendMessages = {
     en: 'Delete',
   },
   'quickSend.deleteConfirm': {
-    'zh-CN': '从你所有设备的快传记录中删除这一条？文件本身不会被删除。',
-    'zh-TW': '從你所有裝置的快傳記錄中刪除這一則？檔案本身不會被刪除。',
-    en: 'Remove this from quick send on all your devices? The file itself is kept.',
+    'zh-CN': '从你所有设备的快传记录中删除这一条？',
+    'zh-TW': '從你所有裝置的快傳記錄中刪除這一則？',
+    en: 'Remove this from quick send on all your devices?',
   },
   'quickSend.failed': {
     'zh-CN': '操作失败',

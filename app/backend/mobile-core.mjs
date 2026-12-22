@@ -792,7 +792,7 @@ export class MobileP2PCore {
       error: '',
     }
     this.#openAccountSyncGate?.()
-    this.#log('info', 'MostBox Android P2P core is ready')
+    this.#log('info', 'MostBox P2P core is ready')
     this.#emitSnapshot()
 
     this.#restoreHoldingsAfterChannels()
@@ -3722,17 +3722,18 @@ export class MobileP2PCore {
   // F3: a crash after a download is saved but before its holding is written
   // leaves a file nothing points at; drop it while the core owns the folder.
   #removeStrayDownloads() {
+    let names = []
+    try {
+      names = fs.readdirSync(this.#downloadPath)
+    } catch {
+      return
+    }
+    if (names.length === 0) return
     // Only with a holdings list read in full: a missing or unreadable one
     // would make every saved file look stray, and data is never removed
     // silently.
     if (!this.#holdingsLoaded) {
       this.#log('warn', 'Holdings were not read; leaving downloads untouched')
-      return
-    }
-    let names = []
-    try {
-      names = fs.readdirSync(this.#downloadPath)
-    } catch {
       return
     }
     for (const strayPath of getStrayDownloadPaths(

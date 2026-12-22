@@ -113,7 +113,11 @@ import {
   MostButton,
   MostTextInput,
 } from './src/ui/components'
-import { FeedbackProvider, useFeedback } from './src/ui/feedback'
+import {
+  FeedbackModalHost,
+  FeedbackProvider,
+  useFeedback,
+} from './src/ui/feedback'
 import { PrivacyConsentGate } from './src/privacy/PrivacyConsentGate'
 import {
   ACCOUNT_DELETION_URL,
@@ -477,26 +481,24 @@ function MostBoxApp() {
     []
   )
 
+  const handleIncomingUrl = useEffectEvent((url: string) => {
+    try {
+      const intent = parseIncomingMostLink(url)
+      if (intent) openDownloadIntent(intent)
+    } catch (error) {
+      alert(t('app.link.invalidTitle'), getMostLinkErrorMessage(error, locale))
+    }
+  })
+
   useEffect(() => {
     let active = true
-    const handleUrl = (url: string) => {
-      try {
-        const intent = parseIncomingMostLink(url)
-        if (intent) openDownloadIntent(intent)
-      } catch (error) {
-        alert(
-          t('app.link.invalidTitle'),
-          getMostLinkErrorMessage(error, locale)
-        )
-      }
-    }
     const subscription = Linking.addEventListener('url', event => {
-      handleUrl(event.url)
+      handleIncomingUrl(event.url)
     })
 
     void Linking.getInitialURL()
       .then(url => {
-        if (active && url) handleUrl(url)
+        if (active && url) handleIncomingUrl(url)
       })
       .catch(() => {})
 
@@ -504,7 +506,7 @@ function MostBoxApp() {
       active = false
       subscription.remove()
     }
-  }, [locale, openDownloadIntent, t])
+  }, [openDownloadIntent])
 
   const guardReady = () => {
     if (isReady) return true
@@ -1228,6 +1230,25 @@ function MostBoxApp() {
         triggerWebFile(exported.fileUri, exported.fileName)
         return
       }
+      if (Platform.OS === 'ios') {
+        const { Directory, File } = await import('expo-file-system')
+        let destination: InstanceType<typeof Directory>
+        try {
+          destination = await Directory.pickDirectoryAsync()
+        } catch (pickError) {
+          if (pickError instanceof Error && /cancel/i.test(pickError.message)) {
+            return
+          }
+          throw pickError
+        }
+        const target = new File(destination, exported.fileName)
+        await new File(exported.fileUri).copy(target, { overwrite: true })
+        alert(
+          t('app.file.saveSuccessTitle'),
+          t('app.file.saveSuccessBody', { fileName: exported.fileName })
+        )
+        return
+      }
       if (Platform.OS !== 'android') {
         if (!(await Sharing.isAvailableAsync())) {
           throw new Error(t('app.device.exportUnavailable'))
@@ -1779,6 +1800,7 @@ function MostBoxApp() {
               </View>
             </BottomSheetCard>
           </View>
+          <FeedbackModalHost />
         </Modal>
 
         <Modal
@@ -2015,6 +2037,7 @@ function MostBoxApp() {
               </ScrollView>
             </KeyboardAvoidingView>
           </View>
+          <FeedbackModalHost />
         </Modal>
       </SafeAreaView>
     </SafeAreaProvider>

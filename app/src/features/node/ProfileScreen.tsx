@@ -13,6 +13,7 @@ import type { MostBoxMobileClient } from '../../mobileCore/types'
 import { DeviceCertTtlSection } from './DeviceCertTtlSection'
 import { AccountSyncRow } from './AccountSyncRow'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 type ProfileScreenProps = {
   visible: boolean
@@ -98,6 +99,7 @@ export function ProfileScreen({
           ) : null}
         </ScrollView>
       </SafeAreaView>
+      <FeedbackModalHost />
     </Modal>
   )
 }

@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native'
 import { useI18n } from '../../i18n'
-import { useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
 import { useMostBoxTheme } from '../../ui/theme'
 import { BottomSheetCard, MostButton } from '../../ui/components'
 import {
@@ -190,6 +190,7 @@ export function VoiceMessageRecorder({
             </View>
           </BottomSheetCard>
         </View>
+        <FeedbackModalHost />
       </Modal>
     </>
   )

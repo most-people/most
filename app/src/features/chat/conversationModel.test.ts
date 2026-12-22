@@ -78,6 +78,10 @@ test('channels show and share the handle people type, never a private credential
   assert.equal(channelShareText(priv), `#${credential}`)
   // Without a handle the public ID is all there is.
   assert.equal(channelShareText({ name: publicId, handle: '' }), `#${publicId}`)
+  // Re-normalizing an already joined channel keeps its handle for display.
+  const [again] = getJoinedChannels([pub])
+  assert.equal(again.handle, 'general')
+  assert.equal(channelDisplayName(again), '#general')
 })
 
 const aliceMessage = (timestamp: number, content = 'Hello'): ChatMessage => ({

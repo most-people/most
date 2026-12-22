@@ -61,6 +61,7 @@ import {
   type FileFilter,
   type FileFolder,
 } from './filesModel'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 export type FilesScreenProps = {
   detailRequest: { cid: string; token: number } | null
@@ -765,6 +766,7 @@ export function FilesScreen({
             ) : null}
           </BottomSheetCard>
         </View>
+        <FeedbackModalHost />
       </Modal>
     </>
   )

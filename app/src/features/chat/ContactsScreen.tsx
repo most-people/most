@@ -26,7 +26,7 @@ import {
   MostButton,
   MostTextInput,
 } from '../../ui/components'
-import { useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
 import { getFriendlyRemoteConnectionError } from '../../ui/presentation'
 import { useI18n } from '../../i18n'
 import { useMostBoxTheme } from '../../ui/theme'
@@ -305,6 +305,7 @@ export function ContactsScreen({
             </MostButton>
           </BottomSheetCard>
         </KeyboardAvoidingView>
+        <FeedbackModalHost />
       </Modal>
     </>
   )

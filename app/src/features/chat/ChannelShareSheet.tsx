@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
@@ -15,6 +16,7 @@ import { useI18n } from '../../i18n'
 import { BottomSheetCard, MostButton, MostTextInput } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import { channelShareText, type JoinedChannel } from './conversationModel'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 type ChannelShareSheetProps = {
   channel: JoinedChannel
@@ -74,84 +76,93 @@ export function ChannelShareSheet({
   }
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.overlay}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <BottomSheetCard>
-            <Text accessibilityRole="header" style={styles.title}>
-              {t('chat.channelInfo')}
-            </Text>
-            <Text selectable style={styles.name}>
-              {name}
-            </Text>
-            <Text style={styles.hint}>{t('chat.channelShareHint')}</Text>
-            {channel.public ? (
-              <Text style={styles.publicNotice}>
-                {t('chat.details.publicNotice')}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.overlay}
+      >
+        <SafeAreaView style={styles.fill}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+          >
+            <BottomSheetCard>
+              <Text accessibilityRole="header" style={styles.title}>
+                {t('chat.channelInfo')}
               </Text>
-            ) : null}
-            {copied ? (
-              <Text accessibilityRole="alert" style={styles.success}>
-                {t('chat.copied')}
+              <Text selectable style={styles.name}>
+                {name}
               </Text>
-            ) : null}
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            ) : null}
-            <View style={styles.actions}>
-              <Text style={styles.remark}>{t('contacts.rename')}</Text>
-              <MostTextInput
-                accessibilityLabel={t('contacts.rename')}
-                value={remark}
-                onChangeText={setRemark}
-                editable={!working}
-                placeholder={t('contacts.renamePlaceholder')}
-                onSubmitEditing={() => void saveRemark()}
-              />
-              <MostButton
-                disabled={working || remark.trim() === channel.remark}
-                onPress={() => void saveRemark()}
-                variant="primary"
-              >
-                {t('common.save')}
-              </MostButton>
-              <MostButton
-                disabled={working}
-                onPress={() => void run(false)}
-                icon={<Copy size={18} color={theme.colors.text} />}
-              >
-                {t('chat.copyChannelName')}
-              </MostButton>
-              <MostButton
-                disabled={working}
-                onPress={() => void run(true)}
-                icon={<Share2 size={18} color={theme.colors.text} />}
-              >
-                {t('chat.shareChannel')}
-              </MostButton>
-              {blockedUsers.length ? (
-                <>
-                  <Text style={styles.remark}>{t('chat.blockedUsers')}</Text>
-                  {blockedUsers.map(user => (
-                    <View key={user.author} style={styles.blockedRow}>
-                      <Text numberOfLines={1} style={styles.blockedName}>
-                        {user.name || user.author}
-                      </Text>
-                      <MostButton onPress={() => onUnblock(user.author)}>
-                        {t('chat.unblockUser')}
-                      </MostButton>
-                    </View>
-                  ))}
-                </>
+              <Text style={styles.hint}>{t('chat.channelShareHint')}</Text>
+              {channel.public ? (
+                <Text style={styles.publicNotice}>
+                  {t('chat.details.publicNotice')}
+                </Text>
               ) : null}
-              <MostButton variant="ghost" onPress={onClose}>
-                {t('common.close')}
-              </MostButton>
-            </View>
-          </BottomSheetCard>
-        </ScrollView>
-      </SafeAreaView>
+              {copied ? (
+                <Text accessibilityRole="alert" style={styles.success}>
+                  {t('chat.copied')}
+                </Text>
+              ) : null}
+              {error ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              ) : null}
+              <View style={styles.actions}>
+                <Text style={styles.remark}>{t('contacts.rename')}</Text>
+                <MostTextInput
+                  accessibilityLabel={t('contacts.rename')}
+                  value={remark}
+                  onChangeText={setRemark}
+                  editable={!working}
+                  placeholder={t('contacts.renamePlaceholder')}
+                  onSubmitEditing={() => void saveRemark()}
+                />
+                <MostButton
+                  disabled={working || remark.trim() === channel.remark}
+                  onPress={() => void saveRemark()}
+                  variant="primary"
+                >
+                  {t('common.save')}
+                </MostButton>
+                <MostButton
+                  disabled={working}
+                  onPress={() => void run(false)}
+                  icon={<Copy size={18} color={theme.colors.text} />}
+                >
+                  {t('chat.copyChannelName')}
+                </MostButton>
+                <MostButton
+                  disabled={working}
+                  onPress={() => void run(true)}
+                  icon={<Share2 size={18} color={theme.colors.text} />}
+                >
+                  {t('chat.shareChannel')}
+                </MostButton>
+                {blockedUsers.length ? (
+                  <>
+                    <Text style={styles.remark}>{t('chat.blockedUsers')}</Text>
+                    {blockedUsers.map(user => (
+                      <View key={user.author} style={styles.blockedRow}>
+                        <Text numberOfLines={1} style={styles.blockedName}>
+                          {user.name || user.author}
+                        </Text>
+                        <MostButton onPress={() => onUnblock(user.author)}>
+                          {t('chat.unblockUser')}
+                        </MostButton>
+                      </View>
+                    ))}
+                  </>
+                ) : null}
+                <MostButton variant="ghost" onPress={onClose}>
+                  {t('common.close')}
+                </MostButton>
+              </View>
+            </BottomSheetCard>
+          </ScrollView>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+      <FeedbackModalHost />
     </Modal>
   )
 }
@@ -159,6 +170,7 @@ export function ChannelShareSheet({
 function createStyles(colors: ReturnType<typeof useMostBoxTheme>['colors']) {
   return StyleSheet.create({
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+    fill: { flex: 1 },
     scroll: { flexGrow: 1, justifyContent: 'flex-end' },
     title: { color: colors.text, fontSize: 20, fontWeight: '700' },
     remark: { color: colors.text, fontSize: 17, marginTop: 16 },

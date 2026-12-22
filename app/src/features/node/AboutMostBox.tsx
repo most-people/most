@@ -15,6 +15,7 @@ import { PRODUCT_PROFILE } from '../../product/productProfile'
 import { useI18n } from '../../i18n'
 import { IconButton, MostButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 type AboutMostBoxProps = {
   visible: boolean
@@ -99,6 +100,7 @@ export function AboutMostBox({
           </View>
         </ScrollView>
       </SafeAreaView>
+      <FeedbackModalHost />
     </Modal>
   )
 }

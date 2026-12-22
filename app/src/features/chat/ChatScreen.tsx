@@ -93,7 +93,7 @@ import {
   MostTextInput,
   getGlassSurfaceStyle,
 } from '../../ui/components'
-import { useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
 import { useMostBoxTheme } from '../../ui/theme'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 
@@ -641,9 +641,14 @@ export function ChatScreen({
           if (!alive) return
           const next: Record<string, number> = {}
           for (const item of items as Array<Record<string, unknown>>) {
-            if (typeof item.peerCount === 'number')
-              next[normalizeChatChannel(String(item.name || ''))] =
-                item.peerCount
+            if (typeof item.peerCount !== 'number') continue
+            // 会话列表以 channelKey 作为内部标识，而接口的 name 是 handle；
+            // 两种标识都写入，列表按会话名或 handle 都能命中在线状态。
+            for (const raw of [item.channelKey, item.channelId, item.name]) {
+              if (typeof raw !== 'string' || !raw) continue
+              const key = normalizeChatChannel(raw)
+              if (key) next[key] = item.peerCount
+            }
           }
           setPeerMap(next)
         })
@@ -2374,6 +2379,7 @@ export function ChatScreen({
                 )}
               </View>
             </SafeAreaView>
+            <FeedbackModalHost />
           </Modal>
           <Modal
             animationType="slide"
@@ -2471,6 +2477,7 @@ export function ChatScreen({
                 </MostButton>
               </BottomSheetCard>
             </View>
+            <FeedbackModalHost />
           </Modal>
         </>
       )}
@@ -2529,6 +2536,7 @@ export function ChatScreen({
             </MostButton>
           </BottomSheetCard>
         </KeyboardAvoidingView>
+        <FeedbackModalHost />
       </Modal>
       {active && sharingChannel ? (
         <ChannelShareSheet

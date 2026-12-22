@@ -64,6 +64,7 @@ export function getJoinedChannels(
   channels: Array<{
     channelKey?: unknown
     channelId?: unknown
+    handle?: unknown
     name?: unknown
     remark?: unknown
     pinned?: unknown
@@ -75,9 +76,17 @@ export function getJoinedChannels(
     const key = channel.channelKey || channel.channelId || channel.name
     const name = typeof key === 'string' ? normalizeChatChannel(key) : ''
     if (!name || result.has(name)) continue
+    // JoinedChannel entries already carry `handle`; keep them idempotent so
+    // re-normalizing them in another screen never falls back to the channel key.
+    const handle =
+      typeof channel.channelId === 'string' && channel.channelId
+        ? channel.channelId
+        : typeof channel.handle === 'string'
+          ? channel.handle
+          : ''
     result.set(name, {
       name,
-      handle: typeof channel.channelId === 'string' ? channel.channelId : '',
+      handle,
       remark: typeof channel.remark === 'string' ? channel.remark : '',
       pinned: channel.pinned === true,
       public: channel.public === true,
