@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The protocol will be frozen from 1.0.0: from then on `most://` links, topic and key derivations, and signature, frame and entry formats only gain additions, new capabilities are negotiated with `features`, and older nodes keep chatting and transferring files. Draft protocols such as `most-gomoku/1` stay outside the freeze. Until 1.0.0, releases may still change the protocol incompatibly. See `docs/decentralization-plan.md`.
+
 ## [0.9.1] - 2026-12-22
 
 ### Added

@@ -91,9 +91,9 @@
 
 对应关系见 `server/src/core/channelKeysV2.js` 的 `resolveChannelHandle`、`channelIdFromKey` 与 [channel-keys §3](protocol/v2/channel-keys.md#3-派生)。本次不重命名线上字段，不改变 topic、密钥派生或签名覆盖范围；产品文档和 UI 不要求用户再提供一个值。
 
-## 早期版本策略
+## 版本策略
 
-统一按[早期协议兼容策略](decentralization-plan.md#早期协议兼容策略)执行；不兼容升级不等于自动删除用户数据。
+统一按[协议兼容与冻结策略](decentralization-plan.md#协议兼容与冻结策略)执行：1.0.0 之前允许不兼容升级，自 1.0.0 起协议冻结、只增不改；不兼容升级不等于自动删除用户数据。
 
 ## 现有差异与待讨论项
 
