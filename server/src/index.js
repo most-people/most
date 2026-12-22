@@ -36,18 +36,7 @@ import {
   compareChannelHistoryEntries,
   paginateChannelHistory,
 } from './core/channelHistory.js'
-import {
-  MAX_CHANNEL_FRAME_BYTES,
-  consumeChannelFrames,
-} from './core/channelFrames.js'
-import {
-  MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME,
-  buildChannelHelloMessages,
-  chunkChannelScopeTopics,
-  createChannelProofChallenge,
-  normalizeChannelProofChallenge,
-  normalizeChannelScopeTopics,
-} from './core/channelHello.js'
+import { consumeChannelFrames } from './core/channelFrames.js'
 import {
   VoiceRoutes,
   VOICE_FRAME_LIMIT,
@@ -60,12 +49,11 @@ import {
   buildSessionFrame,
   isSessionFrame,
   isV2Frame,
-  parseSessionFeatures,
-  sharedFeatures,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { GomokuMatch } from './core/gomokuMatch.js'
 import { GomokuSessions } from './node/gomokuSessions.js'
+import { ChannelStreamAuth } from './node/channelStreamAuth.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
@@ -83,9 +71,7 @@ import {
 import {
   channelTopics,
   channelWriterKeyPair,
-  createChannelProof,
   resolveChannelHandle,
-  verifyChannelProof,
 } from './core/channelKeysV2.js'
 import {
   CHANNEL_MEMBER_PROFILE_UPDATED_EVENT,
@@ -210,7 +196,6 @@ import {
   upsertChannelMember,
   normalizeChannelMemberProfileEvent,
   getChannelMembers,
-  getChannelMemberAddresses,
 } from './core/channelMembers.js'
 import {
   hashAccountSyncRecord,
@@ -342,10 +327,22 @@ export class MostBoxEngine extends EventEmitter {
   #channelRefreshActive = new Set()
   // channelKey -> time until which peer loss does not refresh it.
   #channelQuietUntil = new Map()
-  #channelTopicMap = null
-  #channelTopicMapVersion = 0
   #channelPeers = new Map()
-  #channelStreams = new Map()
+  #channelStreamAuth = new ChannelStreamAuth({
+    getChannels: () => this.#channels,
+    chatDiscoveryChannelKeys: () => this.#channelChatDiscoveries.keys(),
+    chatDiscoveryKey: channelKey =>
+      this.#generateChannelChatDiscoveryKey(channelKey),
+    channelSecretKey: channelKey => this.#channelSecretKey(channelKey),
+    localPublicKey: () => this.#chatSwarm?.keyPair?.publicKey,
+    localCoreKey: channelKey => this.#channelLocalCoreKey.get(channelKey),
+    nodeId: () => this.getNodeId(),
+    localPresenceFrames: () => {
+      this.#channelPresence.prune()
+      return this.#channelPresence.localFrames()
+    },
+    onStreamRemoved: stream => this.#voiceRoutes.clearSource(stream),
+  })
   #channelPresence = null
   #channelCreationQueues = new Map()
   #channelMessageQueues = new Map()
@@ -442,12 +439,13 @@ export class MostBoxEngine extends EventEmitter {
     if (!route) return null
     const event = voiceEvent(frame)
     if (route.broadcast) {
-      if (typeof source === 'string') this.#broadcastChannelVoice(frame)
+      if (typeof source === 'string')
+        this.#channelStreamAuth.broadcastVoice(frame)
       this.emit('channel:voice', event)
     } else if (typeof route.target === 'string') {
       this.emit('channel:voice', event, route.target)
     } else if (typeof source === 'string') {
-      this.#sendChannelVoice(route.target, frame)
+      this.#channelStreamAuth.sendVoice(route.target, frame)
     }
     return event
   }
@@ -485,7 +483,7 @@ export class MostBoxEngine extends EventEmitter {
       local: true,
       frame,
     })
-    this.#broadcastChannelPresence(frame)
+    this.#channelStreamAuth.broadcastPresence(frame)
     return this.#channelPresence.list(channel.channelKey)
   }
 
@@ -810,7 +808,7 @@ export class MostBoxEngine extends EventEmitter {
       }
 
       this.#channels = loadChannelsMetadata(this.#options.dataPath)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       console.log(`[MostBox] Loaded ${this.#channels.length} channels`)
 
       for (const channel of this.#channels) {
@@ -939,13 +937,11 @@ export class MostBoxEngine extends EventEmitter {
     this.#channelDiscoveries.clear()
     this.#channelChatDiscoveries.clear()
     this.#channelPeers.clear()
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#removeChannelStream(stream)
-    }
+    this.#channelStreamAuth.clear()
     this.#channelPresence.clear()
     this.#voiceRoutes.clear()
     this.#channels = []
-    this.#invalidateChannelTopicMap()
+    this.#channelStreamAuth.invalidateTopicMap()
 
     if (this.#store) {
       await this.#store.close()
@@ -2825,8 +2821,8 @@ export class MostBoxEngine extends EventEmitter {
     const right = peerEngine.#store.replicate(false, { live: true })
     const [leftChat, rightChat] = createMemoryDuplexPair()
     const getSharedChannelTopics = () => {
-      const localTopics = this.#getChannelTopicMap()
-      const remoteTopics = peerEngine.#getChannelTopicMap()
+      const localTopics = this.#channelStreamAuth.getTopicMap()
+      const remoteTopics = peerEngine.#channelStreamAuth.getTopicMap()
       return [...localTopics.keys()]
         .filter(topicHex => remoteTopics.has(topicHex))
         .map(topicHex => b4a.from(topicHex, 'hex'))
@@ -4365,7 +4361,7 @@ export class MostBoxEngine extends EventEmitter {
     if (memberChanged) {
       existing.syncUpdatedAt = getNextSyncTimestamp(existing.syncUpdatedAt)
       this.#saveChannelsMetadata([options.ownerAddress])
-      this.#broadcastChannelHello()
+      this.#channelStreamAuth.broadcastHello()
     }
     return this.#formatChannelForResponse(existing, options.ownerAddress)
   }
@@ -4427,7 +4423,7 @@ export class MostBoxEngine extends EventEmitter {
     const chatDiscovery = this.#channelChatDiscoveries.get(channel.channelKey)
     if (chatDiscovery && this.#chatSwarm) {
       this.#channelChatDiscoveries.delete(channel.channelKey)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       const chatDiscoveryKey = this.#generateChannelChatDiscoveryKey(
         channel.channelKey
       )
@@ -4458,7 +4454,7 @@ export class MostBoxEngine extends EventEmitter {
 
     this.#channelPeers.delete(channel.channelKey)
     this.#channels.splice(index, 1)
-    this.#invalidateChannelTopicMap()
+    this.#channelStreamAuth.invalidateTopicMap()
     this.#saveChannelsMetadata(ownerAddress ? [ownerAddress] : undefined)
 
     console.log(`[MostBox] Left channel: ${channel.channelKey}`)
@@ -4942,11 +4938,11 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     this.#channels.push(channelInfo)
-    this.#invalidateChannelTopicMap()
+    this.#channelStreamAuth.invalidateTopicMap()
     await this.#openChannelRuntime(channelInfo)
     await this.#joinChannelDiscoveryTopics(channelInfo)
     this.#saveChannelsMetadata(ownerAddress ? [ownerAddress] : [])
-    this.#broadcastChannelHello()
+    this.#channelStreamAuth.broadcastHello()
     return channelInfo
   }
 
@@ -5001,7 +4997,7 @@ export class MostBoxEngine extends EventEmitter {
     }
     if (localWriterChanged) {
       this.#saveChannelsMetadata([])
-      this.#broadcastChannelHello()
+      this.#channelStreamAuth.broadcastHello()
     }
   }
 
@@ -5046,7 +5042,7 @@ export class MostBoxEngine extends EventEmitter {
         { server: true, client: true }
       )
       this.#channelChatDiscoveries.set(channel.channelKey, chatDiscovery)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       this.#scheduleChannelJoinRefresh(channel.channelKey)
     }
   }
@@ -5191,7 +5187,7 @@ export class MostBoxEngine extends EventEmitter {
           this.#saveChannelsMetadata([profile.address])
         }
         if (options.broadcast !== false) {
-          this.#broadcastChannelHello()
+          this.#channelStreamAuth.broadcastHello()
         }
       }
     }
@@ -5235,7 +5231,7 @@ export class MostBoxEngine extends EventEmitter {
       channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
       this.#saveChannelsMetadata(changedAddresses)
       if (options.broadcast !== false) {
-        this.#broadcastChannelHello()
+        this.#channelStreamAuth.broadcastHello()
       }
     }
     return changed
@@ -5605,7 +5601,7 @@ export class MostBoxEngine extends EventEmitter {
         syncUpdatedAt: updatedAt,
       }
       this.#channels.push(channel)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       changed = true
     } else {
       const nextKeys = uniqueStrings([
@@ -6438,7 +6434,7 @@ export class MostBoxEngine extends EventEmitter {
       })
       .filter(channel => channel.members.length > 0)
     if (this.#channels.length !== previousChannelCount) {
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
     }
   }
 
@@ -6785,175 +6781,6 @@ export class MostBoxEngine extends EventEmitter {
     return channelTopics(this.#channelSecretKey(channelKey)).chat
   }
 
-  #addChannelTopicMapping(topicMap, topic, channelIdInput) {
-    const channelId = normalizeChannelId(channelIdInput)
-    const [topicHex] = normalizeChannelScopeTopics([b4a.toString(topic, 'hex')])
-    if (!channelId || !topicHex) return
-    const channelIds = topicMap.get(topicHex) || new Set()
-    channelIds.add(channelId)
-    topicMap.set(topicHex, channelIds)
-  }
-
-  #invalidateChannelTopicMap() {
-    this.#channelTopicMap = null
-    this.#channelTopicMapVersion += 1
-  }
-
-  #getChannelTopicMap() {
-    if (this.#channelTopicMap) return this.#channelTopicMap
-
-    const topicMap = new Map()
-    const channelsByKey = new Map(
-      this.#channels.map(channel => [channel.channelKey, channel])
-    )
-    for (const [channelKey] of this.#channelChatDiscoveries) {
-      const channel = channelsByKey.get(channelKey)
-      if (!channel) continue
-      this.#addChannelTopicMapping(
-        topicMap,
-        this.#generateChannelChatDiscoveryKey(channelKey),
-        channel.channelKey
-      )
-    }
-    this.#channelTopicMap = topicMap
-    return topicMap
-  }
-
-  #getVerifiedChannelTopics(stream) {
-    const record = this.#channelStreams.get(stream)
-    const topicMap = this.#getChannelTopicMap()
-    let topics = []
-    try {
-      topics = Array.isArray(record?.info?.topics) ? record.info.topics : []
-    } catch {}
-    return normalizeChannelScopeTopics(
-      topics.map(topic =>
-        typeof topic === 'string' ? topic : b4a.toString(topic, 'hex')
-      )
-    ).filter(topicHex => topicMap.has(topicHex))
-  }
-
-  #getAuthorizedChannelIds(stream) {
-    const record = this.#channelStreams.get(stream)
-    if (!record) return new Set()
-    if (
-      record.authorizedChannelIds &&
-      record.authorizedChannelIdsVersion === this.#channelTopicMapVersion
-    ) {
-      return record.authorizedChannelIds
-    }
-
-    const topicMap = this.#getChannelTopicMap()
-    const channelIds = new Set()
-    for (const topicHex of record.authorizedTopics) {
-      for (const channelId of topicMap.get(topicHex) || []) {
-        channelIds.add(channelId)
-      }
-    }
-    // Derived only from verified proofs; callers treat this Set as read-only.
-    record.authorizedChannelIds = channelIds
-    record.authorizedChannelIdsVersion = this.#channelTopicMapVersion
-    return channelIds
-  }
-
-  #getChannelProofPublicKeys(stream) {
-    const record = this.#channelStreams.get(stream)
-    return {
-      localPublicKey: this.#chatSwarm?.keyPair?.publicKey,
-      remotePublicKey: stream?.remotePublicKey || record?.info?.publicKey,
-    }
-  }
-
-  #sendChannelProofChallenge(stream) {
-    const record = this.#channelStreams.get(stream)
-    if (!record) return false
-    if (record.localChallenge) return true
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-
-    try {
-      record.localChallenge = createChannelProofChallenge()
-      stream.write(
-        `${JSON.stringify({
-          v: 2,
-          type: 'channel-challenge',
-          challenge: record.localChallenge,
-        })}\n`
-      )
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #sendAvailableChannelProofs(stream) {
-    const record = this.#channelStreams.get(stream)
-    if (!record?.remoteChallenge) return true
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-
-    const topicMap = this.#getChannelTopicMap()
-    const topics = new Set([
-      ...this.#getVerifiedChannelTopics(stream),
-      ...record.remoteClaimedTopics,
-    ])
-    const { localPublicKey, remotePublicKey } =
-      this.#getChannelProofPublicKeys(stream)
-    const proofs = []
-    for (const topic of topics) {
-      if (record.proofSentTopics.has(topic)) continue
-      const channelKey = topicMap.get(topic)?.values().next().value
-      const key = channelKey ? this.#channelSecretKey(channelKey) : null
-      if (!key) continue
-      const proofBytes = createChannelProof({
-        key,
-        topic,
-        challenge: record.remoteChallenge,
-        proverPublicKey: localPublicKey,
-        verifierPublicKey: remotePublicKey,
-      })
-      if (!proofBytes) continue
-      const proof = b4a.toString(proofBytes, 'hex')
-      record.proofSentTopics.add(topic)
-      proofs.push({ topic, proof })
-    }
-
-    try {
-      for (
-        let index = 0;
-        index < proofs.length;
-        index += MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-      ) {
-        stream.write(
-          `${JSON.stringify({
-            v: 2,
-            type: 'channel-proof',
-            challenge: record.remoteChallenge,
-            proofs: proofs.slice(
-              index,
-              index + MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-            ),
-          })}\n`
-        )
-      }
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #isChannelAllowedForStream(stream, channelKey) {
-    return this.#getAuthorizedChannelIds(stream).has(
-      normalizeChannelKey(channelKey)
-    )
-  }
-
   #setupChannelAppendListener(core, channelKey) {
     let lastCoreLength = core.length
     core.on('append', async () => {
@@ -7070,241 +6897,6 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  #buildChannelHelloMessages(stream) {
-    const authorized = this.#getAuthorizedChannelIds(stream)
-    const selectedChannels = this.#channels.filter(channel =>
-      authorized.has(channel.channelKey)
-    )
-    // On the wire a channel is identified only by its public ID.
-    const channels = selectedChannels.map(channel => ({
-      channelId: channel.channelKey,
-      createdAt: channel.createdAt,
-      lastMessageAt: channel.lastMessageAt || '',
-      memberAddresses: getChannelMemberAddresses(channel),
-      writerCoreKeys: uniqueStrings([
-        ...(channel.writerCoreKeys || []),
-        this.#channelLocalCoreKey.get(channel.channelKey),
-      ]),
-    }))
-    return buildChannelHelloMessages(
-      {
-        v: 2,
-        type: 'channel-hello',
-        peerId: this.getNodeId(),
-        authorName: this.getNodeId().slice(0, 4),
-      },
-      channels,
-      MAX_CHANNEL_FRAME_BYTES
-    )
-  }
-
-  // Only the first session frame counts; an invalid one lists no features.
-  // Signatures (sig1) never depend on this: they are always sent and required.
-  #processSessionFrame(stream, message) {
-    const record = this.#channelStreams.get(stream)
-    if (!record || record.sessionReceived) return
-    record.sessionReceived = true
-    record.features = sharedFeatures(parseSessionFeatures(message))
-  }
-
-  #removeChannelStream(stream) {
-    this.#voiceRoutes.clearSource(stream)
-    this.#channelStreams.delete(stream)
-  }
-
-  #sendChannelScopes(stream) {
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    try {
-      for (const topics of chunkChannelScopeTopics(
-        this.#getVerifiedChannelTopics(stream)
-      )) {
-        stream.write(
-          `${JSON.stringify({ v: 2, type: 'channel-scope', topics })}\n`
-        )
-      }
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #sendChannelHello(stream, options = {}) {
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    if (options.sendScope !== false) {
-      if (!this.#sendChannelProofChallenge(stream)) return false
-      if (!this.#sendChannelScopes(stream)) return false
-      if (!this.#sendAvailableChannelProofs(stream)) return false
-    }
-    if (this.#getAuthorizedChannelIds(stream).size === 0) return true
-    try {
-      for (const message of this.#buildChannelHelloMessages(stream)) {
-        stream.write(`${JSON.stringify(message)}\n`)
-      }
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #broadcastChannelHello() {
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelHello(stream)
-    }
-  }
-
-  #sendChannelPresence(stream, event) {
-    if (!stream || stream.destroyed || stream.writableEnded || !event) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    if (!this.#isChannelAllowedForStream(stream, event.body.channelId))
-      return true
-    try {
-      stream.write(`${JSON.stringify(event)}\n`)
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #sendCurrentChannelPresence(stream) {
-    this.#channelPresence.prune()
-    for (const event of this.#channelPresence.localFrames()) {
-      this.#sendChannelPresence(stream, event)
-    }
-  }
-
-  #broadcastChannelPresence(event) {
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelPresence(stream, event)
-    }
-  }
-
-  #sendChannelVoice(stream, event) {
-    if (!stream || stream.destroyed || stream.writableEnded || !event) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    const channelKey = event.body.channelId
-    if (!this.#isChannelAllowedForStream(stream, channelKey)) return true
-    try {
-      stream.write(JSON.stringify(event) + '\n')
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #broadcastChannelVoice(event) {
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelVoice(stream, event)
-    }
-  }
-
-  #processChannelScopeMessage(stream, msg) {
-    if (msg.type !== 'channel-scope') return false
-    if (
-      !Array.isArray(msg.topics) ||
-      msg.topics.length > MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-    ) {
-      throw new RangeError('Invalid channel scope frame')
-    }
-
-    const record = this.#channelStreams.get(stream)
-    if (!record) return true
-    const topicMap = this.#getChannelTopicMap()
-    for (const topicHex of normalizeChannelScopeTopics(msg.topics)) {
-      if (!topicMap.has(topicHex)) continue
-      record.remoteClaimedTopics.add(topicHex)
-    }
-    this.#sendAvailableChannelProofs(stream)
-    return true
-  }
-
-  #processChannelProofChallengeMessage(stream, msg) {
-    if (msg.type !== 'channel-challenge') return false
-    const record = this.#channelStreams.get(stream)
-    if (!record) return true
-
-    const challenge = normalizeChannelProofChallenge(msg.challenge)
-    if (!challenge) return true
-    if (record.remoteChallenge && record.remoteChallenge !== challenge) {
-      return true
-    }
-    record.remoteChallenge = challenge
-    this.#sendAvailableChannelProofs(stream)
-    return true
-  }
-
-  #processChannelProofMessage(stream, msg) {
-    if (msg.type !== 'channel-proof') return false
-    const record = this.#channelStreams.get(stream)
-    if (
-      !record ||
-      normalizeChannelProofChallenge(msg.challenge) !== record.localChallenge ||
-      !Array.isArray(msg.proofs) ||
-      msg.proofs.length > MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-    ) {
-      return true
-    }
-
-    const topicMap = this.#getChannelTopicMap()
-    const expectedTopics = new Set([
-      ...this.#getVerifiedChannelTopics(stream),
-      ...record.remoteClaimedTopics,
-    ])
-    const { localPublicKey, remotePublicKey } =
-      this.#getChannelProofPublicKeys(stream)
-    let changed = false
-    for (const item of msg.proofs) {
-      const [topic] = normalizeChannelScopeTopics([item?.topic])
-      if (
-        !topic ||
-        !expectedTopics.has(topic) ||
-        record.authorizedTopics.has(topic)
-      ) {
-        continue
-      }
-      const channelKeys = topicMap.get(topic) || []
-      const valid = [...channelKeys].some(channelKey => {
-        const key = this.#channelSecretKey(channelKey)
-        return (
-          key &&
-          verifyChannelProof(
-            {
-              key,
-              topic,
-              challenge: record.localChallenge,
-              proverPublicKey: remotePublicKey,
-              verifierPublicKey: localPublicKey,
-            },
-            String(item?.proof || '')
-          )
-        )
-      })
-      if (!valid) continue
-      record.authorizedTopics.add(topic)
-      changed = true
-    }
-
-    if (changed) {
-      record.authorizedChannelIds = null
-      this.#sendChannelHello(stream, { sendScope: false })
-      this.#sendCurrentChannelPresence(stream)
-    }
-    return true
-  }
-
   async #processChannelHelloMessage(stream, msg) {
     if (msg.type !== 'channel-hello') return null
     const peerId = String(msg.peerId || '').trim()
@@ -7312,7 +6904,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const onlineChannels = []
     const remoteChannels = []
-    const authorized = this.#getAuthorizedChannelIds(stream)
+    const authorized = this.#channelStreamAuth.getAuthorizedChannelIds(stream)
     for (const channel of Array.isArray(msg.channels) ? msg.channels : []) {
       if (!channel || typeof channel !== 'object') continue
       // v2: channelId on the wire is the 64-hex public channel ID.
@@ -7378,7 +6970,7 @@ export class MostBoxEngine extends EventEmitter {
       }
     }
 
-    if (writerKeysChanged) this.#broadcastChannelHello()
+    if (writerKeysChanged) this.#channelStreamAuth.broadcastHello()
 
     this.emit('channel:peer:online', {
       peerId,
@@ -7395,7 +6987,7 @@ export class MostBoxEngine extends EventEmitter {
     )
     if (
       !channel ||
-      !this.#isChannelAllowedForStream(stream, channel.channelKey)
+      !this.#channelStreamAuth.isChannelAllowed(stream, channel.channelKey)
     )
       return
     if (!readSignedPresenceFrame(msg, { channelId: channel.channelKey })) return
@@ -7404,7 +6996,10 @@ export class MostBoxEngine extends EventEmitter {
 
   #processChannelVoiceMessage(stream, msg) {
     const channelId = msg.body?.channelId
-    if (!channelId || !this.#isChannelAllowedForStream(stream, channelId))
+    if (
+      !channelId ||
+      !this.#channelStreamAuth.isChannelAllowed(stream, channelId)
+    )
       return
     if (!voiceFrameError(msg, { channelId })) this.#routeVoice(msg, stream)
   }
@@ -7415,34 +7010,23 @@ export class MostBoxEngine extends EventEmitter {
     let connectedPeerId = null
     let readBuffer = Buffer.alloc(0)
     let closed = false
-    this.#channelStreams.set(stream, {
-      info,
-      remoteClaimedTopics: new Set(),
-      authorizedTopics: new Set(),
-      authorizedChannelIds: null,
-      authorizedChannelIdsVersion: -1,
-      proofSentTopics: new Set(),
-      localChallenge: '',
-      remoteChallenge: '',
-      sessionReceived: false,
-      features: new Set(),
-    })
+    this.#channelStreamAuth.register(stream, info)
     // envelope §4.2: the session frame goes out first, once per connection.
     try {
       stream.write(`${JSON.stringify(buildSessionFrame())}\n`)
     } catch {
-      this.#removeChannelStream(stream)
+      this.#channelStreamAuth.remove(stream)
       return
     }
     const handleTopic = () => {
-      if (!closed) this.#sendChannelHello(stream)
+      if (!closed) this.#channelStreamAuth.sendHello(stream)
     }
     info?.on?.('topic', handleTopic)
-    if (!this.#sendChannelHello(stream)) {
+    if (!this.#channelStreamAuth.sendHello(stream)) {
       info?.removeListener?.('topic', handleTopic)
       return
     }
-    this.#sendCurrentChannelPresence(stream)
+    this.#channelStreamAuth.sendCurrentPresence(stream)
     this.#accountSync?.attachStream(stream)
 
     stream.on('data', async data => {
@@ -7465,18 +7049,25 @@ export class MostBoxEngine extends EventEmitter {
           // envelope §4.1: frames that are not v2 are dropped, not fatal.
           if (!isV2Frame(message)) continue
           if (isSessionFrame(message)) {
-            this.#processSessionFrame(stream, message)
+            this.#channelStreamAuth.processSessionFrame(stream, message)
             continue
           }
           if (message?.type === ACCOUNT_HELLO_TYPE) {
             await this.#accountSync?.handleMessage(stream, message)
             continue
           }
-          if (this.#processChannelScopeMessage(stream, message)) continue
-          if (this.#processChannelProofChallengeMessage(stream, message)) {
+          if (this.#channelStreamAuth.processScopeMessage(stream, message))
+            continue
+          if (
+            this.#channelStreamAuth.processProofChallengeMessage(
+              stream,
+              message
+            )
+          ) {
             continue
           }
-          if (this.#processChannelProofMessage(stream, message)) continue
+          if (this.#channelStreamAuth.processProofMessage(stream, message))
+            continue
           if (message.type === 'channel-presence') {
             this.#processChannelPresenceMessage(
               stream,
@@ -7502,7 +7093,7 @@ export class MostBoxEngine extends EventEmitter {
       if (closed) return
       closed = true
       info?.removeListener?.('topic', handleTopic)
-      this.#removeChannelStream(stream)
+      this.#channelStreamAuth.remove(stream)
       this.#channelPresence.clearSource(presenceSourceId)
       if (connectedPeerId) {
         for (const [channelKey, peers] of this.#channelPeers) {
