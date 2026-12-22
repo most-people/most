@@ -619,11 +619,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 51)
+      assert.strictEqual(documentedOperations.length, 52)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        51
+        52
       )
       assert.ok(
         documentedOperations.every(
