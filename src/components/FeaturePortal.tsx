@@ -63,7 +63,8 @@ const features: FeatureDef[] = [
   },
 ]
 
-const featureOrder = ['send', 'chat', 'app', 'games', 'web3']
+// Chat comes first and spans the whole row (portal.css).
+const featureOrder = ['chat', 'send', 'app', 'games', 'web3']
 
 type PortalBackendStatus = 'checking' | 'connected' | 'disconnected'
 
