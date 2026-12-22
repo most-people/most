@@ -6,6 +6,7 @@ import { chatMessages } from './messages/chat'
 import { discoverMessages } from './messages/discover'
 import { statusMessages } from './messages/status'
 import { quickSendMessages } from './messages/quickSend'
+import { gamesMessages } from './messages/games'
 
 export const messageDefinitions = {
   ...coreMessages,
@@ -15,6 +16,7 @@ export const messageDefinitions = {
   ...discoverMessages,
   ...statusMessages,
   ...quickSendMessages,
+  ...gamesMessages,
 } as const
 
 export type MessageKey = keyof typeof messageDefinitions

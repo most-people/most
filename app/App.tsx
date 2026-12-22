@@ -98,6 +98,7 @@ import {
   type IncomingMostLink,
 } from './src/mobileCore/protocol'
 import { QuickSendScreen } from './src/features/send/QuickSendScreen'
+import { GamesScreen } from './src/features/games/GamesScreen'
 import {
   inspectReceiveLink,
   toReceivedIntent,
@@ -309,7 +310,9 @@ function MostBoxApp() {
     getInitialRootTab(defaultRootTab)
   )
   const [chatDetailRoute, setChatDetailRoute] = useState(isChatDetailRoute)
-  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'send'>('home')
+  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'send' | 'games'>(
+    'home'
+  )
   const [joinedChannels, setJoinedChannels] = useState<JoinedChannel[]>([])
   const [filesView, setFilesView] = useState<'contacts' | 'library'>(
     PRODUCT_PROFILE.features.chat ? 'contacts' : 'library'
@@ -1335,7 +1338,7 @@ function MostBoxApp() {
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
     : isDiscoverChild
-      ? t('quickSend.title')
+      ? t(discoverRoute === 'games' ? 'games.title' : 'quickSend.title')
       : isFilesLibrary
         ? t('nav.files')
         : t(TAB_LABEL_KEYS[activeTab])
@@ -1499,7 +1502,12 @@ function MostBoxApp() {
               activeTab !== 'explore' ? styles.tabPanelHidden : null,
             ]}
           >
-            {discoverRoute === 'send' ? (
+            {discoverRoute === 'games' ? (
+              <GamesScreen
+                blockedReason={isRemote ? 'games.unavailable' : null}
+                client={core}
+              />
+            ) : discoverRoute === 'send' ? (
               <QuickSendScreen
                 blockedReason={
                   isRemote
@@ -1529,6 +1537,7 @@ function MostBoxApp() {
                 onOpenTransfers={openTransfers}
                 onOpenNode={openNodeStatus}
                 onOpenQuickSend={() => setDiscoverRoute('send')}
+                onOpenGames={() => setDiscoverRoute('games')}
               />
             )}
           </View>

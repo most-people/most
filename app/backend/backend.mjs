@@ -241,6 +241,21 @@ async function handleCommand(command) {
       return
     }
 
+    // Random-match Gomoku (docs/protocol/v2/gomoku.md).
+    const gomokuCommands = {
+      [COMMANDS.GOMOKU_GET]: () => getCore().getGomoku(),
+      [COMMANDS.GOMOKU_START]: () => getCore().startGomoku(payload),
+      [COMMANDS.GOMOKU_NEXT]: () => getCore().nextGomoku(payload),
+      [COMMANDS.GOMOKU_LEAVE]: () => getCore().leaveGomoku(),
+      [COMMANDS.GOMOKU_SEND]: () => getCore().sendGomokuMessage(payload),
+      [COMMANDS.GOMOKU_MOVE]: () => getCore().playGomokuMove(payload),
+    }
+    if (Object.hasOwn(gomokuCommands, command.type)) {
+      const state = gomokuCommands[command.type]()
+      send(EVENTS.GOMOKU_STATE, { state }, requestId)
+      return
+    }
+
     if (command.type === COMMANDS.ACCOUNT_SYNC_STATUS) {
       const status = getCore().getAccountSyncStatus(payload)
       send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)

@@ -188,6 +188,34 @@ export type QuickSendPage = {
 
 export type QuickSendInput = { text: string } | { cid: string }
 
+/** Random-match Gomoku (docs/protocol/v2/gomoku.md), as the core reports it. */
+export type GomokuMode = 'normal' | 'opening' | 'blocked'
+export type GomokuColor = 'black' | 'white'
+export type GomokuGameState = {
+  cells: number[]
+  turn: GomokuColor | null
+  myColor: GomokuColor
+  lastMove: number | null
+  moves: number
+  winLine: number[] | null
+  result: 'win' | 'lose' | 'draw' | null
+}
+export type GomokuMessage = {
+  from: 'me' | 'opponent'
+  seq: number
+  text: string
+  at: number
+}
+export type GomokuState = {
+  status: 'idle' | 'searching' | 'matched' | 'ended'
+  mode: GomokuMode
+  endReason: 'left' | 'disconnected' | 'invalid' | null
+  lobbyPeers: number
+  messages: GomokuMessage[]
+  game: GomokuGameState | null
+}
+export type GomokuListener = (state: GomokuState) => void
+
 export type MobileCoreSnapshot = {
   node: NodeState
   holdings: MobileHolding[]
@@ -320,6 +348,15 @@ export type MostBoxMobileCore = {
     input: QuickSendInput
   ) => Promise<QuickSendItem>
   deleteQuickSend?: (address: string, id: string) => Promise<void>
+  /** Random-match Gomoku; only the built-in node has it. */
+  getGomoku?: () => Promise<GomokuState>
+  startGomoku?: (mode: GomokuMode) => Promise<GomokuState>
+  nextGomoku?: (mode?: GomokuMode) => Promise<GomokuState>
+  leaveGomoku?: () => Promise<GomokuState>
+  sendGomokuMessage?: (text: string) => Promise<GomokuState>
+  playGomokuMove?: (cell: number) => Promise<GomokuState>
+  /** Every state change the core pushes, until the returned call. */
+  subscribeGomoku?: (listener: GomokuListener) => () => void
   /** Account sync (docs/protocol/v2/chat.md §8): the signed-in account on this node. */
   registerAccountSync: (
     identity: MobileIdentity,
@@ -352,6 +389,14 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   }) => Promise<QuickSendPage>
   postQuickSend: (input: QuickSendInput) => Promise<QuickSendItem>
   removeQuickSend: (id: string) => Promise<void>
+  /** Gomoku on the built-in node; rejects on a remote node. */
+  getGomoku: () => Promise<GomokuState>
+  startGomoku: (mode: GomokuMode) => Promise<GomokuState>
+  nextGomoku: (mode?: GomokuMode) => Promise<GomokuState>
+  leaveGomoku: () => Promise<GomokuState>
+  sendGomokuMessage: (text: string) => Promise<GomokuState>
+  playGomokuMove: (cell: number) => Promise<GomokuState>
+  subscribeGomoku: (listener: GomokuListener) => () => void
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>
   /** DHT bootstrap of the built-in node; empty means the upstream default. */

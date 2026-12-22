@@ -14,6 +14,8 @@ export type ProductFeatures = {
   quickSend: boolean
   /** 快传可发文字（chat.md §8.4）；关掉后只传文件，供备案需要时使用。 */
   quickSendText: boolean
+  /** 游戏入口（随机匹配五子棋，gomoku.md）；与陌生人对弈和聊天，墨盒不开。 */
+  games: boolean
 }
 
 export type ProductProfile = {

@@ -1,6 +1,6 @@
 # 随机匹配五子棋（草案）
 
-> **状态：草案。** 桌面参考实现见 §9，测试向量见 [vectors/v2/gomoku.json](../vectors/v2/gomoku.json)。只有桌面实现，未经第三方实现或评审，独立实现无需支持。2026-12-22 取代原“陌生人随机聊天”（`most-strangers/1`），旧协议不再实现，两者不互通。
+> **状态：草案。** 参考实现（桌面与手机）见 §9，测试向量见 [vectors/v2/gomoku.json](../vectors/v2/gomoku.json)。只有本仓库实现，未经第三方实现或评审，独立实现无需支持。2026-12-22 取代原“陌生人随机聊天”（`most-strangers/1`），旧协议不再实现，两者不互通。
 
 两个互不认识的用户选好模式后一键进入该模式的公共大厅，被随机配成一对，下一局五子棋，可以边下边纯文字聊天；任一方点“换个对手”或离开即结束，棋局和消息都不保存。模式有三种（§5.2），由用户自己切换：
 
@@ -202,14 +202,15 @@ draw(n)：取下一个字 w；若 w < 2^32 − (2^32 mod n)，返回 w mod n；�
 - 新 Protomux 协议名：`most-gomoku/1`（`most-strangers/1` 停用）。
 - 向量：[vectors/v2/gomoku.json](../vectors/v2/gomoku.json)，含三个模式的 `lobbyTopic`、各帧的规范编码、开局样例（模式、种子、前几次抽签、全部非空点、执子颜色、尝试次数）与文字边界。由不导入实现的独立脚本 `node scripts/protocol-vectors/v2_gomoku.mjs docs/protocol/vectors/v2/gomoku.json`（只用 `node:crypto`，开局算法按本文重写一遍）生成。
 
-## 9. 参考实现（MVP，桌面）
+## 9. 参考实现（MVP，桌面与手机）
 
 - 规则、开局与 AI：`server/src/core/gomoku.js`，纯函数、无任何导入，daemon 校验对方着法与网页棋盘、AI 练习共用。单元测试 `server/tests/unit/gomoku.test.js`。
-- 匹配状态机、帧编解码与种子派生：`server/src/core/gomokuMatch.js`（只依赖 `node:` 内置和相对路径，以后移动端可复用）。单元测试 `server/tests/unit/gomokuMatch.test.js` 覆盖 §4.2 各分支、S1–S7、模式隔离与切换、限速、畸形帧、非法着，并逐字节核对向量。
+- 匹配状态机、帧编解码与种子派生：`server/src/core/gomokuMatch.js`（只依赖 `node:` 内置和相对路径，桌面与手机共用）。单元测试 `server/tests/unit/gomokuMatch.test.js` 覆盖 §4.2 各分支、S1–S7、模式隔离与切换、限速、畸形帧、非法着，并逐字节核对向量。
 - daemon：`server/src/node/gomokuSessions.js` 为每位已登录用户各开一个会话，每节点最多 8 个；页面 60 秒没有读取（关闭标签页）即自动离开。HTTP 接口 `GET /api/games/gomoku`、`POST /api/games/gomoku/start|next|leave|moves|messages`（`start` / `next` 可带 `{ mode }`），需要登录，已写入 OpenAPI。页面每秒轮询，不走 WebSocket。日志只记匹配与结束，不记棋步、正文和公钥。
 - 网页：`/games/`，首页“游戏”卡片；模式用三个按钮切换。
 - 集成测试 `server/tests/integration/gomoku.test.js`：两个引擎在 `hyperdht/testnet` 上以随机禁区模式匹配、比对开局、互下数手、聊天、离开、再匹配，并检查数据目录不变。
-- 未做：跨 NAT、真机和量化统计。
+- 手机（全功能版，墨盒 `features.games` 关闭）：“发现 → 游戏”。Bare 核心 `app/backend/mobile-core.mjs` 每个 App 一局，状态变化经 RPC 事件 `gomoku.state` 推送，离开页面即离开；棋盘页 `app/src/features/games/GamesScreen.tsx` 与网页共用规则模块。测试 `app/backend/mobile-core.test.mjs` 在 `hyperdht/testnet` 上让两个手机核心匹配、聊天、落子、离开。2026-12-22 两台安卓真机（Wi-Fi）实测匹配、落子、聊天、连五、离开、未交换帧时收到 `bye` 回到大厅和 AI 练习。
+- 未做：跨 NAT、iOS 真机和量化统计。
 
 ---
 

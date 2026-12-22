@@ -3,6 +3,8 @@ import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import Hyperswarm from 'hyperswarm'
+import c from 'compact-encoding'
+import Protomux from 'protomux'
 import { importer } from 'ipfs-unixfs-importer'
 import { CID } from 'multiformats/cid'
 import {
@@ -33,6 +35,7 @@ import {
   ACCOUNT_HELLO_TYPE,
   AccountSyncLog,
 } from '../../server/src/core/accountSyncLog.js'
+import { GomokuError, GomokuMatch } from '../../server/src/core/gomokuMatch.js'
 import nacl from 'tweetnacl'
 import {
   CHANNEL_MESSAGE_LIMIT,
@@ -569,6 +572,17 @@ function uniqueSavePath(downloadPath, fileName) {
   return candidate
 }
 
+function idleGomokuState() {
+  return {
+    status: 'idle',
+    mode: 'normal',
+    endReason: null,
+    lobbyPeers: 0,
+    messages: [],
+    game: null,
+  }
+}
+
 export class MobileP2PCore {
   #storagePath
   #downloadPath
@@ -615,6 +629,9 @@ export class MobileP2PCore {
   #cidDriveOfferWaiters = new Set()
   #logs = []
   #accountSync = null
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md): created on the first
+  // visit to the games page, destroyed when the page or the node stops.
+  #gomoku = null
   // Bumped when quick send items change; the app reads the list again.
   #quickSendRevision = 0
   // CIDs quick send is fetching now, so one file is not downloaded twice.
@@ -849,6 +866,7 @@ export class MobileP2PCore {
     this.#node = { ...this.#node, status: 'stopping' }
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
+    this.leaveGomoku()
 
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
@@ -3939,6 +3957,66 @@ export class MobileP2PCore {
     this.#quickSendRevision += 1
     this.#emitSnapshot()
     return toQuickSendItem(entry, this.#accountSync.deviceIdFor(address))
+  }
+
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md). One game per app:
+  // every lobby visit gets its own swarm with a random key pair, never the
+  // node's own keys (§2). State changes are pushed as gomoku.state.
+  getGomoku() {
+    return this.#gomoku ? this.#gomoku.getState() : idleGomokuState()
+  }
+
+  startGomoku(input = {}) {
+    return this.#ensureGomoku().start(input.mode)
+  }
+
+  nextGomoku(input = {}) {
+    return this.#ensureGomoku().next(input.mode)
+  }
+
+  leaveGomoku() {
+    const match = this.#gomoku
+    this.#gomoku = null
+    match?.destroy()
+    return idleGomokuState()
+  }
+
+  sendGomokuMessage(input = {}) {
+    this.#activeGomoku().send(input.text)
+    return this.getGomoku()
+  }
+
+  playGomokuMove(input = {}) {
+    return this.#activeGomoku().move(input.cell)
+  }
+
+  #activeGomoku() {
+    if (!this.#gomoku) throw new GomokuError('No opponent', 'NOT_MATCHED')
+    return this.#gomoku
+  }
+
+  #ensureGomoku() {
+    if (this.#gomoku) return this.#gomoku
+    const match = new GomokuMatch({
+      createSwarm: () =>
+        this.#createSwarm({
+          seed: randomBytes(32),
+          maxPeers: 16,
+          bootstrap: this.#bootstrap,
+          firewall: () => false,
+          connectionKeepAlive: 5000,
+          relayThrough: this.#relayThrough,
+        }),
+      Protomux,
+      c,
+      b4a,
+      log: event => this.#log('info', `[Gomoku] ${event}`),
+      onUpdate: state => {
+        if (this.#gomoku === match) this.#send('gomoku.state', { state })
+      },
+    })
+    this.#gomoku = match
+    return match
   }
 
   async deleteQuickSend(input = {}) {

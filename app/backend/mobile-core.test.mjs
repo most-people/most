@@ -2741,3 +2741,71 @@ describe('mobile channel cores with missing blocks', () => {
     }
   })
 })
+
+describe('mobile Gomoku', () => {
+  it('matches two built-in nodes, relays chat and moves, and pushes state', async t => {
+    const { default: createTestnet } = await import('hyperdht/testnet.js')
+    const { default: Hyperswarm } = await import('hyperswarm')
+    const testnet = await createTestnet(3)
+    const pushes = { a: [], b: [] }
+    const makeCore = name =>
+      new MobileP2PCore({
+        storagePath: path.join(os.tmpdir(), `mostbox-gomoku-${name}`),
+        bootstrap: testnet.bootstrap,
+        createSwarm: options => new Hyperswarm(options),
+        send: (type, payload) => {
+          if (type === 'gomoku.state') pushes[name].push(payload.state)
+        },
+      })
+    const a = makeCore('a')
+    const b = makeCore('b')
+    t.after(async () => {
+      a.leaveGomoku()
+      b.leaveGomoku()
+      await testnet.destroy()
+    })
+
+    assert.equal(a.getGomoku().status, 'idle')
+    assert.throws(() => a.playGomokuMove({ cell: 112 }), {
+      code: 'NOT_MATCHED',
+    })
+    assert.equal(a.startGomoku({ mode: 'blocked' }).status, 'searching')
+    b.startGomoku({ mode: 'blocked' })
+    await waitFor(
+      () =>
+        a.getGomoku().status === 'matched' &&
+        b.getGomoku().status === 'matched',
+      'both nodes matched',
+      30000
+    )
+    const stateA = a.getGomoku()
+    const stateB = b.getGomoku()
+    assert.deepEqual(stateA.game.cells, stateB.game.cells)
+    assert.notEqual(stateA.game.myColor, stateB.game.myColor)
+    assert.ok(pushes.a.some(state => state.status === 'matched'))
+
+    a.sendGomokuMessage({ text: 'hello' })
+    await waitFor(
+      () => b.getGomoku().messages.some(m => m.text === 'hello'),
+      'chat delivered',
+      10000
+    )
+    const black = stateA.game.myColor === 'black' ? a : b
+    const white = black === a ? b : a
+    const cell = black.getGomoku().game.cells.findIndex(value => value === 0)
+    black.playGomokuMove({ cell })
+    await waitFor(
+      () => white.getGomoku().game.lastMove === cell,
+      'move delivered',
+      10000
+    )
+
+    assert.equal(a.leaveGomoku().status, 'idle')
+    await waitFor(
+      () => b.getGomoku().status === 'ended',
+      'opponent sees the game end',
+      10000
+    )
+    assert.equal(b.getGomoku().endReason, 'left')
+  })
+})

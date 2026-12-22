@@ -36,6 +36,9 @@ import type {
   QuickSendInput,
   QuickSendItem,
   QuickSendPage,
+  GomokuListener,
+  GomokuMode,
+  GomokuState,
 } from './types'
 
 type BareWorkletMostBoxCoreOptions = {
@@ -232,6 +235,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
   #options: BareWorkletMostBoxCoreOptions
   #worklet: Worklet | null = null
   #listeners = new Set<CoreListener>()
+  #gomokuListeners = new Set<GomokuListener>()
   #pending = new Map<string, PendingRequest>()
   #readBuffer = ''
   #snapshot: MobileCoreSnapshot
@@ -636,6 +640,46 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     await this.#quickSend(COMMANDS.QUICK_SEND_DELETE, { address, id })
   }
 
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md).
+  async #gomoku(type: string, payload: Record<string, unknown> = {}) {
+    await this.#ensureStarted()
+    const result = asRecord(
+      await this.#request(type, payload, [EVENTS.GOMOKU_STATE], 20000)
+    )
+    return result.state as GomokuState
+  }
+
+  getGomoku() {
+    return this.#gomoku(COMMANDS.GOMOKU_GET)
+  }
+
+  startGomoku(mode: GomokuMode) {
+    return this.#gomoku(COMMANDS.GOMOKU_START, { mode })
+  }
+
+  nextGomoku(mode?: GomokuMode) {
+    return this.#gomoku(COMMANDS.GOMOKU_NEXT, mode ? { mode } : {})
+  }
+
+  leaveGomoku() {
+    return this.#gomoku(COMMANDS.GOMOKU_LEAVE)
+  }
+
+  sendGomokuMessage(text: string) {
+    return this.#gomoku(COMMANDS.GOMOKU_SEND, { text })
+  }
+
+  playGomokuMove(cell: number) {
+    return this.#gomoku(COMMANDS.GOMOKU_MOVE, { cell })
+  }
+
+  subscribeGomoku(listener: GomokuListener) {
+    this.#gomokuListeners.add(listener)
+    return () => {
+      this.#gomokuListeners.delete(listener)
+    }
+  }
+
   getSnapshot() {
     return this.#clone()
   }
@@ -718,6 +762,15 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     if (snapshot) {
       this.#snapshot = snapshot
       this.#emit()
+    }
+
+    if (event.type === EVENTS.GOMOKU_STATE) {
+      const state = asRecord(event.payload).state
+      if (state && typeof state === 'object') {
+        for (const listener of this.#gomokuListeners) {
+          listener(state as GomokuState)
+        }
+      }
     }
 
     if (event.type === EVENTS.ERROR) {

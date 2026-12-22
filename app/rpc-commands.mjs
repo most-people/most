@@ -30,6 +30,12 @@ export const COMMANDS = Object.freeze({
   QUICK_SEND_LIST: 'quickSend.list',
   QUICK_SEND_SEND: 'quickSend.send',
   QUICK_SEND_DELETE: 'quickSend.delete',
+  GOMOKU_GET: 'gomoku.get',
+  GOMOKU_START: 'gomoku.start',
+  GOMOKU_NEXT: 'gomoku.next',
+  GOMOKU_LEAVE: 'gomoku.leave',
+  GOMOKU_SEND: 'gomoku.send',
+  GOMOKU_MOVE: 'gomoku.move',
 })
 
 export const EVENTS = Object.freeze({
@@ -54,6 +60,8 @@ export const EVENTS = Object.freeze({
   CHANNEL_PRESENCE: 'channel.presence',
   ACCOUNT_SYNC_STATE: 'account.sync.state',
   QUICK_SEND_RESULT: 'quickSend.result',
+  /** Reply to a gomoku command, and pushed on every Gomoku state change. */
+  GOMOKU_STATE: 'gomoku.state',
   ERROR: 'error',
   SNAPSHOT: 'snapshot',
 })

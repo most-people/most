@@ -5,6 +5,7 @@ import {
   Download,
   Files,
   ListChecks,
+  Gamepad2,
   MessageCircle,
   Network,
   Send,
@@ -21,6 +22,7 @@ type DiscoverScreenProps = {
   onOpenTransfers: () => void
   onOpenNode: () => void
   onOpenQuickSend: () => void
+  onOpenGames: () => void
 }
 
 export function DiscoverScreen({
@@ -31,6 +33,7 @@ export function DiscoverScreen({
   onOpenTransfers,
   onOpenNode,
   onOpenQuickSend,
+  onOpenGames,
 }: DiscoverScreenProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -61,6 +64,16 @@ export function DiscoverScreen({
             hint: t('discover.joinHint'),
             Icon: MessageCircle,
             onPress: onJoinChannel,
+          },
+        ]
+      : []),
+    ...(PRODUCT_PROFILE.features.games
+      ? [
+          {
+            title: t('games.title'),
+            hint: t('games.entry'),
+            Icon: Gamepad2,
+            onPress: onOpenGames,
           },
         ]
       : []),

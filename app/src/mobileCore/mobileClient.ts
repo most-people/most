@@ -21,6 +21,8 @@ import type {
   RemoteNodeConfig,
   ShareFolderInput,
   QuickSendInput,
+  GomokuListener,
+  GomokuMode,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
@@ -469,6 +471,62 @@ export class MobileNodeClient implements MostBoxMobileClient {
   async removeQuickSend(id: string) {
     const { address, core } = this.#quickSendTarget()
     await core.deleteQuickSend(address, id)
+  }
+
+  // Random-match Gomoku; only the built-in node has it.
+  #gomokuTarget() {
+    const core = this.#active
+    if (
+      !core.getGomoku ||
+      !core.startGomoku ||
+      !core.nextGomoku ||
+      !core.leaveGomoku ||
+      !core.sendGomokuMessage ||
+      !core.playGomokuMove ||
+      !core.subscribeGomoku
+    ) {
+      throw new Error('Games are unavailable on this node')
+    }
+    return core as Required<
+      Pick<
+        MostBoxMobileCore,
+        | 'getGomoku'
+        | 'startGomoku'
+        | 'nextGomoku'
+        | 'leaveGomoku'
+        | 'sendGomokuMessage'
+        | 'playGomokuMove'
+        | 'subscribeGomoku'
+      >
+    >
+  }
+
+  async getGomoku() {
+    return this.#gomokuTarget().getGomoku()
+  }
+
+  async startGomoku(mode: GomokuMode) {
+    return this.#gomokuTarget().startGomoku(mode)
+  }
+
+  async nextGomoku(mode?: GomokuMode) {
+    return this.#gomokuTarget().nextGomoku(mode)
+  }
+
+  async leaveGomoku() {
+    return this.#gomokuTarget().leaveGomoku()
+  }
+
+  async sendGomokuMessage(text: string) {
+    return this.#gomokuTarget().sendGomokuMessage(text)
+  }
+
+  async playGomokuMove(cell: number) {
+    return this.#gomokuTarget().playGomokuMove(cell)
+  }
+
+  subscribeGomoku(listener: GomokuListener) {
+    return this.#gomokuTarget().subscribeGomoku(listener)
   }
 
   getSnapshot() {

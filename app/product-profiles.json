@@ -20,7 +20,8 @@
       "backgroundSeeding": true,
       "relay": true,
       "quickSend": true,
-      "quickSendText": true
+      "quickSendText": true,
+      "games": true
     }
   },
   "inkbox": {
@@ -45,7 +46,8 @@
       "backgroundSeeding": false,
       "relay": false,
       "quickSend": false,
-      "quickSendText": true
+      "quickSendText": true,
+      "games": false
     }
   }
 }
