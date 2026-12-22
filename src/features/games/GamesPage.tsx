@@ -1,9 +1,17 @@
 // Games: random-match Gomoku (docs/protocol/v2/gomoku.md). The node plays
 // the network game; while it looks for an opponent the page runs a local
 // practice game against the AI with the same rules module.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
+  Grid3x3,
   LoaderCircle,
   LogOut,
   RotateCcw,
@@ -548,16 +556,43 @@ function GomokuPanel() {
   )
 }
 
+type GameId = 'gomoku'
+
+// Add a game here and a render branch below; the sidebar lists them all.
+const GAMES: Array<{ id: GameId; icon: ReactNode; labelKey: MessageKey }> = [
+  { id: 'gomoku', icon: <Grid3x3 size={16} />, labelKey: 'games.gomoku.name' },
+]
+
 function GamesPageContent() {
   const { t } = useI18n()
+  const [currentGame, setCurrentGame] = useState<GameId>('gomoku')
   return (
     <AppShell
-      sidebar={({ closeSidebar }) => <AppTop onNavigate={closeSidebar} />}
+      sidebar={({ closeSidebar }) => (
+        <>
+          <AppTop onNavigate={closeSidebar} />
+          <nav className="sidebar-nav">
+            {GAMES.map(game => (
+              <button
+                key={game.id}
+                onClick={() => {
+                  setCurrentGame(game.id)
+                  closeSidebar()
+                }}
+                className={`sidebar-nav-btn ${currentGame === game.id ? 'active' : ''}`}
+              >
+                {game.icon}
+                <span>{t(game.labelKey)}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
       headerTitle={<h2 className="header-title">{t('games.title')}</h2>}
     >
       <div className="games-page">
         <div className="games-container">
-          <GomokuPanel />
+          {currentGame === 'gomoku' && <GomokuPanel />}
         </div>
       </div>
     </AppShell>
