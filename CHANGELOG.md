@@ -4,6 +4,8 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-22
+
 ### Added
 
 - The connect page shows the version of the connected node and of each recent node. Nodes now report their version in `GET /api/remote/capabilities`; nodes from before this change show as v0.0.0.
@@ -11,10 +13,16 @@ All notable changes to MostBox are documented in this file.
 ### Changed
 
 - Strangers is now a Games page with Gomoku. Pick a mode, then one tap pairs you with a random player in the same mode: Normal (empty board), Random opening (2–3 stones of each color start near the center) or Blocked points (6–10 points are closed). You can chat in plain text and warm up against a local AI while waiting. Nothing is saved (web page `/games/` replaces `/strangers/`; in the full mobile edition under Discover → Games, hidden in the 墨盒 (inkbox) store edition; protocol `most-gomoku/1`, draft, replaces `most-strangers/1`; HTTP API `/api/games/gomoku` replaces `/api/strangers`).
+- The home page leads with chat, and every feature card has its own color.
+- The chat list no longer shows the time of the last message.
 
 ### Fixed
 
 - Account sync no longer stops for good when one change notification fails: before, entries from your other devices stopped arriving and quick send failed until the node was restarted.
+- Nodes accept the official web pages most.box and pre.most.box by default again. 0.9.0 had stopped trusting them, so those pages could not connect to a 0.9.0 node unless `MOSTBOX_ALLOWED_ORIGINS` listed them; that setting is no longer needed for them.
+- Mobile app: the logo shows while the app starts, and a startup crash of the built-in node on Android is fixed.
+- Mobile app: after switching channels, messages of the previous channel no longer appear in the new one.
+- iOS app: the chat composer stays above the keyboard, the file, camera and photo pickers open again from the attachment sheet, and deep links and several dialogs work as expected.
 
 ## [0.9.0] - 2026-12-21
 
