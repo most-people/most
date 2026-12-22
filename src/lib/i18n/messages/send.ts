@@ -7,7 +7,7 @@ export const zhCNSendMessages = {
   'send.login': '登录',
   'send.syncRequired':
     '这个节点还没有为你的账号开启账号同步，请重新登录后再试。',
-  'send.empty': '还没有内容。',
+  'send.empty': '在你的手机、电脑和网页之间传文字和文件。',
   'send.placeholder': '输入文字',
   'send.attach': '发送文件',
   'send.loadEarlier': '查看更早的',
@@ -37,7 +37,7 @@ export const zhTWSendMessages = {
   'send.login': '登入',
   'send.syncRequired':
     '這個節點還沒有為你的帳號開啟帳號同步，請重新登入後再試。',
-  'send.empty': '還沒有內容。',
+  'send.empty': '在你的手機、電腦和網頁之間傳文字和檔案。',
   'send.placeholder': '輸入文字',
   'send.attach': '傳送檔案',
   'send.loadEarlier': '查看更早的',
@@ -69,7 +69,8 @@ export const enSendMessages = {
   'send.login': 'Sign in',
   'send.syncRequired':
     'Account sync is not on for your account on this node. Sign in again and retry.',
-  'send.empty': 'Nothing here yet.',
+  'send.empty':
+    'Move text and files between your phones, computers and browsers.',
   'send.placeholder': 'Type text',
   'send.attach': 'Send a file',
   'send.loadEarlier': 'Show earlier',
