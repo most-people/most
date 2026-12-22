@@ -182,6 +182,34 @@ describe('AccountSync (single node)', () => {
     assert.equal(events[0].address, ADDRESS)
     assert.equal(events[0].changed[0].id, 'room')
   })
+
+  it('keeps merging after a change listener throws', async () => {
+    const node = await createNode()
+    await node.sync.register(ADDRESS, syncKey)
+    const events = []
+    let thrown = false
+    node.sync.on('change', event => {
+      events.push(event)
+      if (!thrown) {
+        thrown = true
+        throw new Error('listener broke')
+      }
+    })
+    await node.sync.append(ADDRESS, { kind: 'channel', id: 'one', data: {} })
+    await node.sync.append(ADDRESS, { kind: 'channel', id: 'two', data: {} })
+    assert.equal(thrown, true)
+    assert.deepEqual(
+      events.map(event => event.changed[0].id),
+      ['one', 'two']
+    )
+    assert.deepEqual(
+      node.sync
+        .list(ADDRESS)
+        .map(entry => entry.id)
+        .sort(),
+      ['one', 'two']
+    )
+  })
 })
 
 describe('AccountSync (direct dialing)', () => {

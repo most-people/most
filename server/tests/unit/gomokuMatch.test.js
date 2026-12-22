@@ -10,6 +10,9 @@ import {
   GOMOKU_MAX_FRAME_BYTES,
   GOMOKU_MAX_TEXT_LENGTH,
   GOMOKU_PROTOCOL,
+  GOMOKU_RATE_MAX_FRAMES,
+  GOMOKU_RATE_WINDOW_MS,
+  GOMOKU_SEND_MAX_FRAMES,
   GomokuMatch,
   createSeedDraw,
   deriveGameSeed,
@@ -426,6 +429,70 @@ describe('GomokuMatch lobby and chat', () => {
     a.match.destroy()
   })
 
+  it('throttles its own frames below the peer rate limit (§4.4)', async () => {
+    let clock = 1_000_000
+    const now = () => clock
+    const a = createNode({ now })
+    const b = createNode({ now })
+    a.match.start()
+    b.match.start()
+    connect(a.swarm, b.swarm)
+    await waitFor(
+      () =>
+        a.match.getState().status === 'matched' &&
+        b.match.getState().status === 'matched'
+    )
+    for (let i = 1; i <= GOMOKU_SEND_MAX_FRAMES; i++) {
+      assert.equal(a.match.send(`gg ${i}`).seq, i)
+    }
+    assert.throws(() => a.match.send('one too many'), {
+      code: 'RATE_LIMITED',
+    })
+    assert.ok(GOMOKU_SEND_MAX_FRAMES < GOMOKU_RATE_MAX_FRAMES)
+    await waitFor(
+      () => b.match.getState().messages.length === GOMOKU_SEND_MAX_FRAMES
+    )
+    assert.equal(b.match.getState().status, 'matched')
+    // The refused message used no seq; the window frees up with time.
+    clock += GOMOKU_RATE_WINDOW_MS + 1
+    assert.equal(a.match.send('later').seq, GOMOKU_SEND_MAX_FRAMES + 1)
+    await waitFor(() => b.match.getState().messages.at(-1)?.text === 'later')
+    assert.equal(b.match.getState().status, 'matched')
+    assert.equal(a.match.getState().status, 'matched')
+    a.match.destroy()
+    b.match.destroy()
+  })
+
+  it('goes back to the lobby on bye before any frame, as for a late accept (§4.2)', async () => {
+    const a = createNode()
+    a.match.start()
+    const { conn: toProposer, deliver } = scriptedPeer(a)
+    deliver({ type: 'propose', nonce: 'e'.repeat(32), mode: 'normal' })
+    assert.equal(sentOn(toProposer).at(-1).type, 'accept')
+    assert.equal(a.match.getState().status, 'matched')
+    // The proposer had timed out and answers the late accept with bye.
+    deliver({ type: 'bye' })
+    const state = a.match.getState()
+    assert.equal(state.status, 'searching')
+    assert.equal(state.endReason, null)
+    assert.equal(state.game, null)
+    assert.equal(a.swarms.length, 2)
+    await waitFor(() => a.swarms[0].destroyed)
+    a.match.destroy()
+  })
+
+  it('still ends on bye once the game has started', async () => {
+    const a = createNode()
+    a.match.start()
+    const { deliver } = scriptedPeer(a)
+    deliver({ type: 'propose', nonce: 'f'.repeat(32), mode: 'normal' })
+    deliver({ type: 'msg', seq: 1, text: 'hi' })
+    deliver({ type: 'bye' })
+    assert.equal(a.match.getState().status, 'ended')
+    assert.equal(a.match.getState().endReason, 'left')
+    a.match.destroy()
+  })
+
   it('closes on malformed or oversized frames', () => {
     const a = createNode()
     a.match.start()
@@ -706,6 +773,10 @@ describe('GomokuMatch game', () => {
 
   it('reports no game before a match and forgets it on leave', async () => {
     const { a, b } = await matchedPair()
+    // Say something first: a bye before any frame sends `a` back to the
+    // lobby instead of ending (§4.5).
+    b.match.send('bye')
+    await waitFor(() => a.match.getState().messages.length === 1)
     b.match.leave()
     assert.equal(b.match.getState().game, null)
     await waitFor(() => a.match.getState().status === 'ended')

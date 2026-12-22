@@ -51,6 +51,7 @@ export const zhCNGamesMessages = {
   'games.chat.empty': '还没有消息',
   'games.error.load': '无法读取对局状态',
   'games.error.action': '操作失败',
+  'games.error.rateLimited': '发得太快了，稍等几秒再发',
 } as const
 
 export const zhTWGamesMessages = {
@@ -105,6 +106,7 @@ export const zhTWGamesMessages = {
   'games.chat.empty': '還沒有訊息',
   'games.error.load': '無法讀取對局狀態',
   'games.error.action': '操作失敗',
+  'games.error.rateLimited': '發得太快了，稍等幾秒再發',
 } as const
 
 export const enGamesMessages = {
@@ -163,4 +165,5 @@ export const enGamesMessages = {
   'games.chat.empty': 'No messages yet',
   'games.error.load': 'Could not read the game',
   'games.error.action': 'Something went wrong',
+  'games.error.rateLimited': 'You are sending too fast; wait a few seconds',
 } as const

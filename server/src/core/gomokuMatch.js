@@ -32,6 +32,11 @@ export const GOMOKU_RETRY_MS = 2000
 export const GOMOKU_LOOKUP_INTERVAL_MS = 5000
 export const GOMOKU_RATE_WINDOW_MS = 10 * 1000
 export const GOMOKU_RATE_MAX_FRAMES = 30
+/**
+ * Session frames this side sends per rate window: well under the peer's
+ * limit, so frames bunched up in transit still pass it (§4.4).
+ */
+export const GOMOKU_SEND_MAX_FRAMES = 20
 /** Messages kept for the page; older ones are dropped from memory. */
 export const GOMOKU_MAX_KEPT_MESSAGES = 500
 /** Time for a bye to leave before the swarm is destroyed. */
@@ -268,6 +273,7 @@ export class GomokuMatch {
     if (utf8Encoder.encode(encoded).length > GOMOKU_MAX_FRAME_BYTES) {
       throw new GomokuError('Message is too large to send')
     }
+    this.#takeSendSlot(run)
     run.sentSeq = seq
     run.session.send({ type: 'msg', seq, text })
     this.#keep({ from: 'me', seq, text, at: this.#now() })
@@ -287,6 +293,7 @@ export class GomokuMatch {
     }
     const next = isCell(cell) ? playMove(game.state, cell) : null
     if (!next) throw new GomokuError('Illegal move', 'ILLEGAL_MOVE')
+    this.#takeSendSlot(run)
     const seq = run.sentSeq + 1
     run.sentSeq = seq
     game.state = next
@@ -308,6 +315,20 @@ export class GomokuMatch {
     if (this.#destroyed) {
       throw new GomokuError('Gomoku has stopped', 'STOPPED')
     }
+  }
+
+  /**
+   * Counts one session frame against this side's send budget, or refuses
+   * it: going over the peer's limit would close the game (§4.4).
+   */
+  #takeSendSlot(run) {
+    const now = this.#now()
+    const sent = run.sentFrames
+    while (sent.length && now - sent[0] > GOMOKU_RATE_WINDOW_MS) sent.shift()
+    if (sent.length >= GOMOKU_SEND_MAX_FRAMES) {
+      throw new GomokuError('Sending too fast, wait a moment', 'RATE_LIMITED')
+    }
+    sent.push(now)
   }
 
   #requireSession() {
@@ -354,6 +375,7 @@ export class GomokuMatch {
       pending: null,
       session: null,
       sentSeq: 0,
+      sentFrames: [],
       seenSeq: 0,
       closed: false,
     }
@@ -648,6 +670,15 @@ export class GomokuMatch {
 
   #onBye(run, handle) {
     if (run.session === handle) {
+      if (run.sentSeq === 0 && run.seenSeq === 0) {
+        // Nothing played or said yet: most likely our accept reached the
+        // proposer after its timeout (§4.2). Look for someone else.
+        this.#log('bye before the first frame: searching again')
+        this.#closeRun(false)
+        this.#status = 'idle'
+        this.start(this.#mode)
+        return
+      }
       this.#end(run, 'left')
       return
     }

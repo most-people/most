@@ -606,8 +606,13 @@ export class AccountSyncLog {
   }
 
   #scan(account) {
-    account.scanning = account.scanning.then(() => this.#scanNow(account))
-    return account.scanning
+    // A failed scan must not block the next one: each scan starts from a
+    // settled chain, and only its own caller sees its error.
+    const scan = account.scanning
+      .catch(() => {})
+      .then(() => this.#scanNow(account))
+    account.scanning = scan
+    return scan
   }
 
   async #scanNow(account) {
@@ -635,7 +640,10 @@ export class AccountSyncLog {
       account.scanned.set(coreKey, index)
     }
     if (changed.length > 0) {
-      this.#onChange({ address: account.address, changed })
+      // The merge is done; a throwing listener must not fail the scan.
+      try {
+        this.#onChange({ address: account.address, changed })
+      } catch {}
     }
   }
 

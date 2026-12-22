@@ -346,7 +346,13 @@ function GomokuPanel() {
       setState(result.gomoku)
       setError('')
     } catch (sendError) {
-      setError(await getApiErrorMessage(sendError, t('games.error.action')))
+      // The node refuses to send faster than the opponent accepts (§4.4).
+      const status = (sendError as { response?: Response }).response?.status
+      setError(
+        status === 429
+          ? t('games.error.rateLimited')
+          : await getApiErrorMessage(sendError, t('games.error.action'))
+      )
     } finally {
       setSending(false)
     }
