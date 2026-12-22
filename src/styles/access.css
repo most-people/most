@@ -229,6 +229,19 @@
   border-radius: var(--radius-sm);
 }
 
+.connect-recent-node {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.connect-node-version {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .connect-recent-host {
   min-width: 0;
   overflow: hidden;

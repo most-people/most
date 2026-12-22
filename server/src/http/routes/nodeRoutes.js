@@ -59,6 +59,8 @@ export function registerNodeRoutes(
       userAddress: c.get('userAddress') || null,
       adminAvailable: !isRemoteRequest(c),
       listenHost: appHost,
+      // Lets the connect page tell users when a node runs an older release.
+      version: getPackageVersion(),
     })
   })
 

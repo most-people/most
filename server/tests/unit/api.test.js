@@ -5,6 +5,7 @@ import {
   checkBackendConnectionTarget,
   clearBackendConnection,
   configureBackend,
+  fetchNodeVersion,
   getAuthenticatedWebSocketUrl,
   getApiErrorMessage,
   getApiErrorPayload,
@@ -87,9 +88,10 @@ function installStoredIdentity() {
   localStorage.setItem('mostbox_identity', JSON.stringify(STORED_IDENTITY))
 }
 
-function capabilitiesResponse() {
+function capabilitiesResponse(extra = {}) {
   return new Response(
     JSON.stringify({
+      ...extra,
       remoteAccess: false,
       inviteRequired: true,
       inviteConfigured: false,
@@ -463,6 +465,61 @@ describe('api browser helpers', () => {
       }
 
       await api.post('/api/channels', { json: { name: 'test' } }).json()
+    })
+  })
+
+  describe('fetchNodeVersion()', () => {
+    it('reads the version with the invite header', async () => {
+      let request
+      globalThis.fetch = async (input, init) => {
+        request = { url: String(input), headers: init.headers }
+        return capabilitiesResponse({ version: '0.9.1' })
+      }
+      const result = await fetchNodeVersion({
+        url: 'https://node.example.com/base',
+        invite: 'invite-code',
+      })
+      assert.deepStrictEqual(result, { reachable: true, version: '0.9.1' })
+      assert.strictEqual(
+        request.url,
+        'https://node.example.com/base/api/remote/capabilities'
+      )
+      assert.strictEqual(request.headers['x-mostbox-invite'], 'invite-code')
+    })
+
+    it('reports a reachable node without a version as null', async () => {
+      globalThis.fetch = async () => capabilitiesResponse()
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: true, version: null }
+      )
+    })
+
+    it('reports unreachable for refusals, other servers and errors', async () => {
+      globalThis.fetch = async () =>
+        new Response(JSON.stringify({ code: 'INVALID_INVITE' }), {
+          status: 403,
+        })
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: false, version: null }
+      )
+      globalThis.fetch = async () => new Response('{"version":"1.0.0"}')
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: false, version: null }
+      )
+      globalThis.fetch = async () => {
+        throw new TypeError('network down')
+      }
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: false, version: null }
+      )
+      assert.deepStrictEqual(await fetchNodeVersion({ url: '' }), {
+        reachable: false,
+        version: null,
+      })
     })
   })
 

@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The connect page shows the version of the connected node and of each recent node. Nodes now report their version in `GET /api/remote/capabilities`; nodes from before this change show as v0.0.0.
+
 ### Changed
 
 - Strangers is now a Games page with Gomoku. Pick a mode, then one tap pairs you with a random player in the same mode: Normal (empty board), Random opening (2–3 stones of each color start near the center) or Blocked points (6–10 points are closed). You can chat in plain text and warm up against a local AI while waiting. Nothing is saved (web page `/games/` replaces `/strangers/`, full edition only; protocol `most-gomoku/1`, draft, replaces `most-strangers/1`; HTTP API `/api/games/gomoku` replaces `/api/strangers`).

@@ -829,6 +829,37 @@ export async function checkBackendConnectionTarget({
   return { ok: true, url: cleanedUrl }
 }
 
+/**
+ * The release a node runs, read from its capabilities. `version` is null
+ * when the node answers but predates the field (so it is older still);
+ * `reachable` is false when it does not answer or refuses the invite.
+ * @param {{ url: string, invite?: string, signal?: AbortSignal }} options
+ * @returns {Promise<{ reachable: boolean, version: string | null }>}
+ */
+export async function fetchNodeVersion({ url, invite = '', signal }) {
+  const [cleanedUrl] = getBackendConnectionCandidates(url)
+  if (!cleanedUrl) return { reachable: false, version: null }
+  try {
+    const headers = {}
+    if (invite) headers['x-mostbox-invite'] = invite
+    const timeoutSignal = AbortSignal.timeout(3000)
+    const res = await fetch(`${cleanedUrl}/api/remote/capabilities`, {
+      method: 'GET',
+      headers,
+      signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
+    })
+    if (!res.ok) return { reachable: false, version: null }
+    const data = await res.json()
+    if (!isMostBoxCapabilities(data)) return { reachable: false, version: null }
+    return {
+      reachable: true,
+      version: typeof data.version === 'string' ? data.version : null,
+    }
+  } catch {
+    return { reachable: false, version: null }
+  }
+}
+
 // True when the page itself is served by a MostBox node (e.g. opened at the
 // node's own domain), so the connect form can offer that host.
 export async function detectSameOriginNode(signal) {

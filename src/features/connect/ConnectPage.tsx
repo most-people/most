@@ -31,6 +31,7 @@ import {
   configureBackend,
   detectSameOriginNode,
   disconnectBackendConnection,
+  fetchNodeVersion,
   getBackendConnectionCandidates,
   getBackendUrlExport,
   getNodeHistoryExport,
@@ -73,6 +74,31 @@ function getConnectError(result: {
     return { field: 'url', key: 'remote.error.http' }
   if (result.reason === 'ws') return { field: 'url', key: 'remote.error.ws' }
   return { field: null, key: 'remote.error.failed' }
+}
+
+/**
+ * The node's release next to its name. Nodes from before the version field
+ * show as v0.0.0. Shows nothing while loading or when the node does not
+ * answer.
+ */
+function NodeVersion({ url, invite }: { url: string; invite: string }) {
+  const [info, setInfo] = useState<{ version: string | null } | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    setInfo(null)
+    void fetchNodeVersion({ url, invite, signal: controller.signal }).then(
+      result => {
+        if (!controller.signal.aborted && result.reachable) setInfo(result)
+      }
+    )
+    return () => controller.abort()
+  }, [url, invite])
+  if (!info) return null
+  return (
+    <span className="connect-node-version" translate="no">
+      v{info.version ?? '0.0.0'}
+    </span>
+  )
 }
 
 export default function ConnectPage() {
@@ -246,6 +272,10 @@ export default function ConnectPage() {
                       <strong translate="no">
                         {formatNodeHost(connectedUrl)}
                       </strong>
+                      <NodeVersion
+                        url={connectedUrl}
+                        invite={canShare ? getRemoteInviteExport() : ''}
+                      />
                     </div>
                   </div>
                   <div className="connect-status-actions">
@@ -502,8 +532,11 @@ export default function ConnectPage() {
                     const url = normalizeNodeUrl(node.url)
                     return (
                       <li key={node.url} className="connect-recent-item">
-                        <span className="connect-recent-host" translate="no">
-                          {formatNodeHost(node.url)}
+                        <span className="connect-recent-node">
+                          <span className="connect-recent-host" translate="no">
+                            {formatNodeHost(node.url)}
+                          </span>
+                          <NodeVersion url={node.url} invite={node.invite} />
                         </span>
                         <button
                           type="button"

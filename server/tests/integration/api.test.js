@@ -593,6 +593,16 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.ok(data.id)
     })
 
+    it('reports the node release in its capabilities', async () => {
+      const res = await fetch(`${baseUrl}/api/remote/capabilities`)
+      const data = await res.json()
+      const pkg = JSON.parse(
+        fs.readFileSync(new URL('../../../package.json', import.meta.url))
+      )
+      assert.strictEqual(res.status, 200)
+      assert.strictEqual(data.version, pkg.version)
+    })
+
     it('returns node logs and OpenAPI spec', async () => {
       await fetch(`${baseUrl}/api/node/policy`, {
         method: 'POST',
