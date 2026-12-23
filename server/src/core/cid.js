@@ -64,7 +64,6 @@ function getRootPath(paths) {
 }
 
 function stripRootPath(entryPath, rootPath) {
-  if (!rootPath) return entryPath
   return entryPath === rootPath ? '' : entryPath.slice(rootPath.length + 1)
 }
 
@@ -166,6 +165,14 @@ export async function calculateDirectoryCid(files) {
     })
     .sort((left, right) => left.path.localeCompare(right.path))
 
+  // Without wrapWithDirectory the importer's last entry is the last
+  // top-level directory only, so files under other top-level names (or at
+  // the top level) would be listed but not be in the CID.
+  const rootPath = getRootPath(normalizedFiles.map(file => file.path))
+  if (!rootPath || !normalizedFiles.every(file => file.path.includes('/'))) {
+    throw new Error('Collection files must be inside one top-level folder')
+  }
+
   const seenPaths = new Set()
   for (const file of normalizedFiles) {
     if (seenPaths.has(file.path)) {
@@ -211,7 +218,6 @@ export async function calculateDirectoryCid(files) {
     throw new Error('Failed to calculate directory CID')
   }
 
-  const rootPath = getRootPath(normalizedFiles.map(file => file.path))
   const childFiles = entries
     .filter(entry => entry.path && entry.path !== rootEntry.path)
     .filter(entry => !entry.unixfs?.isDirectory?.())
@@ -223,7 +229,7 @@ export async function calculateDirectoryCid(files) {
 
   return {
     cid: rootEntry.cid,
-    rootPath: rootEntry.path || rootPath,
+    rootPath,
     size: Number(rootEntry.size) || 0,
     totalSize: childFiles.reduce((sum, file) => sum + file.size, 0),
     files: childFiles,

@@ -69,3 +69,7 @@ yarn-debug.log*
 yarn-error.log*
 
 dist/
+
+# Mutation testing (scripts/mutation)
+.stryker-tmp/
+reports/
