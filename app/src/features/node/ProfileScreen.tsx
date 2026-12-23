@@ -1,20 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ArrowLeft, LogOut } from 'lucide-react-native'
+import { ArrowLeft } from 'lucide-react-native'
 import { Avatar, Style } from '@dicebear/core'
 import planetsDefinition from '@dicebear/styles/planets.json'
 import * as Clipboard from 'expo-clipboard'
 import { useI18n } from '../../i18n'
 import { AvatarSvg } from '../../ui/AvatarSvg'
 import { IconButton, MostButton } from '../../ui/components'
-import { getFriendlyRemoteConnectionError } from '../../ui/presentation'
 import { useMostBoxTheme } from '../../ui/theme'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
 import { DeviceCertTtlSection } from './DeviceCertTtlSection'
 import { AccountSyncRow } from './AccountSyncRow'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
-import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 type ProfileScreenProps = {
   visible: boolean
@@ -36,40 +35,9 @@ export function ProfileScreen({
   client,
   deviceCert,
 }: ProfileScreenProps) {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const theme = useMostBoxTheme()
   const styles = createStyles(theme.colors)
-  const { alert, toast } = useFeedback()
-  const [signingOut, setSigningOut] = useState(false)
-  const signedIn = Boolean(client && deviceCert)
-
-  const signOut = async () => {
-    if (!client || signingOut) return
-    setSigningOut(true)
-    try {
-      await client.signOut()
-      onClose()
-    } catch (error) {
-      toast(getFriendlyRemoteConnectionError(error, locale), 'error')
-    } finally {
-      setSigningOut(false)
-    }
-  }
-
-  const confirmSignOut = () => {
-    alert(
-      t('node.account.signOutConfirmTitle'),
-      t('node.account.signOutConfirmBody'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('node.account.signOut'),
-          style: 'destructive',
-          onPress: () => void signOut(),
-        },
-      ]
-    )
-  }
   const xml = useMemo(
     () =>
       new Avatar(new Style(planetsDefinition), {
@@ -122,27 +90,11 @@ export function ProfileScreen({
               <AccountSyncRow client={client} refreshKey={address} />
             </View>
           ) : null}
-          {PRODUCT_PROFILE.features.remoteNode || signedIn ? (
+          {PRODUCT_PROFILE.features.remoteNode ? (
             <View style={styles.card}>
-              {signedIn ? (
-                <MostButton
-                  disabled={signingOut}
-                  icon={<LogOut size={16} color={theme.colors.danger} />}
-                  labelStyle={styles.danger}
-                  onPress={confirmSignOut}
-                >
-                  {t(
-                    signingOut
-                      ? 'node.account.signingOut'
-                      : 'node.account.signOut'
-                  )}
-                </MostButton>
-              ) : null}
-              {PRODUCT_PROFILE.features.remoteNode ? (
-                <MostButton onPress={onOpenAccountDeletion}>
-                  {t('node.account.deleteAccount')}
-                </MostButton>
-              ) : null}
+              <MostButton onPress={onOpenAccountDeletion}>
+                {t('node.account.deleteAccount')}
+              </MostButton>
             </View>
           ) : null}
         </ScrollView>
@@ -182,6 +134,5 @@ function createStyles(colors: ReturnType<typeof useMostBoxTheme>['colors']) {
     label: { color: colors.textSecondary, fontSize: 14 },
     value: { color: colors.text, fontSize: 20, fontWeight: '600' },
     address: { color: colors.text, fontSize: 14, flexShrink: 1 },
-    danger: { color: colors.danger },
   })
 }

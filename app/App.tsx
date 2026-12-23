@@ -112,6 +112,7 @@ import {
 } from './src/mobileCore/receiveFlow'
 import {
   getFriendlyCoreError,
+  getFriendlyRemoteConnectionError,
   getMostLinkErrorMessage,
   usesAccessibilityLayout,
 } from './src/ui/presentation'
@@ -321,6 +322,32 @@ export default function App() {
 function MostBoxApp() {
   const { locale, setLocale, t } = useI18n()
   const { alert, toast } = useFeedback()
+  const [signingOut, setSigningOut] = useState(false)
+  const confirmSignOut = () => {
+    alert(
+      t('node.account.signOutConfirmTitle'),
+      t('node.account.signOutConfirmBody'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('node.account.signOut'),
+          style: 'destructive',
+          onPress: () => {
+            const client = coreRef.current
+            if (!client) return
+            setSigningOut(true)
+            // Web: signed out, the app shows /login/ on its own.
+            void client
+              .signOut()
+              .catch(error =>
+                toast(getFriendlyRemoteConnectionError(error, locale), 'error')
+              )
+              .finally(() => setSigningOut(false))
+          },
+        },
+      ]
+    )
+  }
   const theme = useMostBoxTheme()
   const styles = appStyles[theme.mode]
   const { fontScale } = useWindowDimensions()
@@ -1681,6 +1708,13 @@ function MostBoxApp() {
                 onOpenTransfers={openTransfers}
                 onOpenLanguage={openLanguageMenu}
                 onOpenAbout={() => setAboutOpen(true)}
+                onSignOut={
+                  currentSnapshot.node.mode === 'remote' &&
+                  currentSnapshot.node.authenticated === true
+                    ? confirmSignOut
+                    : undefined
+                }
+                signingOut={signingOut}
                 notificationsEnabled={chatNotifications.enabled}
                 notificationPermissionAllowed={
                   chatNotifications.permissionAllowed
