@@ -703,30 +703,45 @@ export const nodeMessages = {
     'zh-TW': '查看部署方式',
     en: 'See deployment options',
   },
-  'node.login.connectedTo': {
-    'zh-CN': '已连接到 {host}',
-    'zh-TW': '已連接到 {host}',
-    en: 'Connected to {host}',
-  },
   'node.login.changeNode': {
     'zh-CN': '更换节点',
     'zh-TW': '更換節點',
     en: 'Change node',
   },
+  'node.login.desc': {
+    'zh-CN': '用户名和密码在这台设备上算出你的账号，密码不会发给节点。',
+    'zh-TW': '使用者名稱和密碼在這台裝置上算出你的帳號，密碼不會傳給節點。',
+    en: 'Your username and password produce your account on this device. The password is never sent to the node.',
+  },
+  'node.login.accountTitle': {
+    'zh-CN': '账号',
+    'zh-TW': '帳號',
+    en: 'Account',
+  },
+  'node.login.passwordHint': {
+    'zh-CN': '同一用户名和密码在任何设备上都会登录同一个账号。',
+    'zh-TW': '同一使用者名稱和密碼在任何裝置上都會登入同一個帳號。',
+    en: 'The same username and password sign in to the same account on any device.',
+  },
+  'node.login.previewLabel': {
+    'zh-CN': '将登录的账号',
+    'zh-TW': '將登入的帳號',
+    en: 'Account to sign in',
+  },
+  'node.login.previewPending': {
+    'zh-CN': '填好后点“下一步”，先看头像和地址。',
+    'zh-TW': '填好後點「下一步」，先看頭像和地址。',
+    en: 'Fill in both, then tap Next to see the avatar and address first.',
+  },
+  'node.login.previewHint': {
+    'zh-CN': '确认是你的账号再登录。地址不对，说明用户名或密码输错了。',
+    'zh-TW': '確認是你的帳號再登入。地址不對，表示使用者名稱或密碼輸錯了。',
+    en: 'Check that this is your account before signing in. A different address means a typo in the username or password.',
+  },
   'node.login.next': {
     'zh-CN': '下一步',
     'zh-TW': '下一步',
     en: 'Next',
-  },
-  'node.login.checkAddress': {
-    'zh-CN': '检查地址',
-    'zh-TW': '檢查地址',
-    en: 'Check address',
-  },
-  'node.login.confirm': {
-    'zh-CN': '确认',
-    'zh-TW': '確認',
-    en: 'Confirm',
   },
   'node.login.showPassword': {
     'zh-CN': '显示密码',
