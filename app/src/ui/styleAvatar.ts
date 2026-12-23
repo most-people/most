@@ -3,6 +3,7 @@ import jonnaKidsDefinition from '@dicebear/styles/jonna-kids.json'
 import jonnaDefinition from '@dicebear/styles/jonna.json'
 import landscapeDefinition from '@dicebear/styles/landscape.json'
 import loreleiDefinition from '@dicebear/styles/lorelei.json'
+import planetsDefinition from '@dicebear/styles/planets.json'
 import wavesDefinition from '@dicebear/styles/waves.json'
 
 // Style avatars are `<style>:<seed>` values drawn locally. The style list
@@ -38,4 +39,12 @@ export function styleAvatarXml(avatar?: string): string | null {
     styles.set(name, style)
   }
   return new Avatar(style, { ...styleOptions[name], seed: match[2] }).toString()
+}
+
+let accountStyle: Style | null = null
+
+/** The planet avatar shown for an account address before a profile avatar is set. */
+export function accountAvatarXml(address: string): string {
+  accountStyle ??= new Style(planetsDefinition)
+  return new Avatar(accountStyle, { seed: 'most.box@' + address }).toString()
 }

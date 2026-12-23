@@ -370,6 +370,11 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   getIdentity?: () => MobileIdentity | null
   connectRemote: (input: RemoteNodeConfig) => Promise<void>
   switchToLocal: () => Promise<void>
+  /** The address these credentials sign in as; does not sign in. */
+  previewAddress: (input: {
+    username: string
+    password: string
+  }) => Promise<string>
   signIn: (input: {
     username: string
     password: string

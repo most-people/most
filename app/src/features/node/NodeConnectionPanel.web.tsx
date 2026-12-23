@@ -1,4 +1,3 @@
-import { isPasswordShort } from '../../remoteNode/identity'
 import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -49,9 +48,11 @@ export type NodeConnectionPanelProps = {
   autoOpen?: boolean
   client: MostBoxMobileClient
   snapshot: MobileCoreSnapshot
+  /** Opens the sign-in page; called when the node needs an account. */
+  onRequestSignIn?: () => void
 }
 
-type NodeOperation = 'connect' | 'local' | 'signIn' | 'signOut'
+type NodeOperation = 'connect' | 'local' | 'signOut'
 
 function shortAddress(value: string) {
   if (value.length <= 18) return value
@@ -71,6 +72,7 @@ export function NodeConnectionPanel({
   autoOpen = false,
   client,
   snapshot,
+  onRequestSignIn,
 }: NodeConnectionPanelProps) {
   const { locale, t } = useI18n()
   const { alert } = useFeedback()
@@ -81,19 +83,15 @@ export function NodeConnectionPanel({
   const [open, setOpen] = useState(false)
   const [url, setUrl] = useState(node.endpoint || '')
   const [invite, setInvite] = useState('')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
   const [operation, setOperation] = useState<NodeOperation | null>(null)
   const workingRef = useRef(false)
   const working = operation !== null
   const progressMessage = t(
-    operation === 'signIn'
-      ? 'node.account.signingIn'
-      : operation === 'signOut'
-        ? 'node.account.signingOut'
-        : operation === 'local'
-          ? 'node.connection.switchingLocal'
-          : 'node.connection.connecting'
+    operation === 'signOut'
+      ? 'node.account.signingOut'
+      : operation === 'local'
+        ? 'node.connection.switchingLocal'
+        : 'node.connection.connecting'
   )
 
   const history = client.getNodeHistory()
@@ -141,7 +139,8 @@ export function NodeConnectionPanel({
   const connect = async (nextUrl = url, nextInvite = invite) => {
     await run('connect', async () => {
       await client.connectRemote({ url: nextUrl, invite: nextInvite })
-      setOpen(client.getSnapshot().node.authenticated !== true)
+      setOpen(false)
+      if (client.getSnapshot().node.authenticated !== true) onRequestSignIn?.()
     })
   }
 
@@ -152,18 +151,15 @@ export function NodeConnectionPanel({
     })
   }
 
-  const signIn = async () => {
-    await run('signIn', async () => {
-      await client.signIn({ username, password })
-      setUsername('')
-      setPassword('')
-    })
-  }
-
   const signOut = async () => {
     await run('signOut', async () => {
       await client.signOut()
     })
+  }
+
+  const requestSignIn = () => {
+    setOpen(false)
+    onRequestSignIn?.()
   }
 
   const confirmSignOut = () => {
@@ -229,6 +225,15 @@ export function NodeConnectionPanel({
           ) : null}
           {remote && !node.authenticated ? (
             <Text style={styles.warning}>{t('node.account.required')}</Text>
+          ) : null}
+          {!accountName && onRequestSignIn ? (
+            <MostButton
+              icon={<LogIn size={16} color={theme.colors.onAccent} />}
+              onPress={onRequestSignIn}
+              variant="primary"
+            >
+              {t('node.account.signIn')}
+            </MostButton>
           ) : null}
 
           <View style={styles.accountRow}>
@@ -457,46 +462,14 @@ export function NodeConnectionPanel({
                       </MostButton>
                     </View>
                   ) : (
-                    <View style={styles.formFields}>
-                      <MostTextInput
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        editable={!working}
-                        onChangeText={setUsername}
-                        placeholder={t('node.account.username')}
-                        value={username}
-                      />
-                      <MostTextInput
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        editable={!working}
-                        onChangeText={setPassword}
-                        placeholder={t('node.account.password')}
-                        secureTextEntry
-                        value={password}
-                      />
-                      {isPasswordShort(password) && (
-                        <Text style={styles.passwordHint}>
-                          {t('node.account.passwordShort')}
-                        </Text>
-                      )}
-                      <MostButton
-                        disabled={working || !username.trim() || !password}
-                        icon={
-                          operation === 'signIn' ? (
-                            <ActivityIndicator color={theme.colors.onAccent} />
-                          ) : (
-                            <LogIn size={16} color={theme.colors.onAccent} />
-                          )
-                        }
-                        onPress={() => void signIn()}
-                        variant="primary"
-                      >
-                        {operation === 'signIn'
-                          ? t('node.account.signingIn')
-                          : t('node.account.signIn')}
-                      </MostButton>
-                    </View>
+                    <MostButton
+                      disabled={working}
+                      icon={<LogIn size={16} color={theme.colors.onAccent} />}
+                      onPress={requestSignIn}
+                      variant="primary"
+                    >
+                      {t('node.account.signIn')}
+                    </MostButton>
                   )}
                 </View>
               </BottomSheetCard>
@@ -580,14 +553,6 @@ function createConnectionStyles(theme: MostBoxTheme) {
     formSection: { gap: 10 },
     formTitle: { color: colors.text, fontSize: 13, fontWeight: '700' },
     formFields: { gap: 9 },
-    passwordHint: {
-      backgroundColor: colors.warningSoft,
-      borderRadius: 8,
-      color: colors.textSecondary,
-      fontSize: 12,
-      lineHeight: 17,
-      padding: 8,
-    },
     signedInRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
     signedInText: { flex: 1, gap: 2, minWidth: 0 },
     primaryText: { color: colors.text, fontSize: 14, fontWeight: '600' },

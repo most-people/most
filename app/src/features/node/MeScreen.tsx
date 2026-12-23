@@ -17,8 +17,7 @@ import {
 } from 'react-native'
 import { useMemo, type ReactNode } from 'react'
 import { AvatarSvg } from '../../ui/AvatarSvg'
-import { Avatar, Style } from '@dicebear/core'
-import planetsDefinition from '@dicebear/styles/planets.json'
+import { accountAvatarXml } from '../../ui/styleAvatar'
 import { localeNames, useI18n, type MessageKey } from '../../i18n'
 import type { MobileCoreSnapshot } from '../../mobileCore/types'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -70,12 +69,7 @@ export function MeScreen({
     remote: Platform.OS === 'web' || snapshot.node.mode === 'remote',
   })
   const avatarXml = useMemo(
-    () =>
-      address
-        ? new Avatar(new Style(planetsDefinition), {
-            seed: 'most.box@' + address,
-          }).toString()
-        : null,
+    () => (address ? accountAvatarXml(address) : null),
     [address]
   )
   const displayName =

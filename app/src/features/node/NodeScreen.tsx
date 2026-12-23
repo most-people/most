@@ -60,6 +60,7 @@ export type NodeScreenProps = {
   onOpenAccountDeletion: () => void | Promise<void>
   onOpenTerms: () => void | Promise<void>
   onRetryStartCore: () => void | Promise<void>
+  onRequestSignIn?: () => void
 }
 
 const LOG_LEVEL_LABELS: Record<LogLevel, MessageKey> = {
@@ -138,6 +139,7 @@ export function NodeScreen({
   onOpenAccountDeletion,
   onOpenTerms,
   onRetryStartCore,
+  onRequestSignIn,
 }: NodeScreenProps) {
   const { locale, t } = useI18n()
   const theme = useMostBoxTheme()
@@ -163,7 +165,11 @@ export function NodeScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <NodeConnectionPanel client={client} snapshot={snapshot} />
+      <NodeConnectionPanel
+        client={client}
+        snapshot={snapshot}
+        onRequestSignIn={onRequestSignIn}
+      />
       <BackgroundServicePanel
         localReady={
           snapshot.node.mode !== 'remote' && snapshot.node.status === 'ready'

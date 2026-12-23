@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { avatarStyles, styleAvatarXml } from './styleAvatar'
+import { accountAvatarXml, avatarStyles, styleAvatarXml } from './styleAvatar'
 
 test('style list matches the protocol registry', () => {
   assert.deepEqual(avatarStyles, [
@@ -38,4 +38,11 @@ test('leaves other values to the image path', () => {
   ]) {
     assert.equal(styleAvatarXml(value), null)
   }
+})
+
+test('account avatars are stable per address', () => {
+  const a = accountAvatarXml('0xabc')
+  assert.match(a, /^<svg/)
+  assert.equal(accountAvatarXml('0xabc'), a)
+  assert.notEqual(accountAvatarXml('0xdef'), a)
 })

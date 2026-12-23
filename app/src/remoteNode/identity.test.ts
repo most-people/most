@@ -10,6 +10,7 @@ import {
   MOBILE_IDENTITY_VERSION,
   buildMobileAuthHeader,
   createMobileIdentity,
+  deriveMobileAddress,
   isUsableDevice,
   readDeviceCertExpiry,
   reissueMobileDeviceCert,
@@ -78,6 +79,19 @@ describe('mobile remote identity', () => {
     assert.equal(
       readDeviceCertExpiry(identity.device.cert),
       GOLDEN_OPTIONS.now + DEVICE_CERT_TTL_MS
+    )
+  })
+
+  it('previews the same address that sign-in creates', async () => {
+    const identity = await createMobileIdentity(' alice ', 'password', {
+      deriveChatSeed: fixedSeed,
+    })
+    const address = await deriveMobileAddress(' alice ', 'password', {
+      deriveChatSeed: fixedSeed,
+    })
+    assert.equal(address, identity.address)
+    await assert.rejects(
+      deriveMobileAddress(' ', 'password', { deriveChatSeed: fixedSeed })
     )
   })
 

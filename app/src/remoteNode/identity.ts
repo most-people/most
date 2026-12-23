@@ -66,6 +66,37 @@ function hexToBytes(hex: string) {
  */
 export const MOBILE_IDENTITY_VERSION = 2
 
+async function deriveAccountWallet(
+  username: string,
+  password: string,
+  deriveChatSeed: (username: string, password: string) => Promise<string>
+) {
+  const seed = getBytes(await deriveChatSeed(username, password))
+  return {
+    seed,
+    wallet: HDNodeWallet.fromPhrase(Mnemonic.entropyToPhrase(seed)),
+  }
+}
+
+/** The account address a username and password sign in as, without signing in. */
+export async function deriveMobileAddress(
+  usernameInput: string,
+  password: string,
+  options: {
+    deriveChatSeed: (username: string, password: string) => Promise<string>
+  }
+) {
+  const username = usernameInput.trim()
+  if (!username || !password)
+    throw new Error('Username and password are required')
+  const { wallet } = await deriveAccountWallet(
+    username,
+    password,
+    options.deriveChatSeed
+  )
+  return wallet.address
+}
+
 export async function createMobileIdentity(
   usernameInput: string,
   password: string,
@@ -81,8 +112,11 @@ export async function createMobileIdentity(
   if (!username || !password)
     throw new Error('Username and password are required')
 
-  const seed = getBytes(await options.deriveChatSeed(username, password))
-  const wallet = HDNodeWallet.fromPhrase(Mnemonic.entropyToPhrase(seed))
+  const { seed, wallet } = await deriveAccountWallet(
+    username,
+    password,
+    options.deriveChatSeed
+  )
 
   const label =
     options.deviceLabel || `${Date.now()}:${Math.random()}:${Math.random()}`

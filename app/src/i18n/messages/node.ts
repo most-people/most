@@ -578,6 +578,36 @@ export const nodeMessages = {
       '密碼少於 18 個字元，帳號可能被離線暴力破解。建議用一句詩或一句歌詞作密碼；你也可以忽略此提示繼續使用。',
     en: 'This password is shorter than 18 characters, so the account could be cracked offline. A line of a poem or song works well. You can ignore this warning and continue.',
   },
+  'node.login.next': {
+    'zh-CN': '下一步',
+    'zh-TW': '下一步',
+    en: 'Next',
+  },
+  'node.login.checkAddress': {
+    'zh-CN': '检查地址',
+    'zh-TW': '檢查地址',
+    en: 'Check address',
+  },
+  'node.login.confirm': {
+    'zh-CN': '确认',
+    'zh-TW': '確認',
+    en: 'Confirm',
+  },
+  'node.login.showPassword': {
+    'zh-CN': '显示密码',
+    'zh-TW': '顯示密碼',
+    en: 'Show password',
+  },
+  'node.login.hidePassword': {
+    'zh-CN': '隐藏密码',
+    'zh-TW': '隱藏密碼',
+    en: 'Hide password',
+  },
+  'node.login.credentialsRequired': {
+    'zh-CN': '请输入用户名和密码',
+    'zh-TW': '請輸入使用者名稱和密碼',
+    en: 'Enter a username and password',
+  },
   'node.account.signIn': {
     'zh-CN': '登录',
     'zh-TW': '登入',

@@ -55,13 +55,18 @@ import {
   type FileFolder,
 } from './src/features/files/filesModel'
 import {
+  CONNECT_PATH,
+  LOGIN_PATH,
   getRootBackAction,
   getRootTabFromPathname,
   getRootTabPath,
   getTabPressAction,
+  isConnectPath,
+  isLoginPath,
   type RootTab,
 } from './src/navigation/rootNavigation'
 import { NodeScreen } from './src/features/node/NodeScreen'
+import { LoginScreen } from './src/features/node/LoginScreen'
 import { MeScreen } from './src/features/node/MeScreen'
 import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
@@ -174,11 +179,33 @@ function getInitialRootTab(fallback: RootTab) {
   return getRootTabFromPathname(window.location.pathname, fallback)
 }
 
-function updateRootTabRoute(tab: RootTab, replace = false) {
+function updateWebRoute(
+  path: string,
+  replace = false,
+  state: Record<string, unknown> = {}
+) {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return
   const method = replace ? 'replaceState' : 'pushState'
-  window.history[method]({}, '', getRootTabPath(tab))
+  window.history[method](state, '', path)
   window.dispatchEvent(new Event('most-route-change'))
+}
+
+function updateRootTabRoute(tab: RootTab, replace = false) {
+  updateWebRoute(getRootTabPath(tab), replace)
+}
+
+function getWebNodeView(pathname: string) {
+  if (pathname === '/transfer') return 'transfers'
+  if (isConnectPath(pathname)) return 'status'
+  return null
+}
+
+function isLoginRoute() {
+  return (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    isLoginPath(window.location.pathname)
+  )
 }
 
 async function readDevCidBytes(file: DocumentPickerAsset) {
@@ -320,13 +347,13 @@ function MostBoxApp() {
   const [joinChannelRequest, setJoinChannelRequest] = useState(0)
   const [chatUnread, setChatUnread] = useState(0)
   const chatNotifications = useChatNotificationPreference()
-  const [nodeView, setNodeView] = useState<'me' | 'status' | 'transfers'>(() =>
-    Platform.OS === 'web' &&
-    typeof window !== 'undefined' &&
-    window.location.pathname === '/transfer'
-      ? 'transfers'
-      : 'me'
+  const [nodeView, setNodeView] = useState<'me' | 'status' | 'transfers'>(
+    () =>
+      (Platform.OS === 'web' && typeof window !== 'undefined'
+        ? getWebNodeView(window.location.pathname)
+        : null) || 'me'
   )
+  const [loginRoute, setLoginRoute] = useState(isLoginRoute)
   const [openChannelRequest, setOpenChannelRequest] = useState<{
     channel: string
     token: number
@@ -427,13 +454,12 @@ function MostBoxApp() {
         defaultRootTab
       )
       setActiveTab(nextTab)
-      setNodeView(current =>
-        window.location.pathname === '/transfer'
-          ? 'transfers'
-          : current === 'transfers'
-            ? 'me'
-            : current
+      setNodeView(
+        current =>
+          getWebNodeView(window.location.pathname) ||
+          (current === 'me' ? current : 'me')
       )
+      setLoginRoute(isLoginRoute())
       setDiscoverRoute('home')
       setChatDetailRoute(isChatDetailRoute())
     }
@@ -444,7 +470,9 @@ function MostBoxApp() {
       window.location.pathname !== '/file' &&
       window.location.pathname !== '/transfer' &&
       window.location.pathname !== '/explore' &&
-      window.location.pathname !== '/dot'
+      window.location.pathname !== '/dot' &&
+      !isConnectPath(window.location.pathname) &&
+      !isLoginPath(window.location.pathname)
     ) {
       updateRootTabRoute(defaultRootTab, true)
     }
@@ -453,6 +481,12 @@ function MostBoxApp() {
       window.removeEventListener('most-route-change', onRouteChange)
     }
   }, [defaultRootTab])
+
+  // /login/ is only for signing in; once signed in it leads to the node page.
+  const signedInForRoute = currentSnapshot.node.authenticated === true
+  useEffect(() => {
+    if (loginRoute && signedInForRoute) updateWebRoute(CONNECT_PATH, true)
+  }, [loginRoute, signedInForRoute])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -560,8 +594,29 @@ function MostBoxApp() {
 
   const openNodeStatus = () => {
     setNodeView('status')
-    updateRootTabRoute('node')
+    updateWebRoute(CONNECT_PATH)
     setActiveTab('node')
+  }
+
+  const closeNodeStatus = () => {
+    setNodeView('me')
+    updateRootTabRoute('node')
+  }
+
+  // Marked so Back returns to the page that opened it; a /login/ opened
+  // directly (new tab, bookmark) has no such page and goes to /connect/.
+  const openLogin = () =>
+    updateWebRoute(LOGIN_PATH, false, { mostOpenedLogin: true })
+
+  const leaveLogin = () => {
+    if (
+      typeof window !== 'undefined' &&
+      window.history.state?.mostOpenedLogin === true
+    ) {
+      window.history.back()
+    } else {
+      updateWebRoute(CONNECT_PATH, true)
+    }
   }
 
   const openContactChannel = (channel: string) => {
@@ -860,6 +915,7 @@ function MostBoxApp() {
       activeTab,
       downloadModalOpen,
       transfersOpen: activeTab === 'node' && nodeView === 'transfers',
+      nodeStatusOpen: activeTab === 'node' && nodeView === 'status',
       filesLibraryOpen:
         PRODUCT_PROFILE.features.chat &&
         activeTab === 'files' &&
@@ -881,6 +937,10 @@ function MostBoxApp() {
     }
     if (action === 'closeTransfers') {
       closeTransfers()
+      return true
+    }
+    if (action === 'closeNodeStatus') {
+      closeNodeStatus()
       return true
     }
     if (action === 'closeDiscoverChild') {
@@ -1332,21 +1392,33 @@ function MostBoxApp() {
     filesView === 'library'
   const isChatDetail = activeTab === 'chat' && chatDetailRoute
   const isTransfersPage = activeTab === 'node' && nodeView === 'transfers'
-  const isSecondaryPage = isDiscoverChild || isFilesLibrary || isTransfersPage
+  const isNodeStatusPage = activeTab === 'node' && nodeView === 'status'
+  const isSecondaryPage =
+    isDiscoverChild || isFilesLibrary || isTransfersPage || isNodeStatusPage
   const hideTabBar =
-    isDiscoverChild || isChatDetail || isFilesLibrary || isTransfersPage
+    isDiscoverChild ||
+    isChatDetail ||
+    isFilesLibrary ||
+    isTransfersPage ||
+    isNodeStatusPage
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
-    : isDiscoverChild
-      ? t(discoverRoute === 'games' ? 'games.title' : 'quickSend.title')
-      : isFilesLibrary
-        ? t('nav.files')
-        : t(TAB_LABEL_KEYS[activeTab])
+    : isNodeStatusPage
+      ? t('me.nodeTitle')
+      : isDiscoverChild
+        ? t(discoverRoute === 'games' ? 'games.title' : 'quickSend.title')
+        : isFilesLibrary
+          ? t('nav.files')
+          : t(TAB_LABEL_KEYS[activeTab])
   const headerBackLabel = isSecondaryPage ? t('common.back') : ''
 
   const handleHeaderBack = () => {
     if (isTransfersPage) {
       closeTransfers()
+      return
+    }
+    if (isNodeStatusPage) {
+      closeNodeStatus()
       return
     }
     if (isDiscoverChild) {
@@ -1368,6 +1440,28 @@ function MostBoxApp() {
         >
           <ActivityIndicator size="large" color={theme.colors.accent} />
           <Text style={styles.startupTitle}>{t('app.node.starting')}</Text>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
+  }
+
+  const signedIn = currentSnapshot.node.authenticated === true
+  if (Platform.OS === 'web' && loginRoute && isNodeOnline && !signedIn) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView
+          edges={['top', 'right', 'bottom', 'left']}
+          style={styles.screen}
+        >
+          <StatusBar
+            barStyle={theme.statusBarStyle}
+            backgroundColor={theme.colors.background}
+          />
+          <LoginScreen
+            client={core}
+            onBack={leaveLogin}
+            onSignedIn={() => updateWebRoute(CONNECT_PATH, true)}
+          />
         </SafeAreaView>
       </SafeAreaProvider>
     )
@@ -1402,6 +1496,7 @@ function MostBoxApp() {
               autoOpen
               client={core}
               snapshot={currentSnapshot}
+              onRequestSignIn={openLogin}
             />
           </View>
         </SafeAreaView>
@@ -1516,7 +1611,7 @@ function MostBoxApp() {
                       ? 'quickSend.signedOut'
                       : null
                 }
-                onSignIn={openNodeStatus}
+                onSignIn={Platform.OS === 'web' ? openLogin : openNodeStatus}
                 revision={currentSnapshot.quickSendRevision || 0}
                 textEnabled={PRODUCT_PROFILE.features.quickSendText}
                 load={options => core.loadQuickSend(options)}
@@ -1649,6 +1744,7 @@ function MostBoxApp() {
                 }
                 onOpenTerms={() => openExternalUrl(TERMS_URL)}
                 onRetryStartCore={handleStartCore}
+                onRequestSignIn={Platform.OS === 'web' ? openLogin : undefined}
               />
             )}
           </View>

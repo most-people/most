@@ -34,6 +34,7 @@ import {
 } from '../remoteNode/connectionHistory'
 import {
   createMobileIdentity,
+  deriveMobileAddress,
   deviceCertRenewAt,
   reissueMobileDeviceCert,
   readDeviceCertExpiry,
@@ -176,6 +177,13 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#nodes = clearPreferredRemote(this.#nodes)
     await saveRemoteNodes(this.#nodes)
     this.#emit()
+  }
+
+  previewAddress(input: { username: string; password: string }) {
+    return deriveMobileAddress(input.username, input.password, {
+      deriveChatSeed: (username, password) =>
+        this.#local.deriveChatSeed(username, password),
+    })
   }
 
   async signIn(input: { username: string; password: string }) {

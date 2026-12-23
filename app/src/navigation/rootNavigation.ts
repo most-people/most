@@ -7,6 +7,22 @@ const WEB_TAB_PATHS = {
   node: '/dot',
 } as const
 
+/** Web-only child pages of the Me tab. */
+export const CONNECT_PATH = '/connect/'
+export const LOGIN_PATH = '/login/'
+
+export function normalizeWebPath(pathname: string) {
+  return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+}
+
+export function isConnectPath(pathname: string) {
+  return normalizeWebPath(pathname) === '/connect'
+}
+
+export function isLoginPath(pathname: string) {
+  return normalizeWebPath(pathname) === '/login'
+}
+
 export function getRootTabPath(tab: RootTab) {
   return WEB_TAB_PATHS[tab]
 }
@@ -15,6 +31,8 @@ export function getRootTabFromPathname(
   pathname: string,
   fallback: RootTab = 'chat'
 ): RootTab {
+  pathname = normalizeWebPath(pathname)
+  if (pathname === '/connect' || pathname === '/login') return 'node'
   if (pathname === WEB_TAB_PATHS.files) return 'files'
   if (pathname === WEB_TAB_PATHS.explore) return 'explore'
   if (pathname === WEB_TAB_PATHS.node || pathname === '/transfer') return 'node'
@@ -29,6 +47,7 @@ export type RootBackAction =
   | 'closeFilesLibrary'
   | 'closeDiscoverChild'
   | 'closeTransfers'
+  | 'closeNodeStatus'
   | 'exit'
 
 export function getTabPressAction(
@@ -42,6 +61,7 @@ export function getRootBackAction(input: {
   activeTab: RootTab
   downloadModalOpen: boolean
   transfersOpen?: boolean
+  nodeStatusOpen?: boolean
   filesLibraryOpen?: boolean
   languageModalOpen: boolean
   discoverRoute: 'home' | 'send' | 'games'
@@ -49,6 +69,7 @@ export function getRootBackAction(input: {
   if (input.languageModalOpen) return 'closeLanguage'
   if (input.downloadModalOpen) return 'closeReceive'
   if (input.transfersOpen) return 'closeTransfers'
+  if (input.nodeStatusOpen) return 'closeNodeStatus'
   if (input.filesLibraryOpen) return 'closeFilesLibrary'
   if (input.activeTab === 'explore' && input.discoverRoute !== 'home') {
     return 'closeDiscoverChild'
