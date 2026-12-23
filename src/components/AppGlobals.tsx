@@ -6,6 +6,7 @@ import { Toast } from '~/components/ui'
 import SeedUnlockModal from '~/components/SeedUnlockModal'
 import GlobalDownloadTasks from '~/features/cid/GlobalDownloadTasks'
 import { useAccountSyncAutoRegister } from '~/features/profile/useAccountSync'
+import { useAccountProfileSync } from '~/features/profile/useAccountProfileSync'
 
 export default function AppGlobals() {
   const pathname = useLocation({ select: location => location.pathname })
@@ -18,6 +19,7 @@ export default function AppGlobals() {
   const removeToast = useAppStore(s => s.removeToast)
 
   useAccountSyncAutoRegister()
+  useAccountProfileSync()
 
   useEffect(() => {
     initializeLocalData()
