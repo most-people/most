@@ -7,7 +7,6 @@ import {
   ListChecks,
   Gamepad2,
   MessageCircle,
-  Network,
   Send,
 } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
@@ -20,7 +19,6 @@ type DiscoverScreenProps = {
   onReceiveFile: () => void
   onOpenFiles: () => void
   onOpenTransfers: () => void
-  onOpenNode: () => void
   onOpenQuickSend: () => void
   onOpenGames: () => void
 }
@@ -31,7 +29,6 @@ export function DiscoverScreen({
   onReceiveFile,
   onOpenFiles,
   onOpenTransfers,
-  onOpenNode,
   onOpenQuickSend,
   onOpenGames,
 }: DiscoverScreenProps) {
@@ -94,12 +91,6 @@ export function DiscoverScreen({
       hint: t('discover.transfersHint'),
       Icon: ListChecks,
       onPress: onOpenTransfers,
-    },
-    {
-      title: t('nav.node'),
-      hint: t('discover.nodeHint'),
-      Icon: Network,
-      onPress: onOpenNode,
     },
   ]
   return (

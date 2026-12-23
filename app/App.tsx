@@ -470,7 +470,7 @@ function MostBoxApp() {
       window.location.pathname !== '/file' &&
       window.location.pathname !== '/transfer' &&
       window.location.pathname !== '/explore' &&
-      window.location.pathname !== '/dot' &&
+      window.location.pathname !== '/me' &&
       !isConnectPath(window.location.pathname) &&
       !isLoginPath(window.location.pathname)
     ) {
@@ -1630,7 +1630,6 @@ function MostBoxApp() {
                 onReceiveFile={openDownloadModal}
                 onOpenFiles={openFileLibrary}
                 onOpenTransfers={openTransfers}
-                onOpenNode={openNodeStatus}
                 onOpenQuickSend={() => setDiscoverRoute('send')}
                 onOpenGames={() => setDiscoverRoute('games')}
               />

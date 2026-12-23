@@ -140,11 +140,6 @@ export const coreMessages = {
     'zh-TW': '傳輸',
     en: 'Transfers',
   },
-  'nav.node': {
-    'zh-CN': '节点',
-    'zh-TW': '節點',
-    en: 'Node',
-  },
   'nav.chat': {
     'zh-CN': '聊天',
     'zh-TW': '聊天',

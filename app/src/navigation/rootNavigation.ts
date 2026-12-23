@@ -4,7 +4,7 @@ const WEB_TAB_PATHS = {
   chat: '/chat',
   files: '/file',
   explore: '/explore',
-  node: '/dot',
+  node: '/me',
 } as const
 
 /** Web-only child pages of the Me tab. */

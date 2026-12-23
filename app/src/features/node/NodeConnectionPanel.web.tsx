@@ -464,9 +464,8 @@ export function NodeConnectionPanel({
                   ) : (
                     <MostButton
                       disabled={working}
-                      icon={<LogIn size={16} color={theme.colors.onAccent} />}
+                      icon={<LogIn size={16} color={theme.colors.accent} />}
                       onPress={requestSignIn}
-                      variant="primary"
                     >
                       {t('node.account.signIn')}
                     </MostButton>
