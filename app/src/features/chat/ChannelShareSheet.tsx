@@ -1,22 +1,29 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
-import { Copy, Share2 } from 'lucide-react-native'
+import { Check, Copy, X } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
-import { BottomSheetCard, MostButton, MostTextInput } from '../../ui/components'
+import {
+  BottomSheetCard,
+  IconButton,
+  MostButton,
+  MostTextInput,
+} from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import { channelShareText, type JoinedChannel } from './conversationModel'
 import { FeedbackModalHost } from '../../ui/feedback'
+
+const COPIED_RESET_MS = 2000
 
 type ChannelShareSheetProps = {
   channel: JoinedChannel
@@ -37,41 +44,42 @@ export function ChannelShareSheet({
   const theme = useMostBoxTheme()
   const styles = createStyles(theme.colors)
   const [remark, setRemark] = useState(channel.remark)
-  const [working, setWorking] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [error, setError] = useState('')
+  const [copyError, setCopyError] = useState('')
+  const [remarkError, setRemarkError] = useState('')
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const name = channelShareText(channel)
-  const run = async (share: boolean) => {
-    if (working) return
-    setWorking(true)
-    setError('')
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    },
+    []
+  )
+
+  const copyName = async () => {
+    setCopyError('')
     try {
-      if (share && Platform.OS !== 'web') {
-        await Share.share({ message: name, title: `MostBox · ${name}` })
-      } else if (share && typeof navigator !== 'undefined' && navigator.share) {
-        await navigator.share({ text: name, title: `MostBox · ${name}` })
-      } else {
-        await Clipboard.setStringAsync(name)
-        setCopied(true)
-      }
-    } catch (nextError) {
-      if (!(nextError instanceof Error && nextError.name === 'AbortError'))
-        setError(t('chat.channelShareFailed'))
-    } finally {
-      setWorking(false)
+      await Clipboard.setStringAsync(name)
+      setCopied(true)
+      if (copiedTimer.current) clearTimeout(copiedTimer.current)
+      copiedTimer.current = setTimeout(() => setCopied(false), COPIED_RESET_MS)
+    } catch {
+      setCopyError(t('app.clipboard.failed'))
     }
   }
   const saveRemark = async () => {
-    if (working) return
-    setWorking(true)
-    setError('')
+    if (saving) return
+    setSaving(true)
+    setRemarkError('')
     try {
       await onSaveRemark(remark.trim())
       setRemark(remark.trim())
     } catch {
-      setError(t('contacts.remarkSaveFailed'))
+      setRemarkError(t('contacts.remarkSaveFailed'))
     } finally {
-      setWorking(false)
+      setSaving(false)
     }
   }
   return (
@@ -86,62 +94,93 @@ export function ChannelShareSheet({
             keyboardShouldPersistTaps="handled"
           >
             <BottomSheetCard>
-              <Text accessibilityRole="header" style={styles.title}>
-                {t('chat.channelInfo')}
-              </Text>
-              <Text selectable style={styles.name}>
-                {name}
-              </Text>
-              <Text style={styles.hint}>{t('chat.channelShareHint')}</Text>
-              {channel.public ? (
-                <Text style={styles.publicNotice}>
-                  {t('chat.details.publicNotice')}
+              <View style={styles.header}>
+                <Text accessibilityRole="header" style={styles.title}>
+                  {t('chat.channelInfo')}
                 </Text>
-              ) : null}
-              {copied ? (
-                <Text accessibilityRole="alert" style={styles.success}>
-                  {t('chat.copied')}
+                <IconButton
+                  variant="ghost"
+                  accessibilityLabel={t('common.close')}
+                  onPress={onClose}
+                >
+                  <X size={22} color={theme.colors.text} />
+                </IconButton>
+              </View>
+
+              <Text style={styles.sectionLabel}>
+                {t('chat.channelInfo.channelId')}
+              </Text>
+              <View style={styles.nameRow}>
+                <Text selectable numberOfLines={2} style={styles.name}>
+                  {name}
                 </Text>
-              ) : null}
-              {error ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(
+                    copied ? 'chat.copied' : 'chat.copyChannelName'
+                  )}
+                  onPress={() => void copyName()}
+                  style={({ pressed }) => [
+                    styles.copyButton,
+                    pressed ? styles.pressed : null,
+                  ]}
+                >
+                  {copied ? (
+                    <Check size={16} color={theme.colors.accent} />
+                  ) : (
+                    <Copy size={16} color={theme.colors.accent} />
+                  )}
+                  <Text style={styles.copyLabel}>
+                    {t(copied ? 'chat.copied' : 'common.copy')}
+                  </Text>
+                </Pressable>
+              </View>
+              {copyError ? (
                 <Text accessibilityRole="alert" style={styles.error}>
-                  {error}
+                  {copyError}
                 </Text>
               ) : null}
-              <View style={styles.actions}>
-                <Text style={styles.remark}>{t('contacts.rename')}</Text>
+              <Text style={styles.hint}>
+                {t(
+                  channel.public
+                    ? 'chat.channelInfo.publicHint'
+                    : 'chat.channelInfo.privateHint'
+                )}
+              </Text>
+
+              <Text style={styles.sectionLabel}>
+                {t('chat.channelInfo.remark')}
+              </Text>
+              <View style={styles.remarkRow}>
                 <MostTextInput
-                  accessibilityLabel={t('contacts.rename')}
+                  accessibilityLabel={t('chat.channelInfo.remark')}
                   value={remark}
                   onChangeText={setRemark}
-                  editable={!working}
-                  placeholder={t('contacts.renamePlaceholder')}
+                  editable={!saving}
+                  placeholder={t('chat.channelInfo.remarkPlaceholder')}
                   onSubmitEditing={() => void saveRemark()}
+                  style={styles.remarkInput}
                 />
                 <MostButton
-                  disabled={working || remark.trim() === channel.remark}
+                  disabled={saving || remark.trim() === channel.remark}
                   onPress={() => void saveRemark()}
                   variant="primary"
                 >
                   {t('common.save')}
                 </MostButton>
-                <MostButton
-                  disabled={working}
-                  onPress={() => void run(false)}
-                  icon={<Copy size={18} color={theme.colors.text} />}
-                >
-                  {t('chat.copyChannelName')}
-                </MostButton>
-                <MostButton
-                  disabled={working}
-                  onPress={() => void run(true)}
-                  icon={<Share2 size={18} color={theme.colors.text} />}
-                >
-                  {t('chat.shareChannel')}
-                </MostButton>
-                {blockedUsers.length ? (
-                  <>
-                    <Text style={styles.remark}>{t('chat.blockedUsers')}</Text>
+              </View>
+              {remarkError ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {remarkError}
+                </Text>
+              ) : null}
+
+              {blockedUsers.length ? (
+                <>
+                  <Text style={styles.sectionLabel}>
+                    {t('chat.blockedUsers')}
+                  </Text>
+                  <View style={styles.blockedList}>
                     {blockedUsers.map(user => (
                       <View key={user.author} style={styles.blockedRow}>
                         <Text numberOfLines={1} style={styles.blockedName}>
@@ -152,12 +191,9 @@ export function ChannelShareSheet({
                         </MostButton>
                       </View>
                     ))}
-                  </>
-                ) : null}
-                <MostButton variant="ghost" onPress={onClose}>
-                  {t('common.close')}
-                </MostButton>
-              </View>
+                  </View>
+                </>
+              ) : null}
             </BottomSheetCard>
           </ScrollView>
         </SafeAreaView>
@@ -172,24 +208,42 @@ function createStyles(colors: ReturnType<typeof useMostBoxTheme>['colors']) {
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
     fill: { flex: 1 },
     scroll: { flexGrow: 1, justifyContent: 'flex-end' },
-    title: { color: colors.text, fontSize: 20, fontWeight: '700' },
-    remark: { color: colors.text, fontSize: 17, marginTop: 16 },
-    name: {
-      color: colors.text,
-      fontSize: 21,
-      fontWeight: '600',
-      marginVertical: 16,
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
-    hint: { color: colors.textMuted, fontSize: 14, lineHeight: 21 },
-    publicNotice: {
+    title: { color: colors.text, fontSize: 20, fontWeight: '700' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    name: { flex: 1, color: colors.text, fontSize: 18, fontWeight: '600' },
+    copyButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 36,
+      paddingHorizontal: 12,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
+    copyLabel: { color: colors.accent, fontSize: 14, fontWeight: '600' },
+    pressed: { opacity: 0.7 },
+    hint: {
       color: colors.textMuted,
-      fontSize: 13,
-      lineHeight: 19,
+      fontSize: 14,
+      lineHeight: 20,
       marginTop: 8,
     },
-    success: { color: colors.accent, marginTop: 12 },
-    error: { color: colors.danger, marginTop: 12 },
-    actions: { gap: 12, marginTop: 20 },
+    sectionLabel: {
+      color: colors.textMuted,
+      fontSize: 14,
+      marginTop: 24,
+      marginBottom: 8,
+    },
+    remarkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    remarkInput: { flex: 1 },
+    error: { color: colors.danger, fontSize: 13, marginTop: 6 },
+    blockedList: { gap: 8 },
     blockedRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     blockedName: { flex: 1, color: colors.text, fontSize: 15 },
   })

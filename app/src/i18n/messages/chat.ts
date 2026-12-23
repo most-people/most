@@ -1,11 +1,4 @@
 export const chatMessages = {
-  'chat.details.publicNotice': {
-    'zh-CN':
-      '公开频道：任何知道这个名字的人都能加入和阅读。私密聊天请新建频道，它会使用随机凭证。',
-    'zh-TW':
-      '公開頻道：任何知道這個名稱的人都能加入和閱讀。私密聊天請新建頻道，它會使用隨機憑證。',
-    en: 'Public channel: anyone who knows this name can join and read it. For a private chat, create a new channel; it uses a random credential.',
-  },
   'chat.clearSearch': {
     'zh-CN': '清空搜索',
     'zh-TW': '清空搜尋',
@@ -16,27 +9,35 @@ export const chatMessages = {
     'zh-TW': '頻道資訊',
     en: 'Channel info',
   },
+  'chat.channelInfo.privateHint': {
+    'zh-CN': '发给朋友，对方输入后就能加入。拿到它的人都能看到消息。',
+    'zh-TW': '傳給朋友，對方輸入後就能加入。拿到它的人都能看到訊息。',
+    en: 'Send it to friends so they can join. Anyone who has it can read the messages.',
+  },
+  'chat.channelInfo.publicHint': {
+    'zh-CN': '公开频道，任何人输入这个 ID 都能加入并看到消息。',
+    'zh-TW': '公開頻道，任何人輸入這個 ID 都能加入並看到訊息。',
+    en: 'Public channel: anyone who enters this ID can join and read the messages.',
+  },
+  'chat.channelInfo.channelId': {
+    'zh-CN': '频道 ID',
+    'zh-TW': '頻道 ID',
+    en: 'Channel ID',
+  },
+  'chat.channelInfo.remark': {
+    'zh-CN': '备注',
+    'zh-TW': '備註',
+    en: 'Remark',
+  },
+  'chat.channelInfo.remarkPlaceholder': {
+    'zh-CN': '给频道起个备注，只有你能看到',
+    'zh-TW': '給頻道取個備註，只有你看得到',
+    en: 'A remark only you can see',
+  },
   'chat.copyChannelName': {
     'zh-CN': '复制频道',
     'zh-TW': '複製頻道',
     en: 'Copy channel',
-  },
-  'chat.shareChannel': {
-    'zh-CN': '分享频道',
-    'zh-TW': '分享頻道',
-    en: 'Share channel',
-  },
-  'chat.channelShareHint': {
-    'zh-CN':
-      '把频道名称发给朋友，让对方在 MostBox 的“创建或加入频道”中输入相同名称。备注不会改变频道名称。频道名称不是私密邀请，知道名称的人可以加入；消息在在线节点之间同步。',
-    'zh-TW':
-      '把頻道名稱傳給朋友，讓對方在 MostBox 的「建立或加入頻道」中輸入相同名稱。備註不會改變頻道名稱。頻道名稱不是私人邀請，知道名稱的人可以加入；訊息在上線節點之間同步。',
-    en: 'Send the channel name to a friend and ask them to enter it in Create or join a channel in MostBox. A remark does not change the channel name. Anyone who knows the name can join; messages sync between online peers.',
-  },
-  'chat.channelShareFailed': {
-    'zh-CN': '无法分享频道，请重试或复制频道名称。',
-    'zh-TW': '無法分享頻道，請重試或複製頻道名稱。',
-    en: 'Could not share this channel. Try again or copy its name.',
   },
   'chat.notifications.title': {
     'zh-CN': '新消息提醒',

@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -156,19 +155,6 @@ export function ContactsScreen({
             .catch(() => toast(t('app.clipboard.failed'), 'error'))
         },
       },
-      ...(Platform.OS !== 'web'
-        ? [
-            {
-              text: t('chat.shareChannel'),
-              onPress: () => {
-                void Share.share({
-                  message: channelShareText(channel),
-                  title: `MostBox · #${channel.name}`,
-                }).catch(() => toast(t('chat.channelShareFailed'), 'error'))
-              },
-            },
-          ]
-        : []),
       {
         text: t('contacts.rename'),
         onPress: () => {
