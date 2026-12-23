@@ -170,8 +170,8 @@ export function collectIosReleaseIssues({
     'NSLocalNetworkUsageDescription is required for P2P networking'
   )
   requireValue(
-    expo?.ios?.infoPlist?.ITSAppUsesNonExemptEncryption === true,
-    'iOS build must declare ITSAppUsesNonExemptEncryption; MostBox uses its own channel and file encryption, which is not export-exempt'
+    expo?.ios?.infoPlist?.ITSAppUsesNonExemptEncryption === false,
+    'iOS build must declare ITSAppUsesNonExemptEncryption=false (no non-exempt encryption)'
   )
 
   const privacyManifest = expo?.ios?.privacyManifests
