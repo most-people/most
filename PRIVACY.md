@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 17, 2026
+Last updated: December 24, 2026
 
 MostBox is an open-source, peer-to-peer application. This policy describes the
 data flows implemented by the software in this repository. It does not make
@@ -22,6 +22,15 @@ When a user enables P2P features, MostBox connects to Hyperswarm bootstrap
 infrastructure and other peers. Network participants and infrastructure
 providers may observe information needed to establish a connection, including
 IP addresses, timing, topics, and traffic volume.
+
+Games (random-match Gomoku, `docs/protocol/v2/gomoku.md`) connect a user
+directly to a random player. Each game uses a new temporary key that is not
+linked to the account or device, but the other player can see the user's IP
+address. Moves and chat go only between the two devices; no game server exists
+and nothing about a game is written to disk. Chat is filtered on the device
+(offensive words become `＊` before sending and after receiving). A report is an
+email the user sends, with the mode, the time, and the other player's recent
+messages.
 
 MostBox does not use a relay by default. A desktop or daemon operator can set
 `relayPublicKey` in the node configuration to a relay of their choice, and a
