@@ -1,7 +1,6 @@
 import type {
   AccountSyncInfo,
   CancelDownloadInput,
-  CancelP2PPingInput,
   CoreListener,
   DeleteHoldingInput,
   DownloadLinkInput,
@@ -21,34 +20,37 @@ import type {
   ChannelPresenceInput,
   RemoteNodeConfig,
   ShareFolderInput,
-  StartP2PPingInput,
+  QuickSendInput,
+  GomokuListener,
+  GomokuMode,
 } from './types'
 import { BareWorkletMostBoxCore } from './workletClient'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
 import {
   buildNodeHistory,
   clearPreferredRemote,
-  isLoopbackNodeUrl,
   saveRemoteNode,
-  setRemoteAccountSync,
   type StoredRemoteNode,
 } from '../remoteNode/connectionHistory'
 import {
   createMobileIdentity,
+  deriveMobileAddress,
   deviceCertRenewAt,
   reissueMobileDeviceCert,
   readDeviceCertExpiry,
-  signLegacyAccountMigration,
 } from '../remoteNode/identity'
 import { resolveRemoteUrl } from '../remoteNode/protocol'
 import {
+  loadBootstrap,
   loadMobileIdentity,
+  loadRelayPublicKey,
   loadRemoteNodes,
+  saveBootstrap,
+  saveRelayPublicKey,
   saveMobileIdentity,
   saveRemoteNodes,
 } from '../remoteNode/storage'
 import { hasActiveTransfers, startPreferredOrLocal } from './nodeSelection'
-
 const LOCAL_DAEMON_CONFIG: RemoteNodeConfig = {
   url: 'http://localhost:1976',
   invite: '',
@@ -80,7 +82,11 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#remoteOnly = options.remoteOnly === true
     this.#remoteEnabled = options.remoteEnabled !== false
     this.#mode = this.#remoteOnly ? 'remote' : 'local'
-    this.#local = new BareWorkletMostBoxCore(options)
+    this.#local = new BareWorkletMostBoxCore({
+      ...options,
+      loadBootstrap,
+      loadRelayPublicKey,
+    })
     this.#active = this.#local
     this.#snapshot = this.#decorateSnapshot(this.#local.getSnapshot())
     this.#subscribeActive()
@@ -173,6 +179,13 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#emit()
   }
 
+  previewAddress(input: { username: string; password: string }) {
+    return deriveMobileAddress(input.username, input.password, {
+      deriveChatSeed: (username, password) =>
+        this.#local.deriveChatSeed(username, password),
+    })
+  }
+
   async signIn(input: { username: string; password: string }) {
     this.#assertSwitchAllowed()
     const identity = await createMobileIdentity(
@@ -183,18 +196,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
           this.#local.deriveChatSeed(username, password),
       }
     )
-    // The approval needs the password, so it is made at sign-in: after an
-    // upgrade the user may sign in on the local node (e.g. the remote node was
-    // unreachable) before reconnecting to it (#activate sends it then). Deriving the
-    // v1 key is slow on older phones, so local-only users skip it.
-    const mayHaveRemoteData = this.#mode === 'remote' || this.#nodes.length > 0
-    if (mayHaveRemoteData) {
-      identity.legacyMigration = await signLegacyAccountMigration(
-        input.username,
-        input.password,
-        identity.address
-      ).catch(() => undefined)
-    }
     if (this.#mode === 'remote' && this.#remoteConfig) {
       const remote = new RemoteMostBoxCore(this.#remoteConfig, identity)
       try {
@@ -202,12 +203,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
       } catch (error) {
         await remote.stop()
         throw error
-      }
-      // Best effort: move the v1 account's data on this node to the v2 identity.
-      if (identity.legacyMigration) {
-        await remote
-          .migrateLegacyAccount(identity.legacyMigration)
-          .catch(() => {})
       }
       await saveMobileIdentity(identity)
       this.#identity = identity
@@ -217,6 +212,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
       this.#identity = identity
       this.#snapshot = this.#decorateSnapshot(this.#active.getSnapshot())
       this.#emit()
+      void this.#registerAccountSync()
     }
     return identity
   }
@@ -252,9 +248,11 @@ export class MobileNodeClient implements MostBoxMobileClient {
   async signOut() {
     this.#assertSwitchAllowed()
     // 退出登录后节点不应继续持有同步密钥（尽力而为，失败不阻止退出）。
-    await this.#remoteCore()
-      ?.unregisterAccountSync()
-      .catch(() => {})
+    if (this.#identity) {
+      await this.#active
+        .unregisterAccountSync(this.#identity.address)
+        .catch(() => {})
+    }
     await saveMobileIdentity(null)
     this.#identity = null
     if (this.#mode === 'remote' && this.#remoteConfig) {
@@ -285,54 +283,43 @@ export class MobileNodeClient implements MostBoxMobileClient {
   }
 
   async getAccountSync(): Promise<AccountSyncInfo> {
-    const remote = this.#remoteCore()
-    const url = this.#remoteConfig?.url || ''
-    if (!remote || !this.#identity) {
-      return { available: false, automatic: false, enabled: false, devices: 0 }
+    const identity = this.#identity
+    const empty = { devices: 0, keepAllFiles: false, missingFiles: 0 }
+    if (!identity) return { available: false, ...empty }
+    try {
+      const status = await this.#active.getAccountSyncStatus(identity.address)
+      return { available: true, ...status }
+    } catch {
+      return { available: true, ...empty }
     }
-    const automatic = isLoopbackNodeUrl(url)
-    const enabled = this.#isAccountSyncAllowed()
-    let devices = 0
-    if (enabled) {
-      try {
-        devices = (await remote.getAccountSyncStatus()).devices
-      } catch {}
-    }
-    return { available: true, automatic, enabled, devices }
   }
 
-  /** 远程节点必须经用户明确开启才会收到同步密钥；关闭会从节点删除它。 */
-  async setAccountSync(enabled: boolean): Promise<AccountSyncInfo> {
-    const remote = this.#remoteCore()
-    const url = this.#remoteConfig?.url || ''
-    if (!remote || !this.#identity || isLoopbackNodeUrl(url)) {
-      return this.getAccountSync()
-    }
-    if (enabled) await remote.registerAccountSync()
-    else await remote.unregisterAccountSync()
-    this.#nodes = setRemoteAccountSync(this.#nodes, url, enabled)
-    await saveRemoteNodes(this.#nodes)
-    return this.getAccountSync()
+  async setKeepAllFiles(enabled: boolean) {
+    const identity = this.#identity
+    if (!identity) return
+    await this.#active.registerAccountSync(identity, { keepAllFiles: enabled })
   }
 
-  #remoteCore() {
-    return this.#mode === 'remote' && this.#active instanceof RemoteMostBoxCore
-      ? this.#active
-      : null
+  registerAccountSync(
+    identity: MobileIdentity,
+    options?: { keepAllFiles?: boolean }
+  ) {
+    return this.#active.registerAccountSync(identity, options)
   }
 
-  #isAccountSyncAllowed() {
-    const url = this.#remoteConfig?.url || ''
-    return (
-      isLoopbackNodeUrl(url) ||
-      this.#nodes.some(node => node.url === url && node.accountSync)
-    )
+  unregisterAccountSync(address: string) {
+    return this.#active.unregisterAccountSync(address)
   }
 
-  async #registerAccountSyncIfAllowed() {
-    const remote = this.#remoteCore()
-    if (!remote || !this.#identity || !this.#isAccountSyncAllowed()) return
-    await remote.registerAccountSync().catch(() => {})
+  getAccountSyncStatus(address: string) {
+    return this.#active.getAccountSyncStatus(address)
+  }
+
+  /** 登录即同步：当前节点就是这个账号的一台设备。 */
+  async #registerAccountSync() {
+    const identity = this.#identity
+    if (!identity) return
+    await this.#active.registerAccountSync(identity).catch(() => {})
   }
 
   async #startRemoteCore(config: RemoteNodeConfig) {
@@ -346,16 +333,26 @@ export class MobileNodeClient implements MostBoxMobileClient {
     }
   }
 
-  startP2PPing(input: StartP2PPingInput) {
-    return this.#active.startP2PPing(input)
-  }
-
   runNativeScryptBenchmark() {
     return this.#local.runNativeScryptBenchmark()
   }
 
-  cancelP2PPing(input: CancelP2PPingInput = {}) {
-    return this.#active.cancelP2PPing(input)
+  /** DHT bootstrap of the built-in node; changes apply after an app restart. */
+  getBootstrap() {
+    return loadBootstrap()
+  }
+
+  setBootstrap(bootstrap: string[]) {
+    return saveBootstrap(bootstrap)
+  }
+
+  /** Blind relay of the built-in node; changes apply after an app restart. */
+  getRelayPublicKey() {
+    return loadRelayPublicKey()
+  }
+
+  setRelayPublicKey(relayPublicKey: string) {
+    return saveRelayPublicKey(relayPublicKey)
   }
 
   publishFile(input: PublishFileInput) {
@@ -450,6 +447,96 @@ export class MobileNodeClient implements MostBoxMobileClient {
     return this.#active.sendChannelMessage(input)
   }
 
+  // Quick send for the signed-in account; only the built-in node has it.
+  #quickSendTarget() {
+    const address = this.#identity?.address
+    if (!address) throw new Error('Sign in to use quick send')
+    const core = this.#active
+    if (!core.listQuickSend || !core.sendQuickSend || !core.deleteQuickSend) {
+      throw new Error('Quick send is unavailable on this node')
+    }
+    return {
+      address,
+      core: core as Required<
+        Pick<
+          MostBoxMobileCore,
+          'listQuickSend' | 'sendQuickSend' | 'deleteQuickSend'
+        >
+      >,
+    }
+  }
+
+  async loadQuickSend(options: { before?: string | null } = {}) {
+    const { address, core } = this.#quickSendTarget()
+    return core.listQuickSend(address, options)
+  }
+
+  async postQuickSend(input: QuickSendInput) {
+    const { address, core } = this.#quickSendTarget()
+    return core.sendQuickSend(address, input)
+  }
+
+  async removeQuickSend(id: string) {
+    const { address, core } = this.#quickSendTarget()
+    await core.deleteQuickSend(address, id)
+  }
+
+  // Random-match Gomoku; only the built-in node has it.
+  #gomokuTarget() {
+    const core = this.#active
+    if (
+      !core.getGomoku ||
+      !core.startGomoku ||
+      !core.nextGomoku ||
+      !core.leaveGomoku ||
+      !core.sendGomokuMessage ||
+      !core.playGomokuMove ||
+      !core.subscribeGomoku
+    ) {
+      throw new Error('Games are unavailable on this node')
+    }
+    return core as Required<
+      Pick<
+        MostBoxMobileCore,
+        | 'getGomoku'
+        | 'startGomoku'
+        | 'nextGomoku'
+        | 'leaveGomoku'
+        | 'sendGomokuMessage'
+        | 'playGomokuMove'
+        | 'subscribeGomoku'
+      >
+    >
+  }
+
+  async getGomoku() {
+    return this.#gomokuTarget().getGomoku()
+  }
+
+  async startGomoku(mode: GomokuMode) {
+    return this.#gomokuTarget().startGomoku(mode)
+  }
+
+  async nextGomoku(mode?: GomokuMode) {
+    return this.#gomokuTarget().nextGomoku(mode)
+  }
+
+  async leaveGomoku() {
+    return this.#gomokuTarget().leaveGomoku()
+  }
+
+  async sendGomokuMessage(text: string) {
+    return this.#gomokuTarget().sendGomokuMessage(text)
+  }
+
+  async playGomokuMove(cell: number) {
+    return this.#gomokuTarget().playGomokuMove(cell)
+  }
+
+  subscribeGomoku(listener: GomokuListener) {
+    return this.#gomokuTarget().subscribeGomoku(listener)
+  }
+
   getSnapshot() {
     return this.#clone(this.#snapshot)
   }
@@ -465,13 +552,6 @@ export class MobileNodeClient implements MostBoxMobileClient {
     mode: 'local' | 'remote',
     config: RemoteNodeConfig | null
   ) {
-    const migration = this.#identity?.legacyMigration
-    if (mode === 'remote' && migration && next instanceof RemoteMostBoxCore) {
-      // Best effort and idempotent: the node moves the v1 data once. Done
-      // before the switch so screens that load channels on the new node see
-      // the migrated membership.
-      await next.migrateLegacyAccount(migration).catch(() => {})
-    }
     const previous = this.#active
     this.#activeUnsubscribe?.()
     this.#active = next
@@ -481,7 +561,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     if (previous !== next) await previous.stop()
     this.#snapshot = this.#decorateSnapshot(next.getSnapshot())
     this.#emit()
-    void this.#registerAccountSyncIfAllowed()
+    void this.#registerAccountSync()
   }
 
   #subscribeActive() {
@@ -551,15 +631,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
           items.map(item => ({ ...item })),
         ])
       ),
-      p2pPing: snapshot.p2pPing
-        ? {
-            ...snapshot.p2pPing,
-            directions: {
-              hostToJoin: { ...snapshot.p2pPing.directions.hostToJoin },
-              joinToHost: { ...snapshot.p2pPing.directions.joinToHost },
-            },
-          }
-        : null,
+      quickSendRevision: snapshot.quickSendRevision,
       logs: snapshot.logs.map(item => ({ ...item })),
     }
   }

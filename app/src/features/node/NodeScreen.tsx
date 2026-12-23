@@ -8,15 +8,12 @@ import {
   View,
 } from 'react-native'
 import {
-  Activity,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   ExternalLink,
   FileText,
-  HardDrive,
   Radio,
-  ShieldCheck,
 } from 'lucide-react-native'
 import { useI18n, type MessageKey } from '../../i18n'
 import type {
@@ -37,8 +34,12 @@ import {
   useMostBoxTheme,
 } from '../../ui/theme'
 import { NodeConnectionPanel } from './NodeConnectionPanel'
+import { NodeMetrics } from './NodeMetrics'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 import { ScryptBenchmarkPanel } from '../../devtools/ScryptBenchmarkPanel'
+import { BootstrapSection } from './BootstrapSection'
+import { RelaySection } from './RelaySection'
+import { connectionPathEntries } from './connectionPathModel'
 
 // Dev builds, or a release build made with EXPO_PUBLIC_SCRYPT_BENCHMARK=1 to
 // measure scrypt at release speed on a phone (docs/protocol/v2/signatures.md §7.2).
@@ -101,30 +102,6 @@ function SectionTitle({
   )
 }
 
-function Metric({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode
-  label: string
-  value: string
-}) {
-  const theme = useMostBoxTheme()
-  const styles = nodeScreenStyles[theme.mode]
-  return (
-    <View style={styles.metric}>
-      <View style={styles.metricIcon}>{icon}</View>
-      <Text maxFontSizeMultiplier={2} style={styles.metricValue}>
-        {value}
-      </Text>
-      <Text maxFontSizeMultiplier={2} style={styles.metricLabel}>
-        {label}
-      </Text>
-    </View>
-  )
-}
-
 export function NodeScreen({
   client,
   reselectToken,
@@ -144,6 +121,7 @@ export function NodeScreen({
   const scrollRef = useRef<ScrollView>(null)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const recentLogs = snapshot.logs.slice(0, 6)
+  const pathEntries = connectionPathEntries(snapshot.node.connectionPaths)
   const isRemote = snapshot.node.mode === 'remote'
 
   useEffect(() => {
@@ -205,30 +183,7 @@ export function NodeScreen({
             </Pressable>
           </View>
         ) : null}
-        <View
-          style={[
-            styles.metrics,
-            accessibilityLayout ? styles.metricsAccessibility : null,
-          ]}
-        >
-          <Metric
-            icon={<Activity size={17} color={theme.colors.accent} />}
-            label={t('node.metric.onlinePeers')}
-            value={String(snapshot.node.peerCount)}
-          />
-          <Metric
-            icon={<HardDrive size={17} color={theme.colors.info} />}
-            label={t(
-              isRemote ? 'node.metric.remoteFiles' : 'node.metric.localSeeds'
-            )}
-            value={String(snapshot.holdings.length)}
-          />
-          <Metric
-            icon={<ShieldCheck size={17} color={theme.colors.warning} />}
-            label={t('node.metric.attachmentVerification')}
-            value={t('node.metric.enabled')}
-          />
-        </View>
+        <NodeMetrics snapshot={snapshot} />
       </View>
 
       <View style={styles.section}>
@@ -262,6 +217,20 @@ export function NodeScreen({
             <ChevronDown size={18} color={theme.colors.textSecondary} />
           )}
         </Pressable>
+        {diagnosticsOpen && pathEntries.length ? (
+          <Text maxFontSizeMultiplier={2} style={styles.emptyText}>
+            {t('node.diagnostics.paths', {
+              summary: pathEntries
+                .map(entry =>
+                  t('node.path.count', {
+                    label: t(entry.key),
+                    count: entry.count,
+                  })
+                )
+                .join(' · '),
+            })}
+          </Text>
+        ) : null}
         {diagnosticsOpen ? (
           recentLogs.length ? (
             <View style={styles.logList}>
@@ -296,6 +265,15 @@ export function NodeScreen({
               {t('node.diagnostics.emptyBody')}
             </Text>
           )
+        ) : null}
+        {diagnosticsOpen && !isRemote && client.getBootstrap ? (
+          <BootstrapSection client={client} />
+        ) : null}
+        {diagnosticsOpen &&
+        !isRemote &&
+        PRODUCT_PROFILE.features.relay &&
+        client.getRelayPublicKey ? (
+          <RelaySection client={client} />
         ) : null}
         {diagnosticsOpen && SHOW_SCRYPT_BENCHMARK ? (
           <ScryptBenchmarkPanel
@@ -408,28 +386,6 @@ function createStyles(theme: MostBoxTheme) {
     sectionMeta: {
       color: colors.textSecondary,
       fontSize: 12,
-      fontWeight: '500',
-    },
-    metrics: { flexDirection: 'row', gap: 8 },
-    metricsAccessibility: { flexDirection: 'column' },
-    metric: {
-      backgroundColor: colors.glassSubtle,
-      borderColor: colors.border,
-      borderRadius: radii.medium,
-      borderWidth: 1,
-      flex: 1,
-      gap: 4,
-      justifyContent: 'center',
-      minHeight: 108,
-      minWidth: 0,
-      paddingHorizontal: 10,
-      paddingVertical: 14,
-    },
-    metricIcon: { height: 24, justifyContent: 'center', width: 24 },
-    metricValue: { color: colors.text, fontSize: 24, fontWeight: '700' },
-    metricLabel: {
-      color: colors.textSecondary,
-      fontSize: 10,
       fontWeight: '500',
     },
     commandRow: {

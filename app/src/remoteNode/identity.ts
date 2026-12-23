@@ -6,16 +6,11 @@ import {
   encodeBase64,
   getBytes,
   hexlify,
-  pbkdf2,
-  sha256,
   toUtf8Bytes,
 } from 'ethers'
 import nacl from 'tweetnacl'
 import type { MobileIdentity } from '../mobileCore/types'
 
-const SALT_PREFIX = '/most.box/'
-const PBKDF2_ITERATIONS = 50_000
-const PBKDF2_KEY_LENGTH = 32
 export const DEVICE_CERT_TTL_MS = 30 * 24 * 60 * 60 * 1000
 /**
  * Validity periods offered at sign-in, same as the web
@@ -32,7 +27,6 @@ export type DeviceCertTtl = keyof typeof DEVICE_CERT_TTL_OPTIONS
 export const DEVICE_CERT_TTL_CHOICES = Object.keys(
   DEVICE_CERT_TTL_OPTIONS
 ) as DeviceCertTtl[]
-export const DEFAULT_DEVICE_CERT_TTL: DeviceCertTtl = '30d'
 /** Warn when this share of the validity period is left (30d -> 3 days). */
 export const DEVICE_CERT_RENEW_FRACTION = 0.1
 const DEVICE_CERT_PREFIX = 'dc1'
@@ -72,39 +66,35 @@ function hexToBytes(hex: string) {
  */
 export const MOBILE_IDENTITY_VERSION = 2
 
-/** v1 wallet seed: PBKDF2-SHA512, 50000 iterations (kept for migration only). */
-function deriveLegacySeed(username: string, password: string) {
-  const key = pbkdf2(
-    toUtf8Bytes(password),
-    toUtf8Bytes(SALT_PREFIX + username),
-    PBKDF2_ITERATIONS,
-    PBKDF2_KEY_LENGTH,
-    'sha512'
-  )
-  return getBytes(sha256(getBytes(key)))
+async function deriveAccountWallet(
+  username: string,
+  password: string,
+  deriveChatSeed: (username: string, password: string) => Promise<string>
+) {
+  const seed = getBytes(await deriveChatSeed(username, password))
+  return {
+    seed,
+    wallet: HDNodeWallet.fromPhrase(Mnemonic.entropyToPhrase(seed)),
+  }
 }
 
-/**
- * The v1 account's approval to move its node data to the v2 identity, as
- * checked by POST /api/user/migrate (server/src/utils/chatIdentity.js).
- */
-export async function signLegacyAccountMigration(
+/** The account address a username and password sign in as, without signing in. */
+export async function deriveMobileAddress(
   usernameInput: string,
   password: string,
-  newAddress: string
-) {
-  const wallet = HDNodeWallet.fromPhrase(
-    Mnemonic.entropyToPhrase(deriveLegacySeed(usernameInput.trim(), password))
-  )
-  const message = [
-    'most-box-account-migrate-v2',
-    wallet.address.toLowerCase(),
-    newAddress.toLowerCase(),
-  ].join('\n')
-  return {
-    oldAddress: wallet.address,
-    signature: await wallet.signMessage(message),
+  options: {
+    deriveChatSeed: (username: string, password: string) => Promise<string>
   }
+) {
+  const username = usernameInput.trim()
+  if (!username || !password)
+    throw new Error('Username and password are required')
+  const { wallet } = await deriveAccountWallet(
+    username,
+    password,
+    options.deriveChatSeed
+  )
+  return wallet.address
 }
 
 export async function createMobileIdentity(
@@ -122,8 +112,11 @@ export async function createMobileIdentity(
   if (!username || !password)
     throw new Error('Username and password are required')
 
-  const seed = getBytes(await options.deriveChatSeed(username, password))
-  const wallet = HDNodeWallet.fromPhrase(Mnemonic.entropyToPhrase(seed))
+  const { seed, wallet } = await deriveAccountWallet(
+    username,
+    password,
+    options.deriveChatSeed
+  )
 
   const label =
     options.deviceLabel || `${Date.now()}:${Math.random()}:${Math.random()}`

@@ -2,19 +2,21 @@ import { LOCALES, type Locale } from './locales'
 import { appMessages } from './messages/app'
 import { coreMessages } from './messages/core'
 import { nodeMessages } from './messages/node'
-import { p2pPingMessages } from './messages/p2pPing'
 import { chatMessages } from './messages/chat'
 import { discoverMessages } from './messages/discover'
 import { statusMessages } from './messages/status'
+import { quickSendMessages } from './messages/quickSend'
+import { gamesMessages } from './messages/games'
 
 export const messageDefinitions = {
   ...coreMessages,
   ...appMessages,
   ...nodeMessages,
-  ...p2pPingMessages,
   ...chatMessages,
   ...discoverMessages,
   ...statusMessages,
+  ...quickSendMessages,
+  ...gamesMessages,
 } as const
 
 export type MessageKey = keyof typeof messageDefinitions

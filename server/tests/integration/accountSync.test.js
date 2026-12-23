@@ -4,11 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MostBoxEngine } from '../../src/index.js'
-import { deriveAccountSyncKeys } from '../../src/utils/accountSync.js'
+import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
+import { calculateCid } from '../../src/core/cid.js'
 
 const ADDRESS = `0x${'ab'.repeat(20)}`
-const { syncKey } = deriveAccountSyncKeys(`0x${'11'.repeat(32)}`)
-const otherKey = deriveAccountSyncKeys(`0x${'22'.repeat(32)}`).syncKey
+const { syncKey } = chatAccountFromSeed(`0x${'11'.repeat(32)}`)
+const otherKey = chatAccountFromSeed(`0x${'22'.repeat(32)}`).syncKey
 
 async function waitFor(check, description) {
   const deadline = Date.now() + 10000
@@ -29,10 +30,12 @@ async function fixture(context) {
     fs.rmSync(directory, { recursive: true, force: true })
   })
   return {
-    async engine(name = String(engines.length)) {
+    directory,
+    async engine(name = String(engines.length), options = {}) {
       const engine = new MostBoxEngine({
         dataPath: path.join(directory, name),
         disableNetwork: true,
+        ...options,
       })
       engines.push(engine)
       await engine.start()
@@ -71,6 +74,34 @@ describe('engine account sync', () => {
       first.getAccountSyncStatus(ADDRESS).deviceId,
       second.getAccountSyncStatus(ADDRESS).deviceId
     )
+  })
+
+  it('waits before trying again a file whose seeds are offline', async t => {
+    const fx = await fixture(t)
+    const engine = await fx.engine('offline', { downloadTimeout: 300 })
+    // A file in the account list that no online node holds.
+    const { cid } = await calculateCid(Buffer.from('nobody seeds this'))
+    await engine.importUserData(ADDRESS, {
+      type: 'mostbox.account-backup',
+      schemaVersion: 1,
+      ownerAddress: ADDRESS,
+      profile: null,
+      channels: [],
+      files: [{ cid, fileName: 'offline.txt', size: 17 }],
+    })
+    const attempts = []
+    const warn = console.warn
+    console.warn = (...args) => {
+      if (String(args[0]).includes('Keep-all download')) attempts.push(args[0])
+      else warn(...args)
+    }
+    t.after(() => {
+      console.warn = warn
+    })
+    await engine.registerAccountSync(ADDRESS, syncKey, { keepAllFiles: true })
+    await waitFor(() => attempts.length > 0, 'the first keep-all attempt')
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    assert.equal(attempts.length, 1)
   })
 
   it('ignores a device registered with a different sync key', async t => {
@@ -189,6 +220,15 @@ describe('engine account state sync', () => {
     first.setChannelRemark(created.channelKey, 'work', {
       ownerAddress: ADDRESS,
     })
+    // 等第一台设备先发布带备注的记录，第二台的记录才一定更新（后写者胜出）。
+    // 否则第一台的延迟对账可能晚于第二台，第二台的记录在合并中落败，下面永远等不到。
+    await waitFor(
+      () =>
+        first
+          .listAccountSyncEntries(ADDRESS, { kind: 'channel' })
+          .some(entry => entry.data?.remark === 'work'),
+      'the first device to publish its remark'
+    )
     await second.createChannel('shared-room', 'group', {
       ownerAddress: ADDRESS,
       displayName: 'Alice',
@@ -290,6 +330,43 @@ describe('engine account state sync', () => {
     await new Promise(resolve => setTimeout(resolve, 1500))
     assert.deepEqual([newest(first), newest(second)], before)
     assert.equal(newest(first), newest(second))
+  })
+
+  it('applies synced entries found while restarting, instead of dropping them', async t => {
+    const fx = await fixture(t)
+    const first = await fx.engine('crash-first')
+    const second = await fx.engine('crash-second')
+    await first.registerAccountSync(ADDRESS, syncKey)
+    await second.registerAccountSync(ADDRESS, syncKey)
+    const connection = fx.connect(first, second)
+    await first.createChannel('crash-room', 'group', {
+      ownerAddress: ADDRESS,
+      displayName: 'Alice',
+    })
+    await waitFor(
+      () => channelOf(second, 'crash-room'),
+      'the channel to reach the second device'
+    )
+
+    // A crash after the entry was downloaded but before it was applied: the
+    // log has it, the channel list does not.
+    connection.close()
+    await second.stop()
+    const dataPath = path.join(fx.directory, 'crash-second')
+    const file = path.join(dataPath, 'channels.json')
+    const channels = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.writeFileSync(
+      file,
+      JSON.stringify(channels.filter(c => c.channelId !== 'crash-room'))
+    )
+    await second.start()
+
+    await waitFor(
+      () => channelOf(second, 'crash-room'),
+      'the restarted device to apply the entry from its log'
+    )
+    await new Promise(resolve => setTimeout(resolve, 600))
+    assert.ok(channelOf(first, 'crash-room'), 'no leave was synced back')
   })
 
   it('does not republish everything after a restart', async t => {

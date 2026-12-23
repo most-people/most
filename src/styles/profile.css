@@ -130,6 +130,16 @@
   border-top: 1px solid var(--glass-border);
 }
 
+/* A row with several actions: text on top, actions below, so long button
+   labels cannot squeeze the description into a narrow column. */
+.profile-row.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile-row.is-stacked > .profile-row-label {
+  padding-top: 0;
+}
+
 .profile-row.is-field {
   grid-template-columns: 140px minmax(0, 1fr);
   gap: var(--space-4);
@@ -192,14 +202,6 @@
   font-size: 12px;
 }
 
-.profile-row-control {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.profile-row-control .btn,
 .profile-card-footer .btn,
 .profile-inline-field .btn {
   padding: 7px 14px;
@@ -294,7 +296,6 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
-  padding: var(--space-5);
 }
 
 .profile-appearance-option {
@@ -490,6 +491,34 @@
     0 0 0 4px var(--accent);
 }
 
+.profile-avatar-option.is-shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.profile-avatar-option.is-shuffle:hover {
+  color: var(--accent);
+}
+
+.profile-avatar-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.profile-avatar-style img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+}
+
+.profile-avatar-style.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .profile-avatar-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -604,6 +633,21 @@
   border-top: 1px solid var(--glass-border);
 }
 
+/* Subheadings inside a section match the field labels: not bold. */
+.profile-collapsible-body .profile-row-text h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.profile-collapsible-body .profile-row-text h3 + p {
+  margin-top: 6px;
+}
+
+.profile-language-options {
+  display: flex;
+  justify-content: center;
+}
+
 /* ---------- Sign out ---------- */
 
 .profile-logout {
@@ -636,19 +680,6 @@
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.6;
-}
-
-.profile-logout-backup-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.profile-logout-backup-actions .btn {
-  min-width: 0;
-  min-height: 44px;
-  justify-content: center;
-  padding-inline: 12px;
 }
 
 .profile-logout-modal .modal-actions {
@@ -723,10 +754,6 @@
     padding: var(--space-4);
   }
 
-  .profile-row-control {
-    justify-content: flex-start;
-  }
-
   .profile-row-label,
   .profile-row.is-field > .profile-row-value {
     padding-top: 0;
@@ -738,7 +765,6 @@
 
   .profile-appearance-options {
     gap: var(--space-3);
-    padding: var(--space-4);
   }
 
   .profile-avatar-option {
@@ -763,8 +789,17 @@
     padding: var(--space-6);
   }
 
-  .profile-logout-backup-actions,
   .profile-logout-modal .modal-actions {
     grid-template-columns: 1fr;
   }
+}
+
+.profile-hero-devices {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.profile-hero-devices.is-warning {
+  color: var(--danger);
 }

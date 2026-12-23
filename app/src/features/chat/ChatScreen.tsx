@@ -93,7 +93,7 @@ import {
   MostTextInput,
   getGlassSurfaceStyle,
 } from '../../ui/components'
-import { useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
 import { useMostBoxTheme } from '../../ui/theme'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 
@@ -382,6 +382,9 @@ export function ChatScreen({
   const [voiceError, setVoiceError] = useState('')
   const [callSheetOpen, setCallSheetOpen] = useState(false)
   const [actionSheetOpen, setActionSheetOpen] = useState(false)
+  // iOS：弹层关闭动画未结束就弹出系统相册/相机会失败且 Promise 不返回，
+  // 所以等 Modal onDismiss 后再执行。
+  const pendingSheetActionRef = useRef<(() => void) | null>(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [composerMode, setComposerMode] = useState<'keyboard' | 'voice'>(
     'keyboard'
@@ -638,9 +641,14 @@ export function ChatScreen({
           if (!alive) return
           const next: Record<string, number> = {}
           for (const item of items as Array<Record<string, unknown>>) {
-            if (typeof item.peerCount === 'number')
-              next[normalizeChatChannel(String(item.name || ''))] =
-                item.peerCount
+            if (typeof item.peerCount !== 'number') continue
+            // 会话列表以 channelKey 作为内部标识，而接口的 name 是 handle；
+            // 两种标识都写入，列表按会话名或 handle 都能命中在线状态。
+            for (const raw of [item.channelKey, item.channelId, item.name]) {
+              if (typeof raw !== 'string' || !raw) continue
+              const key = normalizeChatChannel(raw)
+              if (key) next[key] = item.peerCount
+            }
           }
           setPeerMap(next)
         })
@@ -901,6 +909,10 @@ export function ChatScreen({
 
   useEffect(() => {
     if (!localMode || !channel) return
+    // A passive effect queued for the previous render can flush after
+    // loadChannel() already switched channels; never merge another channel's
+    // cached snapshot messages into the newly selected conversation.
+    if (selectedChannelRef.current !== channel) return
     const items = snapshot.channelMessages?.[channel]
     if (items) setMessages(current => mergeChatMessages(current, items))
   }, [channel, localMode, snapshot.channelMessages])
@@ -1008,14 +1020,10 @@ export function ChatScreen({
         ? await bridge.createChannel?.({ name, type: 'public' })
         : await api?.createOrJoinChannel({ name })
       if (scopeRef.current !== scope) return
+      const channelId = String(joined?.channelKey || '')
+      if (!isChannelId(channelId)) throw new Error(t('chat.joinFailed'))
       if (identity) {
         try {
-          const channelId = String(
-            joined && typeof joined === 'object' && 'channelKey' in joined
-              ? joined.channelKey
-              : ''
-          )
-          if (!isChannelId(channelId)) throw new Error(t('chat.joinFailed'))
           const members = localMode
             ? await bridge.getChannelMemberProfiles?.(channelId)
             : await api?.getChannelMemberProfiles(channelId)
@@ -1053,7 +1061,7 @@ export function ChatScreen({
       if (scopeRef.current !== scope) return
       setChannelInput('')
       setJoinSheetOpen(false)
-      if (await loadChannel(name)) updateChatRoute(name)
+      if (await loadChannel(channelId)) updateChatRoute(channelId)
     } catch (error) {
       if (scopeRef.current !== scope) return
       toast(
@@ -1303,6 +1311,12 @@ export function ChatScreen({
     }
   }
 
+  const runAfterSheetClose = (action: () => void) => {
+    if (Platform.OS === 'ios') pendingSheetActionRef.current = action
+    setActionSheetOpen(false)
+    if (Platform.OS !== 'ios') action()
+  }
+
   const sendAttachment = async (
     source: 'file' | 'photos' | 'camera' = 'file'
   ) => {
@@ -1429,7 +1443,10 @@ export function ChatScreen({
   // signature binds it to the channel's public ID.
   const requireSignIn = () => {
     if (identity) return false
-    toast(t('chat.signInRequired'), 'error')
+    alert(t('chat.signInRequired'), t('chat.signInRequiredBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('node.account.signIn'), onPress: onOpenNode },
+    ])
     return true
   }
 
@@ -1622,7 +1639,8 @@ export function ChatScreen({
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       enabled={!joinSheetOpen}
-      keyboardVerticalOffset={Platform.OS === 'android' ? insets.top : 0}
+      // KAV 按相对父级的 frame.y 计算遮挡，需补上外层 SafeAreaView 的顶部安全区。
+      keyboardVerticalOffset={insets.top}
       style={[styles.container, chatOpen ? styles.detailContainer : null]}
     >
       {!chatOpen ? (
@@ -1798,6 +1816,11 @@ export function ChatScreen({
             )}
           </View>
           {detailNotice}
+          {!identity ? (
+            <MostButton onPress={onOpenNode} variant="ghost">
+              {t('chat.signInRequired')}
+            </MostButton>
+          ) : null}
           {voiceJoined ? (
             <Pressable
               accessibilityRole="button"
@@ -1874,42 +1897,6 @@ export function ChatScreen({
               }
               contentContainerStyle={styles.messages}
               renderItem={({ item, index }) => {
-                if (item.type === 'legacy') {
-                  // Old v1 snapshot text: plain bubble, never parsed as an attachment.
-                  return (
-                    <View>
-                      {shouldShowMessageTime(
-                        item,
-                        visibleMessages[index + 1]
-                      ) ? (
-                        <Text style={styles.timestamp}>
-                          {formatMessageTime(item.timestamp!)}
-                        </Text>
-                      ) : null}
-                      <View style={styles.messageRow}>
-                        <ChatAvatar address={item.authorName} />
-                        <View style={styles.messageBody}>
-                          <Text numberOfLines={1} style={styles.author}>
-                            {item.authorName}
-                            <Text style={styles.unsignedNote}>
-                              {' · '}
-                              {t('chat.message.unsigned')}
-                            </Text>
-                          </Text>
-                          <View style={styles.message}>
-                            <View
-                              style={[
-                                styles.bubbleTail,
-                                styles.bubbleTailOther,
-                              ]}
-                            />
-                            <Text style={styles.content}>{item.content}</Text>
-                          </View>
-                        </View>
-                      </View>
-                    </View>
-                  )
-                }
                 const mine = isOwnChatMessage(
                   item,
                   identity?.address || snapshot.node.userAddress || ''
@@ -2392,9 +2379,15 @@ export function ChatScreen({
                 )}
               </View>
             </SafeAreaView>
+            <FeedbackModalHost />
           </Modal>
           <Modal
             animationType="slide"
+            onDismiss={() => {
+              const action = pendingSheetActionRef.current
+              pendingSheetActionRef.current = null
+              action?.()
+            }}
             onRequestClose={() => setActionSheetOpen(false)}
             transparent
             visible={actionSheetOpen}
@@ -2414,7 +2407,7 @@ export function ChatScreen({
                     accessibilityLabel={t('chat.voiceRoom')}
                     onPress={() => {
                       setActionSheetOpen(false)
-                      setCallSheetOpen(true)
+                      alert(t('chat.voiceRoom'), t('chat.voiceHint'))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2430,8 +2423,7 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.attach')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      void sendAttachment()
+                      runAfterSheetClose(() => void sendAttachment())
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2447,8 +2439,7 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.cameraAction')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      void sendAttachment('camera')
+                      runAfterSheetClose(() => void sendAttachment('camera'))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2464,8 +2455,7 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.photosAction')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      void sendAttachment('photos')
+                      runAfterSheetClose(() => void sendAttachment('photos'))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2487,6 +2477,7 @@ export function ChatScreen({
                 </MostButton>
               </BottomSheetCard>
             </View>
+            <FeedbackModalHost />
           </Modal>
         </>
       )}
@@ -2524,6 +2515,11 @@ export function ChatScreen({
               autoCorrect={false}
               autoFocus
             />
+            {!channelInput.trim() ? (
+              <Text style={styles.emptyBody}>
+                {t('chat.channelPlaceholder')}
+              </Text>
+            ) : null}
             <MostButton
               disabled={loading || !conversation.ready || !channelInput.trim()}
               onPress={() => void joinChannel()}
@@ -2540,6 +2536,7 @@ export function ChatScreen({
             </MostButton>
           </BottomSheetCard>
         </KeyboardAvoidingView>
+        <FeedbackModalHost />
       </Modal>
       {active && sharingChannel ? (
         <ChannelShareSheet
@@ -2588,7 +2585,13 @@ function chatStyles(
       justifyContent: 'space-between',
       marginBottom: 8,
     },
-    listTitle: { color: colors.text, fontSize: 23, fontWeight: '700' },
+    listTitle: {
+      flex: 1,
+      minWidth: 0,
+      color: colors.text,
+      fontSize: 23,
+      fontWeight: '700',
+    },
     searchRow: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -2790,8 +2793,6 @@ function chatStyles(
     fileTailOther: { borderRightColor: colors.surfaceSolid },
     fileTailMine: { borderLeftColor: colors.surfaceSolid },
     author: { color: colors.textMuted, fontSize: 12, marginBottom: 1 },
-    // Unsigned v1 history: small and low contrast, bubble unchanged.
-    unsignedNote: { fontSize: 10, opacity: 0.7 },
     fileMessage: { backgroundColor: colors.surfaceSolid, width: 240 },
     imageMessage: {
       backgroundColor: 'transparent',

@@ -13,6 +13,8 @@ import Hyperswarm from 'hyperswarm'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import b4a from 'b4a'
+import c from 'compact-encoding'
+import Protomux from 'protomux'
 import * as dagPb from '@ipld/dag-pb'
 import { UnixFS } from 'ipfs-unixfs'
 import { CID } from 'multiformats/cid'
@@ -23,7 +25,6 @@ import path from 'node:path'
 import { Duplex, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import { snapshotLocalChannelArchive } from './core/localChannelArchive.js'
 import {
   calculateCid,
   calculateDirectoryCid,
@@ -35,18 +36,7 @@ import {
   compareChannelHistoryEntries,
   paginateChannelHistory,
 } from './core/channelHistory.js'
-import {
-  MAX_CHANNEL_FRAME_BYTES,
-  consumeChannelFrames,
-} from './core/channelFrames.js'
-import {
-  MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME,
-  buildChannelHelloMessages,
-  chunkChannelScopeTopics,
-  createChannelProofChallenge,
-  normalizeChannelProofChallenge,
-  normalizeChannelScopeTopics,
-} from './core/channelHello.js'
+import { consumeChannelFrames } from './core/channelFrames.js'
 import {
   VoiceRoutes,
   VOICE_FRAME_LIMIT,
@@ -59,11 +49,17 @@ import {
   buildSessionFrame,
   isSessionFrame,
   isV2Frame,
-  parseSessionFeatures,
-  sharedFeatures,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
-import { P2PPingManager } from './core/p2pPing.js'
+import { GomokuMatch } from './core/gomokuMatch.js'
+import { GomokuSessions } from './node/gomokuSessions.js'
+import { ChannelStreamAuth } from './node/channelStreamAuth.js'
+import { freshLookup } from './core/topicRefresh.js'
+import { chatSwarmSeed } from './core/swarmKeys.js'
+import {
+  countConnectionPaths,
+  logConnectionPath,
+} from './core/connectionPath.js'
 import {
   normalizeChannelDisplayName,
   normalizeChannelAvatar,
@@ -75,12 +71,9 @@ import {
 import {
   channelTopics,
   channelWriterKeyPair,
-  createChannelProof,
   resolveChannelHandle,
-  verifyChannelProof,
 } from './core/channelKeysV2.js'
 import {
-  CHANNEL_MEMBER_PROFILE_TIME_FUTURE_TOLERANCE_MS,
   CHANNEL_MEMBER_PROFILE_UPDATED_EVENT,
   getChannelHistoryDedupeKey,
   isChannelMemberProfileEventEntry,
@@ -113,11 +106,21 @@ import {
 } from './core/ownerMetadata.js'
 import { getSyncTimestamp, getNextSyncTimestamp } from './core/syncTimestamp.js'
 import { createOfflineSwarm } from './node/offlineSwarm.js'
+import { readMetadataFile, writeMetadataFile } from './node/metadataFile.js'
 import {
-  METADATA_BACKUP_SUFFIX,
-  readMetadataFile,
-  writeMetadataFile,
-} from './node/metadataFile.js'
+  QUICK_SEND_KIND,
+  QUICK_SEND_RECEIVED_FILE,
+  QuickSendError,
+  buildQuickSendData,
+  isQuickSendId,
+  newQuickSendId,
+  pageQuickSendItems,
+  parseAutoReceived,
+  platformFromNode,
+  serializeAutoReceived,
+  shouldAutoReceive,
+  toQuickSendItem,
+} from './core/quickSend.js'
 import {
   getChannelConfigPath,
   getChannelsMetadataPath,
@@ -140,10 +143,7 @@ import {
   checkDirectoryWritable,
   formatFileSize,
 } from './utils/security.js'
-import {
-  normalizeChatMemberTagPatch,
-  normalizeLocalizedChatTag,
-} from './utils/chatLabels.js'
+import { normalizeLocalizedChatTag } from './utils/chatLabels.js'
 import {
   ValidationError,
   PathSecurityError,
@@ -163,24 +163,53 @@ import {
   DOWNLOAD_TIMEOUT,
   SWARM_BOOTSTRAP,
   MAX_PEERS,
+  MAX_PARALLEL_CONNECTS,
   SWARM_KEEP_ALIVE_INTERVAL,
   SWARM_RANDOM_PUNCH_INTERVAL,
   DRIVE_ENTRY_TIMEOUT,
   STREAM_READ_TIMEOUT,
+  SOURCE_STALL_RETRIES,
   FILE_WRITE_CHUNK_SIZE,
   DOWNLOAD_POLL_INTERVAL_MIN,
   DOWNLOAD_POLL_INTERVAL_MAX,
   DRIVE_UPDATE_INTERVAL,
   TOPIC_LOOKUP_INTERVAL,
+  CHANNEL_JOIN_REFRESH_DELAYS,
   HOLDING_REJOIN_BATCH_SIZE,
   HOLDING_REJOIN_BATCH_DELAY,
   PROGRESS_THROTTLE,
   DEFAULT_READ_LIMIT,
   CHANNEL_MESSAGE_LIMIT,
 } from './config.js'
+import {
+  isClosedSessionError,
+  isReadOnlySessionError,
+  isRecoverableChannelAppendError,
+  isPublishWriteTimeoutError,
+  isRecoverablePublishWriteError,
+  createPublishWriteTimeoutError,
+  withTimeout,
+} from './core/sessionErrors.js'
+import {
+  normalizeMemberProfileUpdatedAt,
+  channelHasMember,
+  upsertChannelMember,
+  normalizeChannelMemberProfileEvent,
+  getChannelMembers,
+} from './core/channelMembers.js'
+import {
+  hashAccountSyncRecord,
+  stripEmptyChannelSettings,
+  formatAccountChannelForBackup,
+  normalizeAccountProfileRecord,
+  getRecordUpdatedAt,
+  getOwnerFolded,
+} from './core/accountRecords.js'
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const HEX_64_REGEX = /^[0-9a-f]{64}$/
+// 备份 v2：在账号资料、文件清单、频道清单之外加入频道签名条目（docs/data-custody-design.md）。
+// 恢复的签名条目不属于任何本机 writer core，用固定占位 key 参与排序与分页游标。
 // channel-keys.md §5: writer core keys accepted per channel from one hello.
 const MAX_HELLO_WRITER_CORE_KEYS = 256
 const PUBLISH_WRITE_STALL_TIMEOUT = 15 * 1000
@@ -194,11 +223,6 @@ function hasOwnProperty(value, key) {
 }
 
 // 折叠是三态：true/false 为用户手动设置，undefined 表示交给前端自动判断。
-function getOwnerFolded(channel, owner) {
-  const value = owner ? channel?.foldedBy?.[owner] : undefined
-  return typeof value === 'boolean' ? value : undefined
-}
-
 function getDirectoryBlockBytes(directory) {
   let bytes = 0
   for (const block of directory?.blocks?.values?.() || []) {
@@ -262,6 +286,12 @@ function createMemoryDuplexPair() {
 }
 
 const ACCOUNT_SYNC_RECONCILE_DELAY = 400
+// "Keep all my files": how long to wait before trying files whose seeds
+// were offline again.
+const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
+// A channel that found no peers is not looked up again on every closing
+// connection for this long (docs/protocol/v2/discovery.md §4).
+const CHANNEL_QUIET_REFRESH_INTERVAL = 10 * 60 * 1000
 // 只改了 lastMessageAt 时，合并到这个间隔内最多写一次 channels.json。
 const CHANNEL_ACTIVITY_SAVE_DELAY = 2000
 
@@ -293,16 +323,42 @@ export class MostBoxEngine extends EventEmitter {
   #channelCoresOpening = new Set()
   #channelDiscoveries = new Map()
   #channelChatDiscoveries = new Map()
-  #channelTopicMap = null
-  #channelTopicMapVersion = 0
+  #channelRefreshTimers = new Set()
+  #channelRefreshActive = new Set()
+  // channelKey -> time until which peer loss does not refresh it.
+  #channelQuietUntil = new Map()
   #channelPeers = new Map()
-  #channelStreams = new Map()
+  #channelStreamAuth = new ChannelStreamAuth({
+    getChannels: () => this.#channels,
+    chatDiscoveryChannelKeys: () => this.#channelChatDiscoveries.keys(),
+    chatDiscoveryKey: channelKey =>
+      this.#generateChannelChatDiscoveryKey(channelKey),
+    channelSecretKey: channelKey => this.#channelSecretKey(channelKey),
+    localPublicKey: () => this.#chatSwarm?.keyPair?.publicKey,
+    localCoreKey: channelKey => this.#channelLocalCoreKey.get(channelKey),
+    nodeId: () => this.getNodeId(),
+    localPresenceFrames: () => {
+      this.#channelPresence.prune()
+      return this.#channelPresence.localFrames()
+    },
+    onStreamRemoved: stream => this.#voiceRoutes.clearSource(stream),
+  })
   #channelPresence = null
   #channelCreationQueues = new Map()
   #channelMessageQueues = new Map()
   #channelHistoryIndex = new Map()
   #accountSync = null
   #accountSyncQueue = Promise.resolve()
+  #whenInitialized = null
+  #openInitializedGate = null
+  #keepAllFilesTimer = null
+  #keepAllFilesRun = null
+  // The delay asked for while a run was going; null when none was.
+  #keepAllFilesAgainDelay = null
+  // CIDs quick send is fetching now, so one file is not downloaded twice.
+  #quickSendDownloads = new Set()
+  // Quick send items this device auto-received (id → sentAt), read lazily.
+  #quickSendReceived = null
   #accountSyncTimer = null
   #accountSyncDirtyAll = false
   #accountSyncDirty = new Set()
@@ -311,7 +367,7 @@ export class MostBoxEngine extends EventEmitter {
   #accountMetadata = { profiles: {} }
 
   #chatSwarm = null
-  #p2pPingManager = null
+  #gomoku = null
 
   /**
    * 创建新的 MostBoxEngine 实例
@@ -321,7 +377,7 @@ export class MostBoxEngine extends EventEmitter {
    * @param {number} [options.capacityBytes] - 节点存储容量上限（字节）（默认：100GB）
    * @param {boolean} [options.disableNetwork] - 测试用：跳过真实 Hyperswarm 网络
    * @param {string|Buffer|null} [options.relayThrough] - 可选的 Hyperswarm 数据中继公钥
-   * @param {Array<string|object>} [options.bootstrap] - 测试用：覆盖 DHT bootstrap 节点（如本地测试网）
+   * @param {Array<string|object>} [options.bootstrap] - 覆盖 DHT bootstrap 节点（节点配置 `node.bootstrap` 或本地测试网）
    */
   constructor(options) {
     super()
@@ -344,7 +400,6 @@ export class MostBoxEngine extends EventEmitter {
       disableNetwork: options.disableNetwork === true,
       relayThrough: options.relayThrough || null,
       bootstrap: options.bootstrap || SWARM_BOOTSTRAP,
-      createP2PPingSwarm: options.createP2PPingSwarm,
     }
     this.#channelPresence = new ChannelPresenceManager({
       emitPresence: event => this.emit('channel:presence', event),
@@ -384,12 +439,13 @@ export class MostBoxEngine extends EventEmitter {
     if (!route) return null
     const event = voiceEvent(frame)
     if (route.broadcast) {
-      if (typeof source === 'string') this.#broadcastChannelVoice(frame)
+      if (typeof source === 'string')
+        this.#channelStreamAuth.broadcastVoice(frame)
       this.emit('channel:voice', event)
     } else if (typeof route.target === 'string') {
       this.emit('channel:voice', event, route.target)
     } else if (typeof source === 'string') {
-      this.#sendChannelVoice(route.target, frame)
+      this.#channelStreamAuth.sendVoice(route.target, frame)
     }
     return event
   }
@@ -427,7 +483,7 @@ export class MostBoxEngine extends EventEmitter {
       local: true,
       frame,
     })
-    this.#broadcastChannelPresence(frame)
+    this.#channelStreamAuth.broadcastPresence(frame)
     return this.#channelPresence.list(channel.channelKey)
   }
 
@@ -458,49 +514,6 @@ export class MostBoxEngine extends EventEmitter {
     return this.#channelPresence.prune()
   }
 
-  #isClosedSessionError(err) {
-    if (!err || typeof err !== 'object') return false
-    const code = String(err.code || '')
-    const message = String(err.message || '')
-    return (
-      code === 'SESSION_CLOSED' ||
-      message.includes('SESSION_CLOSED') ||
-      message.includes('closed session')
-    )
-  }
-
-  #isReadOnlySessionError(err) {
-    if (!err || typeof err !== 'object') return false
-    const code = String(err.code || '')
-    const message = String(err.message || '').toLowerCase()
-    return (
-      code === 'SESSION_NOT_WRITABLE' ||
-      message.includes('session_not_writable') ||
-      message.includes('readonly core') ||
-      message.includes('not writable')
-    )
-  }
-
-  #isRecoverableChannelAppendError(err) {
-    return this.#isClosedSessionError(err) || this.#isReadOnlySessionError(err)
-  }
-
-  #isPublishWriteTimeoutError(err) {
-    return err?.code === 'PUBLISH_WRITE_TIMEOUT'
-  }
-
-  #isRecoverablePublishWriteError(err) {
-    return (
-      this.#isClosedSessionError(err) || this.#isPublishWriteTimeoutError(err)
-    )
-  }
-
-  #createPublishWriteTimeoutError(driveKey) {
-    const err = new Error(`Publish write timed out while writing ${driveKey}`)
-    err.code = 'PUBLISH_WRITE_TIMEOUT'
-    return err
-  }
-
   #getPublishBufferWriteTimeout(byteLength) {
     const baseTimeout = Number(this.#options.publishWriteStallTimeout)
     if (!Number.isFinite(baseTimeout) || baseTimeout <= 0) return 0
@@ -513,28 +526,6 @@ export class MostBoxEngine extends EventEmitter {
         1000 +
       baseTimeout
     return Math.max(baseTimeout, scaledTimeout)
-  }
-
-  #withTimeout(promise, timeoutMs, message, code = 'OPERATION_TIMEOUT') {
-    const timeout = Number(timeoutMs)
-    if (!Number.isFinite(timeout) || timeout <= 0) {
-      return promise
-    }
-
-    promise.catch(() => {})
-    let timeoutId
-    const timeoutPromise = new Promise((_, reject) => {
-      timeoutId = setTimeout(() => {
-        const err = new Error(message)
-        err.code = code
-        reject(err)
-      }, timeout)
-      timeoutId.unref?.()
-    })
-
-    return Promise.race([promise, timeoutPromise]).finally(() => {
-      clearTimeout(timeoutId)
-    })
   }
 
   #createPublishWriteWatchdog(streams, driveKey) {
@@ -554,7 +545,7 @@ export class MostBoxEngine extends EventEmitter {
       clearTimeout(timer)
       timer = setTimeout(() => {
         if (stopped) return
-        const err = this.#createPublishWriteTimeoutError(driveKey)
+        const err = createPublishWriteTimeoutError(driveKey)
         for (const stream of streams) {
           stream?.destroy?.(err)
         }
@@ -680,14 +671,22 @@ export class MostBoxEngine extends EventEmitter {
       throw err
     }
 
+    // Peers can connect, and account sync can scan its log, while start() is
+    // still running. Handlers that need an initialized engine wait for this
+    // instead of failing and dropping what they received.
+    this.#whenInitialized = new Promise(resolve => {
+      this.#openInitializedGate = resolve
+    })
+
     console.log(`[MostBox] Initializing Hyperswarm...`)
     if (this.#options.disableNetwork) {
       this.#swarm = createOfflineSwarm(nodeSeed)
-      this.#chatSwarm = createOfflineSwarm(nodeSeed)
+      this.#chatSwarm = createOfflineSwarm(chatSwarmSeed(nodeSeed))
     } else {
       this.#swarm = new Hyperswarm({
         seed: nodeSeed,
         maxPeers: MAX_PEERS,
+        maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
@@ -711,12 +710,14 @@ export class MostBoxEngine extends EventEmitter {
     })
 
     this.#swarm.on('connection', (conn, _info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
           return
         }
       })
 
+      logConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
       this.emit('connection', conn)
@@ -724,7 +725,9 @@ export class MostBoxEngine extends EventEmitter {
 
     if (!this.#options.disableNetwork) {
       this.#chatSwarm = new Hyperswarm({
+        seed: chatSwarmSeed(nodeSeed),
         maxPeers: MAX_PEERS,
+        maxParallel: MAX_PARALLEL_CONNECTS,
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
@@ -734,23 +737,29 @@ export class MostBoxEngine extends EventEmitter {
       })
     }
 
-    this.#p2pPingManager = new P2PPingManager({
-      createSwarm:
-        this.#options.createP2PPingSwarm ||
-        (swarmOptions =>
-          this.#options.disableNetwork
-            ? createOfflineSwarm()
-            : new Hyperswarm(swarmOptions)),
-      swarmOptions: {
-        maxPeers: 4,
-        bootstrap: SWARM_BOOTSTRAP,
-        firewall: () => false,
-        connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
-        randomPunchInterval: SWARM_RANDOM_PUNCH_INTERVAL,
-        handshakeTimeout: CONNECTION_TIMEOUT,
-        relayThrough: this.#options.relayThrough,
-      },
-      onUpdate: ping => this.emit('p2p:ping', ping),
+    // Random-match Gomoku (docs/protocol/v2/gomoku.md): every lobby visit
+    // gets its own swarm with a random key pair, never the node's own keys.
+    this.#gomoku = new GomokuSessions({
+      createMatch: () =>
+        new GomokuMatch({
+          createSwarm: () => {
+            if (this.#options.disableNetwork) {
+              return createOfflineSwarm(crypto.randomBytes(32))
+            }
+            return new Hyperswarm({
+              seed: crypto.randomBytes(32),
+              maxPeers: 16,
+              bootstrap: this.#options.bootstrap,
+              firewall: () => false,
+              connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
+              relayThrough: this.#options.relayThrough,
+            })
+          },
+          Protomux,
+          c,
+          b4a,
+          log: event => console.log(`[Gomoku] ${event}`),
+        }),
     })
 
     this.#chatSwarm.on('error', err => {
@@ -770,12 +779,14 @@ export class MostBoxEngine extends EventEmitter {
     })
 
     this.#chatSwarm.on('connection', (conn, info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', err => {
         if (err.code === 'SSL_ERROR' || err.message?.includes('handshake')) {
           return
         }
       })
 
+      logConnectionPath(conn, 'Chat')
       this.#handleChannelConnection(conn, info).catch(() => {})
     })
 
@@ -796,10 +807,8 @@ export class MostBoxEngine extends EventEmitter {
         })
       }
 
-      await this.#migrateLegacyTrashMetadata()
-
       this.#channels = loadChannelsMetadata(this.#options.dataPath)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       console.log(`[MostBox] Loaded ${this.#channels.length} channels`)
 
       for (const channel of this.#channels) {
@@ -815,9 +824,6 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
 
-      // Persist v1 records migrated to v2 channel keys on load.
-      this.#saveChannelsMetadata()
-
       this.#accountMetadata = this.#loadAccountMetadata()
 
       this.#accountSync = new AccountSync({
@@ -828,15 +834,20 @@ export class MostBoxEngine extends EventEmitter {
       })
       this.#accountSync.on('change', event => {
         this.emit('account:sync:change', event)
-        this.#enqueueAccountSync(() => this.#applyAccountSyncChange(event))
+        this.#enqueueAccountSync(async () => {
+          await this.#whenInitialized
+          return this.#applyAccountSyncChange(event)
+        })
       })
       await this.#accountSync.start()
+      this.#scheduleKeepAllFiles()
     } catch (err) {
       await this.stop()
       throw err
     }
 
     this.#initialized = true
+    this.#openInitializedGate()
     console.log(`[MostBox] Engine initialized successfully`)
     this.emit('ready')
     this.#resumeHoldingsInBackground()
@@ -849,12 +860,16 @@ export class MostBoxEngine extends EventEmitter {
    * 停止引擎并清理资源
    */
   async stop() {
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = null
+    for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
+    this.#channelRefreshTimers.clear()
+    this.#channelRefreshActive.clear()
     if (
       !this.#initialized &&
       !this.#store &&
       !this.#swarm &&
-      !this.#chatSwarm &&
-      !this.#p2pPingManager
+      !this.#chatSwarm
     ) {
       return
     }
@@ -888,16 +903,15 @@ export class MostBoxEngine extends EventEmitter {
 
     clearTimeout(this.#accountSyncTimer)
     this.#accountSyncTimer = null
+    this.#openInitializedGate?.()
     await this.#accountSyncQueue.catch(() => {})
     if (this.#accountSync) {
       await this.#accountSync.stop()
       this.#accountSync = null
     }
 
-    if (this.#p2pPingManager) {
-      await this.#p2pPingManager.destroy()
-      this.#p2pPingManager = null
-    }
+    this.#gomoku?.destroy()
+    this.#gomoku = null
 
     if (this.#swarm) {
       await this.#swarm.destroy()
@@ -923,13 +937,11 @@ export class MostBoxEngine extends EventEmitter {
     this.#channelDiscoveries.clear()
     this.#channelChatDiscoveries.clear()
     this.#channelPeers.clear()
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#removeChannelStream(stream)
-    }
+    this.#channelStreamAuth.clear()
     this.#channelPresence.clear()
     this.#voiceRoutes.clear()
     this.#channels = []
-    this.#invalidateChannelTopicMap()
+    this.#channelStreamAuth.invalidateTopicMap()
 
     if (this.#store) {
       await this.#store.close()
@@ -952,6 +964,8 @@ export class MostBoxEngine extends EventEmitter {
 
   /**
    * 获取当前网络状态
+   * paths counts connections by path (open, lan, holepunch, direct, relay,
+   * unknown) as recorded by scripts/patch-hyperdht-runtime.mjs.
    * @returns {{ peers: number, status: string }}
    */
   getNetworkStatus() {
@@ -965,23 +979,43 @@ export class MostBoxEngine extends EventEmitter {
       chatPeers: chatConnections,
       online: this.#swarm.dht?.online !== false,
       relayConfigured: Boolean(this.#options.relayThrough),
+      paths: countConnectionPaths([
+        ...this.#swarm.connections,
+        ...this.#chatSwarm.connections,
+      ]),
       status: total > 0 ? 'connected' : 'waiting',
     }
   }
 
-  startP2PPing(input) {
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md), one per signed-in user.
+  getGomoku(ownerAddress) {
     this.#ensureInitialized()
-    return this.#p2pPingManager.start(input)
+    return this.#gomoku.getState(ownerAddress)
   }
 
-  getP2PPing(id) {
+  startGomoku(ownerAddress, mode) {
     this.#ensureInitialized()
-    return this.#p2pPingManager.get(id)
+    return this.#gomoku.start(ownerAddress, mode)
   }
 
-  cancelP2PPing(id) {
+  nextGomoku(ownerAddress, mode) {
     this.#ensureInitialized()
-    return this.#p2pPingManager.cancel(id)
+    return this.#gomoku.next(ownerAddress, mode)
+  }
+
+  leaveGomoku(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#gomoku.leave(ownerAddress)
+  }
+
+  sendGomokuMessage(ownerAddress, text) {
+    this.#ensureInitialized()
+    return this.#gomoku.send(ownerAddress, text)
+  }
+
+  playGomokuMove(ownerAddress, cell) {
+    this.#ensureInitialized()
+    return this.#gomoku.move(ownerAddress, cell)
   }
 
   /**
@@ -1110,7 +1144,14 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
 
-      if (addToLibrary) {
+      if (addToLibrary && options.renameOnConflict) {
+        // Quick send: a name the library already uses for other content
+        // gets a number instead of failing.
+        safeFileName = this.#availableDisplayName(safeFileName, {
+          ownerAddress,
+          excludeCid: cidString,
+        })
+      } else if (addToLibrary) {
         this.#assertDisplayNameAvailable(safeFileName, {
           ownerAddress,
           excludeCid: repairingMissingContent ? cidString : undefined,
@@ -1160,18 +1201,18 @@ export class MostBoxEngine extends EventEmitter {
         try {
           await this.#writeDriveFile(drive, driveKey, content, cleanPath)
         } catch (err) {
-          if (!this.#isRecoverablePublishWriteError(err)) {
+          if (!isRecoverablePublishWriteError(err)) {
             throw err
           }
           this.emit('publish:progress', {
-            stage: this.#isPublishWriteTimeoutError(err)
+            stage: isPublishWriteTimeoutError(err)
               ? 'resetting-drive'
               : 'reopening-drive',
             file: safeFileName,
             cid: cidString,
             size: fileSize,
           })
-          drive = this.#isPublishWriteTimeoutError(err)
+          drive = isPublishWriteTimeoutError(err)
             ? await this.#resetDriveAfterPublishTimeout(name, drive, {
                 server: true,
                 client: false,
@@ -1549,115 +1590,25 @@ export class MostBoxEngine extends EventEmitter {
       const cidString = parsed.cid
       console.log(`[MostBox] Parsed CID: ${cidString}`)
       const { driveName: name, topicHex } = this.#getCidInfo(cidString)
-      const linkFileName = sanitizeFilename(parsed.fileName)
-
-      const localContent = await this.#getLocalCidContent(cidString, {
-        ownerAddress,
-        public: true,
-        allowHoldingFallback: true,
-      })
-      if (localContent) {
-        const localCollection =
-          localContent.fileRecord?.kind === 'collection'
-            ? await this.#readCollectionFromDrive(
-                cidString,
-                localContent.drive,
-                linkFileName
-              )
-            : await this.#tryReadCollectionFromDrive(
-                cidString,
-                localContent.drive,
-                linkFileName
-              )
-        if (localCollection) {
-          if (
-            this.#isCollectionPublishedInOwnerLibrary(
-              localCollection,
-              ownerAddress
-            )
-          ) {
-            return {
-              kind: 'collection',
-              taskId,
-              cid: localCollection.cid,
-              fileName: localCollection.fileName,
-              fileCount: localCollection.fileCount,
-              files: localCollection.files,
-              localAvailable: true,
-              alreadyExists: true,
-            }
-          }
-          const result = await this.#downloadCollectionFiles(
-            localCollection,
-            taskId,
-            {
-              ...options,
-              ownerAddress,
-              fileName: linkFileName,
-              taskState,
-            }
-          )
-          return result
-        }
-
-        const existingFile = localContent.fileRecord
-        const publishedBucket = this.#getPublishedBucket(ownerAddress, true)
-        const existingIndex = publishedBucket.findIndex(
-          f => f.cid === cidString
-        )
-        const alreadyInOwnerLibrary = existingIndex !== -1
-        console.log(
-          `[MostBox] CID content already exists locally: ${cidString}`
-        )
-        const existingHolding = this.#holdings.find(
-          item => item.cid === cidString
-        )
-        const localSize =
-          Number(existingHolding?.size) ||
-          (Number.isFinite(localContent.size) ? localContent.size : 0)
-        const addRecord = addToLibrary && !alreadyInOwnerLibrary
-        if (addRecord) {
-          this.#assertDisplayNameAvailable(linkFileName, {
+      // Quick send: a file arriving under a name the library already uses
+      // for other content is kept under a numbered name instead of failing.
+      const linkFileName = options.renameOnConflict
+        ? this.#availableDisplayName(parsed.fileName, {
             ownerAddress,
             excludeCid: cidString,
           })
-        }
-        await this.#joinCidTopicInternal(cidString)
-        this.#upsertHolding({
-          cid: cidString,
-          fileName:
-            existingHolding?.fileName ||
-            (alreadyInOwnerLibrary ? existingFile?.fileName : linkFileName) ||
-            linkFileName,
-          size: localSize,
-          driveName: name,
-          source:
-            existingHolding?.source ||
-            (alreadyInOwnerLibrary ? existingFile?.source : 'downloaded') ||
-            'downloaded',
-        })
-        if (addRecord) {
-          const syncUpdatedAt = Date.now()
-          publishedBucket.push({
-            fileName: linkFileName,
-            cid: cidString,
-            driveName: name,
-            size: localSize,
-            source: 'downloaded',
-            publishedAt: new Date(syncUpdatedAt).toISOString(),
-            starred: false,
-            syncUpdatedAt,
-          })
-          this.#savePublishedMetadata()
-        }
-        return {
-          taskId,
-          cid: cidString,
-          fileName: linkFileName,
-          localAvailable: true,
-          alreadyExists: alreadyInOwnerLibrary,
-        }
-      }
+        : sanitizeFilename(parsed.fileName)
+
+      const localResult = await this.#adoptLocalDownload(cidString, {
+        driveName: name,
+        linkFileName,
+        ownerAddress,
+        addToLibrary,
+        taskId,
+        taskState,
+        options,
+      })
+      if (localResult) return localResult
 
       if (addToLibrary) {
         this.#assertDisplayNameAvailable(linkFileName, {
@@ -1703,38 +1654,32 @@ export class MostBoxEngine extends EventEmitter {
       const driveKey = '/' + cidString
       const discoveryDeadline = Date.now() + downloadTimeout
       const triedKeys = new Set()
+      // Stalls per drive key. A stalled seed is tried again, after any seed
+      // that has not stalled, up to SOURCE_STALL_RETRIES times.
+      const stalledKeys = new Map()
+      // The last source that served wrong bytes or stalled; reported if no
+      // other source turns up before the discovery deadline.
       let sourceMismatch = null
+      // Set when a seed used up its stall retries: look for another seed
+      // for one more stall timeout only, then fail with the stall instead
+      // of waiting out the whole discovery deadline.
+      let stallRetriesSpent = false
       findSource: for (;;) {
+        const remaining = discoveryDeadline - Date.now()
         const source = await this.#waitForRemoteCidDrive(
           cidString,
-          discoveryDeadline - Date.now(),
-          { triedKeys, taskId, taskState }
+          stallRetriesSpent && streamReadTimeout > 0
+            ? Math.min(remaining, streamReadTimeout)
+            : remaining,
+          { triedKeys, stalledKeys, taskId, taskState }
         )
+        stallRetriesSpent = false
         const entry = source?.entry
         const sourceDrive = source?.drive
         try {
           if (!entry) {
             if (sourceMismatch) throw sourceMismatch
-            console.log(`[MostBox] Expected drive entry ${driveKey} not found`)
-
-            const peerCount = this.#swarm.connections.size
-            let errorMessage = `Expected file ${driveKey} was not found. `
-
-            if (peerCount === 0) {
-              errorMessage +=
-                'Could not connect to any peers. This may be due to:\n'
-              errorMessage += '1. Network firewall blocking P2P connections\n'
-              errorMessage += '2. DHT bootstrap nodes unreachable\n'
-              errorMessage += '3. NAT traversal failed (try port forwarding)\n'
-              errorMessage += '4. No peers are currently sharing this file'
-            } else {
-              errorMessage += `Connected to ${peerCount} peers but no file data was found. This may be due to:\n`
-              errorMessage += '1. Publisher node offline\n'
-              errorMessage += '2. File may have been removed by publisher\n'
-              errorMessage += '3. File link may be invalid or corrupted'
-            }
-
-            throw new PeerNotFoundError(errorMessage)
+            throw this.#noSourceFoundError(driveKey)
           }
 
           if (taskState.aborted) throw new Error('Download cancelled')
@@ -1803,6 +1748,8 @@ export class MostBoxEngine extends EventEmitter {
             const existingHolding = this.#holdings.find(
               item => item.cid === cidString
             )
+            // A previous source of this task may still hold a reservation.
+            taskState.releaseCapacity?.()
             taskState.releaseCapacity = this.#reserveCapacity(
               existingHolding ? 0 : totalBytes,
               [
@@ -1829,96 +1776,32 @@ export class MostBoxEngine extends EventEmitter {
                 size: totalBytes ? formatFileSize(totalBytes) : null,
               })
 
-              const rs = sourceDrive.createReadStream(entry.key)
-              const ws = fs.createWriteStream(tempPath)
-
-              taskState.readStream = rs
-              taskState.writeStream = ws
-
-              let loadedBytes = 0
-              let lastProgressUpdate = 0
-
-              await new Promise((resolve, reject) => {
-                let settled = false
-                let readTimer = null
-
-                const clearReadTimer = () => {
-                  if (readTimer) {
-                    clearTimeout(readTimer)
-                    readTimer = null
-                  }
+              const transferError = await this.#receiveToFile(
+                sourceDrive,
+                entry.key,
+                tempPath,
+                { totalBytes, streamReadTimeout, taskId, taskState }
+              )
+              // A seed that stops sending may only have lost its connection
+              // for a moment: other seeds go first, then it is tried again
+              // a bounded number of times. Each attempt still stops at the
+              // declared size, so a seed that stalls on purpose costs at
+              // most (1 + SOURCE_STALL_RETRIES) times the file size.
+              if (transferError?.code === 'SOURCE_STALLED') {
+                sourceMismatch = transferError
+                const stalls = (stalledKeys.get(source.keyHex) || 0) + 1
+                stalledKeys.set(source.keyHex, stalls)
+                if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
+                  triedKeys.delete(source.keyHex)
+                } else {
+                  stallRetriesSpent = true
                 }
-
-                const fail = err => {
-                  if (settled) return
-                  settled = true
-                  clearReadTimer()
-                  rs.destroy(err)
-                  ws.destroy()
-                  fs.unlink(tempPath, () => {})
-                  reject(err)
-                }
-
-                const complete = () => {
-                  if (settled) return
-                  settled = true
-                  clearReadTimer()
-                  resolve()
-                }
-
-                const resetReadTimer = () => {
-                  clearReadTimer()
-                  if (streamReadTimeout > 0) {
-                    readTimer = setTimeout(() => {
-                      fail(
-                        new Error(
-                          `Download stalled: no data received for ${streamReadTimeout / 1000}s`
-                        )
-                      )
-                    }, streamReadTimeout)
-                  }
-                }
-
-                resetReadTimer()
-
-                rs.on('data', chunk => {
-                  if (taskState.aborted) {
-                    fail(new Error('Download cancelled'))
-                    return
-                  }
-                  resetReadTimer()
-                  loadedBytes += chunk.length
-                  const now = Date.now()
-                  if (
-                    totalBytes > 0 &&
-                    now - lastProgressUpdate > PROGRESS_THROTTLE
-                  ) {
-                    lastProgressUpdate = now
-                    const percent = Math.round((loadedBytes / totalBytes) * 100)
-                    this.emit('download:progress', {
-                      taskId,
-                      loaded: loadedBytes,
-                      total: totalBytes,
-                      percent,
-                    })
-                  }
-                })
-
-                rs.pipe(ws)
-                ws.on('finish', complete)
-                ws.on('error', fail)
-                rs.on('error', fail)
-                rs.on('close', () => {
-                  if (taskState.aborted) {
-                    fail(new Error('Download cancelled'))
-                  }
-                })
-                ws.on('close', () => {
-                  if (taskState.aborted) {
-                    fail(new Error('Download cancelled'))
-                  }
-                })
-              })
+                console.warn(
+                  `[MostBox] Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cidString} (${stalls}); trying another seed`
+                )
+                continue findSource
+              }
+              if (transferError) throw transferError
 
               if (taskState.aborted) throw new Error('Download cancelled')
 
@@ -1943,90 +1826,18 @@ export class MostBoxEngine extends EventEmitter {
                 continue findSource
               }
 
-              const driveKey = '/' + cidString
-              const existingEntry = await drive.entry(driveKey, { wait: false })
-              const hasDriveContent =
-                Boolean(existingEntry?.value?.blob) &&
-                (await this.#hasLocalDriveContent(drive, driveKey))
-              if (!hasDriveContent) {
-                await pipeline(
-                  fs.createReadStream(tempPath),
-                  drive.createWriteStream(driveKey)
-                )
-              }
-              const verifyEntry = await drive.entry(driveKey, { wait: false })
-              const verifiedDriveContent =
-                Boolean(verifyEntry?.value?.blob) &&
-                (await this.#hasLocalDriveContent(drive, driveKey))
-              if (!verifiedDriveContent) {
-                throw new IntegrityError(
-                  `Failed to write file to Hyperdrive for seeding: ${driveKey}`
-                )
-              }
-              await this.#joinCidTopicInternal(cidString)
-
-              const result = {
-                taskId,
-                cid: cidString,
-                fileName: sanitizedFileName,
-                localAvailable: true,
-              }
-
-              const publishedBucket = addToLibrary
-                ? this.#getPublishedBucket(ownerAddress, true)
-                : []
-              const existingIndex = publishedBucket.findIndex(
-                f => f.cid === cidString
-              )
-              if (addToLibrary) {
-                this.#assertDisplayNameAvailable(sanitizedFileName, {
-                  ownerAddress,
-                  excludeCid: cidString,
-                })
-              }
-              const savedSize =
-                totalBytes || downloadedSize || fs.statSync(tempPath).size
-              const syncUpdatedAt =
-                existingIndex !== -1
-                  ? getNextSyncTimestamp(
-                      publishedBucket[existingIndex].syncUpdatedAt
-                    )
-                  : Date.now()
-              this.#upsertHolding({
-                cid: cidString,
-                fileName: sanitizedFileName,
-                size: savedSize,
+              return await this.#storeVerifiedDownload(cidString, {
+                drive,
                 driveName: name,
-                source: 'downloaded',
+                fileName: sanitizedFileName,
+                tempPath,
+                totalBytes,
+                downloadedSize,
+                ownerAddress,
+                addToLibrary,
+                taskId,
+                options,
               })
-              if (addToLibrary) {
-                if (existingIndex !== -1) {
-                  const existing = publishedBucket[existingIndex]
-                  existing.fileName = sanitizedFileName
-                  existing.driveName = name
-                  existing.size = savedSize
-                  existing.source = 'downloaded'
-                  existing.publishedAt = new Date(syncUpdatedAt).toISOString()
-                  existing.syncUpdatedAt = syncUpdatedAt
-                } else {
-                  publishedBucket.push({
-                    fileName: sanitizedFileName,
-                    cid: cidString,
-                    driveName: name,
-                    size: savedSize,
-                    source: 'downloaded',
-                    publishedAt: new Date(syncUpdatedAt).toISOString(),
-                    starred: false,
-                    syncUpdatedAt,
-                  })
-                }
-                this.#savePublishedMetadata()
-              }
-
-              if (!options.suppressSuccessEvent) {
-                this.emit('download:success', result)
-              }
-              return result
             } finally {
               taskState.readStream = null
               taskState.writeStream = null
@@ -2043,6 +1854,340 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
+  // Content this node can already read by CID: seed it and record it as a
+  // holding and in the library, or fetch the files of a collection. Null
+  // when the content is not here.
+  async #adoptLocalDownload(
+    cidString,
+    {
+      driveName: name,
+      linkFileName,
+      ownerAddress,
+      addToLibrary,
+      taskId,
+      taskState,
+      options,
+    }
+  ) {
+    const localContent = await this.#getLocalCidContent(cidString, {
+      ownerAddress,
+      public: true,
+      allowHoldingFallback: true,
+    })
+    if (!localContent) return null
+
+    const localCollection =
+      localContent.fileRecord?.kind === 'collection'
+        ? await this.#readCollectionFromDrive(
+            cidString,
+            localContent.drive,
+            linkFileName
+          )
+        : await this.#tryReadCollectionFromDrive(
+            cidString,
+            localContent.drive,
+            linkFileName
+          )
+    if (localCollection) {
+      if (
+        this.#isCollectionPublishedInOwnerLibrary(localCollection, ownerAddress)
+      ) {
+        return {
+          kind: 'collection',
+          taskId,
+          cid: localCollection.cid,
+          fileName: localCollection.fileName,
+          fileCount: localCollection.fileCount,
+          files: localCollection.files,
+          localAvailable: true,
+          alreadyExists: true,
+        }
+      }
+      const result = await this.#downloadCollectionFiles(
+        localCollection,
+        taskId,
+        {
+          ...options,
+          ownerAddress,
+          fileName: linkFileName,
+          taskState,
+        }
+      )
+      return result
+    }
+
+    const existingFile = localContent.fileRecord
+    const publishedBucket = this.#getPublishedBucket(ownerAddress, true)
+    const existingIndex = publishedBucket.findIndex(f => f.cid === cidString)
+    const alreadyInOwnerLibrary = existingIndex !== -1
+    console.log(`[MostBox] CID content already exists locally: ${cidString}`)
+    const existingHolding = this.#holdings.find(item => item.cid === cidString)
+    const localSize =
+      Number(existingHolding?.size) ||
+      (Number.isFinite(localContent.size) ? localContent.size : 0)
+    const addRecord = addToLibrary && !alreadyInOwnerLibrary
+    if (addRecord) {
+      this.#assertDisplayNameAvailable(linkFileName, {
+        ownerAddress,
+        excludeCid: cidString,
+      })
+    }
+    await this.#joinCidTopicInternal(cidString)
+    this.#upsertHolding({
+      cid: cidString,
+      fileName:
+        existingHolding?.fileName ||
+        (alreadyInOwnerLibrary ? existingFile?.fileName : linkFileName) ||
+        linkFileName,
+      size: localSize,
+      driveName: name,
+      source:
+        existingHolding?.source ||
+        (alreadyInOwnerLibrary ? existingFile?.source : 'downloaded') ||
+        'downloaded',
+    })
+    if (addRecord) {
+      const syncUpdatedAt = Date.now()
+      publishedBucket.push({
+        fileName: linkFileName,
+        cid: cidString,
+        driveName: name,
+        size: localSize,
+        source: 'downloaded',
+        publishedAt: new Date(syncUpdatedAt).toISOString(),
+        starred: false,
+        syncUpdatedAt,
+      })
+      this.#savePublishedMetadata()
+    }
+    return {
+      taskId,
+      cid: cidString,
+      fileName: linkFileName,
+      localAvailable: true,
+      alreadyExists: alreadyInOwnerLibrary,
+    }
+  }
+
+  #noSourceFoundError(driveKey) {
+    console.log(`[MostBox] Expected drive entry ${driveKey} not found`)
+
+    const peerCount = this.#swarm.connections.size
+    let errorMessage = `Expected file ${driveKey} was not found. `
+
+    if (peerCount === 0) {
+      errorMessage += 'Could not connect to any peers. This may be due to:\n'
+      errorMessage += '1. Network firewall blocking P2P connections\n'
+      errorMessage += '2. DHT bootstrap nodes unreachable\n'
+      errorMessage += '3. NAT traversal failed (try port forwarding)\n'
+      errorMessage += '4. No peers are currently sharing this file'
+    } else {
+      errorMessage += `Connected to ${peerCount} peers but no file data was found. This may be due to:\n`
+      errorMessage += '1. Publisher node offline\n'
+      errorMessage += '2. File may have been removed by publisher\n'
+      errorMessage += '3. File link may be invalid or corrupted'
+    }
+
+    return new PeerNotFoundError(errorMessage)
+  }
+
+  // Streams one drive entry to tempPath. Resolves with null once written,
+  // or with the error that stopped it (SOURCE_STALLED, cancel, I/O).
+  #receiveToFile(
+    sourceDrive,
+    entryKey,
+    tempPath,
+    { totalBytes, streamReadTimeout, taskId, taskState }
+  ) {
+    const rs = sourceDrive.createReadStream(entryKey)
+    const ws = fs.createWriteStream(tempPath)
+
+    taskState.readStream = rs
+    taskState.writeStream = ws
+
+    let loadedBytes = 0
+    let lastProgressUpdate = 0
+
+    return new Promise((resolve, reject) => {
+      let settled = false
+      let readTimer = null
+
+      const clearReadTimer = () => {
+        if (readTimer) {
+          clearTimeout(readTimer)
+          readTimer = null
+        }
+      }
+
+      const fail = err => {
+        if (settled) return
+        settled = true
+        clearReadTimer()
+        rs.destroy(err)
+        ws.destroy()
+        fs.unlink(tempPath, () => {})
+        reject(err)
+      }
+
+      const complete = () => {
+        if (settled) return
+        settled = true
+        clearReadTimer()
+        resolve()
+      }
+
+      const resetReadTimer = () => {
+        clearReadTimer()
+        if (streamReadTimeout > 0) {
+          readTimer = setTimeout(() => {
+            const stalled = new Error(
+              `Download stalled: no data received for ${streamReadTimeout / 1000}s`
+            )
+            stalled.code = 'SOURCE_STALLED'
+            fail(stalled)
+          }, streamReadTimeout)
+        }
+      }
+
+      resetReadTimer()
+
+      rs.on('data', chunk => {
+        if (taskState.aborted) {
+          fail(new Error('Download cancelled'))
+          return
+        }
+        resetReadTimer()
+        loadedBytes += chunk.length
+        const now = Date.now()
+        if (totalBytes > 0 && now - lastProgressUpdate > PROGRESS_THROTTLE) {
+          lastProgressUpdate = now
+          const percent = Math.round((loadedBytes / totalBytes) * 100)
+          this.emit('download:progress', {
+            taskId,
+            loaded: loadedBytes,
+            total: totalBytes,
+            percent,
+          })
+        }
+      })
+
+      rs.pipe(ws)
+      ws.on('finish', complete)
+      ws.on('error', fail)
+      rs.on('error', fail)
+      rs.on('close', () => {
+        if (taskState.aborted) {
+          fail(new Error('Download cancelled'))
+        }
+      })
+      ws.on('close', () => {
+        if (taskState.aborted) {
+          fail(new Error('Download cancelled'))
+        }
+      })
+    }).then(
+      () => null,
+      err => err
+    )
+  }
+
+  // After the CID check passed: write the content to the drive, seed it,
+  // and record it as a holding and in the library.
+  async #storeVerifiedDownload(
+    cidString,
+    {
+      drive,
+      driveName: name,
+      fileName: sanitizedFileName,
+      tempPath,
+      totalBytes,
+      downloadedSize,
+      ownerAddress,
+      addToLibrary,
+      taskId,
+      options,
+    }
+  ) {
+    const driveKey = '/' + cidString
+    const existingEntry = await drive.entry(driveKey, { wait: false })
+    const hasDriveContent =
+      Boolean(existingEntry?.value?.blob) &&
+      (await this.#hasLocalDriveContent(drive, driveKey))
+    if (!hasDriveContent) {
+      await pipeline(
+        fs.createReadStream(tempPath),
+        drive.createWriteStream(driveKey)
+      )
+    }
+    const verifyEntry = await drive.entry(driveKey, { wait: false })
+    const verifiedDriveContent =
+      Boolean(verifyEntry?.value?.blob) &&
+      (await this.#hasLocalDriveContent(drive, driveKey))
+    if (!verifiedDriveContent) {
+      throw new IntegrityError(
+        `Failed to write file to Hyperdrive for seeding: ${driveKey}`
+      )
+    }
+    await this.#joinCidTopicInternal(cidString)
+
+    const result = {
+      taskId,
+      cid: cidString,
+      fileName: sanitizedFileName,
+      localAvailable: true,
+    }
+
+    const publishedBucket = addToLibrary
+      ? this.#getPublishedBucket(ownerAddress, true)
+      : []
+    const existingIndex = publishedBucket.findIndex(f => f.cid === cidString)
+    if (addToLibrary) {
+      this.#assertDisplayNameAvailable(sanitizedFileName, {
+        ownerAddress,
+        excludeCid: cidString,
+      })
+    }
+    const savedSize = totalBytes || downloadedSize || fs.statSync(tempPath).size
+    const syncUpdatedAt =
+      existingIndex !== -1
+        ? getNextSyncTimestamp(publishedBucket[existingIndex].syncUpdatedAt)
+        : Date.now()
+    this.#upsertHolding({
+      cid: cidString,
+      fileName: sanitizedFileName,
+      size: savedSize,
+      driveName: name,
+      source: 'downloaded',
+    })
+    if (addToLibrary) {
+      if (existingIndex !== -1) {
+        const existing = publishedBucket[existingIndex]
+        existing.fileName = sanitizedFileName
+        existing.driveName = name
+        existing.size = savedSize
+        existing.source = 'downloaded'
+        existing.publishedAt = new Date(syncUpdatedAt).toISOString()
+        existing.syncUpdatedAt = syncUpdatedAt
+      } else {
+        publishedBucket.push({
+          fileName: sanitizedFileName,
+          cid: cidString,
+          driveName: name,
+          size: savedSize,
+          source: 'downloaded',
+          publishedAt: new Date(syncUpdatedAt).toISOString(),
+          starred: false,
+          syncUpdatedAt,
+        })
+      }
+      this.#savePublishedMetadata()
+    }
+
+    if (!options.suppressSuccessEvent) {
+      this.emit('download:success', result)
+    }
+    return result
+  }
   /**
    * 快速检查 most:// 链接对应的 CID 内容是否已在本机可读。
    */
@@ -2676,8 +2821,8 @@ export class MostBoxEngine extends EventEmitter {
     const right = peerEngine.#store.replicate(false, { live: true })
     const [leftChat, rightChat] = createMemoryDuplexPair()
     const getSharedChannelTopics = () => {
-      const localTopics = this.#getChannelTopicMap()
-      const remoteTopics = peerEngine.#getChannelTopicMap()
+      const localTopics = this.#channelStreamAuth.getTopicMap()
+      const remoteTopics = peerEngine.#channelStreamAuth.getTopicMap()
       return [...localTopics.keys()]
         .filter(topicHex => remoteTopics.has(topicHex))
         .map(topicHex => b4a.from(topicHex, 'hex'))
@@ -2798,35 +2943,20 @@ export class MostBoxEngine extends EventEmitter {
     return records
   }
 
-  #hashAccountSyncRecord(record) {
-    return crypto
-      .createHash('sha256')
-      .update(JSON.stringify(record))
-      .digest('hex')
-  }
-
-  #stripEmptyChannelSettings(record) {
-    const data = { ...record }
-    if (!data.remark) delete data.remark
-    if (!data.pinned) delete data.pinned
-    if (typeof data.folded !== 'boolean') delete data.folded
-    return data
-  }
-
   async #reconcileAccountSync(address) {
     if (!address || !this.#accountSync?.has(address)) return
     const records = this.#toAccountSyncRecords(address)
     const published = this.#accountSync.getPublished(address)
     let changed = false
     for (const [key, record] of records) {
-      const hash = this.#hashAccountSyncRecord(record)
+      const hash = hashAccountSyncRecord(record)
       if (published.get(key) === hash) continue
       const [kind, ...rest] = key.split(':')
       // 首次发布的频道记录不带空的备注/置顶：否则新开启同步的节点会用空值
       // 覆盖其他设备上已有的设置（最后写入者胜出）。之后的变化仍显式发布，包括清空。
       const data =
         kind === 'channel' && !published.has(key)
-          ? this.#stripEmptyChannelSettings(record)
+          ? stripEmptyChannelSettings(record)
           : record
       await this.#accountSync.append(address, {
         kind,
@@ -2864,9 +2994,15 @@ export class MostBoxEngine extends EventEmitter {
       latest.set(`${entry.kind}:${entry.id}`, entry)
     }
 
+    this.#autoReceiveQuickSend(
+      address,
+      [...latest.values()].filter(entry => entry.kind === QUICK_SEND_KIND)
+    )
+
     const applied = []
     const channels = []
     const files = []
+    const removedFiles = new Set()
     let profile = null
     for (const [key, entry] of latest) {
       if (entry.kind === 'channel') {
@@ -2874,7 +3010,7 @@ export class MostBoxEngine extends EventEmitter {
           item => item.channelKey === entry.id
         )
         if (entry.deleted) {
-          if (channel && this.#channelHasMember(channel, address)) {
+          if (channel && channelHasMember(channel, address)) {
             await this.leaveChannel(entry.id, { ownerAddress: address })
           }
         } else {
@@ -2882,7 +3018,7 @@ export class MostBoxEngine extends EventEmitter {
             ...entry.data,
             updatedAt: Math.max(
               entry.updatedAt,
-              this.#getRecordUpdatedAt(channel) + 1
+              getRecordUpdatedAt(channel) + 1
             ),
           })
         }
@@ -2894,9 +3030,18 @@ export class MostBoxEngine extends EventEmitter {
           ...entry.data,
           updatedAt: Math.max(
             entry.updatedAt,
-            this.#getRecordUpdatedAt(existing) + 1
+            getRecordUpdatedAt(existing) + 1
           ),
         })
+      } else if (entry.kind === 'file') {
+        // A record removed on another device leaves this device's list too,
+        // unless this device changed it later. The content stays: the
+        // holding keeps seeding and the node admin can still remove it.
+        const existing = this.#getPublishedBucket(address).find(
+          file => file.cid === entry.id
+        )
+        if (existing && getRecordUpdatedAt(existing) > entry.updatedAt) continue
+        removedFiles.add(entry.id)
       } else if (entry.kind === 'profile' && !entry.deleted) {
         profile = { ...entry.data, updatedAt: entry.updatedAt }
       } else {
@@ -2913,13 +3058,26 @@ export class MostBoxEngine extends EventEmitter {
         { overwriteProfile: true }
       )
     }
+    if (files.length > 0) this.#scheduleKeepAllFiles()
+    if (removedFiles.size > 0) {
+      const bucket = this.#getPublishedBucket(address)
+      const kept = bucket.filter(file => !removedFiles.has(file.cid))
+      if (kept.length !== bucket.length) {
+        this.#setPublishedBucket(address, kept)
+        this.#savePublishedMetadata()
+        this.emit('user:metadata:updated', {
+          ownerAddress: address,
+          scope: 'files',
+        })
+      }
+    }
 
     // 记录应用后的本地内容哈希，避免把刚收到的变更再发布回去。
     const published = this.#accountSync.getPublished(address)
     const records = this.#toAccountSyncRecords(address)
     for (const key of applied) {
       const record = records.get(key)
-      if (record) published.set(key, this.#hashAccountSyncRecord(record))
+      if (record) published.set(key, hashAccountSyncRecord(record))
       else published.delete(key)
     }
     this.#accountSync.setPublished(address, published)
@@ -2945,13 +3103,17 @@ export class MostBoxEngine extends EventEmitter {
    * 登记账号的同步子密钥，开始与同账号的其他设备同步账号状态。
    * 节点只保存同步子密钥，不接触账号种子。
    */
-  async registerAccountSync(ownerAddress, syncKey) {
+  async registerAccountSync(ownerAddress, syncKey, options = {}) {
     this.#ensureInitialized()
-    const status = await this.#accountSync.register(ownerAddress, syncKey)
+    await this.#accountSync.register(ownerAddress, syncKey)
+    if (typeof options.keepAllFiles === 'boolean') {
+      this.#accountSync.setKeepAllFiles(ownerAddress, options.keepAllFiles)
+    }
     await this.#enqueueAccountSync(() =>
       this.#reconcileAccountSync(normalizeOwnerAddress(ownerAddress))
     )
-    return status
+    this.#scheduleKeepAllFiles()
+    return this.getAccountSyncStatus(ownerAddress)
   }
 
   async unregisterAccountSync(ownerAddress) {
@@ -2961,7 +3123,75 @@ export class MostBoxEngine extends EventEmitter {
 
   getAccountSyncStatus(ownerAddress) {
     this.#ensureInitialized()
-    return this.#accountSync.status(ownerAddress)
+    const status = this.#accountSync.status(ownerAddress)
+    if (!status.registered) return status
+    return {
+      ...status,
+      missingFiles: this.#missingAccountFiles(
+        normalizeOwnerAddress(ownerAddress)
+      ).length,
+    }
+  }
+
+  /** Files in the account's file list without local content on this node. */
+  #missingAccountFiles(address) {
+    return this.#getPublishedBucket(address).filter(
+      file => file?.cid && !this.#isLocalHoldingAvailable(file.cid)
+    )
+  }
+
+  // "Keep all my files on this device": download, by CID, every file in the
+  // account's list this node does not hold; downloads seed as usual. Runs on
+  // start, when turned on and when synced file records arrive; files whose
+  // seeds are offline are tried again later.
+  #scheduleKeepAllFiles(delay = 0) {
+    if (this.#keepAllFilesRun) {
+      this.#keepAllFilesAgainDelay = Math.min(
+        this.#keepAllFilesAgainDelay ?? delay,
+        delay
+      )
+      return
+    }
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = setTimeout(() => {
+      this.#keepAllFilesTimer = null
+      this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
+        this.#keepAllFilesRun = null
+        const againDelay = this.#keepAllFilesAgainDelay
+        this.#keepAllFilesAgainDelay = null
+        if (againDelay !== null) this.#scheduleKeepAllFiles(againDelay)
+      })
+    }, delay)
+    this.#keepAllFilesTimer.unref?.()
+  }
+
+  async #keepAllFiles() {
+    let missing = 0
+    for (const address of this.#accountSync?.addresses() || []) {
+      if (!this.#accountSync.keepsAllFiles(address)) continue
+      for (const file of this.#missingAccountFiles(address)) {
+        if (!this.#initialized || !this.#accountSync?.keepsAllFiles(address)) {
+          return
+        }
+        try {
+          await this.downloadFile(
+            buildMostLink(file.cid, file.fileName),
+            null,
+            {
+              ownerAddress: address,
+            }
+          )
+        } catch (err) {
+          missing += 1
+          console.warn(
+            `[MostBox] Keep-all download of ${file.cid} failed: ${err.message}`
+          )
+        }
+      }
+    }
+    if (missing > 0 && this.#initialized) {
+      this.#scheduleKeepAllFiles(KEEP_ALL_FILES_RETRY_MS)
+    }
   }
 
   listAccountSyncEntries(ownerAddress, options = {}) {
@@ -2972,6 +3202,166 @@ export class MostBoxEngine extends EventEmitter {
   async appendAccountSyncEntry(ownerAddress, entry) {
     this.#ensureInitialized()
     return this.#accountSync.append(ownerAddress, entry)
+  }
+
+  // Quick send (docs/protocol/v2/chat.md §8.4): text and files between the
+  // devices signed in to one account, carried by the account sync log.
+  #requireQuickSendAccount(ownerAddress) {
+    this.#ensureInitialized()
+    const address = normalizeOwnerAddress(ownerAddress)
+    if (!address || !this.#accountSync?.has(address)) {
+      throw new QuickSendError(
+        'Account sync is not set up for this account on this node',
+        'ACCOUNT_SYNC_REQUIRED'
+      )
+    }
+    return address
+  }
+
+  /** One page of quick send items, oldest first; see pageQuickSendItems. */
+  listQuickSend(ownerAddress, options = {}) {
+    const address = this.#requireQuickSendAccount(ownerAddress)
+    const page = pageQuickSendItems(
+      this.#accountSync.list(address, { kind: QUICK_SEND_KIND }),
+      {
+        before: options.before,
+        limit: options.limit,
+        localDeviceId: this.#accountSync.deviceIdFor(address),
+      }
+    )
+    return {
+      ...page,
+      items: page.items.map(item =>
+        item.type === 'file'
+          ? {
+              ...item,
+              localAvailable: this.#isLocalHoldingAvailable(item.cid),
+              receiving: this.#quickSendDownloads.has(item.cid),
+            }
+          : item
+      ),
+    }
+  }
+
+  /**
+   * Sends text (`{text}`) or a file this account already published here
+   * (`{cid}`) to the account's other devices.
+   */
+  async sendQuickSend(ownerAddress, input = {}) {
+    const address = this.#requireQuickSendAccount(ownerAddress)
+    const platform =
+      input.platform === 'web' ? 'web' : platformFromNode(process.platform)
+    let data
+    if (input.cid !== undefined) {
+      const file = this.#getPublishedBucket(address).find(
+        item => item.cid === input.cid
+      )
+      if (!file || !this.#isLocalHoldingAvailable(file.cid)) {
+        throw new QuickSendError(
+          'Publish the file on this node before sending it'
+        )
+      }
+      data = buildQuickSendData({
+        type: 'file',
+        cid: file.cid,
+        fileName: file.fileName,
+        size: file.size,
+        platform,
+      })
+    } else {
+      data = buildQuickSendData({ type: 'text', text: input.text, platform })
+    }
+    const entry = await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id: newQuickSendId(crypto.randomBytes),
+      data,
+    })
+    return toQuickSendItem(entry, this.#accountSync.deviceIdFor(address))
+  }
+
+  /** Removes an item from every device's list; files stay. */
+  async deleteQuickSend(ownerAddress, id) {
+    const address = this.#requireQuickSendAccount(ownerAddress)
+    const exists =
+      isQuickSendId(id) &&
+      this.#accountSync
+        .list(address, { kind: QUICK_SEND_KIND })
+        .some(entry => entry.id === id)
+    if (!exists) {
+      throw new QuickSendError('Quick send item not found', 'NOT_FOUND')
+    }
+    await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id,
+      deleted: true,
+    })
+  }
+
+  #getQuickSendReceived() {
+    if (!this.#quickSendReceived) {
+      let text = ''
+      try {
+        text = fs.readFileSync(
+          path.join(this.#options.dataPath, QUICK_SEND_RECEIVED_FILE),
+          'utf8'
+        )
+      } catch {}
+      this.#quickSendReceived = parseAutoReceived(text)
+    }
+    return this.#quickSendReceived
+  }
+
+  #markQuickSendReceived(items) {
+    const received = this.#getQuickSendReceived()
+    for (const item of items) received.set(item.id, item.sentAt)
+    try {
+      writeMetadataFile(
+        path.join(this.#options.dataPath, QUICK_SEND_RECEIVED_FILE),
+        serializeAutoReceived(received)
+      )
+    } catch (err) {
+      console.warn(
+        `[MostBox] Failed to save auto-received quick send items: ${err.message}`
+      )
+    }
+  }
+
+  /**
+   * Fetches small, recent files another device sent (chat.md §8.4), once per
+   * item: an item fetched before, or already here when it arrived, is
+   * recorded and not fetched again, so a file deleted later stays deleted.
+   */
+  #autoReceiveQuickSend(address, entries) {
+    const localDeviceId = this.#accountSync?.deviceIdFor(address)
+    const received = this.#getQuickSendReceived()
+    const alreadyHere = []
+    for (const entry of entries) {
+      const item = toQuickSendItem(entry, localDeviceId)
+      if (
+        !item ||
+        this.#quickSendDownloads.has(item.cid) ||
+        !shouldAutoReceive(item, { received })
+      ) {
+        continue
+      }
+      if (this.#isLocalHoldingAvailable(item.cid)) {
+        alreadyHere.push(item)
+        continue
+      }
+      this.#quickSendDownloads.add(item.cid)
+      this.downloadFile(buildMostLink(item.cid, item.fileName), null, {
+        ownerAddress: address,
+        renameOnConflict: true,
+      })
+        .then(() => this.#markQuickSendReceived([item]))
+        .catch(err => {
+          console.warn(
+            `[MostBox] Quick send download of ${item.cid} failed: ${err.message}`
+          )
+        })
+        .finally(() => this.#quickSendDownloads.delete(item.cid))
+    }
+    if (alreadyHere.length > 0) this.#markQuickSendReceived(alreadyHere)
   }
 
   getUserProfile(ownerAddressInput) {
@@ -2991,7 +3381,7 @@ export class MostBoxEngine extends EventEmitter {
       throw new ValidationError('valid owner address is required')
     }
     const existing = this.getUserProfile(ownerAddress)
-    const profile = this.#normalizeAccountProfileRecord(
+    const profile = normalizeAccountProfileRecord(
       ownerAddress,
       profileInput,
       getNextSyncTimestamp(existing?.updatedAt)
@@ -3032,89 +3422,6 @@ export class MostBoxEngine extends EventEmitter {
     return { ...profile }
   }
 
-  /**
-   * Moves a v1 account's data on this node to its v2 chat identity
-   * (docs/protocol/v2/signatures.md §7.4) by renaming the owner: published
-   * files, channel membership with remarks and pins, and the profile. The
-   * caller has already proven control of both addresses. Returns what moved,
-   * or null when the old address has nothing on this node.
-   */
-  async migrateUserData(oldAddressInput, newAddressInput) {
-    this.#ensureInitialized()
-    const oldAddress = normalizeOwnerAddress(oldAddressInput)
-    const newAddress = normalizeOwnerAddress(newAddressInput)
-    if (!oldAddress || !newAddress || oldAddress === newAddress) {
-      throw new ValidationError('two different owner addresses are required')
-    }
-    const files = this.#getPublishedBucket(oldAddress)
-    const channels = this.#channels.filter(channel =>
-      this.#channelHasMember(channel, oldAddress)
-    )
-    const profile = this.#accountMetadata.profiles?.[oldAddress]
-    if (files.length === 0 && channels.length === 0 && !profile) return null
-
-    if (files.length > 0) {
-      const target = this.#getPublishedBucket(newAddress, true)
-      const known = new Set(target.map(file => file.cid))
-      for (const file of files) {
-        if (!known.has(file.cid)) target.push(file)
-      }
-      this.#setPublishedBucket(newAddress, target)
-      this.#setPublishedBucket(oldAddress, [])
-      this.#savePublishedMetadata()
-    }
-
-    const renameKey = map => {
-      if (!map || typeof map !== 'object') return map
-      const next = {}
-      for (const [address, value] of Object.entries(map)) {
-        const owner = normalizeOwnerAddress(address)
-        if (owner === oldAddress) {
-          if (!(newAddress in next)) next[newAddress] = value
-        } else {
-          next[address] = value
-        }
-      }
-      return next
-    }
-    for (const channel of channels) {
-      if (channel.legacyOwners?.includes(oldAddress)) {
-        channel.legacyOwners = uniqueStrings(
-          channel.legacyOwners.map(owner =>
-            owner === oldAddress ? newAddress : owner
-          )
-        )
-      }
-      const hasNew = this.#channelHasMember(channel, newAddress)
-      channel.members = channel.members.flatMap(member => {
-        if (normalizeOwnerAddress(member?.address) !== oldAddress) {
-          return [member]
-        }
-        return hasNew ? [] : [{ ...member, address: newAddress }]
-      })
-      channel.remarks = renameKey(channel.remarks)
-      channel.pinnedBy = renameKey(channel.pinnedBy)
-      channel.foldedBy = renameKey(channel.foldedBy)
-      channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
-    }
-    if (channels.length > 0) {
-      this.#saveChannelsMetadata()
-      this.#broadcastChannelHello()
-    }
-
-    if (profile) {
-      this.#accountMetadata.profiles[newAddress] ??= profile
-      delete this.#accountMetadata.profiles[oldAddress]
-      this.#saveAccountMetadata()
-    }
-
-    return {
-      filesMoved: files.length,
-      channelsMoved: channels.length,
-      profileMoved: Boolean(profile),
-    }
-  }
-
   exportUserData(ownerAddressInput) {
     this.#ensureInitialized()
     const ownerAddress = normalizeOwnerAddress(ownerAddressInput)
@@ -3127,10 +3434,8 @@ export class MostBoxEngine extends EventEmitter {
       .map(file => this.#formatAccountFileForBackup(file))
       .filter(Boolean)
     const channels = this.#channels
-      .filter(channel => this.#channelHasMember(channel, ownerAddress))
-      .map(channel =>
-        this.#formatAccountChannelForBackup(channel, ownerAddress)
-      )
+      .filter(channel => channelHasMember(channel, ownerAddress))
+      .map(channel => formatAccountChannelForBackup(channel, ownerAddress))
       .filter(Boolean)
 
     return {
@@ -3899,7 +4204,7 @@ export class MostBoxEngine extends EventEmitter {
     try {
       return await drive.has(key)
     } catch (err) {
-      if (this.#isClosedSessionError(err)) {
+      if (isClosedSessionError(err)) {
         throw err
       }
       return false
@@ -3927,7 +4232,7 @@ export class MostBoxEngine extends EventEmitter {
     const timeoutCode = 'LOCAL_CONTENT_PROBE_TIMEOUT'
     const withProbeTimeout = (promise, message) =>
       timeoutEnabled
-        ? this.#withTimeout(promise, probeTimeoutMs, message, timeoutCode)
+        ? withTimeout(promise, probeTimeoutMs, message, timeoutCode)
         : promise
     const targetDriveName = driveName
     let drive = await this.#getOrCreateDrive(targetDriveName, {
@@ -3973,7 +4278,7 @@ export class MostBoxEngine extends EventEmitter {
           },
         }
       } catch (err) {
-        if (attempt === 0 && this.#isClosedSessionError(err)) {
+        if (attempt === 0 && isClosedSessionError(err)) {
           drive = await this.#reopenDrive(targetDriveName, {
             server: true,
             client: false,
@@ -4052,20 +4357,19 @@ export class MostBoxEngine extends EventEmitter {
   }
 
   async #joinExistingChannel(existing, options) {
-    const memberChanged = this.#upsertChannelMember(existing, options)
+    const memberChanged = upsertChannelMember(existing, options)
     if (memberChanged) {
       existing.syncUpdatedAt = getNextSyncTimestamp(existing.syncUpdatedAt)
       this.#saveChannelsMetadata([options.ownerAddress])
-      this.#broadcastChannelHello()
+      this.#channelStreamAuth.broadcastHello()
     }
     return this.#formatChannelForResponse(existing, options.ownerAddress)
   }
 
   /**
-   * 加入频道：v2 中频道句柄（凭证、旧 ID 或公开名）即频道，加入与创建相同。
-   * `_candidate` 为 v1 遗留参数，忽略。
+   * 加入频道：频道句柄（凭证或公开名）即频道，加入与创建相同。
    */
-  async joinChannel(handleInput, _candidate = null, options = {}) {
+  async joinChannel(handleInput, options = {}) {
     return this.createChannel(handleInput, options.type || 'group', options)
   }
 
@@ -4119,7 +4423,7 @@ export class MostBoxEngine extends EventEmitter {
     const chatDiscovery = this.#channelChatDiscoveries.get(channel.channelKey)
     if (chatDiscovery && this.#chatSwarm) {
       this.#channelChatDiscoveries.delete(channel.channelKey)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       const chatDiscoveryKey = this.#generateChannelChatDiscoveryKey(
         channel.channelKey
       )
@@ -4150,7 +4454,7 @@ export class MostBoxEngine extends EventEmitter {
 
     this.#channelPeers.delete(channel.channelKey)
     this.#channels.splice(index, 1)
-    this.#invalidateChannelTopicMap()
+    this.#channelStreamAuth.invalidateTopicMap()
     this.#saveChannelsMetadata(ownerAddress ? [ownerAddress] : undefined)
 
     console.log(`[MostBox] Left channel: ${channel.channelKey}`)
@@ -4264,7 +4568,7 @@ export class MostBoxEngine extends EventEmitter {
     return this.#channels
       .filter(c => {
         if (!ownerAddress) return true
-        return this.#channelHasMember(c, ownerAddress)
+        return channelHasMember(c, ownerAddress)
       })
       .filter(c => {
         if (type) return c.type === type
@@ -4288,7 +4592,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const { limit = CHANNEL_MESSAGE_LIMIT, offset = 0 } = options
 
-    const unique = await this.#visibleHistory(channel, options.ownerAddress)
+    const unique = await this.#readChannelHistory(channel)
     const total = unique.length
     const start = Math.max(0, total - offset - limit)
     const end = total - offset
@@ -4304,7 +4608,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#ensureInitialized()
     this.#assertChannelMember(channelKeyInput, options.ownerAddress)
     const channel = this.#resolveChannel(channelKeyInput, options.ownerAddress)
-    const entries = await this.#visibleHistory(channel, options.ownerAddress)
+    const entries = await this.#readChannelHistory(channel)
     const page = paginateChannelHistory(entries, channel.channelKey, options)
     return {
       messages: page.messages.map(({ _coreKey, _index, ...message }) =>
@@ -4320,23 +4624,6 @@ export class MostBoxEngine extends EventEmitter {
    */
   #decodeChannelEntry(entry, channelKey) {
     return readSignedEntry(entry, channelKey)
-  }
-
-  async #visibleHistory(channel, ownerAddress) {
-    const signed = await this.#readChannelHistory(channel)
-    if (!channel.legacyOwners?.includes(normalizeOwnerAddress(ownerAddress)))
-      return signed
-    const archive = JSON.parse(
-      await fs.promises.readFile(this.#archivePath(channel), 'utf8')
-    )
-    return signed.concat(archive).sort(compareChannelHistoryEntries)
-  }
-
-  #archivePath(channel) {
-    return path.join(
-      this.#options.dataPath,
-      `legacy-history-${channel.channelKey}.json`
-    )
   }
 
   async #readChannelHistory(channel, { strict = false } = {}) {
@@ -4435,7 +4722,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     if (
-      this.#upsertChannelMember(channel, {
+      upsertChannelMember(channel, {
         ownerAddress: body.author,
         displayName: body.authorName,
         ...(hasOwnProperty(body, 'avatar') ? { avatar: body.avatar } : {}),
@@ -4465,11 +4752,11 @@ export class MostBoxEngine extends EventEmitter {
     try {
       await core.append(entry)
     } catch (err) {
-      if (!this.#isRecoverableChannelAppendError(err)) {
+      if (!isRecoverableChannelAppendError(err)) {
         throw err
       }
       const reopenedCore = await this.#reopenChannelLocalWriter(channel, {
-        forceNamedWriter: this.#isReadOnlySessionError(err),
+        forceNamedWriter: isReadOnlySessionError(err),
       })
       await reopenedCore.append(entry)
     }
@@ -4531,7 +4818,7 @@ export class MostBoxEngine extends EventEmitter {
     this.#ensureInitialized()
     this.#assertChannelMember(channelKeyInput, options.ownerAddress)
     const channel = this.#resolveChannel(channelKeyInput, options.ownerAddress)
-    return this.#getChannelMembers(channel)
+    return getChannelMembers(channel)
   }
 
   /**
@@ -4558,7 +4845,7 @@ export class MostBoxEngine extends EventEmitter {
       )
       // Applying fails for a createdAt too far ahead; refuse it unwritten.
       const profileEvent = readSignedProfileEntry(entry, channel.channelKey)
-      if (!this.#normalizeChannelMemberProfileEvent(profileEvent)) {
+      if (!normalizeChannelMemberProfileEvent(profileEvent)) {
         throw new ValidationError('createdAt is too far ahead')
       }
       await this.#appendLocalChannelEntry(channel, entry)
@@ -4572,7 +4859,7 @@ export class MostBoxEngine extends EventEmitter {
       )
       return {
         success: true,
-        member: this.#getChannelMembers(channel).find(
+        member: getChannelMembers(channel).find(
           member => member.address === author
         ),
         event,
@@ -4620,7 +4907,7 @@ export class MostBoxEngine extends EventEmitter {
     channel = this.#channels.find(
       c => c.channelId === value || c.channelKey === resolvedKey
     )
-    if (channel && (!owner || this.#channelHasMember(channel, owner))) {
+    if (channel && (!owner || channelHasMember(channel, owner))) {
       return channel
     }
     throw new Error('频道不存在')
@@ -4643,7 +4930,7 @@ export class MostBoxEngine extends EventEmitter {
       syncUpdatedAt: Date.now(),
     }
 
-    this.#upsertChannelMember(channelInfo, options)
+    upsertChannelMember(channelInfo, options)
     const ownerAddress = normalizeOwnerAddress(options.ownerAddress)
     const remark = String(options.remark || '').trim()
     if (ownerAddress && remark) {
@@ -4651,26 +4938,15 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     this.#channels.push(channelInfo)
-    this.#invalidateChannelTopicMap()
+    this.#channelStreamAuth.invalidateTopicMap()
     await this.#openChannelRuntime(channelInfo)
     await this.#joinChannelDiscoveryTopics(channelInfo)
     this.#saveChannelsMetadata(ownerAddress ? [ownerAddress] : [])
-    this.#broadcastChannelHello()
+    this.#channelStreamAuth.broadcastHello()
     return channelInfo
   }
 
   async #openChannelRuntime(channel) {
-    if (
-      channel.legacyWriterCoreKeys &&
-      !fs.existsSync(this.#archivePath(channel))
-    ) {
-      await snapshotLocalChannelArchive(
-        channel,
-        key =>
-          this.#store.get({ key: b4a.from(key, 'hex'), valueEncoding: 'json' }),
-        data => writeMetadataFile(this.#archivePath(channel), data)
-      )
-    }
     const ns = this.#store.namespace(`channel-${channel.channelKey}`)
     const previousLocalWriterCoreKey = channel.localWriterCoreKey || ''
     const generation = Number.isInteger(channel.writerGeneration)
@@ -4721,29 +4997,12 @@ export class MostBoxEngine extends EventEmitter {
     }
     if (localWriterChanged) {
       this.#saveChannelsMetadata([])
-      this.#broadcastChannelHello()
+      this.#channelStreamAuth.broadcastHello()
     }
-    await this.#clearUnreadableLastMessageAt(channel)
-  }
-
-  // An upgraded channel keeps its v1 lastMessageAt even when none of its v1
-  // blocks were on this node. With nothing readable it is an empty chat, so it
-  // auto-folds; a message that arrives later sets lastMessageAt again.
-  async #clearUnreadableLastMessageAt(channel) {
-    if (!channel.legacyWriterCoreKeys || !channel.lastMessageAt) return
-    const archive = JSON.parse(
-      await fs.promises.readFile(this.#archivePath(channel), 'utf8')
-    )
-    if (archive.length > 0) return
-    if ((await this.#readChannelHistory(channel)).length > 0) return
-    channel.lastMessageAt = ''
-    this.#saveChannelsMetadata([])
   }
 
   async #mergeChannelWriterCoreKeys(channel, writerCoreKeys = []) {
-    const nextKeys = uniqueStrings(writerCoreKeys).filter(
-      key => !channel.legacyWriterCoreKeys?.includes(key)
-    )
+    const nextKeys = uniqueStrings(writerCoreKeys)
     if (nextKeys.length === 0) return false
 
     const previous = new Set(channel.writerCoreKeys || [])
@@ -4783,7 +5042,80 @@ export class MostBoxEngine extends EventEmitter {
         { server: true, client: true }
       )
       this.#channelChatDiscoveries.set(channel.channelKey, chatDiscovery)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
+      this.#scheduleChannelJoinRefresh(channel.channelKey)
+    }
+  }
+
+  // Messages arrive over a data-swarm connection (store.replicate), not the
+  // chat connection, so a chat peer alone does not bring history.
+  #channelHasReplicationPeer(channelKey) {
+    for (const core of this.#channelCores.get(channelKey)?.values() || []) {
+      if (core.peers?.length > 0) return true
+    }
+    return false
+  }
+
+  #refreshChannelDataDiscovery(channelKey) {
+    freshLookup(this.#channelDiscoveries.get(channelKey))
+  }
+
+  // docs/protocol/v2/discovery.md §4: re-lookup a newly joined channel a few
+  // times, the chat topic while it has no chat connection and the data topic
+  // while none of its cores has a replication peer, then stop.
+  // The same schedule runs again whenever a connection closes (see
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time. A
+  // channel whose schedule ended without peers is quiet: a closing connection
+  // (of any channel or file) does not restart it for
+  // CHANNEL_QUIET_REFRESH_INTERVAL.
+  #scheduleChannelJoinRefresh(channelKey) {
+    if (this.#channelRefreshActive.has(channelKey)) return
+    this.#channelRefreshActive.add(channelKey)
+    const done = () => this.#channelRefreshActive.delete(channelKey)
+    let step = 0
+    const next = () => {
+      const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
+      if (delay === undefined) {
+        // Still no peers: other connections closing do not start this
+        // channel's lookups again for a while.
+        this.#channelQuietUntil.set(
+          channelKey,
+          Date.now() + CHANNEL_QUIET_REFRESH_INTERVAL
+        )
+        return done()
+      }
+      const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
+      const timer = setTimeout(() => {
+        this.#channelRefreshTimers.delete(timer)
+        const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
+        if (!chatDiscovery) return done()
+        const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
+        const needData = !this.#channelHasReplicationPeer(channelKey)
+        if (!needChat && !needData) {
+          this.#channelQuietUntil.delete(channelKey)
+          return done()
+        }
+        if (needData) this.#refreshChannelDataDiscovery(channelKey)
+        if (needChat) freshLookup(chatDiscovery)
+        next()
+      }, delay - previous)
+      timer.unref?.()
+      this.#channelRefreshTimers.add(timer)
+    }
+    next()
+  }
+
+  // A channel that loses its last chat or replication connection looks its
+  // topics up again. Hyperswarm does not redial a connection the other side
+  // opened, and its own re-lookup on a network change runs while the dead
+  // connection still counts, so after a phone switched from cellular to Wi-Fi
+  // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
+  #refreshChannelsAfterPeerLoss() {
+    if (!this.#swarm || this.#swarm.destroyed) return
+    const now = Date.now()
+    for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      if ((this.#channelQuietUntil.get(channelKey) || 0) > now) continue
+      this.#scheduleChannelJoinRefresh(channelKey)
     }
   }
 
@@ -4820,206 +5152,14 @@ export class MostBoxEngine extends EventEmitter {
     if (!normalizedOwner) return
 
     const channel = this.#resolveChannel(name)
-    if (!this.#channelHasMember(channel, normalizedOwner)) {
+    if (!channelHasMember(channel, normalizedOwner)) {
       throw new PermissionError('未加入该频道')
-    }
-  }
-
-  #channelHasMember(channel, ownerAddress) {
-    const normalizedOwner = normalizeOwnerAddress(ownerAddress)
-    if (!normalizedOwner || !Array.isArray(channel?.members)) return false
-    return channel.members.some(
-      member => normalizeOwnerAddress(member?.address) === normalizedOwner
-    )
-  }
-
-  #upsertChannelMember(channel, options = {}) {
-    const address = normalizeOwnerAddress(options.ownerAddress)
-    if (!address) return false
-
-    if (!Array.isArray(channel.members)) {
-      channel.members = []
-    }
-
-    const hasDisplayName = hasOwnProperty(options, 'displayName')
-    const displayName = normalizeChannelDisplayName(
-      options.displayName,
-      address
-    )
-    const hasTag = hasOwnProperty(options, 'tag')
-    const tagPatch = normalizeChatMemberTagPatch(options.tag, hasTag)
-    if (tagPatch.action === 'invalid') {
-      throw new ValidationError('Invalid member tag')
-    }
-    const avatar = normalizeChannelAvatar(options.avatar)
-    const profileUpdatedAt = this.#normalizeMemberProfileUpdatedAt(
-      options.profileUpdatedAt,
-      { strict: false }
-    )
-    const existing = channel.members.find(
-      member => normalizeOwnerAddress(member?.address) === address
-    )
-
-    if (existing) {
-      let changed = false
-      if (existing.address !== address) {
-        existing.address = address
-        changed = true
-      }
-      if (
-        hasDisplayName &&
-        displayName &&
-        existing.displayName !== displayName
-      ) {
-        existing.displayName = displayName
-        changed = true
-      }
-      if (Object.prototype.hasOwnProperty.call(options, 'avatar')) {
-        const currentAvatar = normalizeChannelAvatar(existing.avatar)
-        if (currentAvatar !== avatar) {
-          if (avatar) {
-            existing.avatar = avatar
-          } else {
-            delete existing.avatar
-          }
-          changed = true
-        }
-      }
-      if (tagPatch.action === 'set') {
-        if (
-          JSON.stringify(normalizeLocalizedChatTag(existing.tag) || {}) !==
-          JSON.stringify(tagPatch.tag)
-        ) {
-          existing.tag = tagPatch.tag
-          changed = true
-        }
-      } else if (tagPatch.action === 'clear') {
-        if (existing.tag !== null) {
-          existing.tag = null
-          changed = true
-        }
-      }
-      if (
-        profileUpdatedAt > 0 &&
-        this.#normalizeMemberProfileUpdatedAt(existing.profileUpdatedAt) !==
-          profileUpdatedAt
-      ) {
-        existing.profileUpdatedAt = profileUpdatedAt
-        changed = true
-      }
-      if (!existing.joinedAt) {
-        existing.joinedAt = new Date().toISOString()
-        changed = true
-      }
-      return changed
-    }
-
-    const member = {
-      address,
-      displayName,
-      joinedAt: new Date().toISOString(),
-    }
-    if (avatar) {
-      member.avatar = avatar
-    }
-    if (tagPatch.action === 'set') {
-      member.tag = tagPatch.tag
-    } else if (tagPatch.action === 'clear') {
-      member.tag = null
-    }
-    if (profileUpdatedAt > 0) {
-      member.profileUpdatedAt = profileUpdatedAt
-    }
-    channel.members.push(member)
-    return true
-  }
-
-  #normalizeMemberProfileUpdatedAt(input, { strict = false } = {}) {
-    if (input === undefined || input === null || input === '') return 0
-    const value = Number(input)
-    if (!Number.isFinite(value) || value <= 0) {
-      if (strict) throw new ValidationError('Invalid profileUpdatedAt')
-      return 0
-    }
-    return Math.floor(value)
-  }
-
-  #normalizeChannelMemberProfileEvent(message, { strict = false } = {}) {
-    if (!isChannelMemberProfileEventEntry(message)) {
-      if (strict) throw new ValidationError('Invalid member profile event')
-      return null
-    }
-
-    const member = message?.member
-    if (!member || typeof member !== 'object' || Array.isArray(member)) {
-      if (strict) throw new ValidationError('Invalid member profile payload')
-      return null
-    }
-
-    const author = normalizeOwnerAddress(message.author)
-    const address = normalizeOwnerAddress(member.address)
-    if (!author || !address || author !== address) {
-      if (strict) {
-        throw new ValidationError('member profile author mismatch')
-      }
-      return null
-    }
-
-    const profileUpdatedAt = this.#normalizeMemberProfileUpdatedAt(
-      member.profileUpdatedAt,
-      { strict }
-    )
-    if (!profileUpdatedAt) {
-      return null
-    }
-    if (
-      profileUpdatedAt >
-      Date.now() + CHANNEL_MEMBER_PROFILE_TIME_FUTURE_TOLERANCE_MS
-    ) {
-      if (strict) throw new ValidationError('profileUpdatedAt is too far ahead')
-      return null
-    }
-
-    const hasDisplayName = hasOwnProperty(member, 'displayName')
-    const hasAvatar = hasOwnProperty(member, 'avatar')
-    const hasTag = hasOwnProperty(member, 'tag')
-    const tagPatch = normalizeChatMemberTagPatch(member.tag, hasTag)
-    if (tagPatch.action === 'invalid') {
-      if (strict) throw new ValidationError('Invalid member tag')
-      return null
-    }
-
-    const profile = {
-      address,
-      ownerAddress: address,
-      profileUpdatedAt,
-    }
-    if (hasDisplayName) {
-      profile.displayName = normalizeChannelDisplayName(
-        member.displayName,
-        address
-      )
-    }
-    if (hasAvatar) {
-      profile.avatar = normalizeChannelAvatar(member.avatar)
-    }
-    if (tagPatch.action === 'set') {
-      profile.tag = tagPatch.tag
-    } else if (tagPatch.action === 'clear') {
-      profile.tag = null
-    }
-
-    return {
-      profile,
-      hasDisplayName,
-      hasAvatar,
-      hasTag,
     }
   }
 
   #applyChannelMemberProfileEvent(channel, message, options = {}) {
     if (!channel) return null
-    const normalized = this.#normalizeChannelMemberProfileEvent(message)
+    const normalized = normalizeChannelMemberProfileEvent(message)
     if (!normalized) return null
 
     const { profile, hasDisplayName, hasAvatar, hasTag } = normalized
@@ -5028,13 +5168,13 @@ export class MostBoxEngine extends EventEmitter {
           member => normalizeOwnerAddress(member?.address) === profile.address
         )
       : null
-    const currentUpdatedAt = this.#normalizeMemberProfileUpdatedAt(
+    const currentUpdatedAt = normalizeMemberProfileUpdatedAt(
       existing?.profileUpdatedAt
     )
     let changed = false
 
     if (profile.profileUpdatedAt > currentUpdatedAt) {
-      changed = this.#upsertChannelMember(channel, {
+      changed = upsertChannelMember(channel, {
         ownerAddress: profile.address,
         ...(hasDisplayName ? { displayName: profile.displayName } : {}),
         ...(hasAvatar ? { avatar: profile.avatar } : {}),
@@ -5047,12 +5187,12 @@ export class MostBoxEngine extends EventEmitter {
           this.#saveChannelsMetadata([profile.address])
         }
         if (options.broadcast !== false) {
-          this.#broadcastChannelHello()
+          this.#channelStreamAuth.broadcastHello()
         }
       }
     }
 
-    const member = this.#getChannelMembers(channel).find(
+    const member = getChannelMembers(channel).find(
       item => item.address === profile.address
     ) || {
       address: profile.address,
@@ -5091,7 +5231,7 @@ export class MostBoxEngine extends EventEmitter {
       channel.syncUpdatedAt = getNextSyncTimestamp(channel.syncUpdatedAt)
       this.#saveChannelsMetadata(changedAddresses)
       if (options.broadcast !== false) {
-        this.#broadcastChannelHello()
+        this.#channelStreamAuth.broadcastHello()
       }
     }
     return changed
@@ -5111,45 +5251,6 @@ export class MostBoxEngine extends EventEmitter {
       }
     }
     return this.#applyChannelMemberProfileEntries(channel, entries, options)
-  }
-
-  #getChannelMembers(channel) {
-    const members = Array.isArray(channel?.members) ? channel.members : []
-    return members
-      .map((member, index) => ({
-        address: normalizeOwnerAddress(member?.address),
-        displayName: normalizeChannelDisplayName(
-          member?.displayName,
-          normalizeOwnerAddress(member?.address)
-        ),
-        avatar: normalizeChannelAvatar(member?.avatar),
-        tag:
-          member?.tag === null ? null : normalizeLocalizedChatTag(member?.tag),
-        profileUpdatedAt: this.#normalizeMemberProfileUpdatedAt(
-          member?.profileUpdatedAt
-        ),
-        joinedAt: String(member?.joinedAt || ''),
-        _index: index,
-      }))
-      .filter(member => member.address && member.joinedAt)
-      .sort((a, b) => {
-        const timeDiff =
-          new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
-        return timeDiff || a._index - b._index
-      })
-      .map(({ _index, ...member }) => {
-        const next = member.avatar ? member : { ...member, avatar: undefined }
-        if (next.tag === undefined) delete next.tag
-        if (!next.profileUpdatedAt) delete next.profileUpdatedAt
-        return next
-      })
-  }
-
-  #getChannelMemberAddresses(channel) {
-    const members = Array.isArray(channel?.members) ? channel.members : []
-    return uniqueStrings(
-      members.map(member => normalizeOwnerAddress(member?.address))
-    )
   }
 
   /**
@@ -5330,57 +5431,9 @@ export class MostBoxEngine extends EventEmitter {
     return record
   }
 
-  #formatAccountChannelForBackup(channel, ownerAddress) {
-    const owner = normalizeOwnerAddress(ownerAddress)
-    if (!channel || !owner || !this.#channelHasMember(channel, owner)) {
-      return null
-    }
-    const updatedAt = getSyncTimestamp(
-      channel.updatedAt ||
-        channel.syncUpdatedAt ||
-        channel.lastMessageAt ||
-        channel.createdAt
-    )
-    return {
-      channelId: channel.channelId,
-      channelKey: channel.channelKey,
-      type: channel.type,
-      createdAt: channel.createdAt,
-      lastMessageAt: channel.lastMessageAt || '',
-      writerCoreKeys: uniqueStrings(channel.writerCoreKeys),
-      member: this.#getChannelMembers(channel).find(
-        member => member.address === owner
-      ),
-      remark: channel.remarks?.[owner] || '',
-      pinned: Boolean(channel.pinnedBy?.[owner]),
-      folded: getOwnerFolded(channel, owner),
-      updatedAt,
-    }
-  }
-
-  #normalizeAccountProfileRecord(ownerAddress, record, timestamp = Date.now()) {
-    const owner = normalizeOwnerAddress(ownerAddress)
-    if (!owner || !record || typeof record !== 'object') return null
-    const hasTag = hasOwnProperty(record, 'tag')
-    const tagPatch = normalizeChatMemberTagPatch(record.tag, hasTag)
-    if (tagPatch.action === 'invalid') return null
-    const updatedAt = getSyncTimestamp(
-      record.updatedAt || record.syncUpdatedAt,
-      timestamp
-    )
-    const profile = {
-      displayName: normalizeChannelDisplayName(record.displayName, owner),
-      avatar: normalizeChannelAvatar(record.avatar),
-      updatedAt,
-    }
-    if (tagPatch.action === 'set') profile.tag = tagPatch.tag
-    if (tagPatch.action === 'clear') profile.tag = null
-    return profile
-  }
-
   #mergeAccountProfileRecord(ownerAddress, record, options = {}) {
     const owner = normalizeOwnerAddress(ownerAddress)
-    const profile = this.#normalizeAccountProfileRecord(owner, record)
+    const profile = normalizeAccountProfileRecord(owner, record)
     if (!profile) return { changed: false, skipped: true }
     const existing = this.#accountMetadata.profiles?.[owner]
     if (
@@ -5457,16 +5510,6 @@ export class MostBoxEngine extends EventEmitter {
     return normalized
   }
 
-  #getRecordUpdatedAt(record) {
-    return getSyncTimestamp(
-      record?.updatedAt ||
-        record?.syncUpdatedAt ||
-        record?.deletedAt ||
-        record?.publishedAt,
-      0
-    )
-  }
-
   #mergeAccountFileRecord(ownerAddress, record) {
     const owner = normalizeOwnerAddress(ownerAddress)
     const normalized = this.#normalizeAccountFileRecord(record)
@@ -5480,7 +5523,7 @@ export class MostBoxEngine extends EventEmitter {
     )
     const existingActive =
       publishedIndex === -1 ? null : publishedFiles[publishedIndex]
-    const existingUpdatedAt = this.#getRecordUpdatedAt(existingActive)
+    const existingUpdatedAt = getRecordUpdatedAt(existingActive)
     if (normalized.updatedAt <= existingUpdatedAt) {
       return { changed: false, added: false, updated: false }
     }
@@ -5530,7 +5573,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const updatedAt = getSyncTimestamp(record.updatedAt || record.syncUpdatedAt)
     let channel = this.#channels.find(item => item.channelKey === channelKey)
-    const existingUpdatedAt = this.#getRecordUpdatedAt(channel)
+    const existingUpdatedAt = getRecordUpdatedAt(channel)
     if (channel && updatedAt <= existingUpdatedAt) {
       return { changed: false, added: false, updated: false }
     }
@@ -5558,14 +5601,12 @@ export class MostBoxEngine extends EventEmitter {
         syncUpdatedAt: updatedAt,
       }
       this.#channels.push(channel)
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
       changed = true
     } else {
       const nextKeys = uniqueStrings([
         ...(channel.writerCoreKeys || []),
-        ...(record.writerCoreKeys || []).filter(
-          key => !channel.legacyWriterCoreKeys?.includes(key)
-        ),
+        ...(record.writerCoreKeys || []),
       ])
       if (nextKeys.length !== (channel.writerCoreKeys || []).length) {
         channel.writerCoreKeys = nextKeys
@@ -5583,7 +5624,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     if (
-      this.#upsertChannelMember(channel, {
+      upsertChannelMember(channel, {
         ownerAddress: owner,
         displayName: record.member?.displayName || record.remark || '',
         avatar: record.member?.avatar || '',
@@ -5634,9 +5675,9 @@ export class MostBoxEngine extends EventEmitter {
     if (!owner || !profile) return false
     let changed = false
     for (const channel of this.#channels) {
-      if (!this.#channelHasMember(channel, owner)) continue
+      if (!channelHasMember(channel, owner)) continue
       changed =
-        this.#upsertChannelMember(channel, {
+        upsertChannelMember(channel, {
           ownerAddress: owner,
           displayName: profile.displayName,
           avatar: profile.avatar,
@@ -5776,7 +5817,6 @@ export class MostBoxEngine extends EventEmitter {
               status: 'checking',
             })
             try {
-              await this.#migrateLegacyCidDrive(holding)
               const localContent = await this.#getLocalCidContent(holding.cid, {
                 public: true,
                 allowHoldingFallback: true,
@@ -5839,42 +5879,6 @@ export class MostBoxEngine extends EventEmitter {
       .finally(() => {
         this.#holdingResumeTask = null
       })
-  }
-
-  // One-time move from the 0.5.x shared-key drive (file-privacy §8). Only
-  // content that recomputes to its CID is copied; anything else stays missing
-  // and reports an error.
-  async #migrateLegacyCidDrive(holding) {
-    const { cid } = holding
-    const driveKey = '/' + cid
-    const own = await this.#getOrCreateDrive(this.#getCidInfo(cid).driveName)
-    if (await this.#hasLocalDriveContent(own, driveKey)) return
-
-    const legacy = new Hyperdrive(
-      this.#store.namespace(getCidInfo(cid).legacyDriveName)
-    )
-    try {
-      await legacy.ready()
-      if (!(await this.#hasLocalDriveContent(legacy, driveKey))) return
-      if (holding.kind === 'collection') {
-        await this.#copyUnixfsBlocks(legacy, own, cid)
-      } else {
-        const { cid: actual } = await calculateCid(
-          legacy.createReadStream(driveKey, { wait: false })
-        )
-        if (actual.toString() !== cid) return
-        await pipeline(
-          legacy.createReadStream(driveKey, { wait: false }),
-          own.createWriteStream(driveKey)
-        )
-      }
-      await legacy.clear(driveKey).catch(() => {})
-      console.log(`[MostBox] Migrated ${cid} to its own seed drive`)
-    } catch (err) {
-      console.warn(`[MostBox] Failed to migrate ${cid}:`, err.message)
-    } finally {
-      await legacy.close().catch(() => {})
-    }
   }
 
   #normalizeHolding(record = {}) {
@@ -6100,11 +6104,17 @@ export class MostBoxEngine extends EventEmitter {
 
   /**
    * Waits for a peer that offers a drive with /<cid>. Keys in `triedKeys` are
-   * skipped, and every returned key is added to it. The caller closes the
+   * skipped, and every returned key is added to it; keys in `stalledKeys` are
+   * picked only when no other untried key is offered. The caller closes the
    * returned read-only drive.
    */
   async #waitForRemoteCidDrive(cid, timeout, options = {}) {
-    const { triedKeys = new Set(), taskId = null, taskState = null } = options
+    const {
+      triedKeys = new Set(),
+      stalledKeys = new Map(),
+      taskId = null,
+      taskState = null,
+    } = options
     const { topic, topicHex, wantKey } = this.#getCidInfo(cid)
     // This node's own drive is only written after verification; it is tried
     // first, is not closed by the caller, and goes through the same CID check.
@@ -6139,7 +6149,8 @@ export class MostBoxEngine extends EventEmitter {
           for (const peer of this.#cidDrivePeers) peer.want(topic, wantKey)
         }
 
-        const keyHex = [...offers].find(key => !triedKeys.has(key))
+        const untried = [...offers].filter(key => !triedKeys.has(key))
+        const keyHex = untried.find(key => !stalledKeys.has(key)) ?? untried[0]
         // Hyperswarm looks a topic up again only every 10 minutes. A seed
         // that announced after our first lookup (e.g. a link shared right
         // after publishing) would never be found within the timeout.
@@ -6250,7 +6261,7 @@ export class MostBoxEngine extends EventEmitter {
     let timeoutId
     const timeoutPromise = new Promise((_, reject) => {
       timeoutId = setTimeout(() => {
-        reject(this.#createPublishWriteTimeoutError(driveKey))
+        reject(createPublishWriteTimeoutError(driveKey))
       }, timeout)
       timeoutId.unref?.()
     })
@@ -6423,7 +6434,7 @@ export class MostBoxEngine extends EventEmitter {
       })
       .filter(channel => channel.members.length > 0)
     if (this.#channels.length !== previousChannelCount) {
-      this.#invalidateChannelTopicMap()
+      this.#channelStreamAuth.invalidateTopicMap()
     }
   }
 
@@ -6467,13 +6478,12 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  #assertDisplayNameAvailable(fileName, options = {}) {
+  #hasDisplayNameConflict(safeFileName, options = {}) {
     const ownerAddress = normalizeOwnerAddress(options.ownerAddress)
     const files = this.#getPublishedBucket(ownerAddress)
-    const safeFileName = sanitizeFilename(fileName)
     const folder = getDisplayPathFolder(safeFileName)
     const baseName = getPathBaseName(safeFileName)
-    const conflict = files.find(file => {
+    return files.some(file => {
       if (options.excludeCid && file.cid === options.excludeCid) {
         return false
       }
@@ -6483,9 +6493,32 @@ export class MostBoxEngine extends EventEmitter {
         getPathBaseName(existingFileName) === baseName
       )
     })
-    if (conflict) {
+  }
+
+  #assertDisplayNameAvailable(fileName, options = {}) {
+    const safeFileName = sanitizeFilename(fileName)
+    if (this.#hasDisplayNameConflict(safeFileName, options)) {
       throw new ConflictError(`已有同名文件: ${safeFileName}`)
     }
+  }
+
+  /** `name.ext`, or the first free `name (n).ext`. */
+  #availableDisplayName(fileName, options = {}) {
+    const safeFileName = sanitizeFilename(fileName)
+    if (!this.#hasDisplayNameConflict(safeFileName, options)) {
+      return safeFileName
+    }
+    const slash = safeFileName.lastIndexOf('/')
+    const folder = safeFileName.slice(0, slash + 1)
+    const baseName = safeFileName.slice(slash + 1)
+    const dot = baseName.lastIndexOf('.')
+    const stem = dot > 0 ? baseName.slice(0, dot) : baseName
+    const extension = dot > 0 ? baseName.slice(dot) : ''
+    for (let n = 1; n < 10000; n += 1) {
+      const candidate = sanitizeFilename(`${folder}${stem} (${n})${extension}`)
+      if (!this.#hasDisplayNameConflict(candidate, options)) return candidate
+    }
+    return safeFileName
   }
 
   #hasPublishedReference(cid) {
@@ -6587,7 +6620,7 @@ export class MostBoxEngine extends EventEmitter {
         .catch(() => {})
     }
 
-    return this.#withTimeout(
+    return withTimeout(
       pending,
       openTimeoutMs,
       `Timed out while opening drive ${name}`,
@@ -6601,10 +6634,6 @@ export class MostBoxEngine extends EventEmitter {
 
   #getHoldingsMetadataPath() {
     return path.join(this.#options.dataPath, 'node-holdings.json')
-  }
-
-  #getTrashMetadataPath() {
-    return path.join(this.#options.dataPath, 'trash-files.json')
   }
 
   #getAccountMetadataPath() {
@@ -6672,53 +6701,6 @@ export class MostBoxEngine extends EventEmitter {
     )
   }
 
-  #loadTrashMetadata() {
-    return readMetadataFile(this.#getTrashMetadataPath(), {
-      label: 'trash',
-      fallback: () => ({}),
-      parse: data => parseMetadataBuckets(data, 'trash'),
-    })
-  }
-
-  async #migrateLegacyTrashMetadata() {
-    const trashPath = this.#getTrashMetadataPath()
-    const backupPath = `${trashPath}${METADATA_BACKUP_SUFFIX}`
-    if (!fs.existsSync(trashPath) && !fs.existsSync(backupPath)) return
-
-    const trashBuckets = this.#loadTrashMetadata()
-    const trashCount = this.#countBucketRecords(trashBuckets)
-    console.log(`[MostBox] Migrating ${trashCount} legacy trash files`)
-
-    try {
-      for (const [ownerAddress, files] of Object.entries(trashBuckets)) {
-        for (const file of files) {
-          const fileRecord = cloneMetadataRecord(file, ownerAddress)
-          const affectedCids = await this.#collectFileRecordCids(fileRecord, {
-            ownerAddress: fileRecord.ownerAddress,
-          })
-          await this.#cleanupUnreferencedCids(affectedCids)
-        }
-      }
-    } catch (err) {
-      console.warn(
-        '[MostBox] Failed to migrate legacy trash metadata; will retry on next start:',
-        err.message
-      )
-      return
-    }
-
-    try {
-      fs.rmSync(trashPath, { force: true })
-      fs.rmSync(backupPath, { force: true })
-      console.log('[MostBox] Removed legacy trash metadata')
-    } catch (err) {
-      console.warn(
-        '[MostBox] Failed to remove legacy trash metadata; will retry on next start:',
-        err.message
-      )
-    }
-  }
-
   #loadAccountMetadata() {
     return readMetadataFile(this.#getAccountMetadataPath(), {
       label: 'account',
@@ -6736,7 +6718,7 @@ export class MostBoxEngine extends EventEmitter {
         const profiles = {}
         for (const [owner, profile] of Object.entries(parsed.profiles || {})) {
           const ownerAddress = normalizeOwnerAddress(owner)
-          const normalized = this.#normalizeAccountProfileRecord(
+          const normalized = normalizeAccountProfileRecord(
             ownerAddress,
             profile,
             profile?.updatedAt || profile?.syncUpdatedAt
@@ -6797,175 +6779,6 @@ export class MostBoxEngine extends EventEmitter {
 
   #generateChannelChatDiscoveryKey(channelKey) {
     return channelTopics(this.#channelSecretKey(channelKey)).chat
-  }
-
-  #addChannelTopicMapping(topicMap, topic, channelIdInput) {
-    const channelId = normalizeChannelId(channelIdInput)
-    const [topicHex] = normalizeChannelScopeTopics([b4a.toString(topic, 'hex')])
-    if (!channelId || !topicHex) return
-    const channelIds = topicMap.get(topicHex) || new Set()
-    channelIds.add(channelId)
-    topicMap.set(topicHex, channelIds)
-  }
-
-  #invalidateChannelTopicMap() {
-    this.#channelTopicMap = null
-    this.#channelTopicMapVersion += 1
-  }
-
-  #getChannelTopicMap() {
-    if (this.#channelTopicMap) return this.#channelTopicMap
-
-    const topicMap = new Map()
-    const channelsByKey = new Map(
-      this.#channels.map(channel => [channel.channelKey, channel])
-    )
-    for (const [channelKey] of this.#channelChatDiscoveries) {
-      const channel = channelsByKey.get(channelKey)
-      if (!channel) continue
-      this.#addChannelTopicMapping(
-        topicMap,
-        this.#generateChannelChatDiscoveryKey(channelKey),
-        channel.channelKey
-      )
-    }
-    this.#channelTopicMap = topicMap
-    return topicMap
-  }
-
-  #getVerifiedChannelTopics(stream) {
-    const record = this.#channelStreams.get(stream)
-    const topicMap = this.#getChannelTopicMap()
-    let topics = []
-    try {
-      topics = Array.isArray(record?.info?.topics) ? record.info.topics : []
-    } catch {}
-    return normalizeChannelScopeTopics(
-      topics.map(topic =>
-        typeof topic === 'string' ? topic : b4a.toString(topic, 'hex')
-      )
-    ).filter(topicHex => topicMap.has(topicHex))
-  }
-
-  #getAuthorizedChannelIds(stream) {
-    const record = this.#channelStreams.get(stream)
-    if (!record) return new Set()
-    if (
-      record.authorizedChannelIds &&
-      record.authorizedChannelIdsVersion === this.#channelTopicMapVersion
-    ) {
-      return record.authorizedChannelIds
-    }
-
-    const topicMap = this.#getChannelTopicMap()
-    const channelIds = new Set()
-    for (const topicHex of record.authorizedTopics) {
-      for (const channelId of topicMap.get(topicHex) || []) {
-        channelIds.add(channelId)
-      }
-    }
-    // Derived only from verified proofs; callers treat this Set as read-only.
-    record.authorizedChannelIds = channelIds
-    record.authorizedChannelIdsVersion = this.#channelTopicMapVersion
-    return channelIds
-  }
-
-  #getChannelProofPublicKeys(stream) {
-    const record = this.#channelStreams.get(stream)
-    return {
-      localPublicKey: this.#chatSwarm?.keyPair?.publicKey,
-      remotePublicKey: stream?.remotePublicKey || record?.info?.publicKey,
-    }
-  }
-
-  #sendChannelProofChallenge(stream) {
-    const record = this.#channelStreams.get(stream)
-    if (!record) return false
-    if (record.localChallenge) return true
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-
-    try {
-      record.localChallenge = createChannelProofChallenge()
-      stream.write(
-        `${JSON.stringify({
-          v: 2,
-          type: 'channel-challenge',
-          challenge: record.localChallenge,
-        })}\n`
-      )
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #sendAvailableChannelProofs(stream) {
-    const record = this.#channelStreams.get(stream)
-    if (!record?.remoteChallenge) return true
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-
-    const topicMap = this.#getChannelTopicMap()
-    const topics = new Set([
-      ...this.#getVerifiedChannelTopics(stream),
-      ...record.remoteClaimedTopics,
-    ])
-    const { localPublicKey, remotePublicKey } =
-      this.#getChannelProofPublicKeys(stream)
-    const proofs = []
-    for (const topic of topics) {
-      if (record.proofSentTopics.has(topic)) continue
-      const channelKey = topicMap.get(topic)?.values().next().value
-      const key = channelKey ? this.#channelSecretKey(channelKey) : null
-      if (!key) continue
-      const proofBytes = createChannelProof({
-        key,
-        topic,
-        challenge: record.remoteChallenge,
-        proverPublicKey: localPublicKey,
-        verifierPublicKey: remotePublicKey,
-      })
-      if (!proofBytes) continue
-      const proof = b4a.toString(proofBytes, 'hex')
-      record.proofSentTopics.add(topic)
-      proofs.push({ topic, proof })
-    }
-
-    try {
-      for (
-        let index = 0;
-        index < proofs.length;
-        index += MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-      ) {
-        stream.write(
-          `${JSON.stringify({
-            v: 2,
-            type: 'channel-proof',
-            challenge: record.remoteChallenge,
-            proofs: proofs.slice(
-              index,
-              index + MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-            ),
-          })}\n`
-        )
-      }
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #isChannelAllowedForStream(stream, channelKey) {
-    return this.#getAuthorizedChannelIds(stream).has(
-      normalizeChannelKey(channelKey)
-    )
   }
 
   #setupChannelAppendListener(core, channelKey) {
@@ -7043,6 +6856,11 @@ export class MostBoxEngine extends EventEmitter {
       core.download({ start: 0, end: -1 })
       const normalizedCoreKey = b4a.toString(core.key, 'hex')
       coresMap.set(normalizedCoreKey, core)
+      // Learned from a chat hello: look the data topic up now, or its blocks
+      // wait for the next scheduled (or ten-minute) lookup.
+      if (!this.#channelHasReplicationPeer(channelKey)) {
+        this.#refreshChannelDataDiscovery(channelKey)
+      }
       this.#setupChannelAppendListener(core, channelKey)
       const channel = this.#channels.find(c => c.channelKey === channelKey)
       if (channel) {
@@ -7079,241 +6897,6 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  #buildChannelHelloMessages(stream) {
-    const authorized = this.#getAuthorizedChannelIds(stream)
-    const selectedChannels = this.#channels.filter(channel =>
-      authorized.has(channel.channelKey)
-    )
-    // On the wire a channel is identified only by its public ID.
-    const channels = selectedChannels.map(channel => ({
-      channelId: channel.channelKey,
-      createdAt: channel.createdAt,
-      lastMessageAt: channel.lastMessageAt || '',
-      memberAddresses: this.#getChannelMemberAddresses(channel),
-      writerCoreKeys: uniqueStrings([
-        ...(channel.writerCoreKeys || []),
-        this.#channelLocalCoreKey.get(channel.channelKey),
-      ]),
-    }))
-    return buildChannelHelloMessages(
-      {
-        v: 2,
-        type: 'channel-hello',
-        peerId: this.getNodeId(),
-        authorName: this.getNodeId().slice(0, 4),
-      },
-      channels,
-      MAX_CHANNEL_FRAME_BYTES
-    )
-  }
-
-  // Only the first session frame counts; an invalid one lists no features.
-  // Signatures (sig1) never depend on this: they are always sent and required.
-  #processSessionFrame(stream, message) {
-    const record = this.#channelStreams.get(stream)
-    if (!record || record.sessionReceived) return
-    record.sessionReceived = true
-    record.features = sharedFeatures(parseSessionFeatures(message))
-  }
-
-  #removeChannelStream(stream) {
-    this.#voiceRoutes.clearSource(stream)
-    this.#channelStreams.delete(stream)
-  }
-
-  #sendChannelScopes(stream) {
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    try {
-      for (const topics of chunkChannelScopeTopics(
-        this.#getVerifiedChannelTopics(stream)
-      )) {
-        stream.write(
-          `${JSON.stringify({ v: 2, type: 'channel-scope', topics })}\n`
-        )
-      }
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #sendChannelHello(stream, options = {}) {
-    if (!stream || stream.destroyed || stream.writableEnded) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    if (options.sendScope !== false) {
-      if (!this.#sendChannelProofChallenge(stream)) return false
-      if (!this.#sendChannelScopes(stream)) return false
-      if (!this.#sendAvailableChannelProofs(stream)) return false
-    }
-    if (this.#getAuthorizedChannelIds(stream).size === 0) return true
-    try {
-      for (const message of this.#buildChannelHelloMessages(stream)) {
-        stream.write(`${JSON.stringify(message)}\n`)
-      }
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #broadcastChannelHello() {
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelHello(stream)
-    }
-  }
-
-  #sendChannelPresence(stream, event) {
-    if (!stream || stream.destroyed || stream.writableEnded || !event) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    if (!this.#isChannelAllowedForStream(stream, event.body.channelId))
-      return true
-    try {
-      stream.write(`${JSON.stringify(event)}\n`)
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #sendCurrentChannelPresence(stream) {
-    this.#channelPresence.prune()
-    for (const event of this.#channelPresence.localFrames()) {
-      this.#sendChannelPresence(stream, event)
-    }
-  }
-
-  #broadcastChannelPresence(event) {
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelPresence(stream, event)
-    }
-  }
-
-  #sendChannelVoice(stream, event) {
-    if (!stream || stream.destroyed || stream.writableEnded || !event) {
-      this.#removeChannelStream(stream)
-      return false
-    }
-    const channelKey = event.body.channelId
-    if (!this.#isChannelAllowedForStream(stream, channelKey)) return true
-    try {
-      stream.write(JSON.stringify(event) + '\n')
-      return true
-    } catch {
-      this.#removeChannelStream(stream)
-      return false
-    }
-  }
-
-  #broadcastChannelVoice(event) {
-    for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelVoice(stream, event)
-    }
-  }
-
-  #processChannelScopeMessage(stream, msg) {
-    if (msg.type !== 'channel-scope') return false
-    if (
-      !Array.isArray(msg.topics) ||
-      msg.topics.length > MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-    ) {
-      throw new RangeError('Invalid channel scope frame')
-    }
-
-    const record = this.#channelStreams.get(stream)
-    if (!record) return true
-    const topicMap = this.#getChannelTopicMap()
-    for (const topicHex of normalizeChannelScopeTopics(msg.topics)) {
-      if (!topicMap.has(topicHex)) continue
-      record.remoteClaimedTopics.add(topicHex)
-    }
-    this.#sendAvailableChannelProofs(stream)
-    return true
-  }
-
-  #processChannelProofChallengeMessage(stream, msg) {
-    if (msg.type !== 'channel-challenge') return false
-    const record = this.#channelStreams.get(stream)
-    if (!record) return true
-
-    const challenge = normalizeChannelProofChallenge(msg.challenge)
-    if (!challenge) return true
-    if (record.remoteChallenge && record.remoteChallenge !== challenge) {
-      return true
-    }
-    record.remoteChallenge = challenge
-    this.#sendAvailableChannelProofs(stream)
-    return true
-  }
-
-  #processChannelProofMessage(stream, msg) {
-    if (msg.type !== 'channel-proof') return false
-    const record = this.#channelStreams.get(stream)
-    if (
-      !record ||
-      normalizeChannelProofChallenge(msg.challenge) !== record.localChallenge ||
-      !Array.isArray(msg.proofs) ||
-      msg.proofs.length > MAX_CHANNEL_SCOPE_TOPICS_PER_FRAME
-    ) {
-      return true
-    }
-
-    const topicMap = this.#getChannelTopicMap()
-    const expectedTopics = new Set([
-      ...this.#getVerifiedChannelTopics(stream),
-      ...record.remoteClaimedTopics,
-    ])
-    const { localPublicKey, remotePublicKey } =
-      this.#getChannelProofPublicKeys(stream)
-    let changed = false
-    for (const item of msg.proofs) {
-      const [topic] = normalizeChannelScopeTopics([item?.topic])
-      if (
-        !topic ||
-        !expectedTopics.has(topic) ||
-        record.authorizedTopics.has(topic)
-      ) {
-        continue
-      }
-      const channelKeys = topicMap.get(topic) || []
-      const valid = [...channelKeys].some(channelKey => {
-        const key = this.#channelSecretKey(channelKey)
-        return (
-          key &&
-          verifyChannelProof(
-            {
-              key,
-              topic,
-              challenge: record.localChallenge,
-              proverPublicKey: remotePublicKey,
-              verifierPublicKey: localPublicKey,
-            },
-            String(item?.proof || '')
-          )
-        )
-      })
-      if (!valid) continue
-      record.authorizedTopics.add(topic)
-      changed = true
-    }
-
-    if (changed) {
-      record.authorizedChannelIds = null
-      this.#sendChannelHello(stream, { sendScope: false })
-      this.#sendCurrentChannelPresence(stream)
-    }
-    return true
-  }
-
   async #processChannelHelloMessage(stream, msg) {
     if (msg.type !== 'channel-hello') return null
     const peerId = String(msg.peerId || '').trim()
@@ -7321,7 +6904,7 @@ export class MostBoxEngine extends EventEmitter {
 
     const onlineChannels = []
     const remoteChannels = []
-    const authorized = this.#getAuthorizedChannelIds(stream)
+    const authorized = this.#channelStreamAuth.getAuthorizedChannelIds(stream)
     for (const channel of Array.isArray(msg.channels) ? msg.channels : []) {
       if (!channel || typeof channel !== 'object') continue
       // v2: channelId on the wire is the 64-hex public channel ID.
@@ -7361,6 +6944,8 @@ export class MostBoxEngine extends EventEmitter {
       if (!localChannel) continue
 
       const peers = this.#channelPeers.get(localChannel.channelKey)
+      // A channel with a peer again is no longer quiet: losing it refreshes.
+      this.#channelQuietUntil.delete(localChannel.channelKey)
       if (peers) {
         peers.set(peerId, {
           peerId,
@@ -7385,7 +6970,7 @@ export class MostBoxEngine extends EventEmitter {
       }
     }
 
-    if (writerKeysChanged) this.#broadcastChannelHello()
+    if (writerKeysChanged) this.#channelStreamAuth.broadcastHello()
 
     this.emit('channel:peer:online', {
       peerId,
@@ -7402,7 +6987,7 @@ export class MostBoxEngine extends EventEmitter {
     )
     if (
       !channel ||
-      !this.#isChannelAllowedForStream(stream, channel.channelKey)
+      !this.#channelStreamAuth.isChannelAllowed(stream, channel.channelKey)
     )
       return
     if (!readSignedPresenceFrame(msg, { channelId: channel.channelKey })) return
@@ -7411,7 +6996,10 @@ export class MostBoxEngine extends EventEmitter {
 
   #processChannelVoiceMessage(stream, msg) {
     const channelId = msg.body?.channelId
-    if (!channelId || !this.#isChannelAllowedForStream(stream, channelId))
+    if (
+      !channelId ||
+      !this.#channelStreamAuth.isChannelAllowed(stream, channelId)
+    )
       return
     if (!voiceFrameError(msg, { channelId })) this.#routeVoice(msg, stream)
   }
@@ -7422,34 +7010,23 @@ export class MostBoxEngine extends EventEmitter {
     let connectedPeerId = null
     let readBuffer = Buffer.alloc(0)
     let closed = false
-    this.#channelStreams.set(stream, {
-      info,
-      remoteClaimedTopics: new Set(),
-      authorizedTopics: new Set(),
-      authorizedChannelIds: null,
-      authorizedChannelIdsVersion: -1,
-      proofSentTopics: new Set(),
-      localChallenge: '',
-      remoteChallenge: '',
-      sessionReceived: false,
-      features: new Set(),
-    })
+    this.#channelStreamAuth.register(stream, info)
     // envelope §4.2: the session frame goes out first, once per connection.
     try {
       stream.write(`${JSON.stringify(buildSessionFrame())}\n`)
     } catch {
-      this.#removeChannelStream(stream)
+      this.#channelStreamAuth.remove(stream)
       return
     }
     const handleTopic = () => {
-      if (!closed) this.#sendChannelHello(stream)
+      if (!closed) this.#channelStreamAuth.sendHello(stream)
     }
     info?.on?.('topic', handleTopic)
-    if (!this.#sendChannelHello(stream)) {
+    if (!this.#channelStreamAuth.sendHello(stream)) {
       info?.removeListener?.('topic', handleTopic)
       return
     }
-    this.#sendCurrentChannelPresence(stream)
+    this.#channelStreamAuth.sendCurrentPresence(stream)
     this.#accountSync?.attachStream(stream)
 
     stream.on('data', async data => {
@@ -7463,6 +7040,7 @@ export class MostBoxEngine extends EventEmitter {
         stream.destroy()
         return
       }
+      if (!this.#initialized) await this.#whenInitialized
 
       for (const line of lines) {
         if (!line) continue
@@ -7471,18 +7049,25 @@ export class MostBoxEngine extends EventEmitter {
           // envelope §4.1: frames that are not v2 are dropped, not fatal.
           if (!isV2Frame(message)) continue
           if (isSessionFrame(message)) {
-            this.#processSessionFrame(stream, message)
+            this.#channelStreamAuth.processSessionFrame(stream, message)
             continue
           }
           if (message?.type === ACCOUNT_HELLO_TYPE) {
             await this.#accountSync?.handleMessage(stream, message)
             continue
           }
-          if (this.#processChannelScopeMessage(stream, message)) continue
-          if (this.#processChannelProofChallengeMessage(stream, message)) {
+          if (this.#channelStreamAuth.processScopeMessage(stream, message))
+            continue
+          if (
+            this.#channelStreamAuth.processProofChallengeMessage(
+              stream,
+              message
+            )
+          ) {
             continue
           }
-          if (this.#processChannelProofMessage(stream, message)) continue
+          if (this.#channelStreamAuth.processProofMessage(stream, message))
+            continue
           if (message.type === 'channel-presence') {
             this.#processChannelPresenceMessage(
               stream,
@@ -7508,7 +7093,7 @@ export class MostBoxEngine extends EventEmitter {
       if (closed) return
       closed = true
       info?.removeListener?.('topic', handleTopic)
-      this.#removeChannelStream(stream)
+      this.#channelStreamAuth.remove(stream)
       this.#channelPresence.clearSource(presenceSourceId)
       if (connectedPeerId) {
         for (const [channelKey, peers] of this.#channelPeers) {
@@ -7578,7 +7163,7 @@ export class MostBoxEngine extends EventEmitter {
         const remaining = deadline - now
         if (remaining <= 0) return
         try {
-          await this.#withTimeout(
+          await withTimeout(
             drive.update({ timeout: remaining, wait: true }),
             remaining,
             `Drive update timed out while waiting for ${key}`
@@ -7611,7 +7196,7 @@ export class MostBoxEngine extends EventEmitter {
       if (remaining <= 0) break
 
       try {
-        const entry = await this.#withTimeout(
+        const entry = await withTimeout(
           drive.entry(key, {
             update: false,
             timeout: remaining,
@@ -7695,7 +7280,9 @@ export class MostBoxEngine extends EventEmitter {
     console.log(`[MostBox] Diagnostic information:`)
     console.log(`[MostBox] - Expected key: ${key}`)
     console.log(`[MostBox] - Peer count: ${peerCount}`)
-    console.log(`[MostBox] - Bootstrap nodes: ${SWARM_BOOTSTRAP.length}`)
+    console.log(
+      `[MostBox] - Bootstrap nodes: ${this.#options.bootstrap.length}`
+    )
     console.log(`[MostBox] - Timeout: ${timeoutMs / 1000}s`)
 
     if (peerCount === 0) {

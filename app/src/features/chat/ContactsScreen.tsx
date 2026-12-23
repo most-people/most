@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -26,7 +25,7 @@ import {
   MostButton,
   MostTextInput,
 } from '../../ui/components'
-import { useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
 import { getFriendlyRemoteConnectionError } from '../../ui/presentation'
 import { useI18n } from '../../i18n'
 import { useMostBoxTheme } from '../../ui/theme'
@@ -156,19 +155,6 @@ export function ContactsScreen({
             .catch(() => toast(t('app.clipboard.failed'), 'error'))
         },
       },
-      ...(Platform.OS !== 'web'
-        ? [
-            {
-              text: t('chat.shareChannel'),
-              onPress: () => {
-                void Share.share({
-                  message: channelShareText(channel),
-                  title: `MostBox · #${channel.name}`,
-                }).catch(() => toast(t('chat.channelShareFailed'), 'error'))
-              },
-            },
-          ]
-        : []),
       {
         text: t('contacts.rename'),
         onPress: () => {
@@ -305,6 +291,7 @@ export function ContactsScreen({
             </MostButton>
           </BottomSheetCard>
         </KeyboardAvoidingView>
+        <FeedbackModalHost />
       </Modal>
     </>
   )

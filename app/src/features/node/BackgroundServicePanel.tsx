@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Platform, Text, View, StyleSheet } from 'react-native'
-import * as Notifications from 'expo-notifications'
 import { useBackgroundService } from '../../mobileCore/backgroundService'
 import { useI18n } from '../../i18n'
 import { useFeedback } from '../../ui/feedback'
 import { MostButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
+import { getNotificationsModule } from '../../notifications/expoNotifications'
 
 type BackgroundServicePanelProps = {
   localReady: boolean
@@ -28,8 +28,10 @@ export function BackgroundServicePanel({
       if (background.running) await background.stop()
       else {
         if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
-          const permission = await Notifications.requestPermissionsAsync()
-          if (!permission.granted) {
+          const permission = await getNotificationsModule()
+            ?.requestPermissionsAsync()
+            .catch(() => null)
+          if (!permission?.granted) {
             toast(t('node.background.permission'), 'error')
             return
           }

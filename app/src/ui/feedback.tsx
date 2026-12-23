@@ -5,9 +5,17 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react-native'
 import { useI18n } from '../i18n'
 import {
@@ -62,12 +70,86 @@ type FeedbackContextValue = {
 
 const FeedbackContext = createContext<FeedbackContextValue | null>(null)
 
+type FeedbackPortalValue = {
+  dialogLayer: ReactNode
+  toastLayer: ReactNode
+}
+
+const FeedbackPortalContext = createContext<FeedbackPortalValue | null>(null)
+
+// iOS 的原生 Modal 会占据独立的 UIViewController，根视图里的反馈层既会被
+// Modal 盖住，嵌套再弹一个 Modal 也会呈现失败并卡死触摸。这里让每个 Modal
+// 挂一个宿主，由最上层宿主在当前 Modal 内部渲染确认框和 toast。
+let hostSequence = 0
+let hostStack: number[] = []
+const hostListeners = new Set<() => void>()
+
+function emitHostChange() {
+  for (const listener of hostListeners) listener()
+}
+
+function subscribeHosts(listener: () => void) {
+  hostListeners.add(listener)
+  return () => {
+    hostListeners.delete(listener)
+  }
+}
+
+function getTopHostId() {
+  return hostStack.length ? hostStack[hostStack.length - 1] : 0
+}
+
+function addHost(id: number) {
+  if (hostStack.includes(id)) return
+  hostStack = [...hostStack, id]
+  emitHostChange()
+}
+
+function removeHost(id: number) {
+  if (!hostStack.includes(id)) return
+  hostStack = hostStack.filter(item => item !== id)
+  emitHostChange()
+}
+
+export function FeedbackModalHost() {
+  const [id] = useState(() => {
+    hostSequence += 1
+    return hostSequence
+  })
+  const topHostId = useSyncExternalStore(
+    subscribeHosts,
+    getTopHostId,
+    getTopHostId
+  )
+  const portal = useContext(FeedbackPortalContext)
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return
+    addHost(id)
+    return () => removeHost(id)
+  }, [id])
+
+  if (Platform.OS !== 'ios' || !portal || topHostId !== id) return null
+
+  return (
+    <View pointerEvents="box-none" style={layerStyles.hostRoot}>
+      {portal.toastLayer ? (
+        <View pointerEvents="box-none" style={layerStyles.toastRoot}>
+          {portal.toastLayer}
+        </View>
+      ) : null}
+      {portal.dialogLayer}
+    </View>
+  )
+}
+
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
   const styles = feedbackStyles[theme.mode]
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [toastState, setToastState] = useState<ToastState | null>(null)
+  const [keyboardHeight, setKeyboardHeight] = useState(0)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(
@@ -76,6 +158,20 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     },
     []
   )
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return
+    const frame = Keyboard.addListener('keyboardWillChangeFrame', event => {
+      setKeyboardHeight(Math.max(0, event.endCoordinates.height))
+    })
+    const hide = Keyboard.addListener('keyboardWillHide', () => {
+      setKeyboardHeight(0)
+    })
+    return () => {
+      frame.remove()
+      hide.remove()
+    }
+  }, [])
 
   const alert = useCallback(
     (
@@ -149,108 +245,152 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         ? theme.colors.danger
         : theme.colors.info
 
-  return (
-    <FeedbackContext.Provider value={{ alert, toast }}>
-      {children}
+  const topHostId = useSyncExternalStore(
+    subscribeHosts,
+    getTopHostId,
+    getTopHostId
+  )
+  const iosInlineFeedback = Platform.OS === 'ios'
+  const portalHostActive = iosInlineFeedback && topHostId !== 0
 
-      <FeedbackLayer onRequestClose={dismissDialog} visible={Boolean(dialog)}>
-        <View style={styles.overlay}>
-          <Pressable
-            accessibilityLabel={t('common.close')}
-            accessibilityRole="button"
-            onPress={dismissDialog}
-            style={StyleSheet.absoluteFill}
-          />
-          <BottomSheetCard style={styles.dialogCard}>
-            <View style={styles.dialogHeader}>
-              <View style={styles.dialogTitleGroup}>
-                <CircleAlert size={20} color={theme.colors.accent} />
-                <Text maxFontSizeMultiplier={1.8} style={styles.dialogTitle}>
-                  {dialog?.title}
-                </Text>
-              </View>
-              {dialog?.cancelable ? (
-                <IconButton
-                  accessibilityLabel={t('common.close')}
-                  onPress={dismissDialog}
-                  variant="ghost"
-                >
-                  <X size={20} color={theme.colors.textSecondary} />
-                </IconButton>
-              ) : null}
-            </View>
-            {dialog?.message ? (
-              <Text selectable maxFontSizeMultiplier={2} style={styles.message}>
-                {dialog.message}
-              </Text>
-            ) : null}
-            <View style={styles.actions}>
-              {dialog?.buttons.map((button, index) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={`${button.text}-${index}`}
-                  onPress={() => runButton(button)}
-                  style={({ pressed }) => [
-                    styles.action,
-                    button.style === 'destructive'
-                      ? styles.actionDestructive
-                      : null,
-                    button.style === 'cancel' ? styles.actionCancel : null,
-                    pressed ? styles.pressed : null,
-                  ]}
-                >
-                  <Text
-                    maxFontSizeMultiplier={1.8}
-                    style={[
-                      styles.actionText,
-                      button.style === 'destructive'
-                        ? styles.actionTextDestructive
-                        : null,
-                    ]}
-                  >
-                    {button.text}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </BottomSheetCard>
-        </View>
-      </FeedbackLayer>
-
-      <FeedbackLayer
-        modal={false}
-        onRequestClose={dismissToast}
-        visible={Boolean(toastState)}
-      >
-        <View style={styles.toastLayer}>
-          {toastState ? (
-            <View accessibilityLiveRegion="polite" style={styles.toastWrap}>
-              <View style={styles.toast}>
-                <ToastIcon size={18} color={toastColor} />
-                <Text maxFontSizeMultiplier={1.8} style={styles.toastText}>
-                  {toastState.message}
-                </Text>
-                {toastState.actions.map(action => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={action.label}
-                    onPress={() => {
-                      dismissToast()
-                      action.onPress()
-                    }}
-                    style={({ pressed }) => [
-                      styles.toastAction,
-                      pressed ? styles.pressed : null,
-                    ]}
-                  >
-                    <Text style={styles.toastActionText}>{action.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+  const dialogLayer = dialog ? (
+    <View style={styles.overlay}>
+      <Pressable
+        accessibilityLabel={t('common.close')}
+        accessibilityRole="button"
+        onPress={dismissDialog}
+        style={StyleSheet.absoluteFill}
+      />
+      <BottomSheetCard style={styles.dialogCard}>
+        <View style={styles.dialogHeader}>
+          <View style={styles.dialogTitleGroup}>
+            <CircleAlert size={20} color={theme.colors.accent} />
+            <Text maxFontSizeMultiplier={1.8} style={styles.dialogTitle}>
+              {dialog.title}
+            </Text>
+          </View>
+          {dialog.cancelable ? (
+            <IconButton
+              accessibilityLabel={t('common.close')}
+              onPress={dismissDialog}
+              variant="ghost"
+            >
+              <X size={20} color={theme.colors.textSecondary} />
+            </IconButton>
           ) : null}
         </View>
-      </FeedbackLayer>
+        {dialog.message ? (
+          <Text selectable maxFontSizeMultiplier={2} style={styles.message}>
+            {dialog.message}
+          </Text>
+        ) : null}
+        <View style={styles.actions}>
+          {dialog.buttons.map((button, index) => (
+            <Pressable
+              accessibilityRole="button"
+              key={`${button.text}-${index}`}
+              onPress={() => runButton(button)}
+              style={({ pressed }) => [
+                styles.action,
+                button.style === 'destructive'
+                  ? styles.actionDestructive
+                  : null,
+                button.style === 'cancel' ? styles.actionCancel : null,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <Text
+                maxFontSizeMultiplier={1.8}
+                style={[
+                  styles.actionText,
+                  button.style === 'destructive'
+                    ? styles.actionTextDestructive
+                    : null,
+                ]}
+              >
+                {button.text}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </BottomSheetCard>
+    </View>
+  ) : null
+
+  const toastLayer = toastState ? (
+    <View style={styles.toastLayer}>
+      <View
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.toastWrap,
+          keyboardHeight > 0 ? { bottom: keyboardHeight + 12 } : null,
+        ]}
+      >
+        <View style={styles.toast}>
+          <ToastIcon size={18} color={toastColor} />
+          <Text maxFontSizeMultiplier={1.8} style={styles.toastText}>
+            {toastState.message}
+          </Text>
+          {toastState.actions.map(action => (
+            <Pressable
+              accessibilityRole="button"
+              key={action.label}
+              onPress={() => {
+                dismissToast()
+                action.onPress()
+              }}
+              style={({ pressed }) => [
+                styles.toastAction,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <Text style={styles.toastActionText}>{action.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </View>
+  ) : null
+
+  return (
+    <FeedbackContext.Provider value={{ alert, toast }}>
+      <FeedbackPortalContext.Provider value={{ dialogLayer, toastLayer }}>
+        {children}
+
+        {iosInlineFeedback ? (
+          portalHostActive ? null : (
+            <>
+              {dialogLayer ? (
+                <View pointerEvents="box-none" style={layerStyles.dialogRoot}>
+                  {dialogLayer}
+                </View>
+              ) : null}
+              {toastLayer ? (
+                <View pointerEvents="box-none" style={layerStyles.toastRoot}>
+                  {toastLayer}
+                </View>
+              ) : null}
+            </>
+          )
+        ) : (
+          <>
+            <FeedbackLayer
+              onRequestClose={dismissDialog}
+              visible={Boolean(dialog)}
+            >
+              {dialogLayer}
+            </FeedbackLayer>
+
+            <FeedbackLayer
+              modal={false}
+              onRequestClose={dismissToast}
+              visible={Boolean(toastState)}
+            >
+              {toastLayer}
+            </FeedbackLayer>
+          </>
+        )}
+      </FeedbackPortalContext.Provider>
     </FeedbackContext.Provider>
   )
 }
@@ -394,3 +534,30 @@ const feedbackStyles = {
   light: createStyles(lightTheme),
   dark: createStyles(darkTheme),
 }
+
+const layerStyles = StyleSheet.create({
+  dialogRoot: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 1001,
+  },
+  hostRoot: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 1001,
+  },
+  toastRoot: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 1002,
+  },
+})

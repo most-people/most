@@ -1,9 +1,6 @@
 export const COMMANDS = Object.freeze({
   NODE_START: 'node.start',
   NODE_STOP: 'node.stop',
-  P2P_PING_START: 'p2p.ping.start',
-  P2P_PING_CANCEL: 'p2p.ping.cancel',
-  P2P_PING_STATUS: 'p2p.ping.status',
   FILE_PUBLISH: 'file.publish',
   FILE_DOWNLOAD: 'file.download',
   FILE_CANCEL_DOWNLOAD: 'file.cancelDownload',
@@ -27,13 +24,24 @@ export const COMMANDS = Object.freeze({
   LOG_LIST: 'log.list',
   DEV_SCRYPT_BENCHMARK: 'dev.scrypt.benchmark',
   IDENTITY_DERIVE: 'identity.derive',
+  ACCOUNT_SYNC_REGISTER: 'account.sync.register',
+  ACCOUNT_SYNC_UNREGISTER: 'account.sync.unregister',
+  ACCOUNT_SYNC_STATUS: 'account.sync.status',
+  QUICK_SEND_LIST: 'quickSend.list',
+  QUICK_SEND_SEND: 'quickSend.send',
+  QUICK_SEND_DELETE: 'quickSend.delete',
+  GOMOKU_GET: 'gomoku.get',
+  GOMOKU_START: 'gomoku.start',
+  GOMOKU_NEXT: 'gomoku.next',
+  GOMOKU_LEAVE: 'gomoku.leave',
+  GOMOKU_SEND: 'gomoku.send',
+  GOMOKU_MOVE: 'gomoku.move',
 })
 
 export const EVENTS = Object.freeze({
   DEV_SCRYPT_BENCHMARK_RESULT: 'dev.scrypt.benchmark.result',
   IDENTITY_DERIVED: 'identity.derived',
   NODE_READY: 'node.ready',
-  P2P_PING_STATUS: 'p2p.ping.status',
   NETWORK_STATUS: 'network.status',
   SEED_STATUS: 'seed.status',
   PUBLISH_PROGRESS: 'publish.progress',
@@ -50,6 +58,10 @@ export const EVENTS = Object.freeze({
   CHANNEL_UPDATED: 'channel.updated',
   CHANNEL_STATUS: 'channel.status',
   CHANNEL_PRESENCE: 'channel.presence',
+  ACCOUNT_SYNC_STATE: 'account.sync.state',
+  QUICK_SEND_RESULT: 'quickSend.result',
+  /** Reply to a gomoku command, and pushed on every Gomoku state change. */
+  GOMOKU_STATE: 'gomoku.state',
   ERROR: 'error',
   SNAPSHOT: 'snapshot',
 })

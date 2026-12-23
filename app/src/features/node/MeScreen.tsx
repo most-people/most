@@ -4,6 +4,7 @@ import {
   ChevronRight,
   HardDrive,
   Languages,
+  LogOut,
   Radio,
   UserRound,
 } from 'lucide-react-native'
@@ -17,8 +18,7 @@ import {
 } from 'react-native'
 import { useMemo, type ReactNode } from 'react'
 import { AvatarSvg } from '../../ui/AvatarSvg'
-import { Avatar, Style } from '@dicebear/core'
-import planetsDefinition from '@dicebear/styles/planets.json'
+import { accountAvatarXml } from '../../ui/styleAvatar'
 import { localeNames, useI18n, type MessageKey } from '../../i18n'
 import type { MobileCoreSnapshot } from '../../mobileCore/types'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -42,6 +42,9 @@ export type MeScreenProps = {
   notificationPermissionAllowed: boolean
   notificationsDisabled: boolean
   onToggleNotifications: () => void
+  /** Shown while an account is signed in. */
+  onSignOut?: () => void
+  signingOut?: boolean
 }
 
 export function MeScreen({
@@ -57,6 +60,8 @@ export function MeScreen({
   notificationPermissionAllowed,
   notificationsDisabled,
   onToggleNotifications,
+  onSignOut,
+  signingOut,
 }: MeScreenProps) {
   const theme = useMostBoxTheme()
   const styles = meStyles(theme)
@@ -70,22 +75,18 @@ export function MeScreen({
     remote: Platform.OS === 'web' || snapshot.node.mode === 'remote',
   })
   const avatarXml = useMemo(
-    () =>
-      address
-        ? new Avatar(new Style(planetsDefinition), {
-            seed: 'most.box@' + address,
-          }).toString()
-        : null,
+    () => (address ? accountAvatarXml(address) : null),
     [address]
   )
-  const displayName = username || t('me.defaultName')
+  const displayName =
+    username || t('me.defaultName', { name: PRODUCT_PROFILE.displayName })
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('me.profile')}
-        onPress={onOpenProfile}
+        onPress={address ? onOpenProfile : onOpenNode}
         style={({ pressed }) => [
           styles.profileCard,
           pressed ? styles.pressed : null,
@@ -101,7 +102,12 @@ export function MeScreen({
         <View style={styles.profileText}>
           <Text style={styles.name}>{displayName}</Text>
           <Text style={styles.address}>
-            {snapshot.node.userAddress || t('me.localIdentity')}
+            {snapshot.node.userAddress ||
+              t(
+                PRODUCT_PROFILE.features.remoteNode
+                  ? 'me.localIdentity'
+                  : 'me.localIdentityOnly'
+              )}
           </Text>
         </View>
         <ChevronRight size={20} color={theme.colors.textMuted} />
@@ -220,12 +226,32 @@ export function MeScreen({
       <View style={styles.group}>
         <MeRow
           icon={<UserRound size={20} color={theme.colors.textSecondary} />}
-          label={t('me.about')}
+          label={t('me.about', { name: PRODUCT_PROFILE.displayName })}
           last
           onPress={onOpenAbout}
           styles={styles}
         />
       </View>
+
+      {onSignOut ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: Boolean(signingOut) }}
+          disabled={signingOut}
+          onPress={onSignOut}
+          style={({ pressed }) => [
+            styles.group,
+            styles.signOut,
+            signingOut ? styles.disabled : null,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          <LogOut size={18} color={theme.colors.danger} />
+          <Text style={styles.signOutLabel}>
+            {t(signingOut ? 'node.account.signingOut' : 'node.account.signOut')}
+          </Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   )
 }
@@ -378,6 +404,18 @@ function meStyles(theme: ReturnType<typeof useMostBoxTheme>) {
       textAlign: 'center',
     } as const,
     themeLabelSelected: { color: colors.accent } as const,
+    signOut: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'center',
+      minHeight: 56,
+    } as const,
+    signOutLabel: {
+      color: colors.danger,
+      fontSize: 15,
+      fontWeight: '600',
+    } as const,
     pressed: { opacity: 0.6 } as const,
     disabled: { opacity: 0.72 } as const,
   }

@@ -5,6 +5,7 @@ import {
   checkBackendConnectionTarget,
   clearBackendConnection,
   configureBackend,
+  fetchNodeVersion,
   getAuthenticatedWebSocketUrl,
   getApiErrorMessage,
   getApiErrorPayload,
@@ -14,7 +15,6 @@ import {
   getRemoteInviteExport,
   getRemoteNodesExport,
   getRemoteUrlExport,
-  getWebSocketUrl,
   setBackendInvite,
   setBackendUrl,
 } from '../../src/utils/api.js'
@@ -88,9 +88,10 @@ function installStoredIdentity() {
   localStorage.setItem('mostbox_identity', JSON.stringify(STORED_IDENTITY))
 }
 
-function capabilitiesResponse() {
+function capabilitiesResponse(extra = {}) {
   return new Response(
     JSON.stringify({
+      ...extra,
       remoteAccess: false,
       inviteRequired: true,
       inviteConfigured: false,
@@ -175,44 +176,50 @@ describe('api browser helpers', () => {
     })
   })
 
-  describe('getWebSocketUrl()', () => {
-    it('uses the localhost daemon by default on a local frontend', () => {
+  describe('getAuthenticatedWebSocketUrl() URL', () => {
+    it('uses the localhost daemon by default on a local frontend', async () => {
       installBrowserEnv({
         hostname: 'localhost',
         origin: 'http://localhost:3000',
       })
 
-      assert.strictEqual(getWebSocketUrl(), 'ws://localhost:1976/ws')
+      assert.strictEqual(
+        await getAuthenticatedWebSocketUrl(),
+        'ws://localhost:1976/ws'
+      )
     })
 
-    it('uses the current origin when no backend is configured remotely', () => {
-      assert.strictEqual(getWebSocketUrl(), 'wss://app.example.com/ws')
+    it('uses the current origin when no backend is configured remotely', async () => {
+      assert.strictEqual(
+        await getAuthenticatedWebSocketUrl(),
+        'wss://app.example.com/ws'
+      )
     })
 
-    it('preserves a configured backend base path', () => {
+    it('preserves a configured backend base path', async () => {
       configureBackend({
         url: 'http://node.example.com:1976/mostbox/',
         invite: '',
       })
 
       assert.strictEqual(
-        getWebSocketUrl('/ws'),
+        await getAuthenticatedWebSocketUrl('/ws'),
         'ws://node.example.com:1976/mostbox/ws'
       )
       assert.strictEqual(
-        getWebSocketUrl('events'),
+        await getAuthenticatedWebSocketUrl('events'),
         'ws://node.example.com:1976/mostbox/events'
       )
     })
 
-    it('uses wss for https backends', () => {
+    it('uses wss for https backends', async () => {
       configureBackend({
         url: 'https://node.example.com/base',
         invite: '',
       })
 
       assert.strictEqual(
-        getWebSocketUrl('/ws'),
+        await getAuthenticatedWebSocketUrl('/ws'),
         'wss://node.example.com/base/ws'
       )
     })
@@ -458,6 +465,61 @@ describe('api browser helpers', () => {
       }
 
       await api.post('/api/channels', { json: { name: 'test' } }).json()
+    })
+  })
+
+  describe('fetchNodeVersion()', () => {
+    it('reads the version with the invite header', async () => {
+      let request
+      globalThis.fetch = async (input, init) => {
+        request = { url: String(input), headers: init.headers }
+        return capabilitiesResponse({ version: '0.9.1' })
+      }
+      const result = await fetchNodeVersion({
+        url: 'https://node.example.com/base',
+        invite: 'invite-code',
+      })
+      assert.deepStrictEqual(result, { reachable: true, version: '0.9.1' })
+      assert.strictEqual(
+        request.url,
+        'https://node.example.com/base/api/remote/capabilities'
+      )
+      assert.strictEqual(request.headers['x-mostbox-invite'], 'invite-code')
+    })
+
+    it('reports a reachable node without a version as null', async () => {
+      globalThis.fetch = async () => capabilitiesResponse()
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: true, version: null }
+      )
+    })
+
+    it('reports unreachable for refusals, other servers and errors', async () => {
+      globalThis.fetch = async () =>
+        new Response(JSON.stringify({ code: 'INVALID_INVITE' }), {
+          status: 403,
+        })
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: false, version: null }
+      )
+      globalThis.fetch = async () => new Response('{"version":"1.0.0"}')
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: false, version: null }
+      )
+      globalThis.fetch = async () => {
+        throw new TypeError('network down')
+      }
+      assert.deepStrictEqual(
+        await fetchNodeVersion({ url: 'https://node.example.com' }),
+        { reachable: false, version: null }
+      )
+      assert.deepStrictEqual(await fetchNodeVersion({ url: '' }), {
+        reachable: false,
+        version: null,
+      })
     })
   })
 

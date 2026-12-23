@@ -80,10 +80,6 @@ export function normalizeChannelMentionList(input, content, options = {}) {
   return normalized
 }
 
-export function isChannelHistoryEntry(entry) {
-  return entry?.type === 'message' || entry?.type === 'system'
-}
-
 export function isChannelMemberProfileEventEntry(entry) {
   return (
     entry?.type === 'system' &&

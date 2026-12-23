@@ -172,21 +172,6 @@ export const nodeMessages = {
     'zh-TW': '開啟',
     en: 'On',
   },
-  'node.section.seeding': {
-    'zh-CN': '正在做种',
-    'zh-TW': '正在做種',
-    en: 'Seeding',
-  },
-  'node.fileCount': {
-    'zh-CN': '{count} 个文件',
-    'zh-TW': '{count} 個檔案',
-    en: '{count} files',
-  },
-  'node.fileCount.one': {
-    'zh-CN': '{count} 个文件',
-    'zh-TW': '{count} 個檔案',
-    en: '{count} file',
-  },
   'node.holding.topicJoined': {
     'zh-CN': 'Topic 已加入',
     'zh-TW': 'Topic 已加入',
@@ -207,11 +192,6 @@ export const nodeMessages = {
     'zh-TW': '複製連結',
     en: 'Copy link',
   },
-  'node.action.processing': {
-    'zh-CN': '处理中',
-    'zh-TW': '處理中',
-    en: 'Processing',
-  },
   'node.action.saveToFiles': {
     'zh-CN': '存到文件',
     'zh-TW': '儲存到檔案',
@@ -231,61 +211,6 @@ export const nodeMessages = {
     'zh-CN': '发布或下载完成后，文件会自动加入做种列表。',
     'zh-TW': '發佈或下載完成後，檔案會自動加入做種清單。',
     en: 'Published and downloaded files are automatically added to the seeding list.',
-  },
-  'node.section.activeTransfers': {
-    'zh-CN': '进行中',
-    'zh-TW': '進行中',
-    en: 'In progress',
-  },
-  'node.taskCount': {
-    'zh-CN': '{count} 个任务',
-    'zh-TW': '{count} 個任務',
-    en: '{count} tasks',
-  },
-  'node.taskCount.one': {
-    'zh-CN': '{count} 个任务',
-    'zh-TW': '{count} 個任務',
-    en: '{count} task',
-  },
-  'node.empty.transfersTitle': {
-    'zh-CN': '当前没有传输',
-    'zh-TW': '目前沒有傳輸',
-    en: 'No current transfers',
-  },
-  'node.empty.transfersBody': {
-    'zh-CN': '新的发布和下载任务会显示在这里。',
-    'zh-TW': '新的發佈和下載任務會顯示在這裡。',
-    en: 'New publish and download tasks will appear here.',
-  },
-  'node.section.failedTransfers': {
-    'zh-CN': '需要处理',
-    'zh-TW': '需要處理',
-    en: 'Needs attention',
-  },
-  'node.failedTaskCount': {
-    'zh-CN': '{count} 个失败任务',
-    'zh-TW': '{count} 個失敗任務',
-    en: '{count} failed tasks',
-  },
-  'node.failedTaskCount.one': {
-    'zh-CN': '{count} 个失败任务',
-    'zh-TW': '{count} 個失敗任務',
-    en: '{count} failed task',
-  },
-  'node.section.completedTransfers': {
-    'zh-CN': '最近完成',
-    'zh-TW': '最近完成',
-    en: 'Recently completed',
-  },
-  'node.recordCount': {
-    'zh-CN': '{count} 条记录',
-    'zh-TW': '{count} 筆記錄',
-    en: '{count} records',
-  },
-  'node.recordCount.one': {
-    'zh-CN': '{count} 条记录',
-    'zh-TW': '{count} 筆記錄',
-    en: '{count} record',
   },
   'node.devtools.scrypt': {
     'zh-CN': 'scrypt 基准测试',
@@ -329,10 +254,45 @@ export const nodeMessages = {
     'zh-TW': '暫無日誌',
     en: 'No logs',
   },
-  'node.diagnostics.emptyTitle': {
-    'zh-CN': '日志为空',
-    'zh-TW': '日誌為空',
-    en: 'No log entries',
+  'node.diagnostics.paths': {
+    'zh-CN': '连接路径：{summary}',
+    'zh-TW': '連線路徑：{summary}',
+    en: 'Connection paths: {summary}',
+  },
+  'node.path.count': {
+    'zh-CN': '{label} {count}',
+    'zh-TW': '{label} {count}',
+    en: '{label} {count}',
+  },
+  'node.path.open': {
+    'zh-CN': '公网直连',
+    'zh-TW': '公網直連',
+    en: 'Public direct',
+  },
+  'node.path.lan': {
+    'zh-CN': '局域网',
+    'zh-TW': '區域網路',
+    en: 'LAN',
+  },
+  'node.path.holepunch': {
+    'zh-CN': '打洞',
+    'zh-TW': '打洞',
+    en: 'Hole punched',
+  },
+  'node.path.direct': {
+    'zh-CN': '对方直连',
+    'zh-TW': '對方直連',
+    en: 'Direct from peer',
+  },
+  'node.path.relay': {
+    'zh-CN': '中继',
+    'zh-TW': '中繼',
+    en: 'Relay',
+  },
+  'node.path.unknown': {
+    'zh-CN': '未知',
+    'zh-TW': '未知',
+    en: 'Unknown',
   },
   'node.diagnostics.emptyBody': {
     'zh-CN': '核心状态变化和传输事件会记录在这里。',
@@ -388,11 +348,6 @@ export const nodeMessages = {
     'zh-CN': '连接节点',
     'zh-TW': '連線節點',
     en: 'Connect node',
-  },
-  'node.connection.url': {
-    'zh-CN': '节点地址',
-    'zh-TW': '節點地址',
-    en: 'Node URL',
   },
   'node.connection.invite': {
     'zh-CN': '邀请码',
@@ -542,6 +497,70 @@ export const nodeMessages = {
     'zh-TW': '未能修改裝置授權有效期',
     en: 'Could not change the device authorization period',
   },
+  'node.bootstrap.title': {
+    'zh-CN': 'DHT 引导节点（高级）',
+    'zh-TW': 'DHT 引導節點（進階）',
+    en: 'DHT bootstrap nodes (advanced)',
+  },
+  'node.bootstrap.desc': {
+    'zh-CN':
+      '留空使用默认的公共引导节点。群体也可以填写自己运行的引导节点，每行一个，格式为 host:port 或 ip@host:port。重启 App 后生效。',
+    'zh-TW':
+      '留空使用預設的公共引導節點。群體也可以填寫自己運行的引導節點，每行一個，格式為 host:port 或 ip@host:port。重新啟動 App 後生效。',
+    en: 'Leave empty to use the default public bootstrap nodes. A group can also enter bootstrap nodes it runs itself, one per line, as host:port or ip@host:port. Takes effect after the app restarts.',
+  },
+  'node.bootstrap.placeholder': {
+    'zh-CN': 'boot.example.org:49737',
+    'zh-TW': 'boot.example.org:49737',
+    en: 'boot.example.org:49737',
+  },
+  'node.bootstrap.save': {
+    'zh-CN': '保存',
+    'zh-TW': '儲存',
+    en: 'Save',
+  },
+  'node.bootstrap.saved': {
+    'zh-CN': '已保存，重启 App 后生效',
+    'zh-TW': '已儲存，重新啟動 App 後生效',
+    en: 'Saved. Restart the app to apply it.',
+  },
+  'node.bootstrap.invalid': {
+    'zh-CN': '这些条目格式不正确：{entries}',
+    'zh-TW': '這些項目格式不正確：{entries}',
+    en: 'These entries are not valid: {entries}',
+  },
+  'node.bootstrap.failed': {
+    'zh-CN': '未能保存引导节点',
+    'zh-TW': '未能儲存引導節點',
+    en: 'Could not save the bootstrap nodes',
+  },
+  'node.relay.title': {
+    'zh-CN': '盲中继（高级）',
+    'zh-TW': '盲中繼（進階）',
+    en: 'Blind relay (advanced)',
+  },
+  'node.relay.desc': {
+    'zh-CN':
+      '默认不使用中继。填写你运行或信任的盲中继公钥（64 位十六进制）后，本机网络无法打洞时连接经它转发。中继看不到消息和文件内容，但能看到双方 IP、公钥、连接时间和流量。留空即不使用。重启 App 后生效。',
+    'zh-TW':
+      '預設不使用中繼。填寫你運行或信任的盲中繼公鑰（64 位十六進位）後，本機網路無法打洞時連線經它轉發。中繼看不到訊息和檔案內容，但能看到雙方 IP、公鑰、連線時間和流量。留空即不使用。重新啟動 App 後生效。',
+    en: 'No relay is used by default. Enter the public key (64 hex characters) of a blind relay you run or trust; when this network cannot hole punch, connections go through it. The relay cannot read messages or files, but sees both peers’ IP addresses, public keys, connection times and traffic volume. Leave empty for no relay. Takes effect after the app restarts.',
+  },
+  'node.relay.placeholder': {
+    'zh-CN': '中继公钥',
+    'zh-TW': '中繼公鑰',
+    en: 'Relay public key',
+  },
+  'node.relay.invalid': {
+    'zh-CN': '公钥须为 64 位十六进制',
+    'zh-TW': '公鑰須為 64 位十六進位',
+    en: 'The public key must be 64 hex characters',
+  },
+  'node.relay.failed': {
+    'zh-CN': '未能保存中继',
+    'zh-TW': '未能儲存中繼',
+    en: 'Could not save the relay',
+  },
   'node.account.certExpiring': {
     'zh-CN': '这台设备访问节点的授权将于 {time} 到期，点此重新登录续期。',
     'zh-TW': '這台裝置存取節點的授權將於 {time} 到期，點此重新登入續期。',
@@ -558,6 +577,186 @@ export const nodeMessages = {
     'zh-TW':
       '密碼少於 18 個字元，帳號可能被離線暴力破解。建議用一句詩或一句歌詞作密碼；你也可以忽略此提示繼續使用。',
     en: 'This password is shorter than 18 characters, so the account could be cracked offline. A line of a poem or song works well. You can ignore this warning and continue.',
+  },
+  'connect.title': {
+    'zh-CN': '连接节点',
+    'zh-TW': '連接節點',
+    en: 'Connect a node',
+  },
+  'connect.desc': {
+    'zh-CN':
+      '聊天和传文件都要通过一台 MostBox 节点。网页版需要连接已有的节点。',
+    'zh-TW':
+      '聊天和傳檔案都要透過一台 MostBox 節點。網頁版需要連接已有的節點。',
+    en: 'Chat and file sharing run through a MostBox node. The web app connects to an existing node.',
+  },
+  'connect.status.connected': {
+    'zh-CN': '已连接到',
+    'zh-TW': '已連接到',
+    en: 'Connected to',
+  },
+  'connect.status.disconnected': {
+    'zh-CN': '还没有连接节点',
+    'zh-TW': '還沒有連接節點',
+    en: 'No node connected',
+  },
+  'connect.status.continue': {
+    'zh-CN': '继续登录',
+    'zh-TW': '繼續登入',
+    en: 'Continue to sign in',
+  },
+  'connect.form.title': {
+    'zh-CN': '输入节点信息',
+    'zh-TW': '輸入節點資訊',
+    en: 'Enter node details',
+  },
+  'connect.form.switchTitle': {
+    'zh-CN': '切换到其他节点',
+    'zh-TW': '切換到其他節點',
+    en: 'Switch to another node',
+  },
+  'connect.form.urlLabel': {
+    'zh-CN': '节点地址',
+    'zh-TW': '節點位址',
+    en: 'Node address',
+  },
+  'connect.form.urlHint': {
+    'zh-CN': '域名或 IP，可以带端口',
+    'zh-TW': '網域或 IP，可以帶連接埠',
+    en: 'Domain or IP, with an optional port',
+  },
+  'connect.form.inviteLabel': {
+    'zh-CN': '邀请码',
+    'zh-TW': '邀請碼',
+    en: 'Invite code',
+  },
+  'connect.form.inviteHint': {
+    'zh-CN': '远程节点必须填写，向节点主人索取',
+    'zh-TW': '遠端節點必須填寫，向節點主人索取',
+    en: 'Required for remote nodes. Ask the node owner for one.',
+  },
+  'connect.form.submit': {
+    'zh-CN': '连接',
+    'zh-TW': '連接',
+    en: 'Connect',
+  },
+  'connect.recent.title': {
+    'zh-CN': '最近连接',
+    'zh-TW': '最近連接',
+    en: 'Recent nodes',
+  },
+  'connect.guide.title': {
+    'zh-CN': '还没有节点？',
+    'zh-TW': '還沒有節點？',
+    en: 'No node yet?',
+  },
+  'connect.guide.desc': {
+    'zh-CN':
+      '节点是替你在 P2P 网络里收发消息和文件的设备。可以用下面任一方式获得：',
+    'zh-TW':
+      '節點是替你在 P2P 網路裡收發訊息和檔案的裝置。可以用下面任一方式取得：',
+    en: 'A node is the device that sends and receives messages and files for you on the P2P network. Get one in any of these ways:',
+  },
+  'connect.guide.friendTitle': {
+    'zh-CN': '向朋友要',
+    'zh-TW': '向朋友要',
+    en: 'Ask a friend',
+  },
+  'connect.guide.friendDesc': {
+    'zh-CN':
+      '请已经运行 MostBox 节点的朋友给你节点地址和邀请码，填进上面的表单。',
+    'zh-TW':
+      '請已經執行 MostBox 節點的朋友給你節點位址和邀請碼，填進上面的表單。',
+    en: 'Ask a friend who runs a MostBox node for its address and invite code, and enter them in the form above.',
+  },
+  'connect.guide.clientTitle': {
+    'zh-CN': '安装客户端',
+    'zh-TW': '安裝用戶端',
+    en: 'Install the client',
+  },
+  'connect.guide.clientDesc': {
+    'zh-CN':
+      '桌面客户端和手机 APP 自带节点，安装后直接使用，不需要连接别人的节点。',
+    'zh-TW':
+      '桌面用戶端和手機 APP 內建節點，安裝後直接使用，不需要連接別人的節點。',
+    en: 'The desktop client and mobile app include their own node. Install one and use it directly, with no need to connect to someone else’s node.',
+  },
+  'connect.guide.clientAction': {
+    'zh-CN': '下载客户端',
+    'zh-TW': '下載用戶端',
+    en: 'Download the client',
+  },
+  'connect.guide.selfHostTitle': {
+    'zh-CN': '自己部署',
+    'zh-TW': '自己部署',
+    en: 'Run your own',
+  },
+  'connect.guide.selfHostDesc': {
+    'zh-CN':
+      '在云服务器或 NAS 上运行 npx most-box@latest 或 Docker 镜像，设置邀请码后就能连接。',
+    'zh-TW':
+      '在雲端伺服器或 NAS 上執行 npx most-box@latest 或 Docker 映像，設定邀請碼後就能連接。',
+    en: 'Run npx most-box@latest or the Docker image on a cloud server or NAS, set an invite code, then connect to it.',
+  },
+  'connect.guide.selfHostAction': {
+    'zh-CN': '查看部署方式',
+    'zh-TW': '查看部署方式',
+    en: 'See deployment options',
+  },
+  'node.login.changeNode': {
+    'zh-CN': '更换节点',
+    'zh-TW': '更換節點',
+    en: 'Change node',
+  },
+  'node.login.desc': {
+    'zh-CN': '用户名和密码在这台设备上算出你的账号，密码不会发给节点。',
+    'zh-TW': '使用者名稱和密碼在這台裝置上算出你的帳號，密碼不會傳給節點。',
+    en: 'Your username and password produce your account on this device. The password is never sent to the node.',
+  },
+  'node.login.accountTitle': {
+    'zh-CN': '账号',
+    'zh-TW': '帳號',
+    en: 'Account',
+  },
+  'node.login.passwordHint': {
+    'zh-CN': '同一用户名和密码在任何设备上都会登录同一个账号。',
+    'zh-TW': '同一使用者名稱和密碼在任何裝置上都會登入同一個帳號。',
+    en: 'The same username and password sign in to the same account on any device.',
+  },
+  'node.login.previewLabel': {
+    'zh-CN': '将登录的账号',
+    'zh-TW': '將登入的帳號',
+    en: 'Account to sign in',
+  },
+  'node.login.previewPending': {
+    'zh-CN': '填好后点“下一步”，先看头像和地址。',
+    'zh-TW': '填好後點「下一步」，先看頭像和地址。',
+    en: 'Fill in both, then tap Next to see the avatar and address first.',
+  },
+  'node.login.previewHint': {
+    'zh-CN': '确认是你的账号再登录。地址不对，说明用户名或密码输错了。',
+    'zh-TW': '確認是你的帳號再登入。地址不對，表示使用者名稱或密碼輸錯了。',
+    en: 'Check that this is your account before signing in. A different address means a typo in the username or password.',
+  },
+  'node.login.next': {
+    'zh-CN': '下一步',
+    'zh-TW': '下一步',
+    en: 'Next',
+  },
+  'node.login.showPassword': {
+    'zh-CN': '显示密码',
+    'zh-TW': '顯示密碼',
+    en: 'Show password',
+  },
+  'node.login.hidePassword': {
+    'zh-CN': '隐藏密码',
+    'zh-TW': '隱藏密碼',
+    en: 'Hide password',
+  },
+  'node.login.credentialsRequired': {
+    'zh-CN': '请输入用户名和密码',
+    'zh-TW': '請輸入使用者名稱和密碼',
+    en: 'Enter a username and password',
   },
   'node.account.signIn': {
     'zh-CN': '登录',
@@ -576,47 +775,35 @@ export const nodeMessages = {
   },
   'node.sync.desc': {
     'zh-CN':
-      '让登录同一账号的其他设备和节点同步显示名称、频道和文件记录，文件内容不会被同步。',
+      '登录同一账号的设备会自动同步群、资料和文件列表。换设备时，只要还有一台旧设备在线，登录就能恢复。',
     'zh-TW':
-      '讓登入同一帳號的其他裝置與節點同步顯示名稱、頻道和檔案記錄，檔案內容不會被同步。',
-    en: 'Keep your display name, channels and file records in sync across devices and nodes. File content is never synced.',
-  },
-  'node.sync.automatic': {
-    'zh-CN': '本机节点已自动开启同步。',
-    'zh-TW': '本機節點已自動開啟同步。',
-    en: 'Sync is on automatically for this local node.',
-  },
-  'node.sync.remoteOn': {
-    'zh-CN': '已在此远程节点开启同步。',
-    'zh-TW': '已在此遠端節點開啟同步。',
-    en: 'Sync is on for this remote node.',
-  },
-  'node.sync.remoteWarning': {
-    'zh-CN':
-      '开启后，此节点会持有你的同步密钥，可以读取你的频道、资料和文件记录。仅在你信任该节点时开启。',
-    'zh-TW':
-      '開啟後，此節點會持有你的同步金鑰，可以讀取你的頻道、資料和檔案記錄。僅在你信任該節點時開啟。',
-    en: 'When on, this node holds your sync key and can read your channels, profile and file records. Only enable it for a node you trust.',
+      '登入同一帳號的裝置會自動同步群、資料和檔案列表。換裝置時，只要還有一台舊裝置在線，登入就能恢復。',
+    en: 'Devices signed in to the same account keep groups, profile and file list in sync. On a new device, sign in while any old device is online to get everything back.',
   },
   'node.sync.devices': {
-    'zh-CN': '已发现 {count} 个设备日志',
-    'zh-TW': '已發現 {count} 個裝置日誌',
-    en: '{count} device logs found',
+    'zh-CN': '已同步 {count} 台设备',
+    'zh-TW': '已同步 {count} 台裝置',
+    en: 'Devices synced: {count}',
   },
-  'node.sync.enable': {
-    'zh-CN': '在此节点开启同步',
-    'zh-TW': '在此節點開啟同步',
-    en: 'Turn on sync for this node',
+  'node.sync.onlyDevice': {
+    'zh-CN': '目前只有这一台设备。它丢失后数据无法找回，建议再登录一台设备。',
+    'zh-TW': '目前只有這一台裝置。它遺失後資料無法找回，建議再登入一台裝置。',
+    en: 'This is your only device. If you lose it, your data cannot be recovered. Sign in on another device too.',
   },
-  'node.sync.disable': {
-    'zh-CN': '关闭并移除同步密钥',
-    'zh-TW': '關閉並移除同步金鑰',
-    en: 'Turn off and remove the sync key',
+  'node.sync.keepAll': {
+    'zh-CN': '在这台设备上保存我的全部文件',
+    'zh-TW': '在這台裝置上保存我的全部檔案',
+    en: 'Keep all my files on this device',
   },
-  'node.sync.error': {
-    'zh-CN': '同步设置失败，请稍后重试',
-    'zh-TW': '同步設定失敗，請稍後重試',
-    en: 'Could not change sync settings. Try again.',
+  'node.sync.keepAllDesc': {
+    'zh-CN': '自动下载文件列表里的全部文件并做种，其他设备丢失时文件仍在这里。',
+    'zh-TW': '自動下載檔案列表裡的全部檔案並做種，其他裝置遺失時檔案仍在這裡。',
+    en: 'Downloads and seeds every file in your list, so your files survive losing another device.',
+  },
+  'node.sync.missingFiles': {
+    'zh-CN': '还有 {count} 个文件未保存到本机，有在线种子时会自动下载',
+    'zh-TW': '還有 {count} 個檔案未保存到本機，有在線種子時會自動下載',
+    en: '{count} files not on this device yet; they download when a seed is online',
   },
   'node.account.signOut': {
     'zh-CN': '退出登录',
@@ -662,16 +849,6 @@ export const nodeMessages = {
     'zh-CN': '文件库',
     'zh-TW': '檔案庫',
     en: 'File library',
-  },
-  'files.entryCount': {
-    'zh-CN': '{count} 项',
-    'zh-TW': '{count} 項',
-    en: '{count} items',
-  },
-  'files.entryCount.one': {
-    'zh-CN': '{count} 项',
-    'zh-TW': '{count} 項',
-    en: '{count} item',
   },
   'files.folder.type': {
     'zh-CN': '文件夹',

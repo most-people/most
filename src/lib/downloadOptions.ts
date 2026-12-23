@@ -46,7 +46,16 @@ type DownloadPlatformDetectionInput = {
   maxTouchPoints?: number
 }
 
-const GITHUB_LATEST_URL = 'https://github.com/most-people/most/releases/latest'
+const viteEnv = (
+  import.meta as ImportMeta & {
+    readonly env?: Record<string, string | undefined>
+  }
+).env
+
+// 清单不可用时的回退下载页；第三方发行可在构建时用 VITE_RELEASE_FALLBACK_URL 替换。
+const GITHUB_LATEST_URL =
+  viteEnv?.VITE_RELEASE_FALLBACK_URL ||
+  'https://github.com/most-people/most/releases/latest'
 
 const DEFAULT_R2_PUBLIC_BASE_URL = 'https://download.most.box'
 

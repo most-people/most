@@ -1,13 +1,12 @@
 // Protocol v2 channel keys: see docs/protocol/v2/channel-keys.md. The mobile
 // core has an identical copy in app/backend/channel-keys-v2.mjs; shared
 // vectors in docs/protocol/vectors/v2/channel.json keep them equal.
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import b4a from 'b4a'
 import hypercoreCrypto from 'hypercore-crypto'
 import { H, KDF, MAC } from './protocolV2.js'
 
 export const CHANNEL_KEY_BYTES = 32
-export const CHANNEL_CREDENTIAL_LENGTH = 52
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'
 const CREDENTIAL_REGEX = /^[a-z2-7]{52}$/
@@ -19,10 +18,6 @@ function assertKey(key) {
     throw new TypeError('Channel key must be 32 bytes')
   }
   return key
-}
-
-export function createChannelKey(createBytes = randomBytes) {
-  return assertKey(b4a.from(createBytes(CHANNEL_KEY_BYTES)))
 }
 
 /** RFC 4648 base32, lowercase, no padding: 52 characters for 32 bytes. */
@@ -79,7 +74,7 @@ export function channelTopics(key) {
   }
 }
 
-/** Normalized public channel name, or '' when it does not follow v1 rules. */
+/** Normalized public channel name, or '' when it does not follow the rules. */
 export function normalizePublicChannelName(input) {
   const name = String(input || '')
     .trim()
@@ -91,15 +86,6 @@ export function publicChannelKey(name) {
   const normalized = normalizePublicChannelName(name)
   if (!normalized) throw new TypeError('Invalid public channel name')
   return H('channel/public', normalized)
-}
-
-/** One-time migration from a v1 channel ID (channel-keys.md §7). */
-export function legacyChannelKey(v1ChannelId) {
-  const channelId = String(v1ChannelId || '')
-    .trim()
-    .toLowerCase()
-  if (!channelId) throw new TypeError('v1 channel ID is required')
-  return H('channel/legacy', channelId)
 }
 
 function toKey32(value) {
@@ -163,13 +149,10 @@ export function channelWriterKeyPair(nodeSecret, channelIdHex, generation = 0) {
   return hypercoreCrypto.keyPair(seed)
 }
 
-const LEGACY_RANDOM_ID_REGEX = /^[a-z2-7]{26}$/
-
 /**
  * Resolves what a user typed or pasted to join a channel
- * (channel-keys.md §3, §4, §7):
+ * (channel-keys.md §3, §4):
  * - a 52-character credential: a private channel;
- * - a 26-character v1 random ID: the migrated v1 channel, so old links work;
  * - any other valid short name: a public channel anyone can derive.
  * `handle` is what the user shares; `channelKey` is the public channel ID.
  */
@@ -180,9 +163,6 @@ export function resolveChannelHandle(input) {
   const credentialKey = decodeChannelCredential(handle)
   if (credentialKey) {
     return channelHandleResult(handle, credentialKey, 'private')
-  }
-  if (LEGACY_RANDOM_ID_REGEX.test(handle)) {
-    return channelHandleResult(handle, legacyChannelKey(handle), 'legacy')
   }
   if (normalizePublicChannelName(handle)) {
     return channelHandleResult(handle, publicChannelKey(handle), 'public')

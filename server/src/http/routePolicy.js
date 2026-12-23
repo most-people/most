@@ -22,19 +22,20 @@ export function requiresUserAuth(path) {
     path === '/api/download/tasks' ||
     path === '/api/download' ||
     path === '/api/download/cancel' ||
-    path.startsWith('/api/admin/mcp/clients') ||
     path === '/api/p2p/pull' ||
     path === '/api/user/profile' ||
     path === '/api/user/sync' ||
-    path === '/api/user/export' ||
-    path === '/api/user/import' ||
     path === '/api/move' ||
     path === '/api/folder/rename' ||
     path === '/api/folder/share' ||
     path === '/api/folder/shares' ||
     path.startsWith('/api/collections/') ||
     path.startsWith('/api/files/') ||
-    path.startsWith('/api/channels')
+    path.startsWith('/api/channels') ||
+    path === '/api/games/gomoku' ||
+    path.startsWith('/api/games/gomoku/') ||
+    path === '/api/send' ||
+    path.startsWith('/api/send/')
   )
 }
 

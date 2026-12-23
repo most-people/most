@@ -24,7 +24,7 @@ npm run preflight:ios
 ## 真机通过标准
 
 1. 签名开发包和 Release 包均能安装到真实 iPhone，Bare Worklet 与原生 addon 启动，核心进入 ready。
-2. 两端完成真实发现与 P2P Ping；Wi-Fi 与蜂窝分别测，不能以模拟器 NAT 或仅 UI 在线代替。
+2. 两端完成真实发现与快传（同账号登录后互发文字和文件）；Wi-Fi 与蜂窝分别测，不能以模拟器 NAT 或仅 UI 在线代替。
 3. iPhone 凭 `most://` 链接先确认再下载；完成后重算 UnixFS CID，只有一致才保存和做种。
 4. 原发布者退出后，保持 iPhone 前台，新的空节点从 iPhone 取得完整文件并通过 CID；重启后再次验证 holdings 与 topic 恢复。
 5. 频道创建/加入、历史、文本、照片与语音附件、草稿和失败重试完整可用；远程节点登录、切换和断线恢复不破坏本机数据。

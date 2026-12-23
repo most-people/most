@@ -97,7 +97,8 @@ export function ChatMessageItem({
   authorTag = '',
   mentioned = false,
   time,
-  timeNote = '',
+  groupedWithPrevious = false,
+  groupedWithNext = false,
   children,
 }: {
   variant: ChatMessageVariant
@@ -108,8 +109,10 @@ export function ChatMessageItem({
   authorTag?: string
   mentioned?: boolean
   time: string
-  /** Small low-contrast note shown after the time (e.g. unsigned history). */
-  timeNote?: string
+  /** Same sender as the message before: hide avatar and name. */
+  groupedWithPrevious?: boolean
+  /** Same sender as the message after: the time shows on the last one. */
+  groupedWithNext?: boolean
   children: ReactNode
 }) {
   const className = [
@@ -117,6 +120,7 @@ export function ChatMessageItem({
     variant,
     pending ? 'pending' : '',
     mentioned ? 'mentioned' : '',
+    groupedWithPrevious ? 'grouped' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -133,21 +137,20 @@ export function ChatMessageItem({
         {isOnline && <span className="chat-online-dot" aria-hidden="true" />}
       </span>
       <div className="msg-content">
-        <span className="message-header">
-          <span className="message-author" translate="no">
-            {author}
-          </span>
-          {authorTag && (
-            <span className="message-author-tag" translate="no">
-              {authorTag}
+        {!groupedWithPrevious && (
+          <span className="message-header">
+            <span className="message-author" translate="no">
+              {author}
             </span>
-          )}
-        </span>
+            {authorTag && (
+              <span className="message-author-tag" translate="no">
+                {authorTag}
+              </span>
+            )}
+          </span>
+        )}
         {children}
-        <span className="message-time">
-          {time}
-          {timeNote && <span className="message-time-note"> · {timeNote}</span>}
-        </span>
+        {!groupedWithNext && <span className="message-time">{time}</span>}
       </div>
     </div>
   )
@@ -407,6 +410,7 @@ export function ChannelMemberGrid({
 export function ChatComposer({
   message,
   placeholder,
+  maxLength,
   disabled = false,
   isSendingMessage = false,
   isPublishingAttachment = false,
@@ -415,6 +419,7 @@ export function ChatComposer({
   inputRef,
   mentionMenu,
   attachmentMenuClassName,
+  showAttachments = true,
   showVoiceRoom = true,
   onMessageChange,
   onSelectionChange,
@@ -426,6 +431,7 @@ export function ChatComposer({
 }: {
   message: string
   placeholder: string
+  maxLength?: number
   disabled?: boolean
   isSendingMessage?: boolean
   isPublishingAttachment?: boolean
@@ -434,6 +440,8 @@ export function ChatComposer({
   inputRef?: RefObject<HTMLTextAreaElement | null>
   mentionMenu?: ReactNode
   attachmentMenuClassName?: string
+  /** Text-only composers (game chat) leave out the attachment menu. */
+  showAttachments?: boolean
   showVoiceRoom?: boolean
   onMessageChange: (
     value: string,
@@ -483,61 +491,66 @@ export function ChatComposer({
 
   return (
     <div className="chat-input-area">
-      <input
-        ref={attachmentInputRef}
-        type="file"
-        accept={DEFAULT_ATTACHMENT_ACCEPT}
-        className="chat-file-input"
-        onChange={event => handleFileInput(event, onSelectAttachmentFiles)}
-      />
-      <ActionMenu
-        ariaLabel={t('chat.attachmentType')}
-        placement="top-start"
-        disabled={toolsDisabled}
-        menuClassName={attachmentMenuClassName}
-        items={[
-          ...ATTACHMENT_MENU_OPTIONS.map(option => {
-            const Icon = option.icon
-            return {
-              key: option.key,
-              label: t(option.labelKey),
-              icon: <Icon size={16} />,
-              onSelect: () => openAttachmentPicker(option.accept),
-            }
-          }),
-          ...(showVoiceRoom
-            ? [
-                {
-                  key: VOICE_MENU_OPTION.key,
-                  label: t(VOICE_MENU_OPTION.labelKey),
-                  icon: <Mic size={16} />,
-                  onSelect: () => onOpenVoiceRoom?.(),
-                },
-              ]
-            : []),
-        ]}
-        renderTrigger={triggerProps => (
-          <button
-            {...triggerProps}
-            className="btn btn-circle chat-tool-btn"
-            aria-label={attachmentTitle}
-          >
-            {isPublishingAttachment ? (
-              <Loader
-                size={18}
-                className="ui-spinner chat-attachment-spinner"
-              />
-            ) : (
-              <Plus size={18} />
+      {showAttachments && (
+        <>
+          <input
+            ref={attachmentInputRef}
+            type="file"
+            accept={DEFAULT_ATTACHMENT_ACCEPT}
+            className="chat-file-input"
+            onChange={event => handleFileInput(event, onSelectAttachmentFiles)}
+          />
+          <ActionMenu
+            ariaLabel={t('chat.attachmentType')}
+            placement="top-start"
+            disabled={toolsDisabled}
+            menuClassName={attachmentMenuClassName}
+            items={[
+              ...ATTACHMENT_MENU_OPTIONS.map(option => {
+                const Icon = option.icon
+                return {
+                  key: option.key,
+                  label: t(option.labelKey),
+                  icon: <Icon size={16} />,
+                  onSelect: () => openAttachmentPicker(option.accept),
+                }
+              }),
+              ...(showVoiceRoom
+                ? [
+                    {
+                      key: VOICE_MENU_OPTION.key,
+                      label: t(VOICE_MENU_OPTION.labelKey),
+                      icon: <Mic size={16} />,
+                      onSelect: () => onOpenVoiceRoom?.(),
+                    },
+                  ]
+                : []),
+            ]}
+            renderTrigger={triggerProps => (
+              <button
+                {...triggerProps}
+                className="btn btn-circle chat-tool-btn"
+                aria-label={attachmentTitle}
+              >
+                {isPublishingAttachment ? (
+                  <Loader
+                    size={18}
+                    className="ui-spinner chat-attachment-spinner"
+                  />
+                ) : (
+                  <Plus size={18} />
+                )}
+              </button>
             )}
-          </button>
-        )}
-      />
+          />
+        </>
+      )}
       {mentionMenu}
       <textarea
         ref={inputRef}
         className="textarea chat-composer-input"
         placeholder={placeholder}
+        maxLength={maxLength}
         value={message}
         disabled={disabled}
         rows={1}

@@ -1,10 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UnixFS } from 'ipfs-unixfs'
-import {
-  calculateUnixfsCidFromBytes,
-  calculateUnixfsCidFromContent,
-} from './cid'
+import { calculateUnixfsCidFromContent } from './cid'
 
 describe('mobile UnixFS CID', () => {
   it('encodes unsigned file sizes across the 2GiB boundary', () => {
@@ -56,7 +53,7 @@ describe('mobile UnixFS CID', () => {
     ]
 
     for (const sample of samples) {
-      const result = await calculateUnixfsCidFromBytes(sample.content)
+      const result = await calculateUnixfsCidFromContent([sample.content])
       assert.equal(result.cid, sample.expected, `${sample.name} CID changed`)
       assert.equal(result.size, sample.content.byteLength)
     }
@@ -109,9 +106,9 @@ describe('mobile UnixFS CID', () => {
     if (!descriptor?.configurable) return
     delete (globalThis as { crypto?: Crypto }).crypto
     try {
-      const result = await calculateUnixfsCidFromBytes(
-        Buffer.from('hello world')
-      )
+      const result = await calculateUnixfsCidFromContent([
+        Buffer.from('hello world'),
+      ])
       assert.equal(
         result.cid,
         'bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e'

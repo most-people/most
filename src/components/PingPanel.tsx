@@ -7,14 +7,11 @@ import {
   Terminal,
   Bot,
   AtSign,
-  Camera,
-  MessagesSquare,
-  BookOpen,
+  MessageCircle,
   Smartphone,
+  Globe,
   Send,
   Music,
-  Package,
-  Triangle,
   RotateCw,
   Wifi,
 } from 'lucide-react'
@@ -37,24 +34,31 @@ interface PingResult {
 
 const TARGETS: PingTarget[] = [
   {
+    name: 'IPCheck.ing',
+    host: 'ipcheck.ing',
+    category: 'essential',
+    icon: 'https://ipcheck.ing/favicon.svg',
+    fallback: <Globe size={20} />,
+  },
+  {
     name: 'Google',
     host: 'google.com',
     category: 'essential',
-    icon: 'simple-icons:google',
+    icon: 'logos:google-icon',
     fallback: <Search size={20} />,
   },
   {
     name: 'Cloudflare',
-    host: 'cloudflare.com',
-    category: 'essential',
-    icon: 'simple-icons:cloudflare',
+    host: 'www.cloudflare.com',
+    category: 'developer',
+    icon: 'logos:cloudflare-icon',
     fallback: <Cloud size={20} />,
   },
   {
     name: 'YouTube',
     host: 'youtube.com',
     category: 'social',
-    icon: 'simple-icons:youtube',
+    icon: 'logos:youtube-icon',
     fallback: <Play size={20} />,
   },
   {
@@ -68,65 +72,50 @@ const TARGETS: PingTarget[] = [
     name: 'ChatGPT',
     host: 'chatgpt.com',
     category: 'ai',
-    icon: 'simple-icons:openai',
+    icon: 'logos:openai-icon',
     fallback: <Bot size={20} />,
   },
   {
     name: '豆包',
     host: 'www.doubao.com',
     category: 'ai',
-    icon: 'simple-icons:bytedance',
+    icon: 'thesvg-color:doubao',
+    fallback: <Bot size={20} />,
+  },
+  {
+    name: 'DeepSeek',
+    host: 'www.deepseek.com',
+    category: 'ai',
+    icon: 'logos:deepseek-icon',
     fallback: <Bot size={20} />,
   },
   {
     name: 'X',
     host: 'x.com',
     category: 'social',
-    icon: 'simple-icons:x',
+    icon: 'logos:x',
     fallback: <AtSign size={20} />,
-  },
-  {
-    name: 'Instagram',
-    host: 'instagram.com',
-    category: 'social',
-    icon: 'simple-icons:instagram',
-    fallback: <Camera size={20} />,
-  },
-  {
-    name: 'Reddit',
-    host: 'reddit.com',
-    category: 'social',
-    icon: 'simple-icons:reddit',
-    fallback: <MessagesSquare size={20} />,
-  },
-  {
-    name: 'Wikipedia',
-    host: 'wikipedia.org',
-    category: 'social',
-    icon: 'simple-icons:wikipedia',
-    fallback: <BookOpen size={20} />,
   },
   {
     name: 'Apple',
     host: 'apple.com',
     category: 'essential',
-    icon: 'simple-icons:apple',
+    icon: 'logos:apple',
     fallback: <Smartphone size={20} />,
   },
-
   {
     name: 'Telegram',
     host: 'telegram.org',
     category: 'messaging',
-    icon: 'simple-icons:telegram',
+    icon: 'logos:telegram',
     fallback: <Send size={20} />,
   },
   {
-    name: 'Discord',
-    host: 'discord.com',
+    name: '微信',
+    host: 'weixin.qq.com',
     category: 'messaging',
-    icon: 'simple-icons:discord',
-    fallback: <MessagesSquare size={20} />,
+    icon: 'thesvg-color:wechat',
+    fallback: <MessageCircle size={20} />,
   },
   {
     name: 'TikTok',
@@ -134,20 +123,6 @@ const TARGETS: PingTarget[] = [
     category: 'social',
     icon: 'simple-icons:tiktok',
     fallback: <Music size={20} />,
-  },
-  {
-    name: 'npm',
-    host: 'npmjs.com',
-    category: 'developer',
-    icon: 'simple-icons:npm',
-    fallback: <Package size={20} />,
-  },
-  {
-    name: 'Vercel',
-    host: 'vercel.com',
-    category: 'developer',
-    icon: 'simple-icons:vercel',
-    fallback: <Triangle size={20} />,
   },
 ]
 
@@ -160,6 +135,15 @@ const CATEGORIES: PingCategory[] = [
 ]
 
 const TIMEOUT = 5000
+const STAGGER_MS = 50
+const FAST_MS = 200
+const SLOW_MS = 1000
+
+function getLatencyTone(latency: number) {
+  if (latency < FAST_MS) return 'is-success'
+  if (latency < SLOW_MS) return 'is-warning'
+  return 'is-error'
+}
 
 function getProbeOptions(host: string) {
   return {
@@ -176,13 +160,17 @@ function BrandIcon({
   fallback: React.ReactNode
 }) {
   const [loaded, setLoaded] = useState(false)
+  const isUrl = icon.startsWith('https://')
+  const src = isUrl
+    ? icon
+    : `https://api.iconify.design/${icon.replace(':', '/')}.svg`
 
   useEffect(() => {
     const img = new Image()
     img.onload = () => setLoaded(true)
     img.onerror = () => setLoaded(false)
-    img.src = `https://api.iconify.design/${icon.replace(':', '/')}.svg`
-  }, [icon])
+    img.src = src
+  }, [src])
 
   return (
     <span className="brand-icon-wrap">
@@ -190,7 +178,11 @@ function BrandIcon({
         {fallback}
       </span>
       <span className={`brand-icon-real ${loaded ? 'visible' : ''}`}>
-        <Icon icon={icon} width={20} height={20} />
+        {isUrl ? (
+          <img src={icon} width={20} height={20} alt="" />
+        ) : (
+          <Icon icon={icon} width={20} height={20} />
+        )}
       </span>
     </span>
   )
@@ -257,10 +249,13 @@ export function PingPanel() {
 
     const pending = new Set(TARGETS.map(t => t.host))
 
-    TARGETS.forEach(target => {
+    TARGETS.forEach((target, index) => {
       const controller = new AbortController()
       abortRefs.current.set(target.host, controller)
+      setTimeout(() => probeTarget(target, controller), STAGGER_MS * index)
+    })
 
+    function probeTarget(target: PingTarget, controller: AbortController) {
       const start = performance.now()
 
       const finish = (status: PingResult['status'], latency: number) => {
@@ -295,7 +290,7 @@ export function PingPanel() {
           clearTimeout(timer)
           finish('timeout', 0)
         })
-    })
+    }
   }, [])
 
   useEffect(() => {
@@ -314,11 +309,6 @@ export function PingPanel() {
           <div>
             <h1 className="ping-title">{t('ping.title')}</h1>
             <p className="ping-subtitle">{t('ping.subtitle')}</p>
-            <p className="ping-reference">
-              <a href="https://ipcheck.ing/" target="_blank" rel="noreferrer">
-                ipcheck.ing
-              </a>
-            </p>
           </div>
         </div>
         <button
@@ -398,7 +388,7 @@ export function PingPanel() {
                               ? 'is-muted'
                               : isTimeout
                                 ? 'is-error'
-                                : 'is-success'
+                                : getLatencyTone(result!.latency)
                           }`}
                         >
                           {isPending

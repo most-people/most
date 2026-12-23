@@ -11,13 +11,16 @@
       "terms": "https://most.box/terms/",
       "support": "https://most.box/support/"
     },
+    "reportEmail": "dev@most.box",
     "features": {
       "chat": true,
       "voice": true,
       "remoteNode": true,
-      "mcp": true,
-      "web3": true,
-      "backgroundSeeding": true
+      "backgroundSeeding": true,
+      "relay": true,
+      "quickSend": true,
+      "quickSendText": true,
+      "games": true
     }
   },
   "inkbox": {
@@ -32,13 +35,17 @@
       "terms": "https://most-people.com/mohe/terms/",
       "support": "https://most-people.com/mohe/support/"
     },
+    "reportEmail": "most-people@qq.com",
+    "appFilingNumber": "粤ICP备2020105439号-5A",
     "features": {
       "chat": false,
       "voice": false,
       "remoteNode": false,
-      "mcp": false,
-      "web3": false,
-      "backgroundSeeding": false
+      "backgroundSeeding": false,
+      "relay": false,
+      "quickSend": false,
+      "quickSendText": true,
+      "games": false
     }
   }
 }

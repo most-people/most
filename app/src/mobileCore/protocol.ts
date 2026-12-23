@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha256'
 import { utf8ToBytes } from '@noble/hashes/utils'
 import { CID } from 'multiformats/cid'
+import { parseMostLinkQuery } from '../../shared/form-urlencoded.mjs'
 
 export type ParsedMostLink = {
   cid: string
@@ -31,10 +32,6 @@ export function buildMostLink(cid: string, filename: string) {
   return `most://${cid}?filename=${encodeURIComponent(trimmedFilename)}`
 }
 
-export function getHyperdriveCidPath(cid: string) {
-  return `/${cid}`
-}
-
 export function getCidTopicDigest(cid: string) {
   return CID.parse(cid).multihash.digest
 }
@@ -48,40 +45,6 @@ export function getCidFileTopic(cid: string) {
   input.set(FILE_TOPIC_LABEL)
   input.set(digest, FILE_TOPIC_LABEL.length)
   return sha256(input)
-}
-
-function decodeQueryPart(value: string) {
-  try {
-    return decodeURIComponent(value.replace(/\+/g, '%20'))
-  } catch {
-    return value
-  }
-}
-
-function parseMostLinkQuery(search: string) {
-  const query = search.startsWith('?') ? search.slice(1) : search
-  if (!query) return { fileName: '', unsupportedQuery: false }
-
-  let fileName = ''
-  let hasFileName = false
-  for (const part of query.split('&')) {
-    if (!part) continue
-
-    const separatorIndex = part.indexOf('=')
-    const rawKey = separatorIndex === -1 ? part : part.slice(0, separatorIndex)
-    const rawValue = separatorIndex === -1 ? '' : part.slice(separatorIndex + 1)
-    const key = decodeQueryPart(rawKey)
-    if (key !== 'filename') {
-      return { fileName: '', unsupportedQuery: true }
-    }
-
-    if (!hasFileName) {
-      fileName = decodeQueryPart(rawValue).trim()
-      hasFileName = true
-    }
-  }
-
-  return { fileName, unsupportedQuery: false }
 }
 
 function parseLinkUrl(value: string) {
@@ -126,7 +89,7 @@ export function parseMostLink(link: string): ParsedMostLink {
   const cid = queryStart === -1 ? tailTarget : tailTarget.slice(0, queryStart)
   const search = queryStart === -1 ? '' : tailTarget.slice(queryStart + 1)
   const query = parseMostLinkQuery(search)
-  if (query.unsupportedQuery) {
+  if (query.unsupportedParam !== null) {
     throw new Error(MOST_LINK_ERROR_CODES.unsupportedQuery)
   }
 
@@ -150,18 +113,6 @@ export function parseMostLink(link: string): ParsedMostLink {
   return { cid, fileName }
 }
 
-export function hasExplicitMostLinkFilename(link: string) {
-  const value = String(link || '').trim()
-  if (!value) return false
-
-  const tailTarget = extractTailTarget(value)
-  const queryStart = tailTarget.indexOf('?')
-  if (queryStart === -1) return false
-
-  const query = parseMostLinkQuery(tailTarget.slice(queryStart + 1))
-  return !query.unsupportedQuery && Boolean(query.fileName)
-}
-
 export function parseIncomingMostLink(
   input: string | null | undefined
 ): IncomingMostLink | null {
@@ -180,14 +131,5 @@ export function parseIncomingMostLink(
   return {
     link,
     ...parseMostLink(link),
-  }
-}
-
-export function createProtocolSummary(cid: string) {
-  const topicDigest = getCidTopicDigest(cid)
-  return {
-    cid,
-    drivePath: getHyperdriveCidPath(cid),
-    topicDigestBytes: topicDigest.byteLength,
   }
 }

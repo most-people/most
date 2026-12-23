@@ -1,5 +1,3 @@
-import { MCP_CLIENT_MAX_EXPIRES_IN_DAYS } from '../mcp/constants.js'
-
 const JSON_CONTENT_TYPE = 'application/json'
 
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
@@ -46,6 +44,7 @@ function responses(success, errorStatuses = [400, 401, 403, 500]) {
         404: 'Requested resource was not found',
         409: 'Request conflicts with current state',
         413: 'Payload exceeds the configured limit',
+        422: 'Content does not match its CID',
         500: 'Daemon operation failed',
       }[status] || 'Request failed'
     )
@@ -110,7 +109,6 @@ function operation({
 
 const signedSecurity = [{ MostBoxSignature: [] }]
 const localAdminSecurity = [{ MostBoxSignature: [] }, {}]
-const mcpSecurity = [{ McpBearer: [] }]
 
 const successSchema = {
   type: 'object',
@@ -141,111 +139,10 @@ const schemas = {
   SuccessResponse: successSchema,
   AdministrationAccess: {
     type: 'object',
-    required: ['mode', 'claimed', 'authorized', 'adminAddress'],
+    required: ['mode', 'authorized'],
     properties: {
       mode: { type: 'string', enum: ['loopback', 'lan', 'remote'] },
-      claimed: { type: 'boolean' },
       authorized: { type: 'boolean' },
-      adminAddress: { type: 'string' },
-      success: { type: 'boolean' },
-    },
-  },
-  McpClient: {
-    type: 'object',
-    required: [
-      'id',
-      'name',
-      'ownerAddress',
-      'scopes',
-      'allowedRoots',
-      'createdAt',
-      'active',
-    ],
-    properties: {
-      id: { type: 'string', format: 'uuid' },
-      name: { type: 'string' },
-      ownerAddress: { type: 'string' },
-      scopes: { type: 'array', items: { type: 'string' } },
-      allowedRoots: { type: 'array', items: { type: 'string' } },
-      createdAt: { type: 'string', format: 'date-time' },
-      expiresAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      lastUsedAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      revokedAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      active: { type: 'boolean' },
-    },
-  },
-  McpClientCreateRequest: {
-    type: 'object',
-    required: ['name'],
-    properties: {
-      name: { type: 'string', minLength: 1, maxLength: 100 },
-      scopes: {
-        type: 'array',
-        minItems: 1,
-        uniqueItems: true,
-        items: {
-          type: 'string',
-          enum: [
-            'node:read',
-            'files:read',
-            'files:publish',
-            'files:download',
-            'downloads:cancel',
-          ],
-        },
-      },
-      allowedRoots: { type: 'array', items: { type: 'string' } },
-      expiresInDays: {
-        type: 'integer',
-        minimum: 1,
-        maximum: MCP_CLIENT_MAX_EXPIRES_IN_DAYS,
-      },
-    },
-  },
-  McpClientList: {
-    type: 'object',
-    required: ['clients'],
-    properties: {
-      clients: { type: 'array', items: ref('McpClient') },
-    },
-  },
-  McpCredential: {
-    allOf: [
-      successSchema,
-      {
-        type: 'object',
-        required: ['client', 'token', 'endpoint'],
-        properties: {
-          client: ref('McpClient'),
-          token: {
-            type: 'string',
-            description: 'Plaintext token returned once at creation time.',
-          },
-          endpoint: { type: 'string', format: 'uri' },
-        },
-      },
-    ],
-  },
-  McpPrincipal: {
-    type: 'object',
-    required: ['client'],
-    properties: { client: ref('McpClient') },
-  },
-  McpPublishRequest: {
-    type: 'object',
-    required: ['path'],
-    properties: {
-      path: {
-        type: 'string',
-        description: 'Absolute daemon-host path under an allowed root.',
-      },
-      fileName: { type: 'string', minLength: 1, maxLength: 255 },
     },
   },
   NodeConfig: {
@@ -265,6 +162,12 @@ const schemas = {
       remoteInviteConfigured: { type: 'boolean' },
       relayConfigured: { type: 'boolean' },
       relayPublicKey: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
+      bootstrap: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'DHT bootstrap nodes from config.json node.bootstrap (`host:port` or `ip@host:port`). Empty means the upstream default.',
+      },
     },
     additionalProperties: true,
   },
@@ -279,6 +182,12 @@ const schemas = {
       maxFileSizeBytes: { type: 'integer', minimum: 0 },
       remoteInvites: { type: 'array', items: { type: 'string' } },
       relayPublicKey: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
+      bootstrap: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'DHT bootstrap nodes (`host:port` or `ip@host:port`); invalid entries are dropped, empty uses the upstream default. Applies after restart.',
+      },
     },
     additionalProperties: false,
   },
@@ -372,149 +281,204 @@ const schemas = {
       policy: ref('NodePolicy'),
       capacity: { type: 'object', additionalProperties: true },
       storage: { type: 'object', additionalProperties: true },
-      network: { type: 'object', additionalProperties: true },
+      network: {
+        type: 'object',
+        properties: {
+          paths: {
+            type: 'object',
+            description:
+              'Live connections by path as this node sees them: open, lan, holepunch, direct, relay, unknown (docs/connection-path-design.md).',
+            additionalProperties: { type: 'integer', minimum: 0 },
+          },
+        },
+        additionalProperties: true,
+      },
       holdings: { type: 'array', items: ref('NodeHolding') },
     },
   },
-  P2PPingDirection: {
+  QuickSendItem: {
     type: 'object',
-    required: [
-      'direction',
-      'initiatorRole',
-      'status',
-      'phase',
-      'discoveredPeers',
-    ],
-    properties: {
-      direction: {
-        type: 'string',
-        enum: ['hostToJoin', 'joinToHost'],
-      },
-      initiatorRole: { type: 'string', enum: ['host', 'join'] },
-      status: {
-        type: 'string',
-        enum: [
-          'preparing',
-          'waiting',
-          'discovering',
-          'connecting',
-          'verifying',
-          'success',
-          'failed',
-          'cancelled',
-          'expired',
-        ],
-      },
-      phase: { type: 'string' },
-      elapsedMs: { oneOf: [{ type: 'integer', minimum: 0 }, { type: 'null' }] },
-      discoveredPeers: { type: 'integer', minimum: 0 },
-      localPeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      remotePeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      errorCode: {
-        oneOf: [
-          {
-            type: 'string',
-            enum: [
-              'ANNOUNCE_FAILED',
-              'PEER_NOT_FOUND',
-              'CONNECTION_FAILED',
-              'PING_FAILED',
-              'TIMEOUT',
-              'CANCELLED',
-            ],
-          },
-          { type: 'null' },
-        ],
-      },
-      errorMessage: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-    },
-  },
-  P2PPing: {
-    type: 'object',
-    required: [
-      'id',
-      'role',
-      'code',
-      'status',
-      'phase',
-      'createdAt',
-      'expiresAt',
-      'discoveredPeers',
-      'directions',
-    ],
+    required: ['id', 'type', 'from', 'sentAt', 'deviceId', 'mine'],
     properties: {
       id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
-      role: { type: 'string', enum: ['host', 'join'] },
-      code: { type: 'string', pattern: '^\\d{6}$' },
-      status: {
-        type: 'string',
-        enum: [
-          'preparing',
-          'waiting',
-          'discovering',
-          'connecting',
-          'verifying',
-          'success',
-          'partial',
-          'failed',
-          'cancelled',
-          'expired',
-        ],
-      },
-      phase: { type: 'string' },
-      createdAt: { type: 'string', format: 'date-time' },
-      expiresAt: { type: 'string', format: 'date-time' },
-      completedAt: {
-        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'null' }],
-      },
-      elapsedMs: { oneOf: [{ type: 'integer', minimum: 0 }, { type: 'null' }] },
-      discoveredPeers: { type: 'integer', minimum: 0 },
-      localPeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      remotePeerKey: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      errorCode: {
-        oneOf: [
-          {
-            type: 'string',
-            enum: [
-              'ANNOUNCE_FAILED',
-              'PEER_NOT_FOUND',
-              'CONNECTION_FAILED',
-              'PING_FAILED',
-              'TIMEOUT',
-              'CANCELLED',
-            ],
-          },
-          { type: 'null' },
-        ],
-      },
-      errorMessage: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-      directions: {
+      type: { type: 'string', enum: ['text', 'file'] },
+      text: { type: 'string', maxLength: 4000 },
+      cid: { type: 'string' },
+      fileName: { type: 'string' },
+      size: { type: 'integer', minimum: 0 },
+      from: {
         type: 'object',
-        required: ['hostToJoin', 'joinToHost'],
+        required: ['platform'],
         properties: {
-          hostToJoin: ref('P2PPingDirection'),
-          joinToHost: ref('P2PPingDirection'),
+          platform: {
+            type: 'string',
+            enum: ['android', 'ios', 'windows', 'macos', 'linux', 'web'],
+          },
         },
-        additionalProperties: false,
       },
+      sentAt: { type: 'integer' },
+      deviceId: { type: 'string' },
+      mine: { type: 'boolean' },
+      localAvailable: { type: 'boolean' },
+      receiving: { type: 'boolean' },
     },
   },
-  P2PPingStartRequest: {
-    type: 'object',
-    required: ['role'],
-    properties: {
-      role: { type: 'string', enum: ['host', 'join'] },
-      code: { type: 'string', pattern: '^\\d{6}$' },
-    },
-    additionalProperties: false,
-  },
-  P2PPingResponse: {
+  QuickSendPageResponse: {
     allOf: [
       successSchema,
       {
         type: 'object',
-        required: ['ping'],
-        properties: { ping: ref('P2PPing') },
+        required: ['items', 'nextBefore'],
+        properties: {
+          items: { type: 'array', items: ref('QuickSendItem') },
+          nextBefore: { type: ['string', 'null'] },
+        },
+      },
+    ],
+  },
+  QuickSendRequest: {
+    type: 'object',
+    description:
+      'Either text, or the CID of a file this account published on this node.',
+    properties: {
+      text: { type: 'string', maxLength: 4000 },
+      cid: { type: 'string' },
+    },
+  },
+  QuickSendResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['item'],
+        properties: { item: ref('QuickSendItem') },
+      },
+    ],
+  },
+  GomokuGame: {
+    type: 'object',
+    required: [
+      'cells',
+      'turn',
+      'myColor',
+      'lastMove',
+      'moves',
+      'winLine',
+      'result',
+    ],
+    properties: {
+      cells: {
+        type: 'array',
+        minItems: 225,
+        maxItems: 225,
+        description:
+          '0 empty, 1 black, 2 white, 3 blocked; index row * 15 + column',
+        items: { type: 'integer', enum: [0, 1, 2, 3] },
+      },
+      turn: {
+        oneOf: [{ type: 'string', enum: ['black', 'white'] }, { type: 'null' }],
+      },
+      myColor: { type: 'string', enum: ['black', 'white'] },
+      lastMove: {
+        oneOf: [
+          { type: 'integer', minimum: 0, maximum: 224 },
+          { type: 'null' },
+        ],
+      },
+      moves: { type: 'integer', minimum: 0 },
+      winLine: {
+        oneOf: [
+          {
+            type: 'array',
+            minItems: 5,
+            items: { type: 'integer', minimum: 0, maximum: 224 },
+          },
+          { type: 'null' },
+        ],
+      },
+      result: {
+        oneOf: [
+          { type: 'string', enum: ['win', 'lose', 'draw'] },
+          { type: 'null' },
+        ],
+      },
+    },
+  },
+  GomokuModeRequest: {
+    type: 'object',
+    properties: {
+      mode: {
+        type: 'string',
+        enum: ['normal', 'opening', 'blocked'],
+        description: 'Leave out to keep the current mode',
+      },
+    },
+  },
+  GomokuState: {
+    type: 'object',
+    required: ['status', 'mode', 'endReason', 'lobbyPeers', 'messages', 'game'],
+    properties: {
+      status: {
+        type: 'string',
+        enum: ['idle', 'searching', 'matched', 'ended'],
+      },
+      mode: { type: 'string', enum: ['normal', 'opening', 'blocked'] },
+      endReason: {
+        oneOf: [
+          { type: 'string', enum: ['left', 'disconnected', 'invalid'] },
+          { type: 'null' },
+        ],
+      },
+      lobbyPeers: { type: 'integer', minimum: 0 },
+      messages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['from', 'seq', 'text', 'at'],
+          properties: {
+            from: { type: 'string', enum: ['me', 'opponent'] },
+            seq: { type: 'integer', minimum: 1 },
+            text: { type: 'string' },
+            at: { type: 'integer' },
+          },
+        },
+      },
+      game: { oneOf: [ref('GomokuGame'), { type: 'null' }] },
+    },
+  },
+  GomokuResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['gomoku'],
+        properties: { gomoku: ref('GomokuState') },
+      },
+    ],
+  },
+  GomokuMoveRequest: {
+    type: 'object',
+    required: ['cell'],
+    properties: { cell: { type: 'integer', minimum: 0, maximum: 224 } },
+  },
+  GomokuMessageRequest: {
+    type: 'object',
+    required: ['text'],
+    properties: { text: { type: 'string', minLength: 1 } },
+  },
+  GomokuMessageResponse: {
+    allOf: [
+      successSchema,
+      {
+        type: 'object',
+        required: ['message'],
+        properties: {
+          message: {
+            type: 'object',
+            required: ['seq'],
+            properties: { seq: { type: 'integer', minimum: 1 } },
+          },
+        },
       },
     ],
   },
@@ -594,6 +558,11 @@ const schemas = {
         items: { type: 'string' },
       },
       background: { type: 'boolean' },
+      renameOnConflict: {
+        type: 'boolean',
+        description:
+          'Keep the file under the first free "name (n).ext" when the library already has other content under its name (quick send).',
+      },
     },
   },
   DownloadTask: {
@@ -662,7 +631,23 @@ const schemas = {
       topic: { type: 'string' },
       deviceId: { type: 'string' },
       writerCores: { type: 'integer', minimum: 0 },
+      devices: {
+        type: 'integer',
+        minimum: 0,
+        description:
+          'This device plus the devices of the account heard from in the last 30 days.',
+      },
       entries: { type: 'integer', minimum: 0 },
+      keepAllFiles: {
+        type: 'boolean',
+        description:
+          'This node downloads and seeds every file in the account file list.',
+      },
+      missingFiles: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Files in the account list without content on this node.',
+      },
     },
   },
   AccountSyncRegistration: {
@@ -675,22 +660,12 @@ const schemas = {
         description:
           'Sub-key derived from the account seed. It cannot be used to sign requests or recover the seed.',
       },
+      keepAllFiles: {
+        type: 'boolean',
+        description:
+          'Turns on or off keeping a copy of every account file on this node. Left out, the setting is unchanged.',
+      },
     },
-  },
-  AccountBackup: {
-    type: 'object',
-    required: ['type', 'schemaVersion', 'ownerAddress'],
-    properties: {
-      type: { type: 'string', const: 'mostbox.account-backup' },
-      schemaVersion: { type: 'integer', minimum: 1 },
-      ownerAddress: { type: 'string' },
-      exportedAt: { type: 'string', format: 'date-time' },
-      profile: ref('UserProfile'),
-      files: { type: 'array', items: ref('PublishedFile') },
-      channels: { type: 'array', items: ref('Channel') },
-      preferences: { type: 'object', additionalProperties: true },
-    },
-    additionalProperties: true,
   },
   ChannelMention: {
     type: 'object',
@@ -1004,15 +979,11 @@ export function createOpenApiSpec({
       title: 'MostBox Node Daemon API',
       version,
       description:
-        'HTTP control surface for a MostBox node. User routes use a per-request MostBox signature. MCP API routes use a scoped bearer token and only accept loopback requests. Remote nodes additionally require x-mostbox-invite.',
+        'HTTP control surface for a MostBox node. User routes use a per-request MostBox signature. Remote nodes additionally require x-mostbox-invite.',
     },
     servers: [{ url: String(serverUrl).replace(/\/+$/, '') }],
     tags: [
       { name: 'Administration', description: 'Local node administration.' },
-      {
-        name: 'MCP',
-        description: 'Scoped MCP client administration and bridge APIs.',
-      },
       {
         name: 'Node',
         description: 'Node status, configuration, policy, and diagnostics.',
@@ -1044,13 +1015,6 @@ export function createOpenApiSpec({
           description:
             'Per-request value: device-cert,timestamp,signature. The documentation page generates it from the signed-in MostBox identity.',
         },
-        McpBearer: {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'MostBox MCP token',
-          description:
-            'Scoped token created in the local node administration page.',
-        },
         RemoteInvite: {
           type: 'apiKey',
           in: 'header',
@@ -1067,6 +1031,8 @@ export function createOpenApiSpec({
           tag: 'Administration',
           operationId: 'getAdministrationAccess',
           summary: 'Read node administration access state',
+          description:
+            'Node administration is available to loopback requests only.',
           responses: responses(
             {
               200: jsonResponse(
@@ -1075,132 +1041,6 @@ export function createOpenApiSpec({
               ),
             },
             [403]
-          ),
-        }),
-        post: operation({
-          tag: 'Administration',
-          operationId: 'claimAdministrationAccess',
-          summary: 'Claim LAN node administration',
-          description:
-            'The signed identity becomes the node administrator when no owner exists.',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          responses: responses(
-            {
-              200: jsonResponse(
-                'Administration access claimed',
-                ref('AdministrationAccess')
-              ),
-            },
-            [401, 403, 409, 500]
-          ),
-        }),
-      },
-      '/api/admin/mcp/clients': {
-        get: operation({
-          tag: 'MCP',
-          operationId: 'listMcpClients',
-          summary: 'List MCP clients without token secrets',
-          security: signedSecurity,
-          responses: responses(
-            {
-              200: jsonResponse('MCP client list', ref('McpClientList')),
-            },
-            [401, 403]
-          ),
-        }),
-        post: operation({
-          tag: 'MCP',
-          operationId: 'createMcpClient',
-          summary: 'Create a scoped MCP client',
-          description: 'The plaintext token is returned exactly once.',
-          sideEffect: 'write',
-          security: signedSecurity,
-          requestBody: jsonRequest(ref('McpClientCreateRequest'), {
-            name: 'Codex',
-            scopes: ['node:read', 'files:read'],
-            expiresInDays: 30,
-          }),
-          responses: responses(
-            {
-              201: jsonResponse(
-                'Created MCP client credential',
-                ref('McpCredential')
-              ),
-            },
-            [400, 401, 403, 500]
-          ),
-        }),
-      },
-      '/api/admin/mcp/clients/{id}': {
-        delete: operation({
-          tag: 'MCP',
-          operationId: 'removeMcpClient',
-          summary: 'Revoke or permanently delete an MCP client',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          parameters: [
-            {
-              ...pathParameter('id', 'MCP client UUID.'),
-              schema: { type: 'string', format: 'uuid' },
-            },
-            queryParameter(
-              'purge',
-              { type: 'boolean', default: false },
-              'Permanently delete the client record instead of revoking it.'
-            ),
-          ],
-          responses: responses(
-            {
-              200: jsonResponse('Revoked or deleted MCP client', {
-                allOf: [
-                  successSchema,
-                  {
-                    type: 'object',
-                    properties: {
-                      deleted: { type: 'boolean' },
-                      client: ref('McpClient'),
-                    },
-                  },
-                ],
-              }),
-            },
-            [401, 403, 404, 500]
-          ),
-        }),
-      },
-      '/api/mcp/me': {
-        get: operation({
-          tag: 'MCP',
-          operationId: 'getMcpPrincipal',
-          summary: 'Read the authenticated MCP principal',
-          security: mcpSecurity,
-          responses: responses(
-            {
-              200: jsonResponse('MCP client principal', ref('McpPrincipal')),
-            },
-            [401, 403]
-          ),
-        }),
-      },
-      '/api/mcp/publish-local': {
-        post: operation({
-          tag: 'MCP',
-          operationId: 'publishMcpLocalFile',
-          summary: 'Publish a file from an MCP allowed directory',
-          sideEffect: 'write',
-          security: mcpSecurity,
-          requestBody: jsonRequest(ref('McpPublishRequest')),
-          responses: responses(
-            {
-              200: jsonResponse(
-                'Published CID and most:// link',
-                ref('PublishResult')
-              ),
-            },
-            [400, 401, 403, 413, 500]
           ),
         }),
       },
@@ -1451,46 +1291,182 @@ export function createOpenApiSpec({
           ),
         }),
       },
-      '/api/p2p/ping': {
-        post: operation({
+      '/api/send': {
+        get: operation({
           tag: 'Node',
-          operationId: 'startP2PPing',
-          summary: 'Start a temporary direct peer-to-peer connectivity test',
+          operationId: 'listQuickSend',
+          summary: 'Read one page of quick send items, oldest first',
           description:
-            'Available on loopback and to the LAN node administrator. Remote management requests are rejected.',
-          sideEffect: 'write',
-          security: localAdminSecurity,
-          requestBody: jsonRequest(ref('P2PPingStartRequest')),
+            'Quick send (docs/protocol/v2/chat.md §8.4): text and files between the devices signed in to this account, carried by the account sync log. Needs account sync on this node (409 ACCOUNT_SYNC_REQUIRED otherwise).',
+          security: signedSecurity,
+          parameters: [
+            {
+              name: 'before',
+              in: 'query',
+              required: false,
+              description: 'nextBefore of the page after the one to read.',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'limit',
+              in: 'query',
+              required: false,
+              description: 'Items per page, 1-100 (default 100).',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
           responses: responses(
             {
-              202: jsonResponse('P2P Ping accepted', ref('P2PPingResponse')),
+              200: jsonResponse(
+                'Quick send items',
+                ref('QuickSendPageResponse')
+              ),
             },
-            [400, 401, 403, 409, 500]
+            [401, 409, 500]
+          ),
+        }),
+        post: operation({
+          tag: 'Node',
+          operationId: 'sendQuickSend',
+          summary: "Send text or a published file to this account's devices",
+          description:
+            'Quick send (docs/protocol/v2/chat.md §8.4): text and files between the devices signed in to this account, carried by the account sync log. Needs account sync on this node (409 ACCOUNT_SYNC_REQUIRED otherwise).',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: jsonRequest(ref('QuickSendRequest')),
+          responses: responses(
+            { 201: jsonResponse('Item sent', ref('QuickSendResponse')) },
+            [400, 401, 409, 500]
           ),
         }),
       },
-      '/api/p2p/ping/{id}': {
-        get: operation({
-          tag: 'Node',
-          operationId: 'getP2PPing',
-          summary: 'Read a P2P Ping stage and result',
-          security: localAdminSecurity,
-          parameters: [pathParameter('id', 'P2P Ping identifier.')],
-          responses: responses(
-            { 200: jsonResponse('P2P Ping status', ref('P2PPingResponse')) },
-            [401, 403, 404, 500]
-          ),
-        }),
+      '/api/send/{id}': {
         delete: operation({
           tag: 'Node',
-          operationId: 'cancelP2PPing',
-          summary: 'Cancel a P2P Ping and release its temporary swarm',
+          operationId: 'deleteQuickSend',
+          summary: "Remove an item from every device's quick send list",
+          description:
+            'Quick send (docs/protocol/v2/chat.md §8.4): text and files between the devices signed in to this account, carried by the account sync log. Needs account sync on this node (409 ACCOUNT_SYNC_REQUIRED otherwise).',
+          security: signedSecurity,
           sideEffect: 'write',
-          security: localAdminSecurity,
-          parameters: [pathParameter('id', 'P2P Ping identifier.')],
+          parameters: [pathParameter('id', 'Quick send item id (32 hex).')],
           responses: responses(
-            { 200: jsonResponse('P2P Ping cancelled', ref('P2PPingResponse')) },
-            [401, 403, 404, 500]
+            { 200: jsonResponse('Item removed', successSchema) },
+            [401, 404, 409, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku': {
+        get: operation({
+          tag: 'Node',
+          operationId: 'getGomoku',
+          summary: 'Read the Gomoku match state, board and chat',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [401, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/start': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'startGomoku',
+          summary:
+            'Enter the Gomoku lobby of a mode with a new random key pair',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: {
+            required: false,
+            ...jsonContent(ref('GomokuModeRequest'), { mode: 'blocked' }),
+          },
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [401, 503, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/next': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'nextGomoku',
+          summary: 'End the current game and look for a new opponent',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: {
+            required: false,
+            ...jsonContent(ref('GomokuModeRequest'), { mode: 'blocked' }),
+          },
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [401, 503, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/leave': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'leaveGomoku',
+          summary: 'Leave the game and the lobby and forget everything',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [401, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/moves': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'playGomokuMove',
+          summary: 'Place a stone on the board',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: jsonRequest(ref('GomokuMoveRequest'), { cell: 112 }),
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [400, 401, 409, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/messages': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'sendGomokuMessage',
+          summary: 'Send a text message to the opponent',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): one game per signed-in user, kept in memory only. A game not read for 60 s is left.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          requestBody: jsonRequest(ref('GomokuMessageRequest'), {
+            text: 'hello',
+          }),
+          responses: responses(
+            {
+              201: jsonResponse('Message sent', ref('GomokuMessageResponse')),
+            },
+            [400, 401, 409, 500]
           ),
         }),
       },
@@ -1541,7 +1517,7 @@ export function createOpenApiSpec({
               200: jsonResponse(
                 'Account sync status',
                 ref('AccountSyncStatus'),
-                { registered: true, writerCores: 2, entries: 8 }
+                { registered: true, writerCores: 2, devices: 2, entries: 8 }
               ),
             },
             [400, 401, 403, 500]
@@ -1552,7 +1528,7 @@ export function createOpenApiSpec({
           operationId: 'registerAccountSync',
           summary: 'Register the account sync key on this node',
           description:
-            'Lets this node sync the account profile, channels and file metadata with the account other devices. File content is never synced.',
+            "Lets this node sync the account profile, channels and file list with the account's other devices. File content is not synced unless keepAllFiles is on, in which case this node downloads every listed file by CID.",
           sideEffect: 'write',
           security: signedSecurity,
           requestBody: jsonRequest(ref('AccountSyncRegistration'), {
@@ -1600,93 +1576,6 @@ export function createOpenApiSpec({
                 },
                 { success: true, status: { registered: false } }
               ),
-            },
-            [400, 401, 403, 500]
-          ),
-        }),
-      },
-      '/api/user/export': {
-        get: operation({
-          tag: 'Users',
-          operationId: 'exportUserData',
-          summary: 'Export authenticated account metadata',
-          description: 'File content and secrets are not included.',
-          security: signedSecurity,
-          responses: responses(
-            {
-              200: jsonResponse(
-                'Account metadata backup payload',
-                ref('AccountBackup')
-              ),
-            },
-            [401, 403, 500]
-          ),
-        }),
-      },
-      '/api/user/import': {
-        post: operation({
-          tag: 'Users',
-          operationId: 'importUserData',
-          summary: 'Import authenticated account metadata',
-          description:
-            'Profile metadata in the supplied backup can overwrite the current profile.',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          requestBody: jsonRequest(ref('AccountBackup')),
-          responses: responses(
-            {
-              200: jsonResponse('Account metadata import result', {
-                allOf: [
-                  successSchema,
-                  {
-                    type: 'object',
-                    properties: {
-                      result: { type: 'object', additionalProperties: true },
-                    },
-                  },
-                ],
-              }),
-            },
-            [400, 401, 403, 409, 500]
-          ),
-        }),
-      },
-      '/api/user/migrate': {
-        post: operation({
-          tag: 'Users',
-          operationId: 'migrateUserData',
-          summary: 'Move a v1 account to the authenticated v2 chat identity',
-          description:
-            'Requires the v1 account EIP-191 signature over "most-box-account-migrate-v2", the old and the new address (lowercase, newline separated). Moves profile, files and channels on this node, then clears the old address.',
-          sideEffect: 'dangerous',
-          confirmation: true,
-          security: signedSecurity,
-          requestBody: jsonRequest({
-            type: 'object',
-            required: ['oldAddress', 'signature'],
-            properties: {
-              oldAddress: { type: 'string' },
-              signature: { type: 'string' },
-            },
-          }),
-          responses: responses(
-            {
-              200: jsonResponse('Migration result', {
-                allOf: [
-                  successSchema,
-                  {
-                    type: 'object',
-                    properties: {
-                      migrated: { type: 'boolean' },
-                      result: {
-                        type: ['object', 'null'],
-                        additionalProperties: true,
-                      },
-                    },
-                  },
-                ],
-              }),
             },
             [400, 401, 403, 500]
           ),
@@ -1752,6 +1641,16 @@ export function createOpenApiSpec({
           summary: 'Publish a file and start seeding by CID',
           sideEffect: 'write',
           security: signedSecurity,
+          parameters: [
+            {
+              name: 'renameOnConflict',
+              in: 'query',
+              required: false,
+              description:
+                'true: a name the library already uses for other content gets a number, name (1).ext, instead of 409.',
+              schema: { type: 'string', enum: ['true'] },
+            },
+          ],
           requestBody: {
             required: true,
             content: {

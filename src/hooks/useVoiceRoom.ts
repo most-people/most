@@ -5,8 +5,21 @@ import { useUserStore } from '~/stores/userStore'
 
 const VOICE_HEARTBEAT_MS = 15000
 const VOICE_STALE_MS = 45000
+const viteEnv = (
+  import.meta as ImportMeta & {
+    readonly env?: Record<string, string | undefined>
+  }
+).env
+
+// 语音打洞用的 STUN 服务器（长期方案阶段 3.5）。构建时可用 VITE_STUN_URLS
+// 换成自己运行的服务器，逗号分隔；默认使用公共 STUN。
+const STUN_URLS = (viteEnv?.VITE_STUN_URLS || 'stun:stun.l.google.com:19302')
+  .split(',')
+  .map(url => url.trim())
+  .filter(url => /^stuns?:/.test(url))
+
 const RTC_CONFIGURATION: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  iceServers: STUN_URLS.length > 0 ? [{ urls: STUN_URLS }] : [],
 }
 
 type VoiceEventName = 'join' | 'state' | 'heartbeat' | 'leave' | 'signal'

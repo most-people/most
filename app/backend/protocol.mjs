@@ -1,4 +1,3 @@
-export const HYPERDRIVE_CID_PATH_PREFIX = '/'
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'
 
 function encodeBase32(bytes) {
@@ -62,8 +61,4 @@ export function createJsonLineParser(onMessage, onError = () => {}) {
       newlineIndex = readBuffer.indexOf('\n')
     }
   }
-}
-
-export function getHyperdriveCidPath(cid) {
-  return `${HYPERDRIVE_CID_PATH_PREFIX}${cid}`
 }

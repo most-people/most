@@ -61,6 +61,7 @@ import {
   type FileFilter,
   type FileFolder,
 } from './filesModel'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 export type FilesScreenProps = {
   detailRequest: { cid: string; token: number } | null
@@ -169,8 +170,7 @@ export function FilesScreen({
     () => holdings.find(item => item.cid === selectedCid) || null,
     [holdings, selectedCid]
   )
-  const selectedFileNeedsDownload =
-    isRemote && selectedHolding?.localAvailable === false
+  const selectedFileNeedsDownload = selectedHolding?.localAvailable === false
   const selectedFileIsCollection = selectedHolding?.kind === 'collection'
   const allFolders = useMemo(
     () => getFileFolders(libraryHoldings),
@@ -766,6 +766,7 @@ export function FilesScreen({
             ) : null}
           </BottomSheetCard>
         </View>
+        <FeedbackModalHost />
       </Modal>
     </>
   )

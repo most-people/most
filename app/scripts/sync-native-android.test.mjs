@@ -9,11 +9,17 @@ import {
   applyAndroidPackageConfig,
   applyKotlinPackageDeclaration,
   applyPlayReleaseSigningConfig,
+  applySplashColorsXml,
+  applySplashMainActivity,
+  applySplashStringsXml,
+  applySplashStylesXml,
   isStaleAndroidPackage,
+  loadSplashPluginHelpers,
   removePlayReleaseSigningConfig,
   repairMissingReleaseGradleConfig,
   resolveProductProfile,
   resolveAndroidManifestPolicy,
+  resolveSplashPluginProps,
   resolveVersionCode,
 } from './sync-native-android.mjs'
 import {
@@ -342,5 +348,151 @@ describe('Android native project synchronization', () => {
     assert.doesNotMatch(result, /RECORD_AUDIO[^>]*tools:node/)
     assert.match(result, /READ_EXTERNAL_STORAGE" tools:node="remove"/)
     assert.equal(applyAndroidManifestPolicy(result, config), result)
+  })
+})
+
+describe('Android splash screen synchronization', () => {
+  it('resolves the expo-splash-screen plugin options', () => {
+    assert.equal(resolveSplashPluginProps({ plugins: [] }), null)
+    assert.deepEqual(
+      resolveSplashPluginProps({
+        plugins: [
+          'expo-notifications',
+          ['expo-splash-screen', { image: './assets/splash-icon.png' }],
+        ],
+      }),
+      { image: './assets/splash-icon.png' }
+    )
+  })
+
+  it('replaces the native splash theme with the core-splashscreen theme', () => {
+    const stylesXml = `<resources xmlns:tools="http://schemas.android.com/tools">
+  <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:statusBarColor">@android:color/transparent</item>
+  </style>
+  <style name="Theme.App.SplashScreen" parent="AppTheme">
+    <item name="android:windowBackground">@drawable/splashscreen_logo</item>
+  </style>
+</resources>
+`
+    const result = applySplashStylesXml(stylesXml)
+    assert.match(
+      result,
+      /<style name="Theme\.App\.SplashScreen" parent="Theme\.SplashScreen">/
+    )
+    assert.match(
+      result,
+      /name="windowSplashScreenBackground">@color\/splashscreen_background</
+    )
+    assert.match(
+      result,
+      /name="windowSplashScreenAnimatedIcon">@drawable\/splashscreen_logo</
+    )
+    assert.match(result, /name="postSplashScreenTheme">@style\/AppTheme</)
+    assert.doesNotMatch(result, /android:windowBackground/)
+    assert.match(result, /parent="Theme\.AppCompat\.DayNight\.NoActionBar"/)
+    assert.equal(applySplashStylesXml(result), result)
+  })
+
+  it('writes the splash background color and resize mode resources', () => {
+    const colorsXml = `<resources>
+  <color name="splashscreen_background">#FFFFFF</color>
+  <color name="iconBackground">#1D1D1F</color>
+</resources>
+`
+    const nextColors = applySplashColorsXml(colorsXml, '#1D1D1F')
+    assert.match(
+      nextColors,
+      /<color name="splashscreen_background">#1D1D1F<\/color>/
+    )
+    assert.equal((nextColors.match(/splashscreen_background/g) || []).length, 1)
+
+    const stringsXml = `<resources>
+  <string name="app_name">墨盒</string>
+</resources>
+`
+    const nextStrings = applySplashStringsXml(stringsXml, 'contain')
+    assert.match(
+      nextStrings,
+      /<string name="expo_splash_screen_resize_mode" translatable="false">contain<\/string>/
+    )
+    assert.equal(applySplashStringsXml(nextStrings, 'contain'), nextStrings)
+  })
+
+  it('registers expo-splash-screen in MainActivity and is idempotent', () => {
+    const mainActivity = `package most.people
+
+import expo.modules.ReactActivityDelegateWrapper
+
+class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    // Set the theme to AppTheme BEFORE onCreate to support
+    // coloring the background, status bar, and navigation bar.
+    // This is required for expo-splash-screen.
+    setTheme(R.style.AppTheme);
+    super.onCreate(null)
+  }
+}
+`
+    const result = applySplashMainActivity(mainActivity)
+    assert.match(
+      result,
+      /import expo\.modules\.splashscreen\.SplashScreenManager/
+    )
+    assert.match(result, /\/\/ setTheme\(R\.style\.AppTheme\);/)
+    assert.match(
+      result,
+      /SplashScreenManager\.registerOnActivity\(this\)\n\s+super\.onCreate\(null\)/
+    )
+    assert.equal(applySplashMainActivity(result), result)
+  })
+})
+
+describe('Android splash screen edge cases', () => {
+  it('adds splash resources to empty or self-closing resource files', () => {
+    for (const source of ['', '<resources/>\n', '<resources />\n']) {
+      const colors = applySplashColorsXml(source, '#000000')
+      assert.match(
+        colors,
+        /<resources>\n {2}<color name="splashscreen_background">#000000<\/color>\n<\/resources>/
+      )
+      assert.equal(applySplashColorsXml(colors, '#000000'), colors)
+
+      const strings = applySplashStringsXml(source, 'contain')
+      assert.match(
+        strings,
+        /<string name="expo_splash_screen_resize_mode" translatable="false">contain<\/string>\n<\/resources>/
+      )
+    }
+    assert.throws(() => applySplashColorsXml('<colors/>', '#000000'))
+  })
+
+  it('fails when the SplashScreenManager import cannot be added', () => {
+    const mainActivity = `package most.people
+
+class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
+}
+`
+    assert.throws(
+      () => applySplashMainActivity(mainActivity),
+      /Unable to register expo-splash-screen/
+    )
+  })
+
+  it('loads the expo-splash-screen plugin helpers used by the sync script', () => {
+    const { getAndroidSplashConfig, setSplashImageDrawablesAsync } =
+      loadSplashPluginHelpers()
+    assert.equal(typeof setSplashImageDrawablesAsync, 'function')
+
+    const appJson = JSON.parse(
+      fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')
+    ).expo
+    const splash = getAndroidSplashConfig(resolveSplashPluginProps(appJson))
+    assert.equal(splash.backgroundColor, '#1D1D1F')
+    assert.equal(splash.resizeMode, 'contain')
+    assert.equal(splash.xxxhdpi, './assets/splash-icon.png')
   })
 })

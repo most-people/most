@@ -4,6 +4,69 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The protocol will be frozen from 1.0.0: from then on `most://` links, topic and key derivations, and signature, frame and entry formats only gain additions, new capabilities are negotiated with `features`, and older nodes keep chatting and transferring files. Draft protocols such as `most-gomoku/1` stay outside the freeze. Until 1.0.0, releases may still change the protocol incompatibly. See `docs/decentralization-plan.md`.
+
+## [0.9.1] - 2026-12-22
+
+### Added
+
+- The connect page shows the version of the connected node and of each recent node. Nodes now report their version in `GET /api/remote/capabilities`; nodes from before this change show as v0.0.0.
+
+### Changed
+
+- Strangers is now a Games page with Gomoku. Pick a mode, then one tap pairs you with a random player in the same mode: Normal (empty board), Random opening (2–3 stones of each color start near the center) or Blocked points (6–10 points are closed). You can chat in plain text and warm up against a local AI while waiting. Nothing is saved (web page `/games/` replaces `/strangers/`; in the full mobile edition under Discover → Games, hidden in the 墨盒 (inkbox) store edition; protocol `most-gomoku/1`, draft, replaces `most-strangers/1`; HTTP API `/api/games/gomoku` replaces `/api/strangers`).
+- The home page leads with chat, and every feature card has its own color.
+- The chat list no longer shows the time of the last message.
+
+### Fixed
+
+- Account sync no longer stops for good when one change notification fails: before, entries from your other devices stopped arriving and quick send failed until the node was restarted.
+- Nodes accept the official web pages most.box and pre.most.box by default again. 0.9.0 had stopped trusting them, so those pages could not connect to a 0.9.0 node unless `MOSTBOX_ALLOWED_ORIGINS` listed them; that setting is no longer needed for them.
+- Mobile app: the logo shows while the app starts, and a startup crash of the built-in node on Android is fixed.
+- Mobile app: after switching channels, messages of the previous channel no longer appear in the new one.
+- iOS app: the chat composer stays above the keyboard, the file, camera and photo pickers open again from the attachment sheet, and deep links and several dialogs work as expected.
+
+## [0.9.0] - 2026-12-21
+
+### Added
+
+- Quick send: send text and files between the devices signed in to one account, like a file transfer assistant. It works on the web page `/send/`, the desktop app and the full mobile edition (Discover → Quick send). The 墨盒 (inkbox) store edition hides it for now, since it has no sign-in yet. Items travel in the account's encrypted sync log, so only your own devices can read them; a file up to 50 MB sent in the last 24 hours is fetched by your other online devices by itself and checked by CID, and larger ones are fetched when you tap Receive. Each file is fetched by itself only once per device, so a file you delete is not fetched again, and a file whose name you already use for something else is kept, or sent, as `name (1).ext`. Deleting an item removes it on all your devices but keeps the file. HTTP API: `GET`/`POST /api/send`, `DELETE /api/send/{id}` (sign-in required).
+- Strangers: one tap pairs you with a random stranger for an anonymous text chat; messages are not saved (web page `/strangers/`, full edition only; protocol `most-strangers/1`, draft).
+- The connect page `/connect/` replaces the connect-node dialog and can share a node as a one-tap invite link or QR code. Opening an invite link for a node you have not used before asks before connecting.
+
+### Removed
+
+- **Breaking:** the MCP server is gone. The daemon no longer serves `/mcp`, `/api/mcp/*` or `/api/admin/mcp/clients`, `most-box mcp` is no longer a command, and the node admin page and `/docs/mcp/` no longer exist. Automation should use the HTTP API described by `/api/openapi.json`. Existing MCP client records in the node config directory are no longer read and can be deleted.
+- **Breaking:** v1 compatibility is gone. Chat history saved before the v2 upgrade (0.5.x, kept in `legacy-history-*.json`) is no longer shown, and signing in no longer moves a 0.5.x account that has not signed in since its node upgraded to v2 to the new address. 26-character v1 channel IDs are now ordinary public channel names. The old files stay on disk and are not deleted.
+
+### Changed
+
+- **Breaking for node operators:** node administration (the node admin page, `/api/admin/*`, `/api/config`, `/api/node/diagnostics`, `/api/node/holdings`, `/api/node/logs` and the other admin APIs) answers only requests from the node's own computer (127.0.0.x); other requests get 403 `ADMIN_LOOPBACK_REQUIRED`. Claiming administration from another device (`POST /api/admin/access`, `adminAddress`) is gone. Manage a NAS or server node through an SSH tunnel, or from inside its Docker container.
+- Account backups are now schema version 2 and carry signed chat entries and writer-core proofs; version 1 backups are rejected.
+- The DHT bootstrap nodes are configurable (`node.bootstrap` on desktop and daemon, Node → Diagnostics on mobile); the default is still the upstream HyperDHT bootstrap.
+- The report email comes from the product profile.
+- The built-in picture avatars (panda, owl and the others) are gone; profiles that still name one show the address avatar.
+- The desktop app accepts a release manifest only with a valid Ed25519 signature (`latest.json.sig`) from a key listed in `electron/releaseKeys.js`; the release signer signs offline and CI only uploads the signature.
+- Dependencies are upgraded, including Electron 45, Hono 5, compact-encoding 3 and HyperDHT 6.37; desktop and mobile now run the same versions of the P2P stack (HyperDHT, Hyperswarm, Hypercore, Corestore, Hyperdrive, Protomux, compact-encoding). Wire protocol and data formats are unchanged.
+
+### Fixed
+
+- Channel records this version cannot read (for example old v1 channels without a secret key) are no longer dropped on start: they are kept in `channels-unrecognized.json` (`mobile-channels-unrecognized.json` on mobile) next to the channel list.
+- The mobile app no longer removes its received files on start when its holdings list cannot be read (for example after a power loss during a write).
+- "Keep all my files on this device" waits 10 minutes before trying again a file whose seeds are offline, instead of trying again at once.
+- A file record deleted on one device leaves the file list on the account's other devices too; devices that hold the file keep it and go on seeding. Deleting a record on the phone while that file is downloading stops the download.
+- A channel that found no peers is no longer looked up again on every closing connection, which kept nodes in many quiet channels issuing DHT lookups while they seeded files.
+- Hyperswarm and HyperDHT are pinned to the versions the runtime patches were checked against. Installed as a dependency (`npx most-box`), an unchecked version now skips the patch with a warning instead of failing the install.
+- A download whose only seed keeps stalling now fails with the stall about 10 seconds after the seed's last retry, instead of waiting out the rest of the download deadline (minutes on slow links); if another seed turns up in those 10 seconds, the download moves to it.
+- A download no longer fails when its only seed stalls for a moment. A seed that sends nothing for 10 seconds used to be dropped for the rest of the download, so a brief connection loss with one seed online ended in an error at the deadline. Desktop and mobile now try such a seed again, after any other seed and at most three more times; seeds that send wrong bytes are still dropped.
+- A node that joins a channel moments after another node created it now connects within seconds instead of waiting for the next periodic lookup.
+- Restoring an account backup now rebuilds every block of a channel's writer cores, so restored history beyond the first two messages can be replicated to other members again. Backups exported before this fix still restore those messages for local reading only.
+- Two devices of the same account now find each other for account sync within seconds; before, a missed first lookup kept them apart for up to ten minutes.
+
+- Keep failed P2P discovery candidates in backoff and prioritize first connection attempts over unproven retries, preventing stale DHT records from starving an available seed. Apply the same guarded dependency patch to desktop and mobile builds, and clear discarded queue state when the swarm resumes.
+
 ## [0.8.5] - 2026-12-17
 
 Protocol and data format are unchanged from 0.8.2; nodes upgrade in place.
@@ -32,7 +95,7 @@ Protocol and data format are unchanged from 0.8.2; nodes upgrade in place.
 
 ## [0.8.2] - 2026-11-20
 
-Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in place, and 0.5.x nodes upgrade directly to 0.8.2 (`docs/upgrade-0.8.0.md`).
+Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in place, and 0.5.x nodes upgrade directly to 0.8.2.
 
 ### Removed
 
@@ -40,7 +103,7 @@ Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in pla
 
 ## [0.8.1] - 2026-11-19
 
-0.8.0 was not published on its own; 0.8.1 is the first published 0.8 release and includes everything listed under 0.8.0. The protocol is unchanged from 0.8.0, and the upgrade path stays 0.5.x to 0.8.1 directly (`docs/upgrade-0.8.0.md`).
+0.8.0 was not published on its own; 0.8.1 is the first published 0.8 release and includes everything listed under 0.8.0. The protocol is unchanged from 0.8.0, and the upgrade path stays 0.5.x to 0.8.1 directly.
 
 ### Changed
 
@@ -62,7 +125,7 @@ Protocol and data format are unchanged from 0.8.1; nodes on 0.8.1 upgrade in pla
 
 ## [0.8.0] - 2026-11-18
 
-This release completes and freezes protocol v2. It is not compatible with 0.7.0, 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files. The supported upgrade path for nodes is 0.5.x to 0.8.0 directly; 0.6.0 and 0.7.0 data directories are not migrated. Back up the stopped data directory first: the first start moves every file into the node's own drive (rehearsed at about 8 s per GB, with the data directory peaking at 2.1 times its size and ending at about 1.7 times). Customer-facing steps are in `docs/upgrade-0.8.0.md`.
+This release completes and freezes protocol v2. It is not compatible with 0.7.0, 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files. The supported upgrade path for nodes is 0.5.x to 0.8.0 directly; 0.6.0 and 0.7.0 data directories are not migrated. Back up the stopped data directory first: the first start moves every file into the node's own drive (rehearsed at about 8 s per GB, with the data directory peaking at 2.1 times its size and ending at about 1.7 times). Historical customer-facing upgrade instructions are available in Git history.
 
 From 0.8.0 on, links, topics, key derivations, signature and frame formats only gain additions; new capabilities are negotiated per connection.
 
@@ -88,7 +151,7 @@ From 0.8.0 on, links, topics, key derivations, signature and frame formats only 
 
 ## [0.7.0] - 2026-11-18
 
-This release switches chat to protocol v2 and is not compatible with 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files, and a 0.7.0 node rejects message requests from older clients. Upgrade the node and its web clients in the same maintenance window, and back up the stopped data directory first. Records migrate on first start and the previous program must not open the migrated directory; roll back by restoring the backup. Customer-facing steps are in `docs/upgrade-0.7.0.md`.
+This release switches chat to protocol v2 and is not compatible with 0.6.x or 0.5.x: nodes and web clients of different versions cannot exchange chat messages or files, and a 0.7.0 node rejects message requests from older clients. Upgrade the node and its web clients in the same maintenance window, and back up the stopped data directory first. Records migrate on first start and the previous program must not open the migrated directory; roll back by restoring the backup. Historical customer-facing upgrade instructions are available in Git history.
 
 ### Changed
 

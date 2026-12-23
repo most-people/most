@@ -68,11 +68,6 @@ export const appMessages = {
     'zh-TW': '請檢查裝置儲存空間後重試。P2P 核心尚未啟動。',
     en: 'Check device storage and try again. The P2P core has not started.',
   },
-  'app.core.startFailed': {
-    'zh-CN': 'P2P 核心启动失败',
-    'zh-TW': 'P2P 核心啟動失敗',
-    en: 'P2P core failed to start',
-  },
   'app.link.invalidTitle': {
     'zh-CN': '分享链接无效',
     'zh-TW': '分享連結無效',
@@ -123,20 +118,10 @@ export const appMessages = {
     'zh-TW': '無法顯示檔案預覽',
     en: 'Could not display the file preview',
   },
-  'app.file.blockedExecutable': {
-    'zh-CN': '当前商店版本不接收应用安装包、脚本或其他可执行文件。',
-    'zh-TW': '目前商店版本不接收應用程式安裝包、指令碼或其他可執行檔。',
-    en: 'This store build does not accept app packages, scripts, or other executable files.',
-  },
   'app.file.linkMissing': {
     'zh-CN': '未生成分享链接',
     'zh-TW': '未產生分享連結',
     en: 'No share link was generated',
-  },
-  'app.publish.completeTitle': {
-    'zh-CN': '发布完成',
-    'zh-TW': '發佈完成',
-    en: 'Published',
   },
   'app.publish.completeBody': {
     'zh-CN': '分享链接已复制，文件正在前台做种。',
@@ -239,15 +224,27 @@ export const appMessages = {
     'zh-TW': '已刪除本機檔案並停止做種',
     en: 'Local file deleted and seeding stopped',
   },
+  'app.holding.deleteRecordTitle': {
+    'zh-CN': '删除文件记录',
+    'zh-TW': '刪除檔案記錄',
+    en: 'Delete file record',
+  },
+  'app.holding.deleteRecordBody': {
+    'zh-CN':
+      '这台设备上没有 {fileName}。将从你所有设备的文件列表中删除这条记录，已保存在其他设备上的文件不会被删除。',
+    'zh-TW':
+      '這台裝置上沒有 {fileName}。將從你所有裝置的檔案列表中刪除這條記錄，已儲存在其他裝置上的檔案不會被刪除。',
+    en: '{fileName} is not on this device. This removes its record from the file list on all your devices; copies other devices hold are not deleted.',
+  },
+  'app.holding.recordDeleted': {
+    'zh-CN': '已从文件列表删除',
+    'zh-TW': '已從檔案列表刪除',
+    en: 'Removed from the file list',
+  },
   'app.holding.deleteFailedTitle': {
     'zh-CN': '删除失败',
     'zh-TW': '刪除失敗',
     en: 'Delete failed',
-  },
-  'app.holding.deleteFailedBody': {
-    'zh-CN': '无法删除本机文件',
-    'zh-TW': '無法刪除本機檔案',
-    en: 'Could not delete the local file',
   },
   'app.file.exportMissing': {
     'zh-CN': '导出的文件不存在，请重新下载后再试',
@@ -334,30 +331,10 @@ export const appMessages = {
     'zh-TW': '無法開啟連結',
     en: 'Could not open link',
   },
-  'app.node.online': {
-    'zh-CN': '节点在线',
-    'zh-TW': '節點在線',
-    en: 'Node online',
-  },
-  'app.node.error': {
-    'zh-CN': '节点异常',
-    'zh-TW': '節點異常',
-    en: 'Node error',
-  },
   'app.node.starting': {
     'zh-CN': '节点启动中',
     'zh-TW': '節點啟動中',
     en: 'Node starting',
-  },
-  'app.node.offline': {
-    'zh-CN': '节点离线',
-    'zh-TW': '節點離線',
-    en: 'Node offline',
-  },
-  'app.node.openStatus': {
-    'zh-CN': '{status}，查看节点状态',
-    'zh-TW': '{status}，查看節點狀態',
-    en: '{status}. View node status',
   },
   'app.receive.confirmTitle': {
     'zh-CN': '确认接收',
@@ -395,11 +372,6 @@ export const appMessages = {
     'zh-TW':
       '僅接收你信任且有權下載的檔案。下載完成後將驗證 CID，並在應用程式前景繼續做種。',
     en: 'Only receive files you trust and are authorized to download. The app verifies the CID and continues seeding in the foreground.',
-  },
-  'app.receive.cancelling': {
-    'zh-CN': '正在取消',
-    'zh-TW': '正在取消',
-    en: 'Cancelling',
   },
   'app.receive.downloading': {
     'zh-CN': '下载并校验中',

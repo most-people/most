@@ -5,7 +5,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import b4a from 'b4a'
 import c from 'compact-encoding'
 import Protomux from 'protomux'
-import { H, MAC } from './protocol-v2.mjs'
+import { H, MAC } from '../../server/src/core/protocolV2.js'
 
 export const CID_DRIVE_PROTOCOL = 'most-cid-drive/3'
 /** Invalid proofs one connection may send before its channel is closed (§4.3). */

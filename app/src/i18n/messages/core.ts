@@ -14,6 +14,11 @@ export const coreMessages = {
     'zh-TW': '版本 {version}',
     en: 'Version {version}',
   },
+  'me.aboutFiling': {
+    'zh-CN': 'APP 备案号 {number}',
+    'zh-TW': 'APP 備案號 {number}',
+    en: 'APP filing number {number}',
+  },
   'me.aboutChat': {
     'zh-CN': '去中心化聊天与文件传输',
     'zh-TW': '去中心化聊天與檔案傳輸',
@@ -85,16 +90,6 @@ export const coreMessages = {
     'zh-TW': '儲存',
     en: 'Save',
   },
-  'common.edit': {
-    'zh-CN': '编辑',
-    'zh-TW': '編輯',
-    en: 'Edit',
-  },
-  'common.preview': {
-    'zh-CN': '预览',
-    'zh-TW': '預覽',
-    en: 'Preview',
-  },
   'common.copy': {
     'zh-CN': '复制',
     'zh-TW': '複製',
@@ -104,11 +99,6 @@ export const coreMessages = {
     'zh-CN': '分享',
     'zh-TW': '分享',
     en: 'Share',
-  },
-  'common.unknown': {
-    'zh-CN': '未知',
-    'zh-TW': '未知',
-    en: 'Unknown',
   },
   'common.language.choose': {
     'zh-CN': '选择语言',
@@ -135,11 +125,6 @@ export const coreMessages = {
     'zh-TW': '跟隨系統',
     en: 'System theme',
   },
-  'common.theme.switch': {
-    'zh-CN': '当前为{current}，点击切换到{next}',
-    'zh-TW': '目前為{current}，點擊切換到{next}',
-    en: '{current}. Switch to {next}',
-  },
   'common.back': {
     'zh-CN': '返回',
     'zh-TW': '返回',
@@ -154,11 +139,6 @@ export const coreMessages = {
     'zh-CN': '传输',
     'zh-TW': '傳輸',
     en: 'Transfers',
-  },
-  'nav.node': {
-    'zh-CN': '节点',
-    'zh-TW': '節點',
-    en: 'Node',
   },
   'nav.chat': {
     'zh-CN': '聊天',
@@ -184,26 +164,6 @@ export const coreMessages = {
     'zh-CN': '我',
     'zh-TW': '我',
     en: 'Me',
-  },
-  'discover.filesTitle': {
-    'zh-CN': '文件库',
-    'zh-TW': '檔案庫',
-    en: 'File library',
-  },
-  'discover.filesBody': {
-    'zh-CN': '浏览已保存的文件和链接',
-    'zh-TW': '瀏覽已儲存的檔案和連結',
-    en: 'Browse saved files and links',
-  },
-  'discover.nodeTitle': {
-    'zh-CN': '节点与做种',
-    'zh-TW': '節點與做種',
-    en: 'Nodes and seeding',
-  },
-  'discover.nodeBody': {
-    'zh-CN': '查看在线节点和 CID 状态',
-    'zh-TW': '查看在線節點和 CID 狀態',
-    en: 'View online nodes and CID status',
   },
   'contacts.searchA11y': {
     'zh-CN': '搜索联系人和频道',
@@ -260,25 +220,10 @@ export const coreMessages = {
     'zh-TW': '目前節點不支援此操作',
     en: 'This node does not support this action',
   },
-  'contacts.newFriends': {
-    'zh-CN': '新的朋友',
-    'zh-TW': '新的朋友',
-    en: 'New friends',
-  },
   'contacts.myChannels': {
     'zh-CN': '我的频道',
     'zh-TW': '我的頻道',
     en: 'My channels',
-  },
-  'contacts.recentlyActive': {
-    'zh-CN': '最近活跃',
-    'zh-TW': '最近活躍',
-    en: 'Recently active',
-  },
-  'contacts.channelMembers': {
-    'zh-CN': '频道成员',
-    'zh-TW': '頻道成員',
-    en: 'Channel members',
   },
   'contacts.empty': {
     'zh-CN': '没有匹配的联系人或频道',
@@ -286,11 +231,16 @@ export const coreMessages = {
     en: 'No matching contacts or channels',
   },
   'me.defaultName': {
-    'zh-CN': 'MostBox 用户',
-    'zh-TW': 'MostBox 使用者',
-    en: 'MostBox user',
+    'zh-CN': '{name} 用户',
+    'zh-TW': '{name} 使用者',
+    en: '{name} user',
   },
   'me.localIdentity': {
+    'zh-CN': '未登录 · 点击登录节点',
+    'zh-TW': '未登入 · 點擊登入節點',
+    en: 'Not signed in · Tap to sign in to the node',
+  },
+  'me.localIdentityOnly': {
     'zh-CN': '本地身份 · 点击查看详情',
     'zh-TW': '本機身分 · 點擊查看詳情',
     en: 'Local identity · Tap for details',
@@ -311,9 +261,9 @@ export const coreMessages = {
     en: 'Node and seeding',
   },
   'me.about': {
-    'zh-CN': '关于 MostBox',
-    'zh-TW': '關於 MostBox',
-    en: 'About MostBox',
+    'zh-CN': '关于 {name}',
+    'zh-TW': '關於 {name}',
+    en: 'About {name}',
   },
   'chat.openHint': {
     'zh-CN': '点击进入聊天',

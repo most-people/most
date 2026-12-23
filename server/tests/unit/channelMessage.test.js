@@ -4,7 +4,6 @@ import {
   CHANNEL_MEMBER_JOINED_EVENT,
   CHANNEL_MEMBER_PROFILE_UPDATED_EVENT,
   getChannelHistoryDedupeKey,
-  isChannelHistoryEntry,
   isChannelMemberProfileEventEntry,
   normalizeChannelMentionList,
   normalizeClientMessageId,
@@ -65,9 +64,6 @@ describe('channel messages', () => {
   })
 
   it('recognizes persisted channel history entries', () => {
-    assert.equal(isChannelHistoryEntry({ type: 'message' }), true)
-    assert.equal(isChannelHistoryEntry({ type: 'system' }), true)
-    assert.equal(isChannelHistoryEntry({ type: 'profile' }), false)
     assert.equal(
       isChannelMemberProfileEventEntry({
         type: 'system',

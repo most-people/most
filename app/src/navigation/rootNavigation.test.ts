@@ -5,19 +5,32 @@ import {
   getRootTabFromPathname,
   getRootTabPath,
   getTabPressAction,
+  isConnectPath,
+  isLoginPath,
 } from './rootNavigation'
 
 test('web root tabs use singular paths', () => {
   assert.equal(getRootTabPath('chat'), '/chat')
   assert.equal(getRootTabPath('files'), '/file')
   assert.equal(getRootTabPath('explore'), '/explore')
-  assert.equal(getRootTabPath('node'), '/dot')
+  assert.equal(getRootTabPath('node'), '/me')
   assert.equal(getRootTabFromPathname('/chat'), 'chat')
   assert.equal(getRootTabFromPathname('/file'), 'files')
   assert.equal(getRootTabFromPathname('/explore'), 'explore')
   assert.equal(getRootTabFromPathname('/transfer'), 'node')
-  assert.equal(getRootTabFromPathname('/dot'), 'node')
+  assert.equal(getRootTabFromPathname('/me'), 'node')
   assert.equal(getRootTabFromPathname('/'), 'chat')
+})
+
+test('connect and login pages live under the Me tab', () => {
+  for (const path of ['/connect', '/connect/', '/login', '/login/']) {
+    assert.equal(getRootTabFromPathname(path), 'node')
+  }
+  assert.equal(getRootTabFromPathname('/me/'), 'node')
+  assert.equal(isConnectPath('/connect/'), true)
+  assert.equal(isConnectPath('/me'), false)
+  assert.equal(isLoginPath('/login'), true)
+  assert.equal(isLoginPath('/connect/'), false)
 })
 
 test('root tabs scroll to top on reselection and switch cleanly', () => {
@@ -44,7 +57,7 @@ test('back action closes overlays and discover child routes before exiting', () 
       activeTab: 'explore',
       downloadModalOpen: false,
       languageModalOpen: false,
-      discoverRoute: 'p2pPing',
+      discoverRoute: 'send',
     }),
     'closeDiscoverChild'
   )
@@ -79,5 +92,18 @@ test('transfer child page closes before returning from Me', () => {
       discoverRoute: 'home',
     }),
     'closeTransfers'
+  )
+})
+
+test('node status page closes before returning from Me', () => {
+  assert.equal(
+    getRootBackAction({
+      activeTab: 'node',
+      downloadModalOpen: false,
+      languageModalOpen: false,
+      nodeStatusOpen: true,
+      discoverRoute: 'home',
+    }),
+    'closeNodeStatus'
   )
 })

@@ -1,0 +1,78 @@
+name: Publish Release Manifest Signature
+
+# The release signer signs releases/latest.json offline
+# (node scripts/release-signing.mjs sign, docs/release-signing.md) and runs
+# this workflow with the signature. The private key never reaches CI; this
+# workflow only checks the signature against electron/releaseKeys.js and
+# uploads releases/latest.json.sig next to the manifest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      signature:
+        description: Hex Ed25519 signature of the current releases/latest.json
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish-signature:
+    name: Publish signature
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Configure R2 target
+        run: |
+          bucket="${SECRET_R2_BUCKET:-most-box-releases}"
+          public_base_url="${SECRET_R2_PUBLIC_BASE_URL:-https://download.most.box}"
+          public_base_url="${public_base_url%/}"
+          echo "R2_RELEASE_BUCKET=$bucket" >> "$GITHUB_ENV"
+          echo "MANIFEST_URL=$public_base_url/releases/latest.json" >> "$GITHUB_ENV"
+        env:
+          SECRET_R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          SECRET_R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+
+      - name: Verify signature against the published manifest
+        run: |
+          printf '%s\n' "$SIGNATURE" | tr -d '[:space:]' > latest.json.sig
+          node scripts/release-signing.mjs verify --manifest "$MANIFEST_URL" --sig latest.json.sig
+        env:
+          SIGNATURE: ${{ inputs.signature }}
+
+      - name: Install AWS CLI
+        run: |
+          python -m pip install --user awscli
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Upload signature to R2
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          aws --endpoint-url "$endpoint" s3 cp latest.json.sig "s3://$R2_RELEASE_BUCKET/releases/latest.json.sig" \
+            --content-type "text/plain; charset=utf-8" \
+            --cache-control "public, max-age=60, stale-while-revalidate=300"
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+
+      - name: Verify public signature
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if node scripts/release-signing.mjs verify --manifest "$MANIFEST_URL" --sig "$MANIFEST_URL.sig"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          exit 1

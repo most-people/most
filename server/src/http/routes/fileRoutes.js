@@ -150,7 +150,10 @@ export function registerFileRoutes(
       const publishResult = await engine.publishFile(
         result.filePath,
         result.filename,
-        { ownerAddress: c.get('userAddress') }
+        {
+          ownerAddress: c.get('userAddress'),
+          renameOnConflict: c.req.query('renameOnConflict') === 'true',
+        }
       )
       return c.json({ success: true, ...publishResult })
     } finally {
@@ -289,6 +292,7 @@ export function registerFileRoutes(
           {
             ownerAddress,
             selectedPaths: body.selectedPaths,
+            renameOnConflict: body.renameOnConflict === true,
           },
           wsBroadcast,
           downloadTasks,
@@ -308,6 +312,7 @@ export function registerFileRoutes(
         const result = await engine.downloadFile(body.link, taskId, {
           ownerAddress,
           selectedPaths: body.selectedPaths,
+          renameOnConflict: body.renameOnConflict === true,
         })
         return c.json({ success: true, ...result })
       } catch (err) {
@@ -324,6 +329,7 @@ export function registerFileRoutes(
       {
         ownerAddress,
         selectedPaths: body.selectedPaths,
+        renameOnConflict: body.renameOnConflict === true,
       },
       wsBroadcast,
       downloadTasks,

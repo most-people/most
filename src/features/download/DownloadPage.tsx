@@ -1,7 +1,6 @@
 import '~/styles/marketing.css'
 import '~/styles/download.css'
 import { useEffect } from 'react'
-import { Link } from '@tanstack/react-router'
 import {
   Container,
   Download,
@@ -112,7 +111,7 @@ export default function DownloadPage() {
         </div>
       </section>
 
-      <section className="download-deployments">
+      <section id="node-deployments" className="download-deployments">
         <div className="mkt-container">
           <h2 className="download-section-title">
             {t('download.deployment.title')}
@@ -196,22 +195,6 @@ export default function DownloadPage() {
           </div>
         </div>
       </section>
-
-      <section className="download-cta">
-        <div className="mkt-container">
-          <Link to="/" className="btn btn-primary">
-            {t('common.backHome')}
-          </Link>
-        </div>
-      </section>
-
-      <footer className="mkt-footer">
-        <div className="mkt-container">
-          <div className="mkt-footer-inner">
-            <p className="mkt-footer-copy">MostBox</p>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }

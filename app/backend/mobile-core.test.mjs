@@ -9,12 +9,7 @@ import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hypercore from 'hypercore'
 import Hyperdrive from 'hyperdrive'
-import { CID } from 'multiformats/cid'
-import {
-  CHANNELS_FILE,
-  normalizeChannelMessage,
-  sortChannelMessages,
-} from './channel-protocol.mjs'
+import { CHANNELS_FILE, sortChannelMessages } from './channel-protocol.mjs'
 import {
   channelTopics,
   channelWriterKeyPair,
@@ -377,16 +372,18 @@ describe('mobile durable transfer history', () => {
   })
 })
 
-describe('mobile P2P Ping snapshot and RPC events', () => {
-  it('passes an opt-in relay public key to data, chat, and ping swarms', async t => {
+describe('mobile swarm options', () => {
+  it('passes an opt-in relay public key and bootstrap to data and chat swarms', async t => {
     const storagePath = await fs.mkdtemp(
       path.join(os.tmpdir(), 'mostbox-mobile-relay-config-')
     )
     const swarms = []
     const relayThrough = b4a.alloc(32, 0x7a)
+    const bootstrap = ['127.0.0.1:49737']
     const core = new MobileP2PCore({
       storagePath,
       relayThrough,
+      bootstrap,
       createSwarm: createRecordingSwarmFactory(swarms),
     })
 
@@ -399,64 +396,9 @@ describe('mobile P2P Ping snapshot and RPC events', () => {
     assert.equal(swarms.length, 2)
     assert.equal(swarms[0].createOptions.relayThrough, relayThrough)
     assert.equal(swarms[1].createOptions.relayThrough, relayThrough)
-
-    await core.startP2PPing({ role: 'host' })
-    await waitFor(() => swarms.length === 4, 'relay ping swarms to start')
-    assert.equal(swarms[2].createOptions.relayThrough, relayThrough)
-    assert.equal(swarms[3].createOptions.relayThrough, relayThrough)
-  })
-
-  it('starts, reports, resets, and destroys both direction swarms', async t => {
-    const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mostbox-mobile-p2p-ping-')
-    )
-    const swarms = []
-    const events = []
-    const core = new MobileP2PCore({
-      storagePath,
-      createSwarm: createRecordingSwarmFactory(swarms),
-      send: (type, payload) => events.push({ type, payload }),
-    })
-
-    t.after(async () => {
-      await core.stop()
-      await fs.rm(storagePath, { recursive: true, force: true })
-    })
-
-    await core.start()
-    assert.equal(swarms.length, 2)
-    assert.equal(core.getSnapshot().p2pPing, null)
-
-    const ping = await core.startP2PPing({ role: 'host' })
-    assert.match(ping.code, /^\d{6}$/)
-    await waitFor(
-      () => core.getSnapshot().p2pPing?.status === 'waiting',
-      'P2P Ping to start waiting'
-    )
-    assert.equal(swarms.length, 4)
-    assert.deepEqual(swarms[2].joins[0].options, {
-      server: false,
-      client: true,
-    })
-    assert.deepEqual(swarms[3].joins[0].options, {
-      server: true,
-      client: false,
-    })
-    assert.equal(core.getP2PPing({ id: ping.id }).id, ping.id)
-    assert.equal(events.at(-1).type, 'p2p.ping.status')
-    assert.equal(events.at(-1).payload.snapshot.p2pPing.id, ping.id)
-
-    const cancelled = core.cancelP2PPing({ id: ping.id })
-    assert.equal(cancelled, null)
-    await waitFor(
-      () => swarms[2].destroyed && swarms[3].destroyed,
-      'temporary Ping swarm cleanup'
-    )
-    assert.equal(core.getSnapshot().p2pPing, null)
-
-    const next = await core.startP2PPing({ role: 'host' })
-    assert.notEqual(next.id, ping.id)
-    assert.equal(swarms.length, 6)
+    for (const swarm of swarms) {
+      assert.deepEqual(swarm.createOptions.bootstrap, bootstrap)
+    }
   })
 })
 
@@ -743,6 +685,17 @@ describe('mobile file downloads', () => {
       core.exportHolding({ cid }),
       /not available for export/
     )
+    // Quick send does not offer content this device cannot read.
+    const address = `0x${'ab'.repeat(20)}`
+    await core.registerAccountSync({
+      address,
+      // Any 32-byte key will do; the test only needs sync set up.
+      syncKey: `0x${'5e'.repeat(32)}`,
+    })
+    await assert.rejects(
+      core.sendQuickSend({ address, cid }),
+      /Publish the file on this device/
+    )
     await assert.rejects(
       core.downloadLink({ link: published.transfer.link, timeout: 1000 }),
       /No online seed was found/
@@ -760,9 +713,9 @@ describe('mobile file downloads', () => {
     assert.equal(available.transfer.status, 'completed')
   })
 
-  it('renames the pre-0.8.0 cid-drive-secret to node-secret unchanged', async t => {
+  it('stops a download of a record it deletes from the account list', async t => {
     const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mostbox-mobile-node-secret-')
+      path.join(os.tmpdir(), 'mostbox-mobile-delete-downloading-')
     )
     const core = new MobileP2PCore({
       storagePath,
@@ -772,105 +725,40 @@ describe('mobile file downloads', () => {
       await core.stop()
       await fs.rm(storagePath, { recursive: true, force: true })
     })
-    // A 0.7.0 data directory: the store exists and the secret has its old
-    // name (a fresh store would wipe unknown files, so start once first).
     await core.start()
-    await core.stop()
-    const secret = 'ab'.repeat(32)
-    await fs.rm(path.join(storagePath, 'node-secret'))
-    await fs.writeFile(path.join(storagePath, 'cid-drive-secret'), secret)
-    await core.start()
-    assert.equal(
-      (await fs.readFile(path.join(storagePath, 'node-secret'), 'utf8')).trim(),
-      secret
-    )
-    await assert.rejects(fs.access(path.join(storagePath, 'cid-drive-secret')))
-  })
-
-  it('migrates 0.5.x shared-drive holdings and joins only the v2 topic', async t => {
-    const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mostbox-mobile-legacy-drive-')
-    )
-    const swarms = []
-    const core = new MobileP2PCore({
-      storagePath,
-      createSwarm: createRecordingSwarmFactory(swarms),
-    })
-    t.after(async () => {
-      await core.stop()
-      await fs.rm(storagePath, { recursive: true, force: true })
-    })
-
-    const bytes = b4a.from('content seeded by a 0.5.x node')
-    await core.start()
-    const published = await core.publishFile({
-      name: 'legacy.txt',
-      contentBase64: b4a.toString(bytes, 'base64'),
-    })
-    const { cid } = published.holding
-    await core.stop()
-
-    // Rewrite the data directory into the 0.5.x shape: content only in the
-    // shared drive-<digest>, holding record with the digest topic.
-    const holdingsPath = path.join(storagePath, 'node-holdings.json')
-    const [holding] = JSON.parse(await fs.readFile(holdingsPath, 'utf8'))
-    const v2TopicHex = holding.topic
-    const digestHex = b4a.toString(CID.parse(cid).multihash.digest, 'hex')
-    const legacyName = `drive-${digestHex}`
-    const store = new Corestore(storagePath, {
-      primaryKey: b4a.alloc(32).fill(GLOBAL_SHARED_SEED_STRING),
-      unsafe: true,
-    })
-    const own = new Hyperdrive(store.namespace(holding.driveName))
-    const legacy = new Hyperdrive(store.namespace(legacyName))
-    try {
-      await own.ready()
-      await legacy.ready()
-      await own.clear(`/${cid}`)
-      await legacy.put(`/${cid}`, bytes)
-    } finally {
-      await own.close()
-      await legacy.close()
-      await store.close()
-    }
-    await fs.writeFile(
-      holdingsPath,
-      JSON.stringify([{ ...holding, topic: digestHex, driveName: legacyName }])
-    )
-
-    const swarmsBeforeRestart = swarms.length
-    await core.start()
+    const address = `0x${'ab'.repeat(20)}`
+    await core.registerAccountSync({ address, syncKey: `0x${'5e'.repeat(32)}` })
+    const filePath = path.join(storagePath, 'note.txt')
+    await fs.writeFile(filePath, 'a record in the account list')
+    const published = await core.publishFile({ filePath, name: 'note.txt' })
+    const cid = published.holding.cid
+    // Let the record reach the account list (reconcile runs after 1s).
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    // Only the account list has it now, as if another device held it.
+    await core.deleteHolding({ cid })
     await waitFor(
-      () => core.getSnapshot().holdings[0]?.status === 'active',
-      'migrated holding to seed again',
+      () => core.getSnapshot().holdings.some(item => item.accountOnly),
+      'the record to stay in the account list',
       5000
     )
-    const migrated = core.getSnapshot().holdings[0]
-    assert.equal(migrated.localAvailable, true)
-    assert.notEqual(v2TopicHex, digestHex)
-    const joined = swarms
-      .slice(swarmsBeforeRestart)
-      .flatMap(swarm => swarm.joins.map(j => j.topicHex))
-    assert.ok(joined.includes(v2TopicHex))
-    assert.ok(!joined.includes(digestHex))
-    const exported = await core.downloadLink({
-      link: published.transfer.link,
-    })
-    assert.equal(exported.alreadyExists, true)
-    await core.stop()
 
-    const check = new Corestore(storagePath, {
-      primaryKey: b4a.alloc(32).fill(GLOBAL_SHARED_SEED_STRING),
-      unsafe: true,
+    const download = core.downloadLink({
+      link: published.transfer.link,
+      timeout: 30000,
     })
-    const cleared = new Hyperdrive(check.namespace(legacyName))
-    try {
-      await cleared.ready()
-      assert.equal(await cleared.has(`/${cid}`), false)
-    } finally {
-      await cleared.close()
-      await check.close()
-    }
+    download.catch(() => {})
+    await waitFor(
+      () =>
+        core
+          .getSnapshot()
+          .transfers.some(
+            item => item.cid === cid && item.status === 'running'
+          ),
+      'the download to start'
+    )
+    await core.deleteHolding({ cid })
+    await assert.rejects(download, /cancelled/)
+    assert.ok(!core.getSnapshot().holdings.some(item => item.cid === cid))
   })
 
   it('recognizes complete zero-byte files after restart', async t => {
@@ -941,6 +829,129 @@ describe('mobile file downloads', () => {
     const result = await restartedCore.downloadLink({ link })
     assert.equal(result.transfer.status, 'completed')
     assert.equal(await fs.readFile(result.savedPath, 'utf8'), content)
+  })
+
+  it('adds the inert .1 suffix to executables on store builds only', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-store-name-')
+    )
+    const cores = []
+    t.after(async () => {
+      await Promise.allSettled(cores.map(core => core.stop()))
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    const createCore = distribution => {
+      const core = new MobileP2PCore({
+        storagePath,
+        distribution,
+        createSwarm: createRecordingSwarmFactory([]),
+      })
+      cores.push(core)
+      return core
+    }
+
+    const publisher = createCore('direct')
+    await publisher.start()
+    const published = await publisher.publishFile({
+      name: 'app.apk',
+      contentBase64: b4a.toString(b4a.from('not really an apk'), 'base64'),
+    })
+    assert.equal(published.holding.fileName, 'app.apk')
+    await publisher.stop()
+
+    for (const [distribution, expected] of [
+      [undefined, 'app.apk.1'],
+      ['store', 'app.apk.1'],
+      ['direct', 'app.apk'],
+    ]) {
+      await fs.rm(path.join(storagePath, 'node-holdings.json'), {
+        force: true,
+      })
+      const core = createCore(distribution)
+      await core.start()
+      // Quick send and keep-all-files build links from the sender's name.
+      const result = await core.downloadLink({
+        link: published.transfer.link,
+      })
+      assert.equal(result.transfer.status, 'completed')
+      assert.equal(result.holding.fileName, expected, String(distribution))
+      await core.stop()
+    }
+  })
+
+  it('keeps channel records it cannot read in a side file', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-unrecognized-channels-')
+    )
+    const newCore = () =>
+      new MobileP2PCore({
+        storagePath,
+        createSwarm: createRecordingSwarmFactory([]),
+      })
+    // A device that has run before.
+    const first = newCore()
+    await first.start()
+    await first.stop()
+    const core = newCore()
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    const legacy = {
+      channelId: 'old-room',
+      channelKey: 'old-room',
+      remark: 'x',
+    }
+    await fs.writeFile(
+      path.join(storagePath, CHANNELS_FILE),
+      JSON.stringify([legacy])
+    )
+    await core.start()
+    assert.deepEqual(core.getSnapshot().channels, [])
+    assert.deepEqual(
+      JSON.parse(
+        await fs.readFile(
+          path.join(storagePath, 'mobile-channels-unrecognized.json'),
+          'utf8'
+        )
+      ),
+      [legacy]
+    )
+  })
+
+  it('leaves downloads alone when the holdings list cannot be read', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-unread-holdings-')
+    )
+    const cores = []
+    t.after(async () => {
+      await Promise.allSettled(cores.map(core => core.stop()))
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    const startCore = async () => {
+      const core = new MobileP2PCore({
+        storagePath,
+        createSwarm: createRecordingSwarmFactory([]),
+      })
+      cores.push(core)
+      await core.start()
+      return core
+    }
+    // A device that has run before.
+    await (await startCore()).stop()
+    const saved = path.join(storagePath, 'downloads', 'saved.bin')
+    await fs.mkdir(path.dirname(saved), { recursive: true })
+    await fs.writeFile(saved, 'a file the user received')
+
+    // A torn write: the list exists but does not parse.
+    await fs.writeFile(path.join(storagePath, 'node-holdings.json'), '[{"ci')
+    await (await startCore()).stop()
+    assert.equal(await fs.readFile(saved, 'utf8'), 'a file the user received')
+
+    // A list read in full that does not name the file: it is stray.
+    await fs.writeFile(path.join(storagePath, 'node-holdings.json'), '[]')
+    await startCore()
+    await assert.rejects(fs.stat(saved), { code: 'ENOENT' })
   })
 
   it('does not treat holding metadata alone as local content', async t => {
@@ -1810,35 +1821,14 @@ describe('mobile channel connection scoping', () => {
 })
 
 describe('mobile channel metadata management', () => {
-  it('reads v1 text from local storage without advertising the old writer', async t => {
+  it('drops channel records without a secret key and still starts', async t => {
     const storagePath = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'mobile-old-chat-')
+      path.join(os.tmpdir(), 'mobile-keyless-channel-')
     )
-    const store = new Corestore(storagePath, {
-      primaryKey: b4a.alloc(32).fill(GLOBAL_SHARED_SEED_STRING),
-      unsafe: true,
-    })
-    const name = 'old-chat-room'
-    const writer = store
-      .namespace('channel-' + name)
-      .get({ name: 'v1-writer', valueEncoding: 'json' })
-    await writer.append({
-      type: 'message',
-      timestamp: 123,
-      author: 'old-author',
-      content: 'offline history',
-    })
-    const key = writer.key.toString('hex')
-    await store.close()
     await fs.writeFile(
       path.join(storagePath, CHANNELS_FILE),
       JSON.stringify([
-        {
-          channelId: name,
-          channelKey: name,
-          localWriterCoreKey: key,
-          writerCoreKeys: [key],
-        },
+        { channelId: 'old-chat-room', channelKey: 'old-chat-room' },
       ])
     )
     const core = new MobileP2PCore({
@@ -1850,15 +1840,7 @@ describe('mobile channel metadata management', () => {
       await fs.rm(storagePath, { recursive: true, force: true })
     })
     await core.start()
-    const [message] = await core.getChannelMessages(name)
-    assert.equal(message.type, 'legacy')
-    assert.equal(message.content, 'offline history')
-    await core.setChannelRemark({ channelName: name, remark: 'keep' })
-    const [persisted] = JSON.parse(
-      await fs.readFile(path.join(storagePath, CHANNELS_FILE), 'utf8')
-    )
-    assert.deepEqual(persisted.writerCoreKeys, [persisted.localWriterCoreKey])
-    assert.notEqual(persisted.localWriterCoreKey, key)
+    assert.deepEqual(core.listChannels(), [])
   })
   it('loads earlier history without replacing the latest conversation preview', async t => {
     const storagePath = await fs.mkdtemp(
@@ -2174,6 +2156,49 @@ describe('mobile channel metadata management', () => {
     }
   )
 
+  it('stamps messages after the largest valid ts, parking ts too far ahead', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-ts-')
+    )
+    const core = new MobileP2PCore({
+      storagePath,
+      createSwarm: createRecordingSwarmFactory([]),
+    })
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    await core.start()
+    const channel = await core.createChannel({
+      name: 'android-ts',
+      discover: false,
+    })
+    const realNow = Date.now()
+    let now = realNow
+    t.mock.method(Date, 'now', () => now)
+    const send = async content =>
+      core.sendChannelMessage(
+        await signedInput(core, {
+          channelName: channel.channelKey,
+          content,
+          authorName: 'Android',
+        })
+      )
+    const first = await send('first')
+    // The clock went back a little: still after the largest ts.
+    now = realNow - 10000
+    const second = await send('second')
+    assert.equal(second.timestamp, first.timestamp + 1)
+    // Far back: the earlier ts are now more than 5 minutes ahead and wait.
+    now = realNow - 10 * 60 * 1000
+    const third = await send('third')
+    assert.equal(third.timestamp, now)
+    // Back to real time: the parked ts count again.
+    now = realNow + 1
+    const fourth = await send('fourth')
+    assert.equal(fourth.timestamp, second.timestamp + 1)
+  })
+
   it('rejects a changed attachment on retry and keeps sends with distinct ids distinct', async t => {
     const storagePath = await fs.mkdtemp(
       path.join(os.tmpdir(), 'mostbox-mobile-attachment-retry-')
@@ -2234,21 +2259,14 @@ describe('mobile channel metadata management', () => {
     )
   })
 
-  it('preserves valid peer message ids and drops invalid ids without dropping legacy content', () => {
-    const input = {
+  it('keeps one copy of a client message id seen in two cores', () => {
+    const message = {
+      type: 'message',
       content: 'peer message',
       author: 'peer',
-      clientMessageId: '550E8400-E29B-41D4-A716-446655440000',
+      clientMessageId: '550e8400-e29b-41d4-a716-446655440000',
       timestamp: 100,
     }
-    const message = normalizeChannelMessage(input)
-    assert.equal(message.clientMessageId, input.clientMessageId.toLowerCase())
-    const invalid = normalizeChannelMessage({
-      ...input,
-      clientMessageId: 'bad',
-    })
-    assert.equal(Object.hasOwn(invalid, 'clientMessageId'), false)
-    assert.equal(invalid.content, input.content)
     assert.equal(
       sortChannelMessages([
         { ...message, _coreKey: 'a' },
@@ -2721,5 +2739,73 @@ describe('mobile channel cores with missing blocks', () => {
       assert.ok(Date.now() < deadline, 'missing block was not fetched again')
       await new Promise(resolve => setTimeout(resolve, 25))
     }
+  })
+})
+
+describe('mobile Gomoku', () => {
+  it('matches two built-in nodes, relays chat and moves, and pushes state', async t => {
+    const { default: createTestnet } = await import('hyperdht/testnet.js')
+    const { default: Hyperswarm } = await import('hyperswarm')
+    const testnet = await createTestnet(3)
+    const pushes = { a: [], b: [] }
+    const makeCore = name =>
+      new MobileP2PCore({
+        storagePath: path.join(os.tmpdir(), `mostbox-gomoku-${name}`),
+        bootstrap: testnet.bootstrap,
+        createSwarm: options => new Hyperswarm(options),
+        send: (type, payload) => {
+          if (type === 'gomoku.state') pushes[name].push(payload.state)
+        },
+      })
+    const a = makeCore('a')
+    const b = makeCore('b')
+    t.after(async () => {
+      a.leaveGomoku()
+      b.leaveGomoku()
+      await testnet.destroy()
+    })
+
+    assert.equal(a.getGomoku().status, 'idle')
+    assert.throws(() => a.playGomokuMove({ cell: 112 }), {
+      code: 'NOT_MATCHED',
+    })
+    assert.equal(a.startGomoku({ mode: 'blocked' }).status, 'searching')
+    b.startGomoku({ mode: 'blocked' })
+    await waitFor(
+      () =>
+        a.getGomoku().status === 'matched' &&
+        b.getGomoku().status === 'matched',
+      'both nodes matched',
+      30000
+    )
+    const stateA = a.getGomoku()
+    const stateB = b.getGomoku()
+    assert.deepEqual(stateA.game.cells, stateB.game.cells)
+    assert.notEqual(stateA.game.myColor, stateB.game.myColor)
+    assert.ok(pushes.a.some(state => state.status === 'matched'))
+
+    a.sendGomokuMessage({ text: 'hello' })
+    await waitFor(
+      () => b.getGomoku().messages.some(m => m.text === 'hello'),
+      'chat delivered',
+      10000
+    )
+    const black = stateA.game.myColor === 'black' ? a : b
+    const white = black === a ? b : a
+    const cell = black.getGomoku().game.cells.findIndex(value => value === 0)
+    black.playGomokuMove({ cell })
+    await waitFor(
+      () => white.getGomoku().game.lastMove === cell,
+      'move delivered',
+      10000
+    )
+
+    assert.equal(a.leaveGomoku().status, 'idle')
+    await waitFor(
+      () => b.getGomoku().status === 'ended',
+      'opponent sees the game end',
+      10000
+    )
+    assert.equal(b.getGomoku().endReason, 'left')
   })
 })

@@ -13,7 +13,6 @@
 .admin-metric,
 .admin-capacity-row,
 .admin-address-list,
-.admin-log-row,
 .admin-table-pagination,
 .admin-table-page-size,
 .admin-table-page-actions {
@@ -35,14 +34,6 @@
 .admin-title-group h1 {
   font-size: 24px;
   line-height: 1.2;
-  letter-spacing: 0;
-}
-
-.admin-kicker {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0;
 }
 
@@ -252,167 +243,6 @@
 .admin-field-hint {
   margin-top: 2px;
   margin-bottom: 14px;
-}
-
-.admin-mcp-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(160px, 240px);
-  gap: 12px;
-}
-
-.admin-mcp-form .admin-field {
-  margin-bottom: 0;
-}
-
-.admin-mcp-scopes,
-.admin-mcp-roots {
-  grid-column: 1 / -1;
-}
-
-.admin-mcp-scopes {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.admin-mcp-scopes legend {
-  margin-bottom: 6px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.admin-mcp-scope-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.admin-mcp-scope {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 38px;
-  padding: 8px 10px;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.admin-mcp-scope input {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  accent-color: var(--accent);
-}
-
-.admin-mcp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.admin-mcp-credential {
-  margin-bottom: 16px;
-  padding: 12px 14px;
-  border-left: 1px solid var(--warning);
-  background: rgba(255, 149, 0, 0.08);
-}
-
-.admin-mcp-credential-header,
-.admin-mcp-value-row,
-.admin-mcp-client-row,
-.admin-mcp-client-name {
-  display: flex;
-  align-items: center;
-}
-
-.admin-mcp-credential-header {
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.admin-mcp-credential-header > div {
-  display: grid;
-  gap: 2px;
-}
-
-.admin-mcp-credential-header strong {
-  font-size: 14px;
-}
-
-.admin-mcp-credential-header span,
-.admin-mcp-value-row span,
-.admin-mcp-client-main > span,
-.admin-mcp-empty {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.admin-mcp-value-row {
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--glass-border);
-}
-
-.admin-mcp-value-row > div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.admin-mcp-value-row code,
-.admin-mcp-client-main code {
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.admin-mcp-client-list {
-  margin-top: 18px;
-  border-top: 1px solid var(--glass-border);
-}
-
-.admin-mcp-client-list h3 {
-  margin: 14px 0 4px;
-  font-size: 14px;
-  letter-spacing: 0;
-}
-
-.admin-mcp-empty {
-  margin: 12px 0 0;
-}
-
-.admin-mcp-client-row {
-  justify-content: space-between;
-  gap: 14px;
-  min-width: 0;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--glass-border);
-}
-
-.admin-mcp-client-main {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.admin-mcp-client-name {
-  gap: 8px;
-  min-width: 0;
-}
-
-.admin-mcp-client-name strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .admin-seed-help {
@@ -704,13 +534,6 @@
   color: var(--danger);
 }
 
-.admin-log-list {
-  display: grid;
-  gap: 8px;
-  max-height: 360px;
-  overflow: auto;
-}
-
 .admin-log-filter {
   display: inline-flex;
   width: fit-content;
@@ -741,35 +564,6 @@
   background: var(--glass-bg-solid);
   color: var(--text-primary);
   box-shadow: var(--shadow-sm);
-}
-
-.admin-log-row {
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  background: var(--glass-bg-subtle);
-  font-size: 13px;
-}
-
-.admin-log-row time {
-  flex: 0 0 76px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.admin-log-row strong {
-  flex: 0 1 210px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.admin-log-row span:last-child {
-  min-width: 0;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
 }
 
 .admin-log-level {
@@ -803,59 +597,6 @@
   color: var(--danger);
 }
 
-.admin-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-  color: var(--warning);
-}
-
-.admin-security-warning {
-  border-color: rgba(255, 149, 0, 0.35);
-  background: rgba(255, 149, 0, 0.08);
-}
-
-.admin-warning svg {
-  flex: 0 0 auto;
-}
-
-.admin-warning div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.admin-warning strong {
-  color: var(--text-primary);
-  font-size: 14px;
-}
-
-.admin-warning span {
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.admin-warning-list {
-  display: grid;
-  gap: 4px;
-  margin: 2px 0 0;
-  padding-left: 18px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.admin-warning-list code {
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: var(--glass-bg-subtle);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
 @media (max-width: 1040px) {
   .admin-overview,
   .admin-grid,
@@ -867,10 +608,6 @@
 
   .admin-settings-fields .admin-field-wide {
     grid-column: span 1;
-  }
-
-  .admin-mcp-scope-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .admin-span-2 {
@@ -901,23 +638,9 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
 
-  .admin-mcp-form,
-  .admin-mcp-scope-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .admin-mcp-value-row,
-  .admin-mcp-client-row {
-    align-items: flex-start;
-  }
-
-  .admin-log-row {
-    display: grid;
-    grid-template-columns: 72px 56px minmax(0, 1fr);
-  }
-
-  .admin-log-row span:last-child {
-    grid-column: 1 / -1;
-  }
+.admin-metric .admin-metric-detail {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
 }

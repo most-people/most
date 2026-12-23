@@ -61,6 +61,14 @@ export function readSignedMessageEntry(entry, channelId) {
   const authorName =
     typeof body.authorName === 'string' ? body.authorName.trim() : ''
   const attachment = attachmentOf(body)
+  // Same normal form as the desktop reader; a noncanonical avatar is hidden.
+  const avatar =
+    typeof body.avatar === 'string' &&
+    body.avatar &&
+    body.avatar === body.avatar.trim() &&
+    body.avatar.length <= 4096
+      ? body.avatar
+      : ''
   return {
     type: 'message',
     author: body.author,
@@ -68,6 +76,7 @@ export function readSignedMessageEntry(entry, channelId) {
     content: body.content,
     timestamp: entry.ts,
     clientMessageId: body.id,
+    ...(avatar ? { avatar } : {}),
     ...(attachment ? { attachment } : {}),
   }
 }

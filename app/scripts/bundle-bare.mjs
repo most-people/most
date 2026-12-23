@@ -36,7 +36,7 @@ export async function bundleBareCore(platform = requestedPlatform) {
   if (shouldSyncEasAndroidNativeProject(platform)) {
     const { syncNativeAndroidProject } =
       await import('./sync-native-android.mjs')
-    syncNativeAndroidProject({ syncVersionValues: false })
+    await syncNativeAndroidProject({ syncVersionValues: false })
     const { ensureBareAndroidRuntime } =
       await import('./build-bare-android.mjs')
     ensureBareAndroidRuntime(['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'])

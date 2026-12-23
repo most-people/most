@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { verifyMessage } from 'ethers'
 import {
-  DEFAULT_DEVICE_CERT_TTL,
   DEVICE_CERT_TTL_MS,
   DEVICE_CERT_TTL_OPTIONS,
   deviceCertRenewAt,
@@ -11,10 +10,10 @@ import {
   MOBILE_IDENTITY_VERSION,
   buildMobileAuthHeader,
   createMobileIdentity,
+  deriveMobileAddress,
   isUsableDevice,
   readDeviceCertExpiry,
   reissueMobileDeviceCert,
-  signLegacyAccountMigration,
 } from './identity'
 import { deriveChatSeedJs } from './chatIdentity'
 
@@ -44,6 +43,16 @@ const GOLDEN_OPTIONS = {
   deriveChatSeed: fixedSeed,
 }
 
+const addressVectors = JSON.parse(
+  fs.readFileSync(
+    new URL(
+      '../../../docs/protocol/vectors/v2/account-address.json',
+      import.meta.url
+    ),
+    'utf8'
+  )
+) as { cases: { chatSeed: string; address: string }[] }
+
 describe('mobile remote identity', () => {
   it('uses the v2 chat seed vectors and never stores the seed', async () => {
     const identity = await createMobileIdentity(
@@ -70,6 +79,19 @@ describe('mobile remote identity', () => {
     assert.equal(
       readDeviceCertExpiry(identity.device.cert),
       GOLDEN_OPTIONS.now + DEVICE_CERT_TTL_MS
+    )
+  })
+
+  it('previews the same address that sign-in creates', async () => {
+    const identity = await createMobileIdentity(' alice ', 'password', {
+      deriveChatSeed: fixedSeed,
+    })
+    const address = await deriveMobileAddress(' alice ', 'password', {
+      deriveChatSeed: fixedSeed,
+    })
+    assert.equal(address, identity.address)
+    await assert.rejects(
+      deriveMobileAddress(' ', 'password', { deriveChatSeed: fixedSeed })
     )
   })
 
@@ -109,6 +131,16 @@ describe('mobile remote identity', () => {
     assert.equal(await buildMobileAuthHeader(null, 'GET', '/'), '')
   })
 
+  it('derives the vector account address from each chat seed', async () => {
+    assert.ok(addressVectors.cases.length > 0)
+    for (const vector of addressVectors.cases) {
+      const identity = await createMobileIdentity('vector', 'password', {
+        deriveChatSeed: async () => vector.chatSeed,
+      })
+      assert.equal(identity.address, vector.address)
+    }
+  })
+
   it('treats expired or malformed device credentials as unusable', async () => {
     const fresh = await createMobileIdentity('alice', 'password', {
       deriveChatSeed: fixedSeed,
@@ -123,35 +155,12 @@ describe('mobile remote identity', () => {
     assert.equal(isUsableDevice(undefined), false)
   })
 
-  it('signs the v1 account approval for moving to the v2 address', async () => {
-    const newAddress = '0x' + '2'.repeat(40)
-    const migration = await signLegacyAccountMigration(
-      ' alice ',
-      'correct horse battery staple',
-      newAddress
-    )
-    assert.equal(
-      migration.oldAddress,
-      '0x023B10b4e691580966D160FbF50Dce5596A97D4C'
-    )
-    const message = [
-      'most-box-account-migrate-v2',
-      migration.oldAddress.toLowerCase(),
-      newAddress,
-    ].join('\n')
-    assert.equal(
-      verifyMessage(message, migration.signature),
-      migration.oldAddress
-    )
-  })
-
   it('offers the same validity periods as the web and renews at a tenth', async () => {
     assert.deepEqual(DEVICE_CERT_TTL_OPTIONS, {
       '4h': 4 * 60 * 60 * 1000,
       '1d': 24 * 60 * 60 * 1000,
       '30d': DEVICE_CERT_TTL_MS,
     })
-    assert.equal(DEFAULT_DEVICE_CERT_TTL, '30d')
     const hour = 60 * 60 * 1000
     for (const [ttlMs, leadMs] of [
       [DEVICE_CERT_TTL_OPTIONS['30d'], 72 * hour],

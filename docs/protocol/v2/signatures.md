@@ -54,13 +54,13 @@ sig = Ed25519.sign(deviceSecretKey, label("chat/" ‖ body.kind) ‖ canonical(b
 
 公共字段（全部必填）：
 
-| 字段        | 说明                                                                 |
-| ----------- | -------------------------------------------------------------------- |
-| `kind`      | writer 条目为 `message` 或 `profile`；实时帧为 `presence` 或 `voice` |
-| `channelId` | 频道公开 ID（64 hex），把签名绑定到该频道，不能转贴到别的频道        |
-| `author`    | 账号地址，小写 `0x` + 40 hex                                         |
-| `id`        | UUID v4 小写；`(author, id)` 全局唯一，用于去重                      |
-| `createdAt` | 客户端创建时间，非负安全毫秒整数                                     |
+| 字段        | 说明                                                                                                                                                             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | writer 条目为 `message` 或 `profile`；实时帧为 `presence` 或 `voice`                                                                                             |
+| `channelId` | 频道公开 ID（64 hex），把签名绑定到该频道，不能转贴到别的频道                                                                                                    |
+| `author`    | 账号地址，小写 `0x` + 40 hex                                                                                                                                     |
+| `id`        | UUID v4 小写（`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`）；`(author, id)` 全局唯一，用于去重；写入和读取都校验，不符合的条目不显示 |
+| `createdAt` | 客户端创建时间，非负安全毫秒整数                                                                                                                                 |
 
 `message` 另有 `content`（非空字符串，最多 10000 个 UTF-16 代码单元）与可选 `authorName`、`avatar`、`authorTag`、`attachment`、`mentions`，详见 [聊天](chat.md) §6。
 
@@ -107,7 +107,7 @@ presence 的 `createdAt` 与验证方本机时间相差超过 2 分钟的丢弃�
 
 合法签名文本是否显示按共同的必需字段校验，两端结果必须一致；可选显示字段允许存在明确列出的实现差异。节点接受客户端写入时另要求 `body` 已是规范形式（`content` 已去首尾空白；`authorName`、`avatar`、`authorTag`、`attachment`、`mentions` 规范化后不变），不符合的拒绝写入；读取远端条目时，不符合规范形式的可选字段只是不显示，不影响条目本身。
 
-未通过的条目不显示、不计入去重与时间戳，只计入诊断计数。证书验证结果按 `cert` 字符串缓存。
+未通过的条目不显示、不计入去重与时间戳，只计入诊断计数。writer core 中 `kind` 不是 `message` 或 `profile` 的条目（包括签名有效的 `presence`、`voice`）一律忽略：它们只作为实时帧传输，不写入 core。证书验证结果按 `cert` 字符串缓存。
 
 writer core 本身的 Hypercore 签名证明「这一块由该节点写入」，因此 `ts` 不能被转发者篡改；签名证明「内容由该账号的设备写出」。两者独立：一个节点可以替多个账号写入（多用户节点），也可以转贴他人已签名的消息（会被 §4.5 去重）。
 
@@ -125,7 +125,7 @@ writer core 本身的 Hypercore 签名证明「这一块由该节点写入」，
 
 ## 5. 设备证书与撤销边界
 
-设备公钥为 32 字节 Ed25519 key；签名为 64 字节，`sig` 用无填充 base64url，`device` 用 64 位小写十六进制。设备证书格式为：
+设备公钥为 32 字节 Ed25519 key；签名为 64 字节，`sig` 用无填充 base64url，`device` 用 64 位小写十六进制。证书 payload 段同样是无填充 base64url；payload 中的 `address` 可以是 EIP-55 大小写混合，比较时一律转小写。“设备 key 合法”只要求 64 位小写十六进制且与 `device` 相等，不另做曲线点检查（Ed25519 验签会拒绝无效公钥）。设备证书格式为：
 
 ```text
 dc1.<base64url(UTF8(JSON(payload)))>.<accountSignature>
@@ -178,7 +178,7 @@ Web3 独立工具箱仍用原钱包派生：`PBKDF2-HMAC-SHA512(UTF8(password), 
 
 不强制最低强度；少于 18 字符时提示而不拦截。密码派生身份可被离线穷举，弱密码被破解后可冒充账号；scrypt 只增加尝试成本，不能替代强密码和恢复材料保管。
 
-### 7.4 账号同步与已有迁移
+### 7.4 账号同步
 
 ```text
 syncTopic      = H("topic/account-sync", syncKey)
@@ -187,7 +187,7 @@ syncHelloTopic = H("topic/account-sync-chat", syncKey)
 
 两者以原始 32 字节 `syncKey` 参与计算；同步日志及信封见 [聊天](chat.md) §8。
 
-已实现的旧身份迁移使用新账号认证调用 `POST /api/user/migrate`，提交 `{oldAddress, signature}`。旧账号按 EIP-191 签署 `most-box-account-migrate-v2\n<oldAddress 小写>\n<newAddress 小写>`，节点验证旧账号授权和当前认证的新账号，迁移按地址保存的 owner、群成员及账号同步记录。仅适用于对应升级路径，不是未来兼容承诺。旧身份与新身份不能混作同一签名账号；第三方接入使用当前聊天地址。
+参考实现不提供旧账号向当前聊天身份的数据迁移接口，也没有账号备份格式；换设备时由账号同步恢复（[聊天](chat.md) §8）。旧身份与新身份不能混作同一签名账号；第三方接入使用当前聊天地址。
 
 ## 8. 测试向量
 

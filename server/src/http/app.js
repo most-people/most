@@ -10,9 +10,6 @@ import {
   normalizeRemoteInvites,
 } from '../node/config.js'
 import { createNodeLogger } from '../node/logs.js'
-import { authorizeMcpApiRequest } from '../mcp/access.js'
-import { createMcpClientStore } from '../mcp/clientStore.js'
-import { createMostBoxMcpHttpHandler } from '../mcp/http.js'
 import {
   getAllowedOrigins,
   getInvalidInviteResponse,
@@ -35,9 +32,9 @@ import { registerStaticRoutes } from './staticFiles.js'
 import { registerChannelRoutes } from './routes/channelRoutes.js'
 import { registerFileRoutes } from './routes/fileRoutes.js'
 import { registerNodeRoutes } from './routes/nodeRoutes.js'
-import { registerMcpRoutes } from './routes/mcpRoutes.js'
-import { registerP2PPingRoutes } from './routes/p2pPingRoutes.js'
 import { registerSeedRoutes } from './routes/seedRoutes.js'
+import { registerGomokuRoutes } from './routes/gomokuRoutes.js'
+import { registerSendRoutes } from './routes/sendRoutes.js'
 import { createDownloadTaskRegistry } from './downloadTasks.js'
 
 export { UPLOAD_TMP_DIR } from './uploads.js'
@@ -59,9 +56,6 @@ export function createApp(engine, options = {}) {
   const configStore = options.configStore || defaultConfigStore
   const nodeLogger =
     options.nodeLogger || createNodeLogger(configStore.configDir || CONFIG_DIR)
-  const mcpClientStore =
-    options.mcpClientStore ||
-    createMcpClientStore(configStore.configDir || CONFIG_DIR)
   const wssRef = options.wssRef || { current: null }
   const serverInstanceRef = options.serverInstanceRef || { current: null }
   const trustPrivateNetwork =
@@ -109,43 +103,7 @@ export function createApp(engine, options = {}) {
       }
 
       const authHeader = c.req.header('authorization')
-      const mcpTokenMatch = String(authHeader || '').match(/^Bearer\s+(.+)$/i)
-      if (mcpTokenMatch) {
-        if (accessMode !== 'loopback') {
-          return c.json(
-            {
-              error: 'MCP API access is limited to loopback requests',
-              code: 'MCP_LOOPBACK_REQUIRED',
-            },
-            403
-          )
-        }
-
-        const principal = mcpClientStore.authenticate(mcpTokenMatch[1].trim())
-        if (!principal) {
-          return c.json(
-            { error: 'Invalid or expired MCP token', code: 'MCP_UNAUTHORIZED' },
-            401
-          )
-        }
-        const authorization = authorizeMcpApiRequest(
-          principal,
-          c.req.method,
-          path
-        )
-        if (!authorization.allowed) {
-          return c.json(
-            {
-              error: 'MCP client cannot access this API',
-              code: authorization.reason,
-              requiredScope: authorization.requiredScope,
-            },
-            403
-          )
-        }
-        c.set('mcpPrincipal', principal)
-        c.set('userAddress', principal.ownerAddress)
-      } else if (authHeader) {
+      if (authHeader) {
         if (isPublicFileDownloadPath(path)) {
           await next()
           return
@@ -179,61 +137,15 @@ export function createApp(engine, options = {}) {
           return
         }
 
-        if (accessMode === 'remote') {
+        // Node administration is for the person at this computer only.
+        if (accessMode !== 'loopback') {
           return c.json(
             {
-              error: 'Remote users cannot access node administration',
-              code: 'REMOTE_ADMIN_FORBIDDEN',
+              error: 'Node administration is limited to loopback requests',
+              code: 'ADMIN_LOOPBACK_REQUIRED',
             },
             403
           )
-        }
-
-        if (isAdminAccessApi(path) && c.req.method === 'POST') {
-          if (!c.get('userAddress')) {
-            return c.json(
-              {
-                error: 'Login required to claim node administration',
-                code: 'ADMIN_LOGIN_REQUIRED',
-              },
-              401
-            )
-          }
-          await next()
-          return
-        }
-
-        if (accessMode === 'lan') {
-          const userAddress = c.get('userAddress')
-          if (!userAddress) {
-            return c.json(
-              {
-                error: 'Node administrator login required',
-                code: 'ADMIN_LOGIN_REQUIRED',
-              },
-              401
-            )
-          }
-
-          const adminAddress = configStore.getNodeConfig().adminAddress
-          if (!adminAddress) {
-            return c.json(
-              {
-                error: 'Node administrator has not been claimed',
-                code: 'ADMIN_UNCLAIMED',
-              },
-              403
-            )
-          }
-          if (userAddress !== adminAddress) {
-            return c.json(
-              {
-                error: 'Node administration is owned by another identity',
-                code: 'ADMIN_FORBIDDEN',
-              },
-              403
-            )
-          }
         }
       }
 
@@ -398,23 +310,6 @@ export function createApp(engine, options = {}) {
   engine.wsSendToChannel = wsSendToChannel
 
   const app = new Hono()
-  const mcpHttp = createMostBoxMcpHttpHandler({
-    appPort,
-    mcpClientStore,
-    appendNodeLog,
-    fetchImpl: (url, init = {}) => {
-      const headers = new Headers(init.headers)
-      headers.set('host', new URL(url).host)
-      return app.request(
-        url,
-        { ...init, headers },
-        { incoming: { socket: { remoteAddress: '127.0.0.1' } } }
-      )
-    },
-  })
-
-  app.all('/mcp', c => mcpHttp.handle(c))
-
   app.use('/api/*', async (c, next) => {
     if (c.req.header('access-control-request-private-network') === 'true') {
       c.header('Access-Control-Allow-Private-Network', 'true')
@@ -468,15 +363,9 @@ export function createApp(engine, options = {}) {
     wsBroadcast,
     serverInstanceRef,
   })
-  registerMcpRoutes(app, {
-    engine,
-    appPort,
-    configStore,
-    mcpClientStore,
-    appendNodeLog,
-  })
   registerSeedRoutes(app, { engine, appendNodeLog, broadcastNodeStatus })
-  registerP2PPingRoutes(app, { engine })
+  registerGomokuRoutes(app, { engine })
+  registerSendRoutes(app, { engine })
   registerFileRoutes(app, {
     engine,
     configStore,
@@ -499,7 +388,5 @@ export function createApp(engine, options = {}) {
     validateWebSocketRequest,
     getWebSocketUserAddress,
     downloadTasks,
-    mcpClientStore,
-    closeMcp: mcpHttp.close,
   }
 }

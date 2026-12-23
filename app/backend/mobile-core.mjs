@@ -3,9 +3,40 @@ import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
 import Hyperswarm from 'hyperswarm'
+import c from 'compact-encoding'
+import Protomux from 'protomux'
 import { importer } from 'ipfs-unixfs-importer'
 import { CID } from 'multiformats/cid'
-import { snapshotLocalChannelArchive } from '../../server/src/core/localChannelArchive.js'
+import {
+  countConnectionPaths,
+  logConnectionPath,
+} from '../../server/src/core/connectionPath.js'
+import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
+import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
+import {
+  QUICK_SEND_KIND,
+  QUICK_SEND_RECEIVED_FILE,
+  QuickSendError,
+  buildQuickSendData,
+  isQuickSendId,
+  newQuickSendId,
+  pageQuickSendItems,
+  parseAutoReceived,
+  serializeAutoReceived,
+  shouldAutoReceive,
+  toQuickSendItem,
+} from '../../server/src/core/quickSend.js'
+import {
+  chatSwarmSeed,
+  fileSwarmSeed,
+} from '../../server/src/core/swarmKeys.js'
+import {
+  ACCOUNT_HELLO_TYPE,
+  AccountSyncLog,
+} from '../../server/src/core/accountSyncLog.js'
+import { GomokuError, GomokuMatch } from '../../server/src/core/gomokuMatch.js'
+import nacl from 'tweetnacl'
 import {
   CHANNEL_MESSAGE_LIMIT,
   CHANNEL_PRESENCE_HEARTBEAT_MS,
@@ -38,7 +69,6 @@ import {
   resolveChannelHandle,
   verifyChannelProof,
 } from './channel-keys-v2.mjs'
-import { P2PPingManager } from './p2p-ping.mjs'
 import {
   SIGNED_TS_FUTURE_LIMIT_MS,
   buildSignedEntry,
@@ -55,6 +85,7 @@ import {
   signedPresenceError,
 } from './channel-signed-presence.mjs'
 import { canonicalJson } from '../shared/canonical-json.mjs'
+import { parseMostLinkQuery } from '../shared/form-urlencoded.mjs'
 import { verifySignedEnvelope } from './chat-signatures-v2.mjs'
 import {
   buildSessionFrame,
@@ -71,6 +102,7 @@ import {
 } from './cid-drive-exchange.mjs'
 import {
   getInternalHoldingCleanupPaths,
+  getStrayDownloadPaths,
   removeHoldingRecord,
 } from './holding-records.mjs'
 
@@ -90,18 +122,44 @@ const RuntimeURL =
 
 const GLOBAL_SHARED_SEED_STRING = 'most-box-global-shared-seed-v1'
 const MAX_PEERS = 64
+// Same as the desktop engine (server/src/config.js MAX_PARALLEL_CONNECTS).
+const MAX_PARALLEL_CONNECTS = 16
 const CONNECTION_TIMEOUT = 120000
-const DOWNLOAD_DISCOVERY_TIMEOUT = 30000
+// How long a download looks for a seed: 60 s, the time limit for the "no
+// online seed" message (AGENTS.md) and the desktop default. With 30 s a phone
+// on cellular gave up on 10/30 downloads from a seed behind home NAT, finding
+// it only later (2026-12-07, docs/validation-status.md).
+const DOWNLOAD_DISCOVERY_TIMEOUT = 60000
+const HOLDING_RESTORE_DEADLINE = 20000
+const NETWORK_CHANGE_PROBE_MS = 2000
+const REDIAL_WINDOW_MS = 30000
 const STREAM_READ_TIMEOUT = 10000
+// Times a stalled seed is tried again in one download (a stall may only be a
+// dropped connection); same value as the desktop SOURCE_STALL_RETRIES.
+const SOURCE_STALL_RETRIES = 3
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
 const DOWNLOAD_POLL_INTERVAL_MAX = 2000
 const DRIVE_UPDATE_INTERVAL = 2000
 // Re-run the DHT lookup for a topic this often while a download has no source.
 const TOPIC_LOOKUP_INTERVAL = 5000
+// docs/protocol/v2/discovery.md §4; same as server/src/config.js.
+const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 const PROGRESS_THROTTLE = 500
 const HOLDINGS_FILE = 'node-holdings.json'
+const ACCOUNT_SYNC_FILE = 'account-sync.json'
+// Batch local changes (several channel or holding writes in a row) into one
+// account log update.
+const ACCOUNT_SYNC_RECONCILE_DELAY = 1000
+// "Keep all my files": retry files whose seeds were offline after this long.
+const KEEP_ALL_FILES_RETRY_MS = 10 * 60 * 1000
+// A channel that found no peers is not looked up again on every closing
+// connection for this long (docs/protocol/v2/discovery.md §4).
+const CHANNEL_QUIET_REFRESH_INTERVAL = 10 * 60 * 1000
 const TRANSFERS_FILE = 'transfers.json'
+// Account files the user deleted on this device: "keep all my files" leaves
+// them alone until the user downloads one again. Local only, never synced.
+const KEEP_ALL_SKIPPED_FILE = 'keep-all-skipped.json'
 const CID_TOPIC_JOIN_OPTIONS = Object.freeze({
   server: true,
   client: true,
@@ -165,17 +223,11 @@ function fileExists(filePath) {
 
 // This node's secret (channel-keys §6.1): it names the node's own CID drives
 // and writer cores; losing it equals losing that data, so it lives with the
-// store. Before 0.8.0 the file was called `cid-drive-secret`; it is renamed
-// in place with the same content.
+// store.
 const NODE_SECRET_FILE = 'node-secret'
-const LEGACY_NODE_SECRET_FILE = 'cid-drive-secret'
 
 function loadOrCreateNodeSecret(storagePath) {
   const filePath = path.join(storagePath, NODE_SECRET_FILE)
-  const legacyPath = path.join(storagePath, LEGACY_NODE_SECRET_FILE)
-  if (!fs.existsSync(filePath) && fs.existsSync(legacyPath)) {
-    fs.renameSync(legacyPath, filePath)
-  }
   try {
     const existing = b4a.from(fs.readFileSync(filePath, 'utf8').trim(), 'hex')
     if (existing.byteLength === 32) return existing
@@ -183,6 +235,18 @@ function loadOrCreateNodeSecret(storagePath) {
   const secret = randomBytes(32)
   atomicWrite(filePath, b4a.toString(secret, 'hex'))
   return secret
+}
+
+// Keeps an ascending array sorted; new channel ts are usually the largest.
+function insertSorted(values, value) {
+  let low = 0
+  let high = values.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (values[mid] <= value) low = mid + 1
+    else high = mid
+  }
+  values.splice(low, 0, value)
 }
 
 function atomicWrite(filePath, data) {
@@ -230,42 +294,23 @@ function extractTailTarget(value) {
   return `${tailPath}${url.search}`
 }
 
-function splitMostLink(link) {
+export function splitMostLink(link) {
   const value = String(link || '').trim()
   if (!value) throw new Error('Share link or CID is required')
 
   const tailTarget = extractTailTarget(value)
   const queryIndex = tailTarget.indexOf('?')
   const cid = queryIndex === -1 ? tailTarget : tailTarget.slice(0, queryIndex)
-  const query = queryIndex === -1 ? '' : tailTarget.slice(queryIndex + 1)
-  let fileName = cid
-  let hasFileName = false
-
-  if (query) {
-    for (const part of query.split('&')) {
-      if (!part) continue
-      const separatorIndex = part.indexOf('=')
-      const rawKey =
-        separatorIndex === -1 ? part : part.slice(0, separatorIndex)
-      const rawValue =
-        separatorIndex === -1 ? '' : part.slice(separatorIndex + 1)
-      const key = decodeURIComponent(rawKey)
-      if (key !== 'filename') {
-        throw new Error('Share links only support the filename query')
-      }
-      if (!hasFileName) {
-        const decoded = decodeURIComponent(
-          rawValue.replace(/\+/g, '%20')
-        ).trim()
-        if (decoded) fileName = decoded
-        hasFileName = true
-      }
-    }
+  const query = parseMostLinkQuery(
+    queryIndex === -1 ? '' : tailTarget.slice(queryIndex + 1)
+  )
+  if (query.unsupportedParam !== null) {
+    throw new Error('Share links only support the filename query')
   }
 
   return {
     cid,
-    fileName: sanitizeFilename(fileName),
+    fileName: sanitizeFilename(query.fileName || cid),
   }
 }
 
@@ -292,8 +337,6 @@ function getCidInfo(cid) {
     topic,
     topicHex: b4a.toString(topic, 'hex'),
     wantKey: wantKeyFor(digest),
-    // 0.5.x shared-key drive; read only by the one-time migration.
-    legacyDriveName: `drive-${b4a.toString(digest, 'hex')}`,
   }
 }
 
@@ -482,11 +525,11 @@ async function pipeDriveToFile(stream, targetPath, options = {}) {
       clearReadTimer()
       if (timeout > 0) {
         readTimer = setTimeout(() => {
-          fail(
-            new Error(
-              `Download stalled: no data received for ${timeout / 1000}s`
-            )
+          const stalled = new Error(
+            `Download stalled: no data received for ${timeout / 1000}s`
           )
+          stalled.code = 'SOURCE_STALLED'
+          fail(stalled)
         }, timeout)
       }
     }
@@ -529,6 +572,17 @@ function uniqueSavePath(downloadPath, fileName) {
   return candidate
 }
 
+function idleGomokuState() {
+  return {
+    status: 'idle',
+    mode: 'normal',
+    endReason: null,
+    lobbyPeers: 0,
+    messages: [],
+    game: null,
+  }
+}
+
 export class MobileP2PCore {
   #storagePath
   #downloadPath
@@ -542,6 +596,7 @@ export class MobileP2PCore {
   #cancelledDownloads = new Set()
   #channels = []
   #channelCores = new Map()
+  #channelHistoryIndex = new Map()
   #channelCoresOpening = new Set()
   #channelLocalCoreKey = new Map()
   // Accounts that signed entries in this node's writer core, per channel: the
@@ -551,6 +606,10 @@ export class MobileP2PCore {
   #channelDiscoveries = new Map()
   #channelChatDiscoveries = new Map()
   #channelPeers = new Map()
+  #channelRefreshTimers = new Set()
+  #channelRefreshActive = new Set()
+  // channelKey -> time until which peer loss does not refresh it.
+  #channelQuietUntil = new Map()
   #channelStreams = new Map()
   #channelMessageCache = new Map()
   #channelMessageQueues = new Map()
@@ -569,10 +628,32 @@ export class MobileP2PCore {
   #cidDriveWants = new Map()
   #cidDriveOfferWaiters = new Set()
   #logs = []
+  #accountSync = null
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md): created on the first
+  // visit to the games page, destroyed when the page or the node stops.
+  #gomoku = null
+  // Bumped when quick send items change; the app reads the list again.
+  #quickSendRevision = 0
+  // CIDs quick send is fetching now, so one file is not downloaded twice.
+  #quickSendDownloads = new Set()
+  // Quick send items this device auto-received (id → sentAt), read lazily.
+  #quickSendReceived = null
+  #keepAllSkipped = null
+  // Whether node-holdings.json was read in full at start.
+  #holdingsLoaded = false
+  #accountSyncQueue = Promise.resolve()
+  #openAccountSyncGate = null
+  #accountSyncTimer = null
+  #keepAllFilesTimer = null
+  #keepAllFilesRun = null
+  // The delay asked for while a run was going; null when none was.
+  #keepAllFilesAgainDelay = null
   #createSwarm
   #relayThrough = null
-  #p2pPingManager = null
-  #p2pPing = null
+  // 'store' unless the app says 'direct': store builds save executables
+  // with an inert '.1' suffix on every download path.
+  #distribution = 'store'
+  #bootstrap = SWARM_BOOTSTRAP
   #node = {
     status: 'idle',
     peerCount: 0,
@@ -587,6 +668,11 @@ export class MobileP2PCore {
     this.#createSwarm =
       options.createSwarm || (swarmOptions => new Hyperswarm(swarmOptions))
     this.#relayThrough = options.relayThrough || null
+    this.#distribution = resolveDistribution(options.distribution)
+    this.#bootstrap =
+      Array.isArray(options.bootstrap) && options.bootstrap.length > 0
+        ? options.bootstrap
+        : SWARM_BOOTSTRAP
     this.#channelPresenceTimeoutMs =
       options.channelPresenceTimeoutMs || CHANNEL_PRESENCE_TIMEOUT_MS
     this.#channelPresenceSweepMs =
@@ -599,24 +685,23 @@ export class MobileP2PCore {
       node: {
         ...this.#node,
         peerCount: this.#peerCount(),
+        connectionPaths: this.#connectionPaths(),
         networkOnline: this.#swarm?.dht?.online !== false,
       },
-      holdings: this.#holdings.map(holding => this.#toMobileHolding(holding)),
+      holdings: [
+        ...this.#holdings.map(holding => this.#toMobileHolding(holding)),
+        // Account file list entries this device does not hold yet: shown
+        // with localAvailable false, downloaded by CID when opened.
+        ...(this.#accountSync?.addresses() || []).flatMap(address =>
+          this.#syncedFiles(address)
+        ),
+      ],
       transfers: this.#transfers.map(transfer => ({ ...transfer })),
       channels: this.#channels.map(channel => this.#toMobileChannel(channel)),
       channelMessages: this.#snapshotChannelMessages(),
       channelPresence: this.#snapshotChannelPresence(),
+      quickSendRevision: this.#quickSendRevision,
       logs: this.#logs.map(log => ({ ...log })),
-      p2pPing: this.#p2pPing
-        ? {
-            ...this.#p2pPing,
-            directions: Object.fromEntries(
-              Object.entries(this.#p2pPing.directions || {}).map(
-                ([direction, result]) => [direction, { ...result }]
-              )
-            ),
-          }
-        : null,
     }
   }
 
@@ -644,9 +729,12 @@ export class MobileP2PCore {
     })
     await this.#store.ready()
 
+    this.#cidDriveSecret = loadOrCreateNodeSecret(this.#storagePath)
     this.#swarm = this.#createSwarm({
+      seed: fileSwarmSeed(this.#cidDriveSecret),
       maxPeers: MAX_PEERS,
-      bootstrap: SWARM_BOOTSTRAP,
+      maxParallel: MAX_PARALLEL_CONNECTS,
+      bootstrap: this.#bootstrap,
       firewall: () => false,
       connectionKeepAlive: 5000,
       randomPunchInterval: 20000,
@@ -655,21 +743,26 @@ export class MobileP2PCore {
     })
 
     this.#swarm.on('connection', conn => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', () => {})
+      this.#trackConnectionPath(conn, 'File')
       this.#store.replicate(conn)
       this.#attachCidDrivePeer(conn)
       this.#emitNetworkStatus()
     })
     this.#swarm.on('update', () => this.#emitNetworkStatus())
     this.#swarm.dht?.on?.('network-update', () => this.#emitNetworkStatus())
+    this.#reconnectOnNetworkChange(this.#swarm)
     this.#swarm.on('error', err => {
       const message = err && err.message ? err.message : 'Hyperswarm error'
       this.#log('warn', message)
     })
 
     this.#chatSwarm = this.#createSwarm({
+      seed: chatSwarmSeed(this.#cidDriveSecret),
       maxPeers: MAX_PEERS,
-      bootstrap: SWARM_BOOTSTRAP,
+      maxParallel: MAX_PARALLEL_CONNECTS,
+      bootstrap: this.#bootstrap,
       firewall: () => false,
       connectionKeepAlive: 5000,
       randomPunchInterval: 20000,
@@ -678,39 +771,22 @@ export class MobileP2PCore {
     })
 
     this.#chatSwarm.on('connection', (conn, info) => {
+      conn.once('close', () => this.#refreshChannelsAfterPeerLoss())
       conn.on('error', () => {})
+      this.#trackConnectionPath(conn, 'Chat')
       this.#handleChannelConnection(conn, info).catch(() => {})
       this.#emitNetworkStatus()
     })
     this.#chatSwarm.on('update', () => this.#emitNetworkStatus())
+    this.#reconnectOnNetworkChange(this.#chatSwarm)
     this.#chatSwarm.on('error', err => {
       const message = err && err.message ? err.message : 'Chat swarm error'
       this.#log('warn', message)
     })
 
-    this.#p2pPingManager = new P2PPingManager({
-      createSwarm: this.#createSwarm,
-      swarmOptions: {
-        maxPeers: 4,
-        bootstrap: SWARM_BOOTSTRAP,
-        firewall: () => false,
-        connectionKeepAlive: 5000,
-        randomPunchInterval: 20000,
-        handshakeTimeout: CONNECTION_TIMEOUT,
-        relayThrough: this.#relayThrough,
-      },
-      onUpdate: ping => {
-        this.#p2pPing = ping
-        this.#send('p2p.ping.status', {
-          ping,
-          snapshot: this.getSnapshot(),
-        })
-      },
-    })
-
-    this.#cidDriveSecret = loadOrCreateNodeSecret(this.#storagePath)
     this.#transfers = this.#loadTransfers()
     this.#holdings = this.#loadHoldings()
+    this.#removeStrayDownloads()
     for (const holding of this.#holdings) {
       this.#seedStates.set(holding.cid, {
         status: 'queued',
@@ -725,38 +801,83 @@ export class MobileP2PCore {
       await this.#joinChannelDiscoveryTopics(channel)
     }
     this.#startChannelPresenceSweeper()
+    await this.#startAccountSync()
 
     this.#node = {
       ...this.#node,
       status: 'ready',
       error: '',
     }
-    this.#log('info', 'MostBox Android P2P core is ready')
+    this.#openAccountSyncGate?.()
+    this.#log('info', 'MostBox P2P core is ready')
     this.#emitSnapshot()
 
-    for (const holding of [...this.#holdings]) {
-      this.#restoreHolding(holding.cid).catch(err => {
-        this.#setSeedState(holding.cid, {
-          status: 'error',
-          localAvailable: false,
-          error: err.message,
-        })
-      })
+    this.#restoreHoldingsAfterChannels()
+    // Built in the background so the first send after start does not read
+    // the whole history (4.5 s on a phone with a few hundred messages).
+    for (const channel of this.#channels) {
+      this.#refreshChannelHistoryIndex(channel.channelKey).catch(() => {})
     }
-
     return this.getSnapshot()
   }
 
+  // Chat first: every held file is a topic of its own on the file swarm, and
+  // restoring them all at start put their announces (and their stale
+  // seeders) ahead of the channel lookups. With ~90 held files a phone saw
+  // channel history 12.8 s after opening instead of ~3 s (2026-12-07).
+  // Seeding resumes once every channel has a replication peer, or after
+  // HOLDING_RESTORE_DEADLINE; a download started meanwhile joins its own
+  // topic directly.
+  #restoreHoldingsAfterChannels() {
+    const startedAt = Date.now()
+    const swarm = this.#swarm
+    const restore = () => {
+      if (this.#swarm !== swarm) return
+      for (const holding of [...this.#holdings]) {
+        if (this.#discoveries.has(holding.cid)) continue
+        this.#restoreHolding(holding.cid).catch(err => {
+          this.#setSeedState(holding.cid, {
+            status: 'error',
+            localAvailable: false,
+            error: err.message,
+          })
+        })
+      }
+    }
+    const check = () => {
+      if (this.#swarm !== swarm) return
+      const ready = this.#channels.every(channel =>
+        this.#channelHasReplicationPeer(channel.channelKey)
+      )
+      if (ready || Date.now() - startedAt >= HOLDING_RESTORE_DEADLINE) {
+        restore()
+        return
+      }
+      const timer = setTimeout(check, 500)
+      timer.unref?.()
+    }
+    check()
+  }
+
   async stop() {
+    for (const timer of this.#channelRefreshTimers) clearTimeout(timer)
+    this.#channelRefreshTimers.clear()
+    this.#channelRefreshActive.clear()
     this.#node = { ...this.#node, status: 'stopping' }
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
+    this.leaveGomoku()
 
-    if (this.#p2pPingManager) {
-      await this.#p2pPingManager.destroy()
-      this.#p2pPingManager = null
+    clearTimeout(this.#accountSyncTimer)
+    this.#accountSyncTimer = null
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = null
+    this.#openAccountSyncGate?.()
+    await this.#accountSyncQueue.catch(() => {})
+    if (this.#accountSync) {
+      await this.#accountSync.stop()
+      this.#accountSync = null
     }
-    this.#p2pPing = null
 
     if (this.#swarm) {
       await this.#swarm.destroy()
@@ -772,6 +893,7 @@ export class MobileP2PCore {
       await Promise.allSettled([...coresMap.values()].map(core => core.close()))
     }
     this.#channelCores.clear()
+    this.#channelHistoryIndex.clear()
     this.#channelLocalCoreKey.clear()
     this.#channelLocalMembers.clear()
     this.#channelDiscoveries.clear()
@@ -807,25 +929,6 @@ export class MobileP2PCore {
 
   listHoldings() {
     return this.getSnapshot().holdings
-  }
-
-  async startP2PPing(input = {}) {
-    this.#ensureReady()
-    return this.#p2pPingManager.start(input)
-  }
-
-  getP2PPing(input = {}) {
-    this.#ensureReady()
-    const id = String(input.id || '')
-    return id ? this.#p2pPingManager.get(id) : this.#p2pPing
-  }
-
-  cancelP2PPing(input = {}) {
-    this.#ensureReady()
-    const id = String(input.id || this.#p2pPing?.id || '')
-    if (id) this.#p2pPingManager.cancel(id)
-    this.#p2pPing = null
-    return null
   }
 
   listChannels() {
@@ -886,6 +989,7 @@ export class MobileP2PCore {
     this.#channelDiscoveries.delete(channelKey)
     this.#channelChatDiscoveries.delete(channelKey)
     this.#channelCores.delete(channelKey)
+    this.#channelHistoryIndex.delete(channelKey)
     this.#channelLocalCoreKey.delete(channelKey)
     this.#channelLocalMembers.delete(channelKey)
     this.#channelPeers.delete(channelKey)
@@ -945,9 +1049,7 @@ export class MobileP2PCore {
       throw new Error('Channel runtime is not initialized')
     }
 
-    const allMessages = channel.legacyWriterCoreKeys
-      ? JSON.parse(fs.readFileSync(this.#archivePath(channel), 'utf8'))
-      : []
+    const allMessages = []
     for (const [coreKeyHex, core] of coresMap) {
       for (let i = 0; i < core.length; i++) {
         try {
@@ -1074,15 +1176,13 @@ export class MobileP2PCore {
     if (error) throw new Error(`Invalid signed ${kind}: ${error}`)
     const { body } = signed
 
-    for (let index = core.length - 1; index >= 0; index--) {
-      const entry = await core.get(index, { wait: false })
-      if (!isSignedEntry(entry)) continue
-      if (entry.body?.author !== body.author || entry.body?.id !== body.id)
-        continue
-      if (canonicalJson(entry.body) !== canonicalJson(body))
+    const index = await this.#refreshChannelHistoryIndex(channel.channelKey)
+    const existing = index.ownEntries.get(`${body.author}:${body.id}`)
+    if (existing) {
+      if (canonicalJson(existing.body) !== canonicalJson(body))
         throw new Error('clientMessageId already identifies another message')
       if (kind === 'profile') return
-      return readSignedMessageEntry(entry, channel.channelKey)
+      return readSignedMessageEntry(existing, channel.channelKey)
     }
 
     const entry = buildSignedEntry(
@@ -1245,10 +1345,14 @@ export class MobileP2PCore {
     this.#ensureReady()
     const parsed = splitMostLink(input.link)
     const cid = parsed.cid
-    const fileName = sanitizeFilename(parsed.fileName)
+    const fileName = storeReceivedFileName(
+      sanitizeFilename(parsed.fileName),
+      this.#distribution
+    )
     const { driveName } = this.#getCidInfo(cid)
     const driveKey = `/${cid}`
     const tempPath = path.join(this.#downloadPath, `${cid}.part`)
+    if (this.#getKeepAllSkipped().delete(cid)) this.#saveKeepAllSkipped()
 
     if (this.#activeDownloadCids.has(cid)) {
       throw new Error('A download for this CID is already running')
@@ -1303,17 +1407,28 @@ export class MobileP2PCore {
       const discoveryDeadline =
         Date.now() + (input.timeout || DOWNLOAD_DISCOVERY_TIMEOUT)
       const triedKeys = new Set()
+      // Stalls per drive key; see the SOURCE_STALLED branch below.
+      const stalledKeys = new Map()
       let sourceMismatch = null
       let totalBytes = 0
       let savePath = ''
       let downloaded = null
+      // Set when a seed used up its stall retries: look for another seed
+      // for one more stall timeout only, then fail with the stall instead
+      // of waiting out the whole discovery deadline.
+      let stallRetriesSpent = false
       for (;;) {
+        const remaining = discoveryDeadline - Date.now()
         const source = await this.#waitForRemoteCidDrive(
           cid,
-          discoveryDeadline - Date.now(),
+          stallRetriesSpent
+            ? Math.min(remaining, STREAM_READ_TIMEOUT)
+            : remaining,
           requestId,
-          triedKeys
+          triedKeys,
+          stalledKeys
         )
+        stallRetriesSpent = false
         if (!source) {
           throw (
             sourceMismatch || new Error('No online seed was found for this CID')
@@ -1346,7 +1461,7 @@ export class MobileP2PCore {
             start: resumeBytes,
           })
           let loaded = 0
-          await pipeDriveToFile(readStream, tempPath, {
+          const transferError = await pipeDriveToFile(readStream, tempPath, {
             timeout: STREAM_READ_TIMEOUT,
             append: resumeBytes > 0,
             onProgress: nextLoaded => {
@@ -1362,7 +1477,30 @@ export class MobileP2PCore {
                 })
               }
             },
-          })
+          }).then(
+            () => null,
+            err => err
+          )
+          // A seed that stops sending may only have lost its connection for a
+          // moment: other seeds go first, then it is tried again a bounded
+          // number of times. The bytes received so far stay in the resume
+          // cache, and each attempt stops at the declared size.
+          if (transferError?.code === 'SOURCE_STALLED') {
+            sourceMismatch = transferError
+            const stalls = (stalledKeys.get(source.keyHex) || 0) + 1
+            stalledKeys.set(source.keyHex, stalls)
+            if (!source.local && stalls <= SOURCE_STALL_RETRIES) {
+              triedKeys.delete(source.keyHex)
+            } else {
+              stallRetriesSpent = true
+            }
+            this.#log(
+              'warn',
+              `Seed drive ${source.keyHex.slice(0, 16)} stalled for ${cid.slice(0, 16)} (${stalls}); trying another seed`
+            )
+            continue
+          }
+          if (transferError) throw transferError
 
           this.#assertDownloadActive(requestId)
 
@@ -1406,6 +1544,7 @@ export class MobileP2PCore {
         }
       }
 
+      this.#assertDownloadActive(requestId)
       fs.renameSync(tempPath, savePath)
 
       if (!(await this.#hasLocalCidContent(drive, driveKey))) {
@@ -1495,7 +1634,31 @@ export class MobileP2PCore {
     const { cid, driveName } = this.#getCidInfo(input.cid)
     const existing = this.#holdings.find(holding => holding.cid === cid)
     if (!existing) {
-      throw new Error('This CID is not available in local holdings')
+      // A file only in the account's list (another device has it): remove
+      // the record from the list on every device, as desktop deletion does.
+      // Files other devices hold stay where they are.
+      const addresses = (this.#accountSync?.addresses() || []).filter(address =>
+        this.#accountSync
+          .list(address, { kind: 'file' })
+          .some(entry => entry.id === cid)
+      )
+      if (addresses.length === 0) {
+        throw new Error('This CID is not available in local holdings')
+      }
+      // A download of it (keep-all or quick send) would record a holding
+      // and publish the record again: stop it first.
+      if (this.#activeDownloadCids.has(cid)) await this.cancelDownload({ cid })
+      for (const address of addresses) {
+        await this.#accountSync.append(address, {
+          kind: 'file',
+          id: cid,
+          deleted: true,
+        })
+      }
+      if (this.#getKeepAllSkipped().delete(cid)) this.#saveKeepAllSkipped()
+      this.#log('info', `Removed account file record ${cid.slice(0, 16)}`)
+      this.#emitSnapshot()
+      return { cid, snapshot: this.getSnapshot() }
     }
 
     await this.#leaveCidTopic(cid)
@@ -1512,6 +1675,10 @@ export class MobileP2PCore {
     }
 
     this.#removeHolding(cid)
+    if (this.#inAccountFileList(cid)) {
+      this.#getKeepAllSkipped().add(cid)
+      this.#saveKeepAllSkipped()
+    }
     this.#log('info', `Deleted local holding ${cid.slice(0, 16)}`)
 
     return {
@@ -1588,25 +1755,7 @@ export class MobileP2PCore {
     }
   }
 
-  #archivePath(channel) {
-    return path.join(
-      this.#storagePath,
-      `legacy-history-${channel.channelKey}.json`
-    )
-  }
-
   async #openChannelRuntime(channel) {
-    if (
-      channel.legacyWriterCoreKeys &&
-      !fs.existsSync(this.#archivePath(channel))
-    ) {
-      await snapshotLocalChannelArchive(
-        channel,
-        key =>
-          this.#store.get({ key: b4a.from(key, 'hex'), valueEncoding: 'json' }),
-        data => atomicWrite(this.#archivePath(channel), data)
-      )
-    }
     const existingMap = this.#channelCores.get(channel.channelKey)
     if (
       channel.localWriterCoreKey &&
@@ -1697,10 +1846,7 @@ export class MobileP2PCore {
 
   async #mergeChannelWriterCoreKeys(channel, writerCoreKeys = []) {
     const nextKeys = uniqueStrings(writerCoreKeys)
-      .filter(
-        key =>
-          HEX_64_REGEX.test(key) && !channel.legacyWriterCoreKeys?.includes(key)
-      )
+      .filter(key => HEX_64_REGEX.test(key))
       .slice(0, MAX_HELLO_WRITER_CORE_KEYS)
     if (nextKeys.length === 0) return false
 
@@ -1745,6 +1891,138 @@ export class MobileP2PCore {
         () => this.#emitSnapshot(),
         () => {}
       )
+      this.#scheduleChannelJoinRefresh(channel.channelKey)
+    }
+  }
+
+  // Messages arrive over a data-swarm connection (store.replicate), not the
+  // chat connection, so a chat peer alone does not bring history.
+  #channelHasReplicationPeer(channelKey) {
+    for (const core of this.#channelCores.get(channelKey)?.values() || []) {
+      if (core.peers?.length > 0) return true
+    }
+    return false
+  }
+
+  #refreshChannelDataDiscovery(channelKey) {
+    freshLookup(this.#channelDiscoveries.get(channelKey))
+  }
+
+  // Re-lookup a newly joined channel a few times, the chat topic while it has
+  // no chat connection and the data topic while none of its cores has a
+  // replication peer, then stop (docs/protocol/v2/discovery.md §4).
+  // The same schedule runs again whenever a connection closes (see
+  // #refreshChannelsAfterPeerLoss); one schedule per channel at a time. A
+  // channel whose schedule ended without peers is quiet: a closing connection
+  // (of any channel or file) does not restart it for
+  // CHANNEL_QUIET_REFRESH_INTERVAL.
+  #scheduleChannelJoinRefresh(channelKey) {
+    if (this.#channelRefreshActive.has(channelKey)) return
+    this.#channelRefreshActive.add(channelKey)
+    const done = () => this.#channelRefreshActive.delete(channelKey)
+    let step = 0
+    const next = () => {
+      const delay = CHANNEL_JOIN_REFRESH_DELAYS[step++]
+      if (delay === undefined) {
+        // Still no peers: other connections closing do not start this
+        // channel's lookups again for a while.
+        this.#channelQuietUntil.set(
+          channelKey,
+          Date.now() + CHANNEL_QUIET_REFRESH_INTERVAL
+        )
+        return done()
+      }
+      const previous = step > 1 ? CHANNEL_JOIN_REFRESH_DELAYS[step - 2] : 0
+      const timer = setTimeout(() => {
+        this.#channelRefreshTimers.delete(timer)
+        const chatDiscovery = this.#channelChatDiscoveries.get(channelKey)
+        if (!chatDiscovery) return done()
+        const needChat = (this.#channelPeers.get(channelKey)?.size || 0) === 0
+        const needData = !this.#channelHasReplicationPeer(channelKey)
+        if (!needChat && !needData) {
+          this.#channelQuietUntil.delete(channelKey)
+          return done()
+        }
+        if (needData) this.#refreshChannelDataDiscovery(channelKey)
+        if (needChat) freshLookup(chatDiscovery)
+        next()
+      }, delay - previous)
+      timer.unref?.()
+      this.#channelRefreshTimers.add(timer)
+    }
+    next()
+  }
+
+  // A phone that moves between Wi-Fi and cellular gets a new address. A
+  // connection that does not survive it dies only when it times out (~13 s
+  // after switching to Wi-Fi on a real phone), and peers redial only after
+  // that. Hyperswarm sends a keep-alive on every connection when the network
+  // changes; a connection whose sends then hit a retransmission timeout
+  // within NETWORK_CHANGE_PROBE_MS is dropped and the channels are looked up
+  // again. Received bytes are no signal: right after Wi-Fi comes up, peers'
+  // packets still arrive over cellular while ours no longer reach them, and an
+  // idle healthy connection hears only a keep-alive every 5 s. Dropping every connection at once made
+  // switches to cellular, whose connections mostly survive, slower
+  // (2026-12-08).
+  #reconnectOnNetworkChange(swarm) {
+    swarm.dht?.on?.('network-change', () => {
+      if (swarm.destroyed) return
+      const rtoCount = conn => conn.rawStream?.rtoCount ?? 0
+      const marks = new Map(
+        [...swarm.connections].map(conn => [conn, rtoCount(conn)])
+      )
+      const timer = setTimeout(() => {
+        if (swarm.destroyed) return
+        let dropped = 0
+        for (const [conn, before] of marks) {
+          if (conn.destroyed || rtoCount(conn) <= before) continue
+          // Redial the same peer at once, alongside the lookup below.
+          const key = conn.remotePublicKey
+          if (key) conn.once('close', () => this.#redialPeer(swarm, key))
+          conn.destroy()
+          dropped += 1
+        }
+        if (dropped === 0) return
+        this.#log('info', `Network changed; reconnecting ${dropped} peers`)
+        for (const [channelKey, chat] of this.#channelChatDiscoveries) {
+          freshLookup(chat)
+          this.#refreshChannelDataDiscovery(channelKey)
+        }
+      }, NETWORK_CHANGE_PROBE_MS)
+      timer.unref?.()
+    })
+  }
+
+  // An explicit peer is dialled until it connects; it stops being explicit
+  // once it does (or after REDIAL_WINDOW_MS) and is then handled as usual.
+  #redialPeer(swarm, publicKey) {
+    if (swarm.destroyed) return
+    swarm.joinPeer(publicKey)
+    let timer = null
+    const release = () => {
+      clearTimeout(timer)
+      swarm.off('connection', onconnection)
+      if (!swarm.destroyed) swarm.leavePeer(publicKey)
+    }
+    const onconnection = conn => {
+      if (b4a.equals(conn.remotePublicKey, publicKey)) release()
+    }
+    swarm.on('connection', onconnection)
+    timer = setTimeout(release, REDIAL_WINDOW_MS)
+    timer.unref?.()
+  }
+
+  // A channel that loses its last chat or replication connection looks its
+  // topics up again. Hyperswarm does not redial a connection the other side
+  // opened, and its own re-lookup on a network change runs while the dead
+  // connection still counts, so after a phone switched from cellular to Wi-Fi
+  // nothing reconnected the file swarm for over 4 minutes (2026-12-07).
+  #refreshChannelsAfterPeerLoss() {
+    if (!this.#swarm || this.#swarm.destroyed) return
+    const now = Date.now()
+    for (const channelKey of this.#channelChatDiscoveries.keys()) {
+      if ((this.#channelQuietUntil.get(channelKey) || 0) > now) continue
+      this.#scheduleChannelJoinRefresh(channelKey)
     }
   }
 
@@ -1773,34 +2051,80 @@ export class MobileP2PCore {
     return this.#channels.some(channel => channel.channelKey === channelKey)
   }
 
-  async #getNextChannelMessageTimestamp(channelKey) {
-    const coresMap = this.#channelCores.get(channelKey)
-    const now = Date.now()
-    const limit = now + SIGNED_TS_FUTURE_LIMIT_MS
-    let maxTimestamp = 0
+  // Per channel: how far each core has been read, the timestamps of valid
+  // entries and this node's own entries by author and id. Each write reads
+  // only what was appended since the last one; scanning the whole history
+  // on every send made a phone's sends slower as the channel grew (0.6 s on
+  // a new channel, 2.3 s after a few hundred messages, 2026-12-08).
+  // Scans run one at a time per channel, so a send never reads an entry
+  // twice alongside the background build after start.
+  #refreshChannelHistoryIndex(channelKey) {
+    let index = this.#channelHistoryIndex.get(channelKey)
+    if (!index) {
+      index = {
+        scanned: new Map(),
+        // Ascending, so the largest ts within the future limit is a binary
+        // search whatever the clock says at send time.
+        timestamps: [],
+        ownEntries: new Map(),
+        refreshing: Promise.resolve(),
+      }
+      this.#channelHistoryIndex.set(channelKey, index)
+    }
+    const run = index.refreshing.then(() =>
+      this.#scanChannelHistory(channelKey, index)
+    )
+    index.refreshing = run.catch(() => {})
+    return run
+  }
 
-    if (coresMap) {
-      for (const [, core] of coresMap) {
-        for (let i = 0; i < core.length; i++) {
-          try {
-            // A missing peer block must not prevent this writer sending offline.
-            const entry = await core.get(i, { wait: false })
-            if (entry === null) break
-            if (
-              entry.ts <= limit &&
-              (readSignedMessageEntry(entry, channelKey) ||
-                readSignedProfileEntry(entry, channelKey, now))
-            ) {
-              maxTimestamp = Math.max(maxTimestamp, entry.ts)
-            }
-          } catch {
-            break
-          }
+  async #scanChannelHistory(channelKey, index) {
+    const coresMap = this.#channelCores.get(channelKey)
+    if (!coresMap) return index
+    const localKeyHex = this.#channelLocalCoreKey.get(channelKey)
+    const now = Date.now()
+    for (const [coreKeyHex, core] of coresMap) {
+      let i = index.scanned.get(coreKeyHex) || 0
+      for (; i < core.length; i++) {
+        let entry
+        try {
+          // A missing peer block must not prevent this writer sending
+          // offline; it is read again on the next call.
+          entry = await core.get(i, { wait: false })
+        } catch {
+          break
+        }
+        if (entry === null) break
+        if (
+          readSignedMessageEntry(entry, channelKey) ||
+          readSignedProfileEntry(entry, channelKey, now)
+        ) {
+          insertSorted(index.timestamps, entry.ts)
+        }
+        if (coreKeyHex === localKeyHex && isSignedEntry(entry)) {
+          index.ownEntries.set(`${entry.body?.author}:${entry.body?.id}`, entry)
         }
       }
+      index.scanned.set(coreKeyHex, i)
     }
+    return index
+  }
 
-    return Math.max(now, maxTimestamp + 1)
+  // ts = max(now, largest valid ts + 1), counting only ts no more than
+  // SIGNED_TS_FUTURE_LIMIT_MS ahead of now.
+  async #getNextChannelMessageTimestamp(channelKey) {
+    const { timestamps } = await this.#refreshChannelHistoryIndex(channelKey)
+    const now = Date.now()
+    const limit = now + SIGNED_TS_FUTURE_LIMIT_MS
+    let low = 0
+    let high = timestamps.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (timestamps[mid] <= limit) low = mid + 1
+      else high = mid
+    }
+    const largest = low > 0 ? timestamps[low - 1] : 0
+    return Math.max(now, largest + 1)
   }
 
   #setupChannelAppendListener(core, channelKey) {
@@ -1898,6 +2222,11 @@ export class MobileP2PCore {
       core.download({ start: 0, end: -1 })
       const normalizedCoreKey = b4a.toString(core.key, 'hex')
       coresMap.set(normalizedCoreKey, core)
+      // Learned from a chat hello: look the data topic up now, or its blocks
+      // wait for the next scheduled (or ten-minute) lookup.
+      if (!this.#channelHasReplicationPeer(channelKey)) {
+        this.#refreshChannelDataDiscovery(channelKey)
+      }
       this.#setupChannelAppendListener(core, channelKey)
       const channel = this.#channels.find(c => c.channelKey === channelKey)
       if (channel && !channel.writerCoreKeys?.includes(normalizedCoreKey)) {
@@ -2700,6 +3029,8 @@ export class MobileP2PCore {
       if (!localChannel) continue
 
       const peers = this.#channelPeers.get(localChannel.channelKey)
+      // A channel with a peer again is no longer quiet: losing it refreshes.
+      this.#channelQuietUntil.delete(localChannel.channelKey)
       if (peers) {
         peers.set(peerId, {
           peerId,
@@ -2761,6 +3092,7 @@ export class MobileP2PCore {
       return
     }
     this.#sendCurrentChannelPresence(stream)
+    this.#accountSync?.attachStream(stream)
 
     stream.on('data', async data => {
       let lines
@@ -2782,6 +3114,10 @@ export class MobileP2PCore {
           if (!isV2Frame(message)) continue
           if (isSessionFrame(message)) {
             this.#processSessionFrame(stream, message)
+            continue
+          }
+          if (message?.type === ACCOUNT_HELLO_TYPE) {
+            await this.#accountSync?.handleMessage(stream, message)
             continue
           }
           if (this.#processChannelScopeMessage(stream, message)) continue
@@ -2917,10 +3253,17 @@ export class MobileP2PCore {
 
   /**
    * Waits for a peer that offers a drive with /<cid>. Keys in `triedKeys` are
-   * skipped, and every returned key is added to it. The caller closes the
+   * skipped, and every returned key is added to it; keys in `stalledKeys` are
+   * picked only when no other untried key is offered. The caller closes the
    * returned read-only drive.
    */
-  async #waitForRemoteCidDrive(cid, timeout, transferId, triedKeys) {
+  async #waitForRemoteCidDrive(
+    cid,
+    timeout,
+    transferId,
+    triedKeys,
+    stalledKeys = new Map()
+  ) {
     const { topic, topicHex, wantKey } = this.#getCidInfo(cid)
     // This node's own drive is only written after verification; it is tried
     // first, is not closed by the caller, and goes through the same CID check.
@@ -2955,7 +3298,8 @@ export class MobileP2PCore {
           for (const peer of this.#cidDrivePeers) peer.want(topic, wantKey)
         }
 
-        const keyHex = [...offers].find(key => !triedKeys.has(key))
+        const untried = [...offers].filter(key => !triedKeys.has(key))
+        const keyHex = untried.find(key => !stalledKeys.has(key)) ?? untried[0]
         // Hyperswarm looks a topic up again only every 10 minutes. A seed
         // that announced after our first lookup (e.g. a link shared right
         // after publishing) would never be found within the timeout.
@@ -3019,39 +3363,6 @@ export class MobileP2PCore {
     }
   }
 
-  // One-time move from the 0.5.x shared-key drive (file-privacy §8). Only
-  // content that recomputes to its CID is copied; anything else stays missing
-  // and reports an error.
-  async #migrateLegacyCidDrive(cid, drive) {
-    const driveKey = `/${cid}`
-    const legacy = new Hyperdrive(
-      this.#store.namespace(getCidInfo(cid).legacyDriveName)
-    )
-    try {
-      await legacy.ready()
-      if (!(await this.#hasLocalCidContent(legacy, driveKey))) return
-      const actual = await calculateCid({
-        stream: legacy.createReadStream(driveKey, { wait: false }),
-      })
-      if (actual.cid !== cid) return
-      await new Promise((resolve, reject) => {
-        const writeStream = drive.createWriteStream(driveKey)
-        writeStream.on('finish', resolve)
-        writeStream.on('error', reject)
-        legacy
-          .createReadStream(driveKey, { wait: false })
-          .on('error', reject)
-          .pipe(writeStream)
-      })
-      await legacy.clear(driveKey).catch(() => {})
-      this.#log('info', `Migrated ${cid.slice(0, 16)} to its own seed drive`)
-    } catch (err) {
-      this.#log('warn', `Failed to migrate ${cid.slice(0, 16)}: ${err.message}`)
-    } finally {
-      await legacy.close().catch(() => {})
-    }
-  }
-
   async #clearLocalCidContent(cid, driveName) {
     try {
       const drive = await this.#getOrCreateDrive(driveName)
@@ -3074,9 +3385,6 @@ export class MobileP2PCore {
   async #restoreHolding(cid) {
     const { driveName } = this.#getCidInfo(cid)
     const drive = await this.#getOrCreateDrive(driveName)
-    if (!(await this.#hasLocalCidContent(drive, `/${cid}`))) {
-      await this.#migrateLegacyCidDrive(cid, drive)
-    }
     if (!(await this.#hasLocalCidContent(drive, `/${cid}`))) {
       this.#setSeedState(cid, {
         status: 'error',
@@ -3429,13 +3737,47 @@ export class MobileP2PCore {
     }
   }
 
+  // F3: a crash after a download is saved but before its holding is written
+  // leaves a file nothing points at; drop it while the core owns the folder.
+  #removeStrayDownloads() {
+    let names = []
+    try {
+      names = fs.readdirSync(this.#downloadPath)
+    } catch {
+      return
+    }
+    if (names.length === 0) return
+    // Only with a holdings list read in full: a missing or unreadable one
+    // would make every saved file look stray, and data is never removed
+    // silently.
+    if (!this.#holdingsLoaded) {
+      this.#log('warn', 'Holdings were not read; leaving downloads untouched')
+      return
+    }
+    for (const strayPath of getStrayDownloadPaths(
+      names,
+      this.#holdings,
+      this.#downloadPath,
+      path
+    )) {
+      safeRm(strayPath)
+      this.#log(
+        'info',
+        `Removed unrecorded download ${path.basename(strayPath)}`
+      )
+    }
+  }
+
   #loadHoldings() {
     const filePath = path.join(this.#storagePath, HOLDINGS_FILE)
+    this.#holdingsLoaded = false
     try {
       if (!fs.existsSync(filePath)) return []
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
       if (!Array.isArray(parsed)) return []
-      return parsed.map(record => this.#normalizeHolding(record))
+      const holdings = parsed.map(record => this.#normalizeHolding(record))
+      this.#holdingsLoaded = true
+      return holdings
     } catch (err) {
       this.#log('warn', `Failed to load holdings: ${err.message}`)
       return []
@@ -3445,6 +3787,7 @@ export class MobileP2PCore {
   #saveHoldings() {
     const filePath = path.join(this.#storagePath, HOLDINGS_FILE)
     atomicWrite(filePath, JSON.stringify(this.#holdings, null, 2))
+    this.#scheduleAccountSyncReconcile()
   }
 
   #loadChannels() {
@@ -3453,7 +3796,15 @@ export class MobileP2PCore {
       if (!fs.existsSync(filePath)) return []
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
       if (!Array.isArray(parsed)) return []
-      return parsed.map(record => normalizeChannelRecord(record))
+      const loaded = []
+      const unrecognized = []
+      for (const record of parsed) {
+        const channel = normalizeChannelRecord(record)
+        if (channel) loaded.push(channel)
+        else unrecognized.push(record)
+      }
+      keepUnrecognizedRecords(filePath, unrecognized)
+      return loaded
     } catch (err) {
       this.#log('warn', `Failed to load channels: ${err.message}`)
       return []
@@ -3464,6 +3815,575 @@ export class MobileP2PCore {
     const filePath = path.join(this.#storagePath, CHANNELS_FILE)
     atomicWrite(filePath, JSON.stringify(this.#channels, null, 2))
     this.#emitSnapshot()
+    this.#scheduleAccountSyncReconcile()
+  }
+
+  // ---- Account sync (docs/protocol/v2/chat.md §8) ----
+  // The built-in node has one user: the signed-in identity registers its
+  // sync key here. This device publishes its groups and held files to the
+  // account log and applies groups and file records from the other devices.
+  // Profile entries are kept in the log but not applied: the app has no
+  // editable profile.
+
+  async #startAccountSync() {
+    const filePath = path.join(this.#storagePath, ACCOUNT_SYNC_FILE)
+    // The log is scanned (and may receive entries) before the core is ready;
+    // applying them needs a ready core, so they wait instead of failing and
+    // being dropped until the next restart.
+    const gate = new Promise(resolve => {
+      this.#openAccountSyncGate = resolve
+    })
+    this.#accountSync = new AccountSyncLog({
+      store: this.#store,
+      swarm: this.#swarm,
+      chatSwarm: this.#chatSwarm,
+      b4a,
+      secretbox: nacl.secretbox,
+      refreshDelays: CHANNEL_JOIN_REFRESH_DELAYS,
+      load: () =>
+        fs.existsSync(filePath)
+          ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
+          : null,
+      save: state => atomicWrite(filePath, JSON.stringify(state)),
+      onChange: event =>
+        this.#enqueueAccountSync(async () => {
+          await gate
+          return this.#applyAccountSyncChange(event)
+        }),
+    })
+    await this.#accountSync.start()
+    this.#scheduleAccountSyncReconcile()
+    this.#scheduleKeepAllFiles()
+  }
+
+  async registerAccountSync(input = {}) {
+    this.#ensureReady()
+    await this.#accountSync.register(input.address, input.syncKey)
+    const address = String(input.address).toLowerCase()
+    if (typeof input.keepAllFiles === 'boolean') {
+      this.#accountSync.setKeepAllFiles(address, input.keepAllFiles)
+    }
+    await this.#enqueueAccountSync(() => this.#reconcileAccountSync(address))
+    this.#scheduleKeepAllFiles()
+    this.#emitSnapshot()
+    return this.getAccountSyncStatus({ address })
+  }
+
+  async unregisterAccountSync(input = {}) {
+    this.#ensureReady()
+    const status = await this.#accountSync.unregister(input.address)
+    this.#emitSnapshot()
+    return status
+  }
+
+  // ---- Quick send (docs/protocol/v2/chat.md §8.4) ----
+
+  #requireQuickSendAccount(input = {}) {
+    this.#ensureReady()
+    const address = String(input.address || '').toLowerCase()
+    if (!address || !this.#accountSync?.has(address)) {
+      throw new QuickSendError(
+        'Account sync is not set up for this account on this device',
+        'ACCOUNT_SYNC_REQUIRED'
+      )
+    }
+    return address
+  }
+
+  /**
+   * Whether this device can serve `cid`: a holding whose content was not
+   * found missing. Holdings are checked at `/<cid>` when seeding resumes
+   * after start; until then the record stands, once the check fails it no
+   * longer does.
+   */
+  #holds(cid) {
+    return (
+      this.#holdings.some(holding => holding.cid === cid) &&
+      this.#seedStates.get(cid)?.localAvailable !== false
+    )
+  }
+
+  listQuickSend(input = {}) {
+    const address = this.#requireQuickSendAccount(input)
+    const page = pageQuickSendItems(
+      this.#accountSync.list(address, { kind: QUICK_SEND_KIND }),
+      {
+        before: input.before,
+        limit: input.limit,
+        localDeviceId: this.#accountSync.deviceIdFor(address),
+      }
+    )
+    return {
+      ...page,
+      items: page.items.map(item =>
+        item.type === 'file'
+          ? {
+              ...item,
+              localAvailable: this.#holds(item.cid),
+              receiving: this.#quickSendDownloads.has(item.cid),
+            }
+          : item
+      ),
+    }
+  }
+
+  /** Text (`{text}`) or a file this device holds (`{cid}`). */
+  async sendQuickSend(input = {}) {
+    const address = this.#requireQuickSendAccount(input)
+    const platform = input.platform === 'ios' ? 'ios' : 'android'
+    let data
+    if (input.cid !== undefined) {
+      const holding = this.#holdings.find(item => item.cid === input.cid)
+      if (!holding || !this.#holds(holding.cid)) {
+        throw new QuickSendError(
+          'Publish the file on this device before sending it'
+        )
+      }
+      data = buildQuickSendData({
+        type: 'file',
+        cid: holding.cid,
+        fileName: holding.fileName,
+        size: Number(holding.size) || 0,
+        platform,
+      })
+    } else {
+      data = buildQuickSendData({ type: 'text', text: input.text, platform })
+    }
+    const entry = await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id: newQuickSendId(randomBytes),
+      data,
+    })
+    this.#quickSendRevision += 1
+    this.#emitSnapshot()
+    return toQuickSendItem(entry, this.#accountSync.deviceIdFor(address))
+  }
+
+  // Random-match Gomoku (docs/protocol/v2/gomoku.md). One game per app:
+  // every lobby visit gets its own swarm with a random key pair, never the
+  // node's own keys (§2). State changes are pushed as gomoku.state.
+  getGomoku() {
+    return this.#gomoku ? this.#gomoku.getState() : idleGomokuState()
+  }
+
+  startGomoku(input = {}) {
+    return this.#ensureGomoku().start(input.mode)
+  }
+
+  nextGomoku(input = {}) {
+    return this.#ensureGomoku().next(input.mode)
+  }
+
+  leaveGomoku() {
+    const match = this.#gomoku
+    this.#gomoku = null
+    match?.destroy()
+    return idleGomokuState()
+  }
+
+  sendGomokuMessage(input = {}) {
+    this.#activeGomoku().send(input.text)
+    return this.getGomoku()
+  }
+
+  playGomokuMove(input = {}) {
+    return this.#activeGomoku().move(input.cell)
+  }
+
+  #activeGomoku() {
+    if (!this.#gomoku) throw new GomokuError('No opponent', 'NOT_MATCHED')
+    return this.#gomoku
+  }
+
+  #ensureGomoku() {
+    if (this.#gomoku) return this.#gomoku
+    const match = new GomokuMatch({
+      createSwarm: () =>
+        this.#createSwarm({
+          seed: randomBytes(32),
+          maxPeers: 16,
+          bootstrap: this.#bootstrap,
+          firewall: () => false,
+          connectionKeepAlive: 5000,
+          relayThrough: this.#relayThrough,
+        }),
+      Protomux,
+      c,
+      b4a,
+      log: event => this.#log('info', `[Gomoku] ${event}`),
+      onUpdate: state => {
+        if (this.#gomoku === match) this.#send('gomoku.state', { state })
+      },
+    })
+    this.#gomoku = match
+    return match
+  }
+
+  async deleteQuickSend(input = {}) {
+    const address = this.#requireQuickSendAccount(input)
+    const exists =
+      isQuickSendId(input.id) &&
+      this.#accountSync
+        .list(address, { kind: QUICK_SEND_KIND })
+        .some(entry => entry.id === input.id)
+    if (!exists) {
+      throw new QuickSendError('Quick send item not found', 'NOT_FOUND')
+    }
+    await this.#accountSync.append(address, {
+      kind: QUICK_SEND_KIND,
+      id: input.id,
+      deleted: true,
+    })
+    this.#quickSendRevision += 1
+    this.#emitSnapshot()
+  }
+
+  #getQuickSendReceived() {
+    if (!this.#quickSendReceived) {
+      let text = ''
+      try {
+        text = fs.readFileSync(
+          path.join(this.#storagePath, QUICK_SEND_RECEIVED_FILE),
+          'utf8'
+        )
+      } catch {}
+      this.#quickSendReceived = parseAutoReceived(text)
+    }
+    return this.#quickSendReceived
+  }
+
+  #markQuickSendReceived(items) {
+    const received = this.#getQuickSendReceived()
+    for (const item of items) received.set(item.id, item.sentAt)
+    try {
+      atomicWrite(
+        path.join(this.#storagePath, QUICK_SEND_RECEIVED_FILE),
+        serializeAutoReceived(received)
+      )
+    } catch (err) {
+      this.#log(
+        'warn',
+        `Failed to save auto-received quick send items: ${err.message}`
+      )
+    }
+  }
+
+  /**
+   * Fetches small, recent files another device sent (chat.md §8.4), once per
+   * item: an item fetched before, or already here when it arrived, is
+   * recorded and not fetched again, so a file deleted later stays deleted.
+   */
+  #autoReceiveQuickSend(address, entries) {
+    const localDeviceId = this.#accountSync?.deviceIdFor(address)
+    const received = this.#getQuickSendReceived()
+    const alreadyHere = []
+    for (const entry of entries) {
+      const item = toQuickSendItem(entry, localDeviceId)
+      if (
+        !item ||
+        this.#quickSendDownloads.has(item.cid) ||
+        !shouldAutoReceive(item, { received })
+      ) {
+        continue
+      }
+      if (this.#holds(item.cid)) {
+        alreadyHere.push(item)
+        continue
+      }
+      this.#quickSendDownloads.add(item.cid)
+      this.downloadLink({ link: buildMostLink(item.cid, item.fileName) })
+        .then(() => this.#markQuickSendReceived([item]))
+        .catch(err => {
+          this.#log(
+            'warn',
+            `Quick send download of ${item.cid} failed: ${err.message}`
+          )
+        })
+        .finally(() => {
+          this.#quickSendDownloads.delete(item.cid)
+          this.#quickSendRevision += 1
+          this.#emitSnapshot()
+        })
+    }
+    if (alreadyHere.length > 0) this.#markQuickSendReceived(alreadyHere)
+  }
+
+  getAccountSyncStatus(input = {}) {
+    this.#ensureReady()
+    const status = this.#accountSync.status(input.address)
+    if (!status.registered) return status
+    const address = String(input.address).toLowerCase()
+    return {
+      ...status,
+      missingFiles: this.#keepAllCandidates(address).length,
+    }
+  }
+
+  #getKeepAllSkipped() {
+    if (!this.#keepAllSkipped) {
+      this.#keepAllSkipped = new Set()
+      try {
+        const parsed = JSON.parse(
+          fs.readFileSync(
+            path.join(this.#storagePath, KEEP_ALL_SKIPPED_FILE),
+            'utf8'
+          )
+        )
+        if (Array.isArray(parsed)) {
+          for (const cid of parsed) {
+            if (typeof cid === 'string') this.#keepAllSkipped.add(cid)
+          }
+        }
+      } catch {}
+    }
+    return this.#keepAllSkipped
+  }
+
+  #saveKeepAllSkipped() {
+    try {
+      atomicWrite(
+        path.join(this.#storagePath, KEEP_ALL_SKIPPED_FILE),
+        JSON.stringify([...this.#getKeepAllSkipped()])
+      )
+    } catch (err) {
+      this.#log('warn', `Failed to save keep-all skip list: ${err.message}`)
+    }
+  }
+
+  #inAccountFileList(cid) {
+    return (this.#accountSync?.addresses() || []).some(address =>
+      this.#accountSync
+        .list(address, { kind: 'file' })
+        .some(entry => entry.id === cid)
+    )
+  }
+
+  /** Account files "keep all" would fetch: missing here, not deleted here. */
+  #keepAllCandidates(address) {
+    const skipped = this.#getKeepAllSkipped()
+    return this.#syncedFiles(address).filter(file => !skipped.has(file.cid))
+  }
+
+  // "Keep all my files on this device": download, by CID, every file in the
+  // account's list this device does not hold; downloads seed as usual.
+  #scheduleKeepAllFiles(delay = 0) {
+    if (this.#keepAllFilesRun) {
+      this.#keepAllFilesAgainDelay = Math.min(
+        this.#keepAllFilesAgainDelay ?? delay,
+        delay
+      )
+      return
+    }
+    clearTimeout(this.#keepAllFilesTimer)
+    this.#keepAllFilesTimer = setTimeout(() => {
+      this.#keepAllFilesTimer = null
+      this.#keepAllFilesRun = this.#keepAllFiles().finally(() => {
+        this.#keepAllFilesRun = null
+        const againDelay = this.#keepAllFilesAgainDelay
+        this.#keepAllFilesAgainDelay = null
+        if (againDelay !== null) this.#scheduleKeepAllFiles(againDelay)
+      })
+    }, delay)
+    this.#keepAllFilesTimer.unref?.()
+  }
+
+  async #keepAllFiles() {
+    let missing = 0
+    for (const address of this.#accountSync?.addresses() || []) {
+      if (!this.#accountSync.keepsAllFiles(address)) continue
+      for (const file of this.#keepAllCandidates(address)) {
+        if (!this.#accountSync?.keepsAllFiles(address)) return
+        try {
+          await this.downloadLink({ link: file.shareLink })
+        } catch (err) {
+          missing += 1
+          this.#log(
+            'warn',
+            `Keep-all download of ${file.cid} failed: ${err.message}`
+          )
+        }
+      }
+    }
+    if (missing > 0 && this.#accountSync) {
+      this.#scheduleKeepAllFiles(KEEP_ALL_FILES_RETRY_MS)
+    }
+  }
+
+  #enqueueAccountSync(task) {
+    const run = this.#accountSyncQueue.then(task)
+    this.#accountSyncQueue = run.catch(err => {
+      this.#log('warn', `Account sync failed: ${err.message}`)
+    })
+    return this.#accountSyncQueue
+  }
+
+  #scheduleAccountSyncReconcile() {
+    if (!this.#accountSync?.hasAccounts() || this.#accountSyncTimer) return
+    this.#accountSyncTimer = setTimeout(() => {
+      this.#accountSyncTimer = null
+      this.#enqueueAccountSync(async () => {
+        for (const address of this.#accountSync?.addresses() || []) {
+          await this.#reconcileAccountSync(address)
+        }
+      })
+    }, ACCOUNT_SYNC_RECONCILE_DELAY)
+    this.#accountSyncTimer.unref?.()
+  }
+
+  /** Same record shapes the desktop engine publishes for channel and file. */
+  #accountSyncRecords() {
+    const records = new Map()
+    for (const channel of this.#channels) {
+      records.set(`channel:${channel.channelKey}`, {
+        channelId: channel.channelId,
+        channelKey: channel.channelKey,
+        type: channel.type,
+        createdAt: channel.createdAt,
+        remark: channel.remark || '',
+        pinned: channel.pinned === true,
+      })
+    }
+    for (const holding of this.#holdings) {
+      records.set(`file:${holding.cid}`, {
+        cid: holding.cid,
+        fileName: holding.fileName,
+        size: Number(holding.size) || 0,
+        source: holding.source || 'published',
+        publishedAt: holding.createdAt,
+      })
+    }
+    return records
+  }
+
+  #hashAccountSyncRecord(record) {
+    return canonicalJson(record)
+  }
+
+  async #reconcileAccountSync(address) {
+    if (!this.#accountSync?.has(address)) return
+    const records = this.#accountSyncRecords()
+    const published = this.#accountSync.getPublished(address)
+    let changed = false
+    for (const [key, record] of records) {
+      const hash = this.#hashAccountSyncRecord(record)
+      if (published.get(key) === hash) continue
+      const [kind, ...rest] = key.split(':')
+      // A first publish leaves out empty remark/pinned so a new device does
+      // not overwrite the settings other devices already have (last writer
+      // wins). Later changes, including clearing, are published as is.
+      const data = { ...record }
+      if (kind === 'channel' && !published.has(key)) {
+        if (!data.remark) delete data.remark
+        if (!data.pinned) delete data.pinned
+      }
+      await this.#accountSync.append(address, {
+        kind,
+        id: rest.join(':'),
+        data,
+      })
+      published.set(key, hash)
+      changed = true
+    }
+    for (const key of [...published.keys()]) {
+      if (records.has(key)) continue
+      const [kind, ...rest] = key.split(':')
+      // Leaving a group is shared; no longer holding a file is not, the file
+      // stays in the account's file list.
+      if (kind === 'channel') {
+        await this.#accountSync.append(address, {
+          kind,
+          id: rest.join(':'),
+          deleted: true,
+        })
+      }
+      published.delete(key)
+      changed = true
+    }
+    if (changed) this.#accountSync.setPublished(address, published)
+  }
+
+  async #applyAccountSyncChange({ address, changed }) {
+    const localDevice = this.#accountSync?.deviceIdFor(address)
+    const latest = new Map()
+    for (const entry of changed) {
+      if (entry.deviceId === localDevice) continue
+      latest.set(`${entry.kind}:${entry.id}`, entry)
+    }
+    const sends = [...latest.values()].filter(
+      entry => entry.kind === QUICK_SEND_KIND
+    )
+    if (sends.length > 0) {
+      this.#quickSendRevision += 1
+      this.#autoReceiveQuickSend(address, sends)
+      this.#emitSnapshot()
+    }
+    const applied = []
+    for (const [key, entry] of latest) {
+      if (entry.kind === 'channel') {
+        const existing = this.#channels.find(
+          channel => channel.channelKey === entry.id
+        )
+        if (entry.deleted) {
+          if (existing) await this.leaveChannel({ name: entry.id })
+        } else {
+          const data = entry.data || {}
+          const resolved = resolveChannelHandle(data.channelId)
+          if (!resolved || resolved.channelKey !== entry.id) continue
+          if (!existing) {
+            await this.createChannel({ name: data.channelId, type: data.type })
+          }
+          const channel = this.#resolveChannel(entry.id)
+          if (Object.prototype.hasOwnProperty.call(data, 'remark')) {
+            channel.remark = normalizeChannelRemark(data.remark)
+          }
+          if (Object.prototype.hasOwnProperty.call(data, 'pinned')) {
+            channel.pinned = data.pinned === true
+          }
+          this.#saveChannels()
+        }
+      } else if (entry.kind !== 'file') {
+        continue
+      }
+      applied.push(key)
+    }
+    if (applied.length === 0) return
+    // Record what is now local so it is not published back as this device's.
+    const published = this.#accountSync.getPublished(address)
+    const records = this.#accountSyncRecords()
+    for (const key of applied) {
+      const record = records.get(key)
+      if (record) published.set(key, this.#hashAccountSyncRecord(record))
+    }
+    this.#accountSync.setPublished(address, published)
+    this.#emitSnapshot()
+    if (applied.some(key => key.startsWith('file:'))) {
+      this.#scheduleKeepAllFiles()
+    }
+  }
+
+  /** Files in the account's list that this device does not hold. */
+  #syncedFiles(address) {
+    if (!address || !this.#accountSync?.has(address)) return []
+    const held = new Set(this.#holdings.map(holding => holding.cid))
+    return this.#accountSync
+      .list(address, { kind: 'file' })
+      .filter(entry => !held.has(entry.id))
+      .map(entry => {
+        const fileName = sanitizeFilename(entry.data?.fileName || entry.id)
+        return {
+          cid: entry.id,
+          fileName,
+          size: Number(entry.data?.size) || 0,
+          status: 'paused',
+          topicJoined: false,
+          peerCount: 0,
+          source:
+            entry.data?.source === 'published' ? 'published' : 'downloaded',
+          shareLink: buildMostLink(entry.id, fileName),
+          localAvailable: false,
+          accountOnly: true,
+        }
+      })
   }
 
   #nodeId() {
@@ -3472,6 +4392,21 @@ export class MobileP2PCore {
     } catch {
       return 'android'
     }
+  }
+
+  #trackConnectionPath(conn, label) {
+    logConnectionPath(conn, label, line =>
+      this.#log('info', line.replace('[MostBox] ', ''))
+    )
+    conn.on('most-path', () => this.#emitNetworkStatus())
+  }
+
+  // Counts by path (docs/connection-path-design.md).
+  #connectionPaths() {
+    return countConnectionPaths([
+      ...(this.#swarm?.connections || []),
+      ...(this.#chatSwarm?.connections || []),
+    ])
   }
 
   #peerCount() {

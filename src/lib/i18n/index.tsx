@@ -90,7 +90,7 @@ function formatLocalizedTime(locale: Locale, formattedTime: string) {
   return formattedTime.replace(/(上午|下午)(?=\d)/, '$1 ')
 }
 
-function readStoredLocale() {
+export function readStoredLocale() {
   if (typeof window === 'undefined') return DEFAULT_LOCALE
   try {
     return normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY))

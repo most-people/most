@@ -30,35 +30,41 @@ MAC(key, purpose, data...) = HMAC-SHA256(key, label(purpose) ‖ data...)
 KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字节子密钥
 ```
 
-这些原语输出均为 32 字节。topic 的具体用途标签按 §3.3 登记；Ping 使用 `p2p-ping/topic`。变长字段是否以零字节结尾以各用途公式为准，不得自行增加分隔符。
+这些原语输出均为 32 字节。topic 的具体用途标签按 §3.3 登记。变长字段是否以零字节结尾以各用途公式为准，不得自行增加分隔符。
 
 ### 3.3 v2 用到的全部标签
 
-| 标签 `purpose`                                           | 用途                               | 定义处          |
-| -------------------------------------------------------- | ---------------------------------- | --------------- |
-| `topic/file`                                             | 文件 topic                         | file-privacy §3 |
-| `file/want-key`                                          | `want` 证明密钥                    | file-privacy §4 |
-| `file/want`                                              | `want` 证明                        | file-privacy §4 |
-| `cid-drive/name`                                         | 本节点 CID drive 名                | file-privacy §6 |
-| `channel/id`                                             | 频道公开 ID                        | channel-keys §3 |
-| `channel/public`                                         | 公开频道凭证（由名字派生）         | channel-keys §4 |
-| `channel/legacy`                                         | v1 频道迁移凭证                    | channel-keys §7 |
-| `topic/channel-replication`                              | 频道复制 topic（文件 swarm）       | channel-keys §3 |
-| `topic/channel-chat`                                     | 频道聊天 topic（聊天 swarm）       | channel-keys §3 |
-| `channel/proof-key`                                      | 持有证明密钥                       | channel-keys §5 |
-| `channel/proof`                                          | 持有证明                           | channel-keys §5 |
-| `channel/writer`                                         | 本节点 writer core 密钥种子        | channel-keys §6 |
-| `channel/encryption`                                     | 预留：频道加密密钥                 | channel-keys §6 |
-| `chat/message`                                           | 消息签名                           | signatures §4   |
-| `chat/profile`                                           | 成员资料签名                       | signatures §4   |
-| `chat/presence`                                          | 在线状态签名                       | signatures §4   |
-| `chat/voice`                                             | 语音事件签名                       | voice §3        |
-| `identity`                                               | 聊天身份 scrypt 盐（H）            | signatures §7   |
-| `password`                                               | 聊天身份 scrypt 密码输入前缀       | signatures §7   |
-| `account/sync-key`                                       | 账号同步子密钥                     | signatures §7   |
-| `topic/account-sync`                                     | 账号同步 topic（文件 swarm）       | signatures §7   |
-| `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm） | signatures §7   |
-| `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | P2P Ping                           | 本文 §6         |
+| 标签 `purpose`                                           | 用途                                              | 定义处          |
+| -------------------------------------------------------- | ------------------------------------------------- | --------------- |
+| `topic/file`                                             | 文件 topic                                        | file-privacy §3 |
+| `file/want-key`                                          | `want` 证明密钥                                   | file-privacy §4 |
+| `file/want`                                              | `want` 证明                                       | file-privacy §4 |
+| `cid-drive/name`                                         | 本节点 CID drive 名                               | file-privacy §6 |
+| `swarm/chat`                                             | 聊天 swarm 密钥种子                               | connection §2.2 |
+| `channel/id`                                             | 频道公开 ID                                       | channel-keys §3 |
+| `channel/public`                                         | 公开频道凭证（由名字派生）                        | channel-keys §4 |
+| `channel/legacy`                                         | 已停用（原 v1 频道迁移），不得复用                | channel-keys §7 |
+| `topic/channel-replication`                              | 频道复制 topic（文件 swarm）                      | channel-keys §3 |
+| `topic/channel-chat`                                     | 频道聊天 topic（聊天 swarm）                      | channel-keys §3 |
+| `channel/proof-key`                                      | 持有证明密钥                                      | channel-keys §5 |
+| `channel/proof`                                          | 持有证明                                          | channel-keys §5 |
+| `channel/writer`                                         | 本节点 writer core 密钥种子                       | channel-keys §6 |
+| `channel/encryption`                                     | 预留：频道加密密钥                                | channel-keys §6 |
+| `chat/message`                                           | 消息签名                                          | signatures §4   |
+| `chat/profile`                                           | 成员资料签名                                      | signatures §4   |
+| `chat/presence`                                          | 在线状态签名                                      | signatures §4   |
+| `chat/voice`                                             | 语音事件签名                                      | voice §3        |
+| `identity`                                               | 聊天身份 scrypt 盐（H）                           | signatures §7   |
+| `password`                                               | 聊天身份 scrypt 密码输入前缀                      | signatures §7   |
+| `account/sync-key`                                       | 账号同步子密钥                                    | signatures §7   |
+| `topic/account-sync`                                     | 账号同步 topic（文件 swarm）                      | signatures §7   |
+| `topic/account-sync-chat`                                | 账号同步 hello topic（聊天 swarm）                | signatures §7   |
+| `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | 已停用（2026-12-14 移除 P2P Ping），不得复用      | —               |
+| `pair/topic`、`pair/key`、`pair/proof`                   | 已停用（2026-12-20 移除设备配对），不得复用       | —               |
+| `strangers/lobby`                                        | 已停用（2026-12-22 陌生人聊天改为游戏），不得复用 | —               |
+| `gomoku/lobby`                                           | 五子棋各模式大厅 topic（草案，临时 swarm）        | gomoku §3       |
+| `gomoku/setup`                                           | 五子棋开局种子                                    | gomoku §5.1     |
+| `gomoku/draw`                                            | 五子棋开局抽签字流                                | gomoku §5.2     |
 
 以后新增用途只能加新标签，不得复用。
 
@@ -120,28 +126,21 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 | ------------------ | ----------------------------------------------------- |
 | 文件 Protomux 协议 | `most-cid-drive/3`，见 [文件访问](file-privacy.md) §4 |
 | 账号同步信封       | `ma://1`，内部 `v: 1`，见 [聊天](chat.md) §8          |
-| P2P Ping           | `version: 3`，独立诊断流，见 [连接](connection.md) §4 |
-
-P2P Ping 的派生（按 §3.1，变长字段各以 `0x00` 结尾；`code` 为 6 位数字字符串，`direction` 为 `hostToJoin` / `joinToHost`，`type` 为 `p2p-ping` / `p2p-pong` / `p2p-ack`，`nonce` 为 32 位十六进制字符串）：
-
-```
-topic    = H("p2p-ping/topic", code ‖ 0x00 ‖ direction ‖ 0x00)
-proofKey = H("p2p-ping/proof-key", code ‖ 0x00)
-proof    = hex(MAC(proofKey, "p2p-ping/proof", direction ‖ 0x00 ‖ type ‖ 0x00 ‖ nonce ‖ 0x00))
-```
-
-帧仍是 `{ type, version: 3, direction, nonce, proof }`（Ping swarm 不走聊天信封）。向量见 `../vectors/v2/p2p-ping.json`。
 
 当前 Protomux 接收器忽略未注册的消息类型（上游 `_recv`）。这不替代版本设计；新增字段或消息须按 §7 明确双方支持范围。
 
 ## 7. 协议演进规则
 
-2026-11-21 更新，取代此前永久冻结与强制新旧并存的约定。长期策略见[早期协议兼容策略](../../decentralization-plan.md#早期协议兼容策略)。
+2026-11-21 更新，取代此前永久冻结与强制新旧并存的约定；2026-12-23 确认自 1.0.0 起冻结。长期策略见[协议兼容与冻结策略](../../decentralization-plan.md#协议兼容与冻结策略)。
+
+1.0.0 之前适用以下规则：
 
 1. 允许按需求调整帧、派生、签名格式与条目格式。每次不兼容变更明确新版本或标签/topic 边界，更新规范、向量、实现和支持范围；不得让旧数据被误解释为新数据。
 2. 不默认保留旧协议实现、双写、新旧网络并存或历史数据迁移。发布说明写清升级、重建或不支持的范围；不以不兼容为由自动删除用户数据。
 3. 当前 v2 的可选能力仍使用 `features` 协商，必选签名和当前版本的安全校验保持有效；放弃向后兼容不等于接受未签名或无授权内容。
-4. 同版本互通与独立实现验收绑定明确的规范、测试向量和程序版本。未来何时承诺稳定兼容另行确认。
+4. 同版本互通与独立实现验收绑定明确的规范、测试向量和程序版本。
+
+自 1.0.0 起，1.0.0 发布时的现行协议冻结：`most://` 链接、topic 派生、密钥派生、签名格式、帧格式、条目格式只增不改，新能力用 `features` 协商，旧节点须能继续聊天和传文件；标为草案的协议除外。届时本节改写为冻结规则。
 
 ## 8. 测试向量
 

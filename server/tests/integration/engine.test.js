@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { Readable, Writable } from 'node:stream'
+import { PassThrough, Readable, Writable } from 'node:stream'
 import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hyperdrive from 'hyperdrive'
@@ -47,28 +47,18 @@ async function waitForHoldingStatus(
   throw new Error(`Holding ${cid} did not reach ${expectedStatus}`)
 }
 
-// Prepares a data directory that holds `bytes` under `cid`, in the node's own
-// v2 drive or, with `legacy`, in the v1 shared-key drive.
-async function seedOwnDriveWithBytes(
-  dataPath,
-  cid,
-  bytes,
-  { legacy = false } = {}
-) {
+// Prepares a data directory that holds bytes under CID in the node's own drive.
+async function seedOwnDriveWithBytes(dataPath, cid, bytes) {
   const setup = new MostBoxEngine({ dataPath, disableNetwork: true })
   await setup.start()
   await setup.stop()
-  const { topic, legacyDriveName } = getCidInfo(cid)
+  const { topic } = getCidInfo(cid)
   const store = new Corestore(dataPath, {
     primaryKey: b4a.alloc(32).fill(GLOBAL_SHARED_SEED_STRING),
     unsafe: true,
   })
   const drive = new Hyperdrive(
-    store.namespace(
-      legacy
-        ? legacyDriveName
-        : cidDriveName(loadOrCreateNodeSeed(dataPath), topic)
-    )
+    store.namespace(cidDriveName(loadOrCreateNodeSeed(dataPath), topic))
   )
   await drive.ready()
   await drive.put('/' + cid, bytes)
@@ -82,11 +72,6 @@ async function seedOwnDriveWithBytes(
         fileName: 'bad.bin',
         size: bytes.length,
         source: 'manual',
-        // 0.5.x records carried the digest topic and the shared drive name.
-        ...(legacy && {
-          topic: legacyDriveName.slice('drive-'.length),
-          driveName: legacyDriveName,
-        }),
       },
     ])
   )
@@ -206,17 +191,6 @@ async function withMockedDateNow(timestamp, action) {
     return await action()
   } finally {
     Date.now = originalDateNow
-  }
-}
-
-function toChannelCandidate(channel) {
-  return {
-    channelId: channel.channelId || channel.name,
-    channelKey: channel.channelKey || channel.key,
-    type: channel.type,
-    createdAt: channel.createdAt,
-    lastMessageAt: channel.lastMessageAt,
-    writerCoreKeys: channel.writerCoreKeys,
   }
 }
 
@@ -492,75 +466,6 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
-    it('migrates legacy trash metadata into permanent deletion on start', async () => {
-      const legacyTmpDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'most-legacy-trash-migration-')
-      )
-      const dataPath = path.join(legacyTmpDir, 'data')
-      const publishedPath = path.join(dataPath, 'published-files.json')
-      const trashPath = path.join(dataPath, 'trash-files.json')
-      let setupEngine
-      let migratedEngine
-
-      try {
-        setupEngine = new MostBoxEngine({ dataPath, disableNetwork: true })
-        await setupEngine.start()
-        const stale = await setupEngine.publishFile(
-          Buffer.from('legacy trash stale'),
-          'legacy-stale.txt'
-        )
-        const active = await setupEngine.publishFile(
-          Buffer.from('legacy trash active'),
-          'legacy-active.txt'
-        )
-        await setupEngine.stop()
-        setupEngine = null
-
-        const published = JSON.parse(fs.readFileSync(publishedPath, 'utf-8'))
-        const localRecords = published.__local__
-        const staleRecord = localRecords.find(file => file.cid === stale.cid)
-        const activeRecord = localRecords.find(file => file.cid === active.cid)
-        published.__local__ = localRecords.filter(
-          file => file.cid !== stale.cid
-        )
-        fs.writeFileSync(
-          publishedPath,
-          JSON.stringify(published, null, 2),
-          'utf-8'
-        )
-        fs.writeFileSync(
-          trashPath,
-          JSON.stringify({ __local__: [staleRecord, activeRecord] }, null, 2),
-          'utf-8'
-        )
-
-        migratedEngine = new MostBoxEngine({ dataPath, disableNetwork: true })
-        await migratedEngine.start()
-
-        assert.strictEqual(fs.existsSync(trashPath), false)
-        assert.ok(
-          !migratedEngine
-            .listHoldings()
-            .some(holding => holding.cid === stale.cid)
-        )
-        assert.ok(
-          migratedEngine
-            .listHoldings()
-            .some(holding => holding.cid === active.cid)
-        )
-        await assert.rejects(
-          migratedEngine.readFileRaw(stale.cid),
-          /File not found/
-        )
-        const raw = await migratedEngine.readFileRaw(active.cid)
-        assert.strictEqual(raw.buffer.toString(), 'legacy trash active')
-      } finally {
-        if (setupEngine) await setupEngine.stop().catch(() => {})
-        if (migratedEngine) await migratedEngine.stop().catch(() => {})
-        fs.rmSync(legacyTmpDir, { recursive: true, force: true })
-      }
-    })
-
     it('fails closed and releases resources when metadata generations are corrupt', async () => {
       const corruptTmpDir = fs.mkdtempSync(
         path.join(os.tmpdir(), 'most-metadata-corrupt-')
@@ -761,7 +666,10 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       const content = Buffer.from('repair metadata-only duplicate publish')
       const { cid } = await calculateCid(content)
       const cidString = cid.toString()
-      const { legacyDriveName: driveName } = getCidInfo(cidString)
+      const driveName = cidDriveName(
+        loadOrCreateNodeSeed(dataPath),
+        getCidInfo(cidString).topic
+      )
       let setupEngine
       let repairEngine
 
@@ -1800,7 +1708,10 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
               {
                 fileName: 'slow-open.txt',
                 cid,
-                driveName: getCidInfo(cid).legacyDriveName,
+                driveName: cidDriveName(
+                  loadOrCreateNodeSeed(dataPath),
+                  getCidInfo(cid).topic
+                ),
                 size: 0,
                 publishedAt: new Date().toISOString(),
                 starred: false,
@@ -2042,7 +1953,10 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       const { cid } = await calculateCid(content)
       const cidString = cid.toString()
       const { getCidInfo } = await import('../../src/core/cidTopic.js')
-      const { legacyDriveName: driveName } = getCidInfo(cidString)
+      const driveName = cidDriveName(
+        loadOrCreateNodeSeed(dataPath),
+        getCidInfo(cidString).topic
+      )
       let metadataEngine
 
       try {
@@ -2308,7 +2222,8 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       const content = Buffer.from('missing holding content')
       const { cid } = await calculateCid(content)
       const cidString = cid.toString()
-      const { topicHex, legacyDriveName: driveName } = getCidInfo(cidString)
+      const { topic, topicHex } = getCidInfo(cidString)
+      const driveName = cidDriveName(loadOrCreateNodeSeed(dataPath), topic)
       let setupEngine
       let missingEngine
 
@@ -2597,76 +2512,107 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
-    it('migrates verified 0.5.x shared-drive holdings and skips corrupt ones', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-v1-migrate-'))
+    // F2: a peer whose /<cid> is shorter than the real file.
+    it('rejects truncated bytes from a bad seed', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-truncated-'))
       const engines = []
-      const links = []
-
       try {
         const makeEngine = async name => {
           const nextEngine = new MostBoxEngine({
             dataPath: path.join(tmpDir, name),
             disableNetwork: true,
-            downloadTimeout: 3000,
+            downloadTimeout: 5000,
           })
           await nextEngine.start()
           engines.push(nextEngine)
           return nextEngine
         }
-
-        const good = Buffer.alloc(64 * 1024, 'm')
-        const { cid: goodCid } = await calculateCid(good)
+        const good = Buffer.alloc(300 * 1024, 'a')
+        const { cid } = await calculateCid(good).then(result => ({
+          cid: result.cid.toString(),
+        }))
         await seedOwnDriveWithBytes(
-          path.join(tmpDir, 'upgraded'),
-          goodCid.toString(),
-          good,
-          { legacy: true }
+          path.join(tmpDir, 'bad-peer'),
+          cid,
+          good.subarray(0, 100 * 1024)
         )
-        const upgraded = await makeEngine('upgraded')
-        await waitForSeedActive(upgraded, goodCid.toString())
-
-        const fresh = await makeEngine('fresh')
-        links.push(upgraded.replicateWith(fresh))
-        await fresh.pullByCid({ cid: goodCid.toString(), fileName: 'm.bin' })
-        assert.deepStrictEqual(
-          (await fresh.readFileRaw(goodCid.toString())).buffer,
-          good
-        )
-
-        const corrupt = Buffer.alloc(64 * 1024, 'x')
-        const { cid: corruptCid } = await calculateCid(
-          Buffer.alloc(64 * 1024, 'y')
-        )
-        await seedOwnDriveWithBytes(
-          path.join(tmpDir, 'corrupt'),
-          corruptCid.toString(),
-          corrupt,
-          { legacy: true }
-        )
-        const corruptNode = await makeEngine('corrupt')
-        const deadline = Date.now() + 5000
-        let holding
-        while (Date.now() < deadline) {
-          holding = corruptNode
-            .listHoldings()
-            .find(item => item.cid === corruptCid.toString())
-          if (holding?.seedStatus === 'error') break
-          await sleep(50)
+        const badPeer = await makeEngine('bad-peer')
+        await waitForSeedActive(badPeer, cid)
+        const downloader = await makeEngine('downloader')
+        const link = badPeer.replicateWith(downloader)
+        try {
+          await assert.rejects(
+            downloader.pullByCid({ cid, fileName: 'seed.bin', timeout: 5000 }),
+            { name: 'IntegrityError' }
+          )
+        } finally {
+          link.close()
         }
-        assert.strictEqual(holding?.seedStatus, 'error')
-
-        const other = await makeEngine('other')
-        links.push(corruptNode.replicateWith(other))
-        await assert.rejects(
-          other.pullByCid({
-            cid: corruptCid.toString(),
-            fileName: 'y.bin',
-            timeout: 1500,
-          }),
-          { name: 'PeerNotFoundError' }
+        assert.ok(!downloader.listHoldings().some(h => h.cid === cid))
+        assert.deepStrictEqual(
+          fs
+            .readdirSync(path.join(tmpDir, 'downloader'))
+            .filter(name => name.startsWith('.download-tmp-')),
+          []
         )
       } finally {
-        for (const link of links) link.close()
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // F2: a peer that declares a file larger than maxFileSizeBytes is refused
+    // before any content is transferred, so its cost is bounded.
+    it('refuses a bad seed that declares more than maxFileSizeBytes', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-oversize-'))
+      const engines = []
+      try {
+        const good = Buffer.alloc(32 * 1024, 'a')
+        const { cid } = await calculateCid(good).then(result => ({
+          cid: result.cid.toString(),
+        }))
+        await seedOwnDriveWithBytes(
+          path.join(tmpDir, 'bad-peer'),
+          cid,
+          Buffer.alloc(2 * 1024 * 1024, 'b')
+        )
+        const badPeer = new MostBoxEngine({
+          dataPath: path.join(tmpDir, 'bad-peer'),
+          disableNetwork: true,
+        })
+        await badPeer.start()
+        engines.push(badPeer)
+        await waitForSeedActive(badPeer, cid)
+        const downloader = new MostBoxEngine({
+          dataPath: path.join(tmpDir, 'downloader'),
+          disableNetwork: true,
+          downloadTimeout: 5000,
+          maxFileSize: 64 * 1024,
+        })
+        await downloader.start()
+        engines.push(downloader)
+        let maxLoaded = 0
+        downloader.on('download:progress', event => {
+          maxLoaded = Math.max(maxLoaded, Number(event.loaded) || 0)
+        })
+        const link = badPeer.replicateWith(downloader)
+        try {
+          await assert.rejects(
+            downloader.pullByCid({ cid, fileName: 'seed.bin', timeout: 5000 }),
+            { name: 'FileSizeError' }
+          )
+        } finally {
+          link.close()
+        }
+        assert.strictEqual(maxLoaded, 0)
+        assert.ok(!downloader.listHoldings().some(h => h.cid === cid))
+        assert.deepStrictEqual(
+          fs
+            .readdirSync(path.join(tmpDir, 'downloader'))
+            .filter(name => name.startsWith('.download-tmp-')),
+          []
+        )
+      } finally {
         await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }
@@ -2722,6 +2668,319 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
           }
         }
       } finally {
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // F2: a seed that sends too slowly is skipped like one with wrong bytes.
+    it('skips a stalled seed and downloads from another seed', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-slow-peer-'))
+      const engines = []
+      const links = []
+      const replicate = Corestore.prototype.replicate
+      let throttleNext = false
+      // Throttles what the next non-initiator store sends after its first
+      // 16 KiB (handshake and metadata): 512 bytes per second, so a 64 KiB
+      // block takes longer than the stall timeout.
+      Corestore.prototype.replicate = function (isInitiator, ...rest) {
+        const stream = replicate.call(this, isInitiator, ...rest)
+        if (isInitiator || !throttleNext) return stream
+        throttleNext = false
+        const pipe = stream.pipe.bind(stream)
+        stream.pipe = dest => {
+          const slow = new PassThrough({ highWaterMark: 512 })
+          const reader = Readable.from(
+            (async function* () {
+              let sent = 0
+              for await (const chunk of pipe(new PassThrough())) {
+                for (let i = 0; i < chunk.length; i += 512) {
+                  yield chunk.subarray(i, i + 512)
+                  sent += Math.min(512, chunk.length - i)
+                  if (sent > 16 * 1024) {
+                    await new Promise(resolve => setTimeout(resolve, 1000))
+                  }
+                }
+              }
+            })()
+          )
+          reader.on('error', () => {})
+          reader.pipe(slow)
+          return slow.pipe(dest)
+        }
+        return stream
+      }
+
+      try {
+        const makeEngine = async name => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const good = Buffer.alloc(256 * 1024).map((_, i) => i % 251)
+        const slowSeed = await makeEngine('slow-seed')
+        const { cid, link } = await slowSeed.publishFile(good, 'seed.bin')
+        const seeder = await makeEngine('seeder')
+        await seeder.publishFile(good, 'seed.bin')
+        const downloader = await makeEngine('downloader')
+
+        throttleNext = true
+        links.push(downloader.replicateWith(slowSeed))
+        const download = downloader.downloadFile(link, null, {
+          timeout: 15000,
+          streamReadTimeout: 1500,
+        })
+        // The honest seed connects only once the slow one is being read.
+        await new Promise(resolve => {
+          const onStatus = event => {
+            if (event.status !== 'downloading') return
+            downloader.off('download:status', onStatus)
+            resolve()
+          }
+          downloader.on('download:status', onStatus)
+        })
+        links.push(downloader.replicateWith(seeder))
+
+        const result = await download
+        assert.strictEqual(result.cid, cid)
+        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assert.ok(downloader.listHoldings().some(h => h.cid === cid))
+      } finally {
+        Corestore.prototype.replicate = replicate
+        for (const link of links) link.close()
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // A stall can be a connection that drops for a moment. With no other
+    // seed online, the download must try the same seed again rather than
+    // fail at the deadline (2026-12-18 real-network run, Mac → Windows).
+    it('retries the only seed after it stalls once', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-stall-retry-'))
+      const engines = []
+      const links = []
+      const replicate = Corestore.prototype.replicate
+      let pauseNext = false
+      // The next non-initiator store goes silent for 3 s once it has sent
+      // 16 KiB (handshake and metadata), then sends the rest at full speed.
+      Corestore.prototype.replicate = function (isInitiator, ...rest) {
+        const stream = replicate.call(this, isInitiator, ...rest)
+        if (isInitiator || !pauseNext) return stream
+        pauseNext = false
+        const pipe = stream.pipe.bind(stream)
+        stream.pipe = dest => {
+          const paused = new PassThrough()
+          const reader = Readable.from(
+            (async function* () {
+              let sent = 0
+              let waited = false
+              for await (const chunk of pipe(new PassThrough())) {
+                yield chunk
+                sent += chunk.length
+                if (!waited && sent > 16 * 1024) {
+                  waited = true
+                  await new Promise(resolve => setTimeout(resolve, 3000))
+                }
+              }
+            })()
+          )
+          reader.on('error', () => {})
+          reader.pipe(paused)
+          return paused.pipe(dest)
+        }
+        return stream
+      }
+
+      try {
+        const makeEngine = async name => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const good = Buffer.alloc(256 * 1024).map((_, i) => i % 251)
+        const seed = await makeEngine('seed')
+        const { cid, link } = await seed.publishFile(good, 'seed.bin')
+        const downloader = await makeEngine('downloader')
+        const warnings = []
+        const warn = console.warn
+        console.warn = (...args) => {
+          warnings.push(args.join(' '))
+          warn(...args)
+        }
+
+        pauseNext = true
+        links.push(downloader.replicateWith(seed))
+        try {
+          const result = await downloader.downloadFile(link, null, {
+            timeout: 15000,
+            streamReadTimeout: 1500,
+          })
+          assert.strictEqual(result.cid, cid)
+        } finally {
+          console.warn = warn
+        }
+        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assert.ok(downloader.listHoldings().some(h => h.cid === cid))
+        assert.ok(warnings.some(line => /stalled for .* \(1\)/.test(line)))
+      } finally {
+        Corestore.prototype.replicate = replicate
+        for (const link of links) link.close()
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // Once the only seed has used up its stall retries, the download fails
+    // with the stall after one more stall timeout instead of waiting out the
+    // whole deadline (2026-12-19 real-network run: 4 stalls, then 4 more
+    // minutes of waiting).
+    it('fails soon after the only seed uses up its stall retries', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-stall-spent-'))
+      const engines = []
+      const links = []
+      const replicate = Corestore.prototype.replicate
+      let limit = false
+      // Each connection of a non-initiator store goes silent once it has
+      // sent 256 KiB, without closing: a transfer on it stalls.
+      Corestore.prototype.replicate = function (isInitiator, ...rest) {
+        const stream = replicate.call(this, isInitiator, ...rest)
+        if (isInitiator || !limit) return stream
+        const pipe = stream.pipe.bind(stream)
+        stream.pipe = dest => {
+          const limited = new PassThrough()
+          const reader = Readable.from(
+            (async function* () {
+              let sent = 0
+              for await (const chunk of pipe(new PassThrough())) {
+                if (sent > 256 * 1024) await new Promise(() => {})
+                yield chunk
+                sent += chunk.length
+              }
+            })()
+          )
+          reader.on('error', () => {})
+          reader.pipe(limited)
+          return limited.pipe(dest)
+        }
+        return stream
+      }
+
+      try {
+        const makeEngine = async name => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const good = Buffer.alloc(8 * 1024 * 1024).map((_, i) => i % 251)
+        const seed = await makeEngine('seed')
+        const { cid, link } = await seed.publishFile(good, 'seed.bin')
+        const downloader = await makeEngine('downloader')
+        limit = true
+        // The seed stays online: after each stall the silent connection is
+        // replaced by a new one, as a reconnect would.
+        let current = downloader.replicateWith(seed)
+        links.push(current)
+        const warnings = []
+        let lastStallAt = 0
+        const warn = console.warn
+        console.warn = (...args) => {
+          const line = args.join(' ')
+          warnings.push(line)
+          if (/stalled for/.test(line)) {
+            lastStallAt = Date.now()
+            current.close()
+            current = downloader.replicateWith(seed)
+            links.push(current)
+          }
+          warn(...args)
+        }
+
+        try {
+          await assert.rejects(
+            downloader.downloadFile(link, null, {
+              timeout: 120000,
+              streamReadTimeout: 1000,
+            }),
+            err => err.code === 'SOURCE_STALLED'
+          )
+        } finally {
+          console.warn = warn
+        }
+        const afterLastStall = Date.now() - lastStallAt
+        assert.ok(
+          afterLastStall < 5000,
+          `failed ${afterLastStall} ms after the last stall`
+        )
+        assert.ok(warnings.some(line => /stalled for .* \(4\)/.test(line)))
+        assert.ok(!downloader.listHoldings().some(h => h.cid === cid))
+      } finally {
+        Corestore.prototype.replicate = replicate
+        for (const link of links) link.close()
+        await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    })
+
+    // Skipping a source must release the capacity reserved for it, or every
+    // bad seed shrinks the node's capacity by one file until restart.
+    it('releases the capacity reserved for a skipped seed', async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-skip-cap-'))
+      const engines = []
+      const links = []
+      const good = Buffer.alloc(256 * 1024, 'a')
+
+      try {
+        const makeEngine = async (name, options = {}) => {
+          const nextEngine = new MostBoxEngine({
+            dataPath: path.join(tmpDir, name),
+            disableNetwork: true,
+            downloadTimeout: 5000,
+            ...options,
+          })
+          await nextEngine.start()
+          engines.push(nextEngine)
+          return nextEngine
+        }
+
+        const seeder = await makeEngine('seeder')
+        const { cid } = await seeder.publishFile(good, 'seed.bin')
+        await seedOwnDriveWithBytes(
+          path.join(tmpDir, 'bad-peer'),
+          cid,
+          Buffer.alloc(good.length, 'b')
+        )
+        const badPeer = await makeEngine('bad-peer')
+        await waitForSeedActive(badPeer, cid)
+        // Room for one copy of the file, not two.
+        const downloader = await makeEngine('downloader', {
+          capacityBytes: Math.floor(good.length * 1.5),
+        })
+
+        // The bad seed is found first; the honest one connects afterwards.
+        links.push(badPeer.replicateWith(downloader))
+        const download = downloader.pullByCid({ cid, fileName: 'seed.bin' })
+        await new Promise(resolve => setTimeout(resolve, 300))
+        links.push(seeder.replicateWith(downloader))
+        await download
+        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+      } finally {
+        for (const link of links) link.close()
         await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }
@@ -5405,12 +5664,9 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
   })
 
   describe('joinChannel()', () => {
-    it('joins an existing channel by candidate identity', async () => {
+    it('joins an existing channel by handle', async () => {
       const created = await engine.createChannel(`join-${uid}`, 'group')
-      const joined = await engine.joinChannel(
-        `join-${uid}`,
-        toChannelCandidate(created)
-      )
+      const joined = await engine.joinChannel(`join-${uid}`)
       assert.strictEqual(joined.name, `join-${uid}`)
       assert.strictEqual(joined.key, created.key)
 
@@ -5418,7 +5674,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       assert.ok(channels.find(c => c.name === `join-${uid}`))
     })
 
-    it('keeps one channel record when create and candidate join race', async () => {
+    it('keeps one channel record when create and join race', async () => {
       const channelId = `race-join-${uid}`
       const owner = `0x${'1'.repeat(40)}`
       const member = `0x${'2'.repeat(40)}`
@@ -5428,11 +5684,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
           ownerAddress: owner,
           remark: 'Support group',
         }),
-        engine.joinChannel(
-          channelId,
-          { channelId, channelKey: channelId },
-          { ownerAddress: member }
-        ),
+        engine.joinChannel(channelId, { ownerAddress: member }),
       ])
 
       const channelKey = resolveChannelHandle(channelId).channelKey
@@ -5453,7 +5705,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
-    it('creates a new channel when no candidate is supplied', async () => {
+    it('creates a new channel when it was not created before', async () => {
       const joined = await engine.joinChannel(`new-join-${uid}`)
       assert.strictEqual(joined.name, `new-join-${uid}`)
       assert.ok(joined.channelKey)
@@ -5540,10 +5792,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         await joinEngine.start()
         const channelName = `remote-join-${uid}`
         const created = await engine.createChannel(channelName)
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
 
         assert.strictEqual(joined.name, channelName)
         assert.strictEqual(joined.key, created.key)
@@ -5613,8 +5862,8 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
         await sendTestMessage(firstEngine, first.channelKey, 'from first')
         await sendTestMessage(secondEngine, second.channelKey, 'from second')
-        await firstEngine.joinChannel(channelName, toChannelCandidate(second))
-        await secondEngine.joinChannel(channelName, toChannelCandidate(first))
+        await firstEngine.joinChannel(channelName)
+        await secondEngine.joinChannel(channelName)
 
         replication = firstEngine.replicateWith(secondEngine)
         await waitForChannelMessage(
@@ -5851,12 +6100,9 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         const created = await sourceEngine.createChannel(channelName)
         await sendTestMessage(sourceEngine, created.channelKey, 'from source')
 
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
         await sendTestMessage(joinEngine, joined.channelKey, 'from joiner')
-        await sourceEngine.joinChannel(channelName, toChannelCandidate(joined))
+        await sourceEngine.joinChannel(channelName)
 
         replication = sourceEngine.replicateWith(joinEngine)
         await waitForChannelMessage(
@@ -5908,14 +6154,14 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         await sourceEngine.start()
         await joinEngine.start()
 
-        const created = await sourceEngine.createChannel(channelName)
+        await sourceEngine.createChannel(channelName)
         await sendTestMessage(
           sourceEngine,
           channelName,
           'before joiner restart',
           { authorName: 'Source' }
         )
-        await joinEngine.joinChannel(channelName, toChannelCandidate(created))
+        await joinEngine.joinChannel(channelName)
         replication = sourceEngine.replicateWith(joinEngine)
         await waitForChannelMessage(
           joinEngine,
@@ -5951,7 +6197,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       const restartDataPath = path.join(restartTmpDir, 'data')
       fs.mkdirSync(restartDataPath, { recursive: true })
       const channelName = `join-restart-${uid}`
-      const created = await engine.createChannel(channelName)
+      await engine.createChannel(channelName)
       let joinedKey
       let joinedWriterKey
       let joinEngine = new MostBoxEngine({
@@ -5961,10 +6207,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
       try {
         await joinEngine.start()
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
         joinedKey = joined.key
         joinedWriterKey = joined.localWriterCoreKey
         await sendTestMessage(joinEngine, channelName, 'before restart', {
@@ -6015,10 +6258,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
       try {
         await joinEngine.start()
-        const joined = await joinEngine.joinChannel(
-          channelName,
-          toChannelCandidate(created)
-        )
+        const joined = await joinEngine.joinChannel(channelName)
         joinedWriterKey = joined.localWriterCoreKey
         await joinEngine.stop()
 

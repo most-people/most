@@ -2,10 +2,12 @@ import type React from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowUpRight,
-  Download,
   FolderOpen,
+  Gamepad2,
   HardDrive,
+  Link2,
   MessagesSquare,
+  Rocket,
   Server,
   Wallet,
 } from 'lucide-react'
@@ -13,49 +15,56 @@ import { useIsDesktopClient } from '~/hooks'
 import { useAppStore } from '~/stores/useAppStore'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 
-type InternalRoutePath = '/file/' | '/chat/' | '/web3/'
+type InternalRoutePath = '/send/' | '/file/' | '/chat/' | '/games/' | '/web3/'
 
 interface FeatureDef {
   id: string
   titleKey: MessageKey
-  subtitleKey: MessageKey
   descKey: MessageKey
   icon: React.ReactNode
   path: InternalRoutePath
-  requiresBackend: boolean
 }
 
 const features: FeatureDef[] = [
   {
+    id: 'send',
+    titleKey: 'portal.feature.send.title',
+    descKey: 'portal.feature.send.desc',
+    icon: <Link2 size={28} />,
+    path: '/send/',
+  },
+  {
     id: 'app',
     titleKey: 'portal.feature.app.title',
-    subtitleKey: 'portal.feature.app.subtitle',
     descKey: 'portal.feature.app.desc',
     icon: <FolderOpen size={28} />,
     path: '/file/',
-    requiresBackend: true,
   },
   {
     id: 'chat',
     titleKey: 'portal.feature.chat.title',
-    subtitleKey: 'portal.feature.chat.subtitle',
     descKey: 'portal.feature.chat.desc',
     icon: <MessagesSquare size={28} />,
     path: '/chat/',
-    requiresBackend: true,
+  },
+  {
+    id: 'games',
+    titleKey: 'portal.feature.games.title',
+    descKey: 'portal.feature.games.desc',
+    icon: <Gamepad2 size={28} />,
+    path: '/games/',
   },
   {
     id: 'web3',
     titleKey: 'portal.feature.web3.title',
-    subtitleKey: 'portal.feature.web3.subtitle',
     descKey: 'portal.feature.web3.desc',
     icon: <Wallet size={28} />,
     path: '/web3/',
-    requiresBackend: false,
   },
 ]
 
-const featureOrder = ['chat', 'app', 'web3']
+// Chat comes first and spans the whole row (portal.css).
+const featureOrder = ['chat', 'send', 'app', 'games', 'web3']
 
 type PortalBackendStatus = 'checking' | 'connected' | 'disconnected'
 
@@ -67,7 +76,6 @@ function getPortalBackendStatus(hasBackend: boolean | null) {
 
 export default function FeaturePortal() {
   const hasBackend = useAppStore(s => s.hasBackend)
-  const openConnectModal = useAppStore(s => s.openConnectModal)
   const { t } = useI18n()
   const isDesktopClient = useIsDesktopClient()
   const orderedFeatures = featureOrder
@@ -89,27 +97,28 @@ export default function FeaturePortal() {
             <div className="portal-hero-rule" aria-hidden="true" />
             <div className="portal-hero-kicker-row">
               <p className="portal-hero-kicker">{t('portal.hero.kicker')}</p>
-              <span
+              <Link
+                to="/connect/"
                 className={`portal-node-status ${backendStatus}`}
                 aria-live="polite"
               >
                 <span className={`status-dot ${backendStatus}`} />
                 {backendStatusLabel}
-              </span>
+              </Link>
             </div>
             <h1 className="portal-hero-title">{t('common.brand')}</h1>
             <p className="portal-hero-subtitle">{t('portal.hero.subtitle')}</p>
             <div className="portal-hero-actions">
               {!isDesktopClient && (
                 <Link to="/download/" className="btn btn-primary">
-                  <Download size={16} />
-                  {t('nav.downloadClient')}
+                  <Rocket size={16} />
+                  {t('portal.hero.downloadDeploy')}
                 </Link>
               )}
-              <button onClick={openConnectModal} className="btn btn-secondary">
+              <Link to="/connect/" className="btn btn-secondary">
                 <Server size={16} />
                 {t('portal.webConnectNode')}
-              </button>
+              </Link>
               <Link to="/admin/" className="btn btn-secondary">
                 <HardDrive size={16} />
                 {t('portal.nodeAdmin')}

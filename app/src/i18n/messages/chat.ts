@@ -1,16 +1,4 @@
 export const chatMessages = {
-  'chat.details.publicNotice': {
-    'zh-CN':
-      '公开频道：任何知道这个名字的人都能加入和阅读。私密聊天请新建频道，它会使用随机凭证。',
-    'zh-TW':
-      '公開頻道：任何知道這個名稱的人都能加入和閱讀。私密聊天請新建頻道，它會使用隨機憑證。',
-    en: 'Public channel: anyone who knows this name can join and read it. For a private chat, create a new channel; it uses a random credential.',
-  },
-  'chat.message.unsigned': {
-    'zh-CN': '未签名',
-    'zh-TW': '未簽署',
-    en: 'Unsigned',
-  },
   'chat.clearSearch': {
     'zh-CN': '清空搜索',
     'zh-TW': '清空搜尋',
@@ -21,27 +9,35 @@ export const chatMessages = {
     'zh-TW': '頻道資訊',
     en: 'Channel info',
   },
+  'chat.channelInfo.privateHint': {
+    'zh-CN': '发给朋友，对方输入后就能加入。拿到它的人都能看到消息。',
+    'zh-TW': '傳給朋友，對方輸入後就能加入。拿到它的人都能看到訊息。',
+    en: 'Send it to friends so they can join. Anyone who has it can read the messages.',
+  },
+  'chat.channelInfo.publicHint': {
+    'zh-CN': '公开频道，任何人输入这个 ID 都能加入并看到消息。',
+    'zh-TW': '公開頻道，任何人輸入這個 ID 都能加入並看到訊息。',
+    en: 'Public channel: anyone who enters this ID can join and read the messages.',
+  },
+  'chat.channelInfo.channelId': {
+    'zh-CN': '频道 ID',
+    'zh-TW': '頻道 ID',
+    en: 'Channel ID',
+  },
+  'chat.channelInfo.remark': {
+    'zh-CN': '备注',
+    'zh-TW': '備註',
+    en: 'Remark',
+  },
+  'chat.channelInfo.remarkPlaceholder': {
+    'zh-CN': '给频道起个备注，只有你能看到',
+    'zh-TW': '給頻道取個備註，只有你看得到',
+    en: 'A remark only you can see',
+  },
   'chat.copyChannelName': {
     'zh-CN': '复制频道',
     'zh-TW': '複製頻道',
     en: 'Copy channel',
-  },
-  'chat.shareChannel': {
-    'zh-CN': '分享频道',
-    'zh-TW': '分享頻道',
-    en: 'Share channel',
-  },
-  'chat.channelShareHint': {
-    'zh-CN':
-      '把频道名称发给朋友，让对方在 MostBox 的“创建或加入频道”中输入相同名称。备注不会改变频道名称。频道名称不是私密邀请，知道名称的人可以加入；消息在在线节点之间同步。',
-    'zh-TW':
-      '把頻道名稱傳給朋友，讓對方在 MostBox 的「建立或加入頻道」中輸入相同名稱。備註不會改變頻道名稱。頻道名稱不是私人邀請，知道名稱的人可以加入；訊息在上線節點之間同步。',
-    en: 'Send the channel name to a friend and ask them to enter it in Create or join a channel in MostBox. A remark does not change the channel name. Anyone who knows the name can join; messages sync between online peers.',
-  },
-  'chat.channelShareFailed': {
-    'zh-CN': '无法分享频道，请重试或复制频道名称。',
-    'zh-TW': '無法分享頻道，請重試或複製頻道名稱。',
-    en: 'Could not share this channel. Try again or copy its name.',
   },
   'chat.notifications.title': {
     'zh-CN': '新消息提醒',
@@ -184,11 +180,6 @@ export const chatMessages = {
     'zh-TW':
       '輸入頻道名稱即可加入。朋友使用相同名稱時，線上節點之間會同步訊息。',
     en: 'Enter a channel name to join. Online peers using the same name will sync messages.',
-  },
-  'chat.restoringConnection': {
-    'zh-CN': '正在恢复连接并同步消息…',
-    'zh-TW': '正在恢復連線並同步訊息…',
-    en: 'Restoring the connection and syncing messages…',
   },
   'chat.sendOffline': {
     'zh-CN': '节点未连接，消息未发送。草稿已保留，连接恢复后再点发送。',
@@ -440,11 +431,6 @@ export const chatMessages = {
     'zh-TW': '暫無其他成員加入',
     en: 'No other participants have joined',
   },
-  'chat.voiceTitle': {
-    'zh-CN': '语音信令',
-    'zh-TW': '語音信令',
-    en: 'Voice signaling',
-  },
   'chat.voiceJoin': {
     'zh-CN': '加入语音',
     'zh-TW': '加入語音',
@@ -465,11 +451,6 @@ export const chatMessages = {
     'zh-TW': '取消靜音',
     en: 'Unmute',
   },
-  'chat.voiceMuted': {
-    'zh-CN': '已静音',
-    'zh-TW': '已靜音',
-    en: 'muted',
-  },
   'chat.voiceConnecting': {
     'zh-CN': '连接中',
     'zh-TW': '連線中',
@@ -487,30 +468,10 @@ export const chatMessages = {
     'zh-TW': '語音連線失敗',
     en: 'Could not connect to voice signaling',
   },
-  'chat.callOptions': {
-    'zh-CN': '通话选项',
-    'zh-TW': '通話選項',
-    en: 'Call options',
-  },
-  'chat.callTitle': {
-    'zh-CN': '发起通话',
-    'zh-TW': '發起通話',
-    en: 'Start a call',
-  },
-  'chat.videoCall': {
-    'zh-CN': '视频通话',
-    'zh-TW': '視訊通話',
-    en: 'Video call',
-  },
   'chat.voiceRequiresRemote': {
     'zh-CN': '语音通话需要连接远程节点',
     'zh-TW': '語音通話需要連線遠端節點',
     en: 'Voice calls require a remote node',
-  },
-  'chat.videoUnavailable': {
-    'zh-CN': '视频通话暂未接入',
-    'zh-TW': '視訊通話尚未接入',
-    en: 'Video calls are not connected yet',
   },
   'chat.switchToVoice': {
     'zh-CN': '切换到按住说话',
@@ -526,16 +487,6 @@ export const chatMessages = {
     'zh-CN': '按住说话',
     'zh-TW': '按住說話',
     en: 'Hold to talk',
-  },
-  'chat.releaseToSend': {
-    'zh-CN': '松开结束',
-    'zh-TW': '放開結束',
-    en: 'Release to finish',
-  },
-  'chat.voiceMessageUnavailable': {
-    'zh-CN': '语音消息暂未接入',
-    'zh-TW': '語音訊息尚未接入',
-    en: 'Voice messages are not connected yet',
   },
   'chat.emoji': {
     'zh-CN': '表情',
@@ -561,10 +512,5 @@ export const chatMessages = {
     'zh-CN': '拍摄',
     'zh-TW': '拍攝',
     en: 'Camera',
-  },
-  'chat.mediaUnavailable': {
-    'zh-CN': '相机和相册暂未接入',
-    'zh-TW': '相機和相簿尚未接入',
-    en: 'Camera and photo library are not connected yet',
   },
 } as const

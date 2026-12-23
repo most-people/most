@@ -1,0 +1,150 @@
+{
+  "description": "Random-match Gomoku most-gomoku/1 (v2/gomoku.md), computed with a standalone node:crypto script (scripts/protocol-vectors/v2_gomoku.mjs) that does not import the implementation. Frames are the protomux string payloads. Boards are 15 x 15, cell = row * 15 + column; stones lists every non-empty cell (1 black, 2 white, 3 blocked).",
+  "lobbyTopics": {
+    "normal": "355dc15af1107fb2c694c181a3f959e2afb62854f36fda62b5f2e5a12e8ca154",
+    "opening": "1ad899840d0191b82e249911c0aedd8c93faf9036f813520399c8ca8c25d6d96",
+    "blocked": "1d183711e37b8be7746cb203e2a70d47e0dcabeb3de15f11f40bb035078aa77c"
+  },
+  "frames": {
+    "propose": "{\"type\":\"propose\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\",\"mode\":\"blocked\"}",
+    "accept": "{\"type\":\"accept\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\",\"salt\":\"ffeeddccbbaa99887766554433221100\"}",
+    "decline": "{\"type\":\"decline\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\"}",
+    "move": "{\"type\":\"move\",\"version\":1,\"seq\":3,\"cell\":112}",
+    "msg": "{\"type\":\"msg\",\"version\":1,\"seq\":1,\"text\":\"你好 👋 \\\"hi\\\"\"}",
+    "bye": "{\"type\":\"bye\",\"version\":1}"
+  },
+  "setup": [
+    {
+      "mode": "normal",
+      "initiatorNonce": "00112233445566778899aabbccddeeff",
+      "responderNonce": "ffeeddccbbaa99887766554433221100",
+      "seed": "ae9cf3c90a8b9488f4813b9a42369f54378cf7aff68cf1616bdff762db5cd9a8",
+      "firstDraws": [0, 18, 60, 3],
+      "initiatorColor": "black",
+      "stones": {},
+      "attempts": 1
+    },
+    {
+      "mode": "opening",
+      "initiatorNonce": "00112233445566778899aabbccddeeff",
+      "responderNonce": "ffeeddccbbaa99887766554433221100",
+      "seed": "5b590ede38664f414470a1a99aa7043b7539e2f7069a09b7e3b3024c50a023dc",
+      "firstDraws": [0, 61, 43, 1],
+      "initiatorColor": "white",
+      "stones": {
+        "81": 2,
+        "82": 1,
+        "115": 2,
+        "145": 1
+      },
+      "attempts": 1
+    },
+    {
+      "mode": "opening",
+      "initiatorNonce": "ffeeddccbbaa99887766554433221100",
+      "responderNonce": "00112233445566778899aabbccddeeff",
+      "seed": "b83bbcbc7ce3eff3358b2a47b5e051b1995cfc99acbc0377dd5a65510d239a48",
+      "firstDraws": [0, 32, 64, 0],
+      "initiatorColor": "black",
+      "stones": {
+        "55": 2,
+        "98": 1,
+        "111": 1,
+        "155": 2
+      },
+      "attempts": 1
+    },
+    {
+      "mode": "opening",
+      "initiatorNonce": "00000000000000000000000000000000",
+      "responderNonce": "ffffffffffffffffffffffffffffffff",
+      "seed": "fbb53288710f66e1bf92ba72e26008a4c116769c93ce0a0e0dd50d10e2a4a608",
+      "firstDraws": [0, 19, 26, 3],
+      "initiatorColor": "white",
+      "stones": {
+        "79": 1,
+        "93": 2,
+        "154": 1,
+        "158": 2
+      },
+      "attempts": 1
+    },
+    {
+      "mode": "blocked",
+      "initiatorNonce": "00112233445566778899aabbccddeeff",
+      "responderNonce": "ffeeddccbbaa99887766554433221100",
+      "seed": "f07e441e9358fb74684638f87ebb9ec39b8b0048c9b1d738af094a2397a63169",
+      "firstDraws": [1, 51, 27, 3],
+      "initiatorColor": "black",
+      "stones": {
+        "85": 3,
+        "87": 3,
+        "114": 3,
+        "122": 3,
+        "126": 3,
+        "130": 3,
+        "132": 3,
+        "139": 3,
+        "157": 3
+      },
+      "attempts": 1
+    },
+    {
+      "mode": "blocked",
+      "initiatorNonce": "00000000000000000000000000000000",
+      "responderNonce": "00000000000000000000000000000000",
+      "seed": "522a86848af775194b58c2c45d96a584c660b04163b45e9475948563ca3677d6",
+      "firstDraws": [0, 57, 28, 3],
+      "initiatorColor": "black",
+      "stones": {
+        "41": 3,
+        "52": 3,
+        "77": 3,
+        "84": 3,
+        "147": 3,
+        "152": 3,
+        "154": 3,
+        "186": 3,
+        "190": 3
+      },
+      "attempts": 1
+    }
+  ],
+  "limits": {
+    "maxFrameBytes": 4096,
+    "maxTextCodePoints": 1000
+  },
+  "text": [
+    {
+      "note": "leading and trailing white space is trimmed",
+      "input": "  hi\n",
+      "output": "hi"
+    },
+    {
+      "note": "only white space is not a message",
+      "input": " \t\n",
+      "output": null
+    },
+    {
+      "note": "1000 code points of 4 UTF-8 bytes each still fit in one frame",
+      "repeat": "😀",
+      "count": 1000,
+      "output": "same",
+      "frameBytes": 4044
+    },
+    {
+      "note": "more than 1000 code points is refused",
+      "repeat": "😀",
+      "count": 1001,
+      "output": null
+    },
+    {
+      "note": "within 1000 code points but the encoded frame is over 4096 bytes (each control character becomes \\u0001): the sender refuses it",
+      "repeat": "\u0001",
+      "count": 1000,
+      "output": "same",
+      "frameBytes": 6044,
+      "sendable": false
+    }
+  ]
+}

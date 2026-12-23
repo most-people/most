@@ -29,9 +29,4 @@ export const discoverMessages = {
     'zh-TW': '查看下載進度與做種狀態',
     en: 'Check download progress and seeding status',
   },
-  'discover.nodeHint': {
-    'zh-CN': '查看连接、节点状态与网络诊断',
-    'zh-TW': '查看連線、節點狀態與網路診斷',
-    en: 'View connections, node status and network diagnostics',
-  },
 } as const

@@ -52,23 +52,37 @@ export const zhCNDownloadMessages = {
   'download.platform.source': '来源',
   'download.platform.size': '大小',
   'download.platform.action': '下载 {ext}',
-  'download.platform.current': '当前',
+  'download.platform.arch.macArm64': 'Apple 芯片',
+  'download.platform.arch.macX64': 'Intel 芯片',
+  'download.platform.arch.x64': 'Intel / AMD 处理器',
+  'download.platform.arch.arm64': 'ARM 处理器',
   'download.platform.currentSystem': '当前系统',
   'download.platform.recommended': '推荐下载',
-  'download.platform.matchedSystem': '已匹配你的设备',
-  'download.platform.otherPlatforms': '其他可下载客户端',
-  'download.platform.mobilePlatforms': '移动端',
-  'download.platform.comingSoon': '敬请期待',
+  'download.platform.otherPlatforms': '更多下载',
+  'download.platform.chooseApp': '选择 App',
+  'download.platform.ios.chooseDesc':
+    'MostBox 面向海外 App Store；中国大陆版「墨盒」即将上架。',
+  'download.platform.android.chooseDesc':
+    'MostBox 已在 Google Play 上架；中国大陆版「墨盒」即将在国内应用商店上架。',
+  'download.platform.inkboxSoon': '墨盒（即将上架）',
+  'download.platform.chooseArch': '选择 {platform} 版本',
+  'download.platform.macChipHint':
+    'Apple 芯片版不能在 Intel Mac 上运行。不确定时，点左上角苹果菜单 →「关于本机」，查看“芯片”或“处理器”一栏。',
+  'download.platform.windowsArchHint':
+    '大多数电脑选 Intel / AMD。不确定时，打开「设置 → 系统 → 系统信息」，看“系统类型”：写着“基于 ARM 的处理器”才选 ARM。',
+  'download.platform.linuxArchHint':
+    '大多数电脑选 Intel / AMD；树莓派等设备选 ARM。不确定时，在终端运行 uname -m：显示 aarch64 选 ARM，显示 x86_64 选 Intel / AMD。',
+  'download.platform.storeAction': '前往 {store}',
   'download.platform.unavailable': '暂无',
   'download.platform.unmatchedDesc':
     '未能可靠识别当前设备，请从下方手动选择可用客户端。',
   'download.platform.unavailableDesc':
     '当前设备暂无可用安装包，请从下方查看其他平台。',
   'download.platform.ios.name': 'iOS',
-  'download.platform.ios.desc': 'iOS 客户端正在上架中，目前功能仍在完善。',
+  'download.platform.ios.desc': '已在 App Store 上架，中国大陆区暂未上架。',
   'download.platform.android.name': '安卓',
   'download.platform.android.desc':
-    'Android 客户端正在上架中，目前功能仍在完善。',
+    '已在 Google Play 上架，中国大陆应用商店版本仍在准备中。',
 } as const
 
 export const zhTWDownloadMessages = {
@@ -125,23 +139,37 @@ export const zhTWDownloadMessages = {
   'download.platform.source': '來源',
   'download.platform.size': '大小',
   'download.platform.action': '下載 {ext}',
-  'download.platform.current': '當前',
+  'download.platform.arch.macArm64': 'Apple 晶片',
+  'download.platform.arch.macX64': 'Intel 晶片',
+  'download.platform.arch.x64': 'Intel / AMD 處理器',
+  'download.platform.arch.arm64': 'ARM 處理器',
   'download.platform.currentSystem': '當前系統',
   'download.platform.recommended': '推薦下載',
-  'download.platform.matchedSystem': '已匹配你的裝置',
-  'download.platform.otherPlatforms': '其他可下載用戶端',
-  'download.platform.mobilePlatforms': '行動端',
-  'download.platform.comingSoon': '敬請期待',
+  'download.platform.otherPlatforms': '更多下載',
+  'download.platform.chooseApp': '選擇 App',
+  'download.platform.ios.chooseDesc':
+    'MostBox 面向海外 App Store；中國大陸版「墨盒」即將上架。',
+  'download.platform.android.chooseDesc':
+    'MostBox 已在 Google Play 上架；中國大陸版「墨盒」即將在大陸應用商店上架。',
+  'download.platform.inkboxSoon': '墨盒（即將上架）',
+  'download.platform.chooseArch': '選擇 {platform} 版本',
+  'download.platform.macChipHint':
+    'Apple 晶片版不能在 Intel Mac 上執行。不確定時，點左上角蘋果選單 →「關於這台 Mac」，查看「晶片」或「處理器」一欄。',
+  'download.platform.windowsArchHint':
+    '大多數電腦選 Intel / AMD。不確定時，打開「設定 → 系統 → 關於」，看「系統類型」：寫著「ARM 型處理器」才選 ARM。',
+  'download.platform.linuxArchHint':
+    '大多數電腦選 Intel / AMD；樹莓派等裝置選 ARM。不確定時，在終端機執行 uname -m：顯示 aarch64 選 ARM，顯示 x86_64 選 Intel / AMD。',
+  'download.platform.storeAction': '前往 {store}',
   'download.platform.unavailable': '暫無',
   'download.platform.unmatchedDesc':
     '未能可靠識別目前裝置，請從下方手動選擇可用用戶端。',
   'download.platform.unavailableDesc':
     '目前裝置暫無可用安裝包，請從下方查看其他平臺。',
   'download.platform.ios.name': 'iOS',
-  'download.platform.ios.desc': 'iOS 用戶端正在上架中，目前功能仍在完善。',
+  'download.platform.ios.desc': '已在 App Store 上架，中國大陸區暫未上架。',
   'download.platform.android.name': 'Android',
   'download.platform.android.desc':
-    'Android 用戶端正在上架中，目前功能仍在完善。',
+    '已在 Google Play 上架，中國大陸應用商店版本仍在準備中。',
 } as const
 
 export const enDownloadMessages = {
@@ -199,13 +227,27 @@ export const enDownloadMessages = {
   'download.platform.source': 'Source',
   'download.platform.size': 'Size',
   'download.platform.action': 'Download {ext}',
-  'download.platform.current': 'Current',
+  'download.platform.arch.macArm64': 'Apple chip',
+  'download.platform.arch.macX64': 'Intel chip',
+  'download.platform.arch.x64': 'Intel / AMD processor',
+  'download.platform.arch.arm64': 'ARM processor',
   'download.platform.currentSystem': 'Current system',
   'download.platform.recommended': 'Recommended download',
-  'download.platform.matchedSystem': 'Matched to your device',
-  'download.platform.otherPlatforms': 'Other downloads',
-  'download.platform.mobilePlatforms': 'Mobile',
-  'download.platform.comingSoon': 'Coming soon',
+  'download.platform.otherPlatforms': 'More downloads',
+  'download.platform.chooseApp': 'Choose an app',
+  'download.platform.ios.chooseDesc':
+    'MostBox is on the App Store outside mainland China; the mainland China edition, 墨盒 (InkBox), is coming soon.',
+  'download.platform.android.chooseDesc':
+    'MostBox is on Google Play; the mainland China edition, 墨盒 (InkBox), is coming soon to Chinese app stores.',
+  'download.platform.inkboxSoon': '墨盒 (coming soon)',
+  'download.platform.chooseArch': 'Choose a {platform} version',
+  'download.platform.macChipHint':
+    'The Apple chip version does not run on Intel Macs. Not sure? Open the Apple menu → About This Mac and check "Chip" or "Processor".',
+  'download.platform.windowsArchHint':
+    'Most PCs need Intel / AMD. Not sure? Open Settings → System → About and check "System type": choose ARM only if it says "ARM-based processor".',
+  'download.platform.linuxArchHint':
+    'Most PCs need Intel / AMD; Raspberry Pi and similar devices need ARM. Not sure? Run uname -m in a terminal: aarch64 means ARM, x86_64 means Intel / AMD.',
+  'download.platform.storeAction': 'Get it on {store}',
   'download.platform.unavailable': 'Unavailable',
   'download.platform.unmatchedDesc':
     'This device could not be identified reliably. Choose an available client below.',
@@ -213,8 +255,8 @@ export const enDownloadMessages = {
     'No installer is available for this device. See the other platforms below.',
   'download.platform.ios.name': 'iOS',
   'download.platform.ios.desc':
-    'The iOS client is being prepared for release and is still under development.',
+    'Available on the App Store; not yet available in mainland China.',
   'download.platform.android.name': 'Android',
   'download.platform.android.desc':
-    'The Android client is being prepared for release and is still under development.',
+    'Available on Google Play; a mainland China app store version is still in preparation.',
 } as const

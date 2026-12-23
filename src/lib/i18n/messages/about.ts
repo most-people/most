@@ -6,7 +6,7 @@ export const zhCNAboutMessages = {
   'about.hero.title': '文件离开发布者，也能继续传下去',
   'about.hero.desc':
     '发布文件，分享一条 most:// 链接。收到文件的人完成校验后会成为新的种子，只要仍有人在线，下一位就能继续下载。',
-  'about.cta.download': '下载客户端',
+  'about.cta.download': '下载',
   'about.cta.files': '打开文件库',
   'about.flow.kicker': '一次分享，一条清楚的路径',
   'about.flow.title': '从链接到新的种子',
@@ -36,15 +36,16 @@ export const zhCNAboutMessages = {
   'about.difference.people.title': '可用性来自在线的人',
   'about.difference.people.body':
     '发布者退出后，只要下载者仍在线做种，文件就能继续传播。',
+  'about.logo.kicker': '标志的寓意',
+  'about.logo.title': '人人为我，我为人人',
+  'about.logo.body':
+    'MostBox 的标志是两个“人”字一笔连成的 M：Most，绝大多数人。两个人并肩、彼此支撑——你下载时，别人在线为你做种；你校验完成后，也继续为下一个人做种。',
   'about.toolbox.kicker': '独立工具箱',
   'about.toolbox.title': '需要时打开，不成为分享文件的门槛',
   'about.toolbox.intro':
-    'MostBox 以去中心化频道聊天为核心，文件传输、MCP 和 Web3 保持清晰边界。',
+    'MostBox 以去中心化频道聊天为核心，文件传输和 Web3 保持清晰边界。',
   'about.toolbox.chat.title': '聊天',
   'about.toolbox.chat.body': '以 P2P 频道提供私域沟通、多人语音和文件附件。',
-  'about.toolbox.mcp.title': 'MCP（AI 客户端）',
-  'about.toolbox.mcp.body':
-    '通过受限、可过期的本机凭证，让 AI 客户端读取节点状态并调用文件能力。',
   'about.toolbox.web3.title': 'Web3 工具箱',
   'about.toolbox.web3.body':
     '本地账户、签名和钱包工具独立存在，不参与文件发现、校验或做种。',
@@ -59,7 +60,6 @@ export const zhCNAboutMessages = {
   'about.future.title': '接力传播只是起点',
   'about.future.body':
     '我们正在探索个人节点如何成为由用户掌控的长期上下文和 Agent 协作基础。',
-  'about.future.cta': '看看 MostBox 想走向哪里',
 } as const
 
 export const zhTWAboutMessages = {
@@ -70,7 +70,7 @@ export const zhTWAboutMessages = {
   'about.hero.title': '檔案離開發佈者，也能繼續傳下去',
   'about.hero.desc':
     '發佈檔案，分享一條 most:// 連結。收到檔案的人完成校驗後會成為新的種子，只要仍有人在線，下一位就能繼續下載。',
-  'about.cta.download': '下載客戶端',
+  'about.cta.download': '下載',
   'about.cta.files': '開啟檔案庫',
   'about.flow.kicker': '一次分享，一條清楚的路徑',
   'about.flow.title': '從連結到新的種子',
@@ -100,15 +100,16 @@ export const zhTWAboutMessages = {
   'about.difference.people.title': '可用性來自在線的人',
   'about.difference.people.body':
     '發佈者退出後，只要下載者仍在線做種，檔案就能繼續傳播。',
+  'about.logo.kicker': '標誌的寓意',
+  'about.logo.title': '人人為我，我為人人',
+  'about.logo.body':
+    'MostBox 的標誌是兩個「人」字一筆連成的 M：Most，絕大多數人。兩個人並肩、彼此支撐——你下載時，別人在線為你做種；你校驗完成後，也繼續為下一個人做種。',
   'about.toolbox.kicker': '獨立工具箱',
   'about.toolbox.title': '需要時開啟，不成為分享檔案的門檻',
   'about.toolbox.intro':
-    'MostBox 以去中心化頻道聊天為核心，檔案傳輸、MCP 和 Web3 保持清晰邊界。',
+    'MostBox 以去中心化頻道聊天為核心，檔案傳輸和 Web3 保持清晰邊界。',
   'about.toolbox.chat.title': '聊天',
   'about.toolbox.chat.body': '以 P2P 頻道提供私域溝通、多人語音和檔案附件。',
-  'about.toolbox.mcp.title': 'MCP（AI 客戶端）',
-  'about.toolbox.mcp.body':
-    '透過受限、可過期的本機憑證，讓 AI 客戶端讀取節點狀態並調用檔案能力。',
   'about.toolbox.web3.title': 'Web3 工具箱',
   'about.toolbox.web3.body':
     '本機帳戶、簽名和錢包工具獨立存在，不參與檔案發現、校驗或做種。',
@@ -123,7 +124,6 @@ export const zhTWAboutMessages = {
   'about.future.title': '接力傳播只是起點',
   'about.future.body':
     '我們正在探索個人節點如何成為由使用者掌控的長期脈絡和 Agent 協作基礎。',
-  'about.future.cta': '看看 MostBox 想走向哪裡',
 } as const
 
 export const enAboutMessages = {
@@ -134,7 +134,7 @@ export const enAboutMessages = {
   'about.hero.title': 'Files can keep moving after the publisher leaves.',
   'about.hero.desc':
     'Publish a file and share a most:// link. After recipients verify the download, they become new seeders. As long as someone remains online, the next person can download it.',
-  'about.cta.download': 'Download the app',
+  'about.cta.download': 'Download',
   'about.cta.files': 'Open files',
   'about.flow.kicker': 'One share, one clear path',
   'about.flow.title': 'From a link to a new seeder',
@@ -165,17 +165,18 @@ export const enAboutMessages = {
   'about.difference.people.title': 'Availability comes from people online',
   'about.difference.people.body':
     'After the publisher leaves, the file keeps moving as long as a recipient remains online and seeds it.',
+  'about.logo.kicker': 'What the logo means',
+  'about.logo.title': 'All for one, one for all.',
+  'about.logo.body':
+    'The MostBox logo is two strokes of the Chinese character for person (人), drawn as one line that forms an M: Most, as in most people. Two people stand side by side and hold each other up. When you download, others online seed for you; once your copy is verified, you keep seeding for the next person.',
   'about.toolbox.kicker': 'Independent toolbox',
   'about.toolbox.title':
     'Open tools when needed, never as a sharing prerequisite.',
   'about.toolbox.intro':
-    'MostBox is centered on decentralized channel chat, with clear boundaries around file transfer, MCP, and Web3.',
+    'MostBox is centered on decentralized channel chat, with clear boundaries around file transfer and Web3.',
   'about.toolbox.chat.title': 'Chat',
   'about.toolbox.chat.body':
     'P2P channels support private conversations, group voice, and file attachments.',
-  'about.toolbox.mcp.title': 'MCP for AI clients',
-  'about.toolbox.mcp.body':
-    'Limited, expiring local credentials let AI clients read node status and use file capabilities.',
   'about.toolbox.web3.title': 'Web3 toolbox',
   'about.toolbox.web3.body':
     'Local accounts, signatures, and wallet tools remain separate from file discovery, verification, and seeding.',
@@ -191,5 +192,4 @@ export const enAboutMessages = {
   'about.future.title': 'Relay sharing is only the beginning.',
   'about.future.body':
     'We are exploring how personal nodes can become user-controlled long-term context and a foundation for agent collaboration.',
-  'about.future.cta': 'See where MostBox may go',
 } as const

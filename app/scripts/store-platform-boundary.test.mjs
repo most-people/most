@@ -39,21 +39,32 @@ test('native app configuration contains no remote identity storage plugin', () =
 test('Expo Web keeps its remote node client and connection controls', () => {
   const coreSource = read('src/mobileCore/createMostBoxCore.web.ts')
   const clientSource = read('src/mobileCore/mobileClient.ts')
-  const panelSource = read('src/features/node/NodeConnectionPanel.web.tsx')
+  const connectSource = read('src/features/node/ConnectScreen.tsx')
+  const loginSource = read('src/features/node/LoginScreen.tsx')
   const storageSource = read('src/remoteNode/storage.web.ts')
 
   assert.match(coreSource, /from '\.\/mobileClient'/)
   assert.match(coreSource, /remoteOnly: true/)
   assert.match(clientSource, /from '\.\.\/remoteNode\/storage'/)
-  assert.match(panelSource, /client\.connectRemote/)
-  assert.match(panelSource, /client\.signIn/)
-  assert.match(
-    panelSource,
-    /placeholder=\{t\('node\.connection\.invite'\)\}\s+secureTextEntry\s+value=\{invite\}/
-  )
+  assert.match(connectSource, /client\.connectRemote/)
+  assert.match(loginSource, /client\.signIn/)
+  // The invite code is a secret: never shown in clear text.
+  assert.match(connectSource, /secureTextEntry\s+value=\{inviteInput\}/)
   assert.match(storageSource, /localStorage/)
   assert.equal(
     fs.existsSync(path.join(projectDir, 'src/remoteNode/storage.ts')),
     true
   )
+})
+
+test('relay setting is profile-gated and off in the mainland store profile', () => {
+  const source = read('src/features/node/NodeScreen.tsx')
+  const profiles = JSON.parse(read('product-profiles.json'))
+
+  assert.match(
+    source,
+    /PRODUCT_PROFILE\.features\.relay &&\s+client\.getRelayPublicKey \? \(\s+<RelaySection/
+  )
+  assert.equal(profiles.most.features.relay, true)
+  assert.equal(profiles.inkbox.features.relay, false)
 })

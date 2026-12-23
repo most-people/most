@@ -5,9 +5,9 @@ import {
   Download,
   Files,
   ListChecks,
+  Gamepad2,
   MessageCircle,
-  Network,
-  RadioTower,
+  Send,
 } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -19,8 +19,8 @@ type DiscoverScreenProps = {
   onReceiveFile: () => void
   onOpenFiles: () => void
   onOpenTransfers: () => void
-  onOpenNode: () => void
-  onOpenP2PPing: () => void
+  onOpenQuickSend: () => void
+  onOpenGames: () => void
 }
 
 export function DiscoverScreen({
@@ -29,8 +29,8 @@ export function DiscoverScreen({
   onReceiveFile,
   onOpenFiles,
   onOpenTransfers,
-  onOpenNode,
-  onOpenP2PPing,
+  onOpenQuickSend,
+  onOpenGames,
 }: DiscoverScreenProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -40,12 +40,20 @@ export function DiscoverScreen({
     if (reselectToken) scrollRef.current?.scrollTo({ y: 0, animated: true })
   }, [reselectToken])
   const actions = [
-    {
-      title: t('p2pPing.title'),
-      hint: t('p2pPing.entry'),
-      Icon: RadioTower,
-      onPress: onOpenP2PPing,
-    },
+    ...(PRODUCT_PROFILE.features.quickSend
+      ? [
+          {
+            title: t('quickSend.title'),
+            hint: t(
+              PRODUCT_PROFILE.features.quickSendText
+                ? 'quickSend.entry'
+                : 'quickSend.entryFiles'
+            ),
+            Icon: Send,
+            onPress: onOpenQuickSend,
+          },
+        ]
+      : []),
     ...(PRODUCT_PROFILE.features.chat
       ? [
           {
@@ -53,6 +61,16 @@ export function DiscoverScreen({
             hint: t('discover.joinHint'),
             Icon: MessageCircle,
             onPress: onJoinChannel,
+          },
+        ]
+      : []),
+    ...(PRODUCT_PROFILE.features.games
+      ? [
+          {
+            title: t('games.title'),
+            hint: t('games.entry'),
+            Icon: Gamepad2,
+            onPress: onOpenGames,
           },
         ]
       : []),
@@ -73,12 +91,6 @@ export function DiscoverScreen({
       hint: t('discover.transfersHint'),
       Icon: ListChecks,
       onPress: onOpenTransfers,
-    },
-    {
-      title: t('nav.node'),
-      hint: t('discover.nodeHint'),
-      Icon: Network,
-      onPress: onOpenNode,
     },
   ]
   return (

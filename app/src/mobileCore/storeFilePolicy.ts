@@ -1,53 +1,36 @@
-const BLOCKED_EXTENSIONS = new Set([
-  'aab',
-  'apk',
-  'apks',
-  'app',
-  'bat',
-  'cmd',
-  'com',
-  'dex',
-  'dmg',
-  'exe',
-  'ipa',
-  'jar',
-  'msi',
-  'pkg',
-  'ps1',
-  'sh',
-  'so',
-  'xapk',
-])
+// 商店版可执行文件加 `.1` 的规则在 backend/storeFileName.mjs，界面与移动核心共用。
+import {
+  INERT_FILE_SUFFIX,
+  isExecutableFileName as isExecutable,
+  resolveDistribution as resolve,
+  storeReceivedFileName,
+} from '../../backend/storeFileName.mjs'
 
-const BLOCKED_MIME_TYPES = new Set([
-  'application/java-archive',
-  'application/vnd.android.package-archive',
-  'application/x-apple-diskimage',
-  'application/x-dosexec',
-  'application/x-msdownload',
-])
+export { INERT_FILE_SUFFIX }
 
-export const STORE_FILE_POLICY_ERROR_KEYS = {
-  blockedExecutable: 'app.file.blockedExecutable',
-} as const
+export type Distribution = 'direct' | 'store'
 
-export function getStoreFilePolicyErrorKey(
-  fileName: string,
-  mimeType?: string
-) {
-  const extension = fileName.trim().split('.').pop()?.toLowerCase() || ''
-  const normalizedMimeType = mimeType?.trim().toLowerCase() || ''
-
-  if (
-    BLOCKED_EXTENSIONS.has(extension) ||
-    BLOCKED_MIME_TYPES.has(normalizedMimeType)
-  ) {
-    return STORE_FILE_POLICY_ERROR_KEYS.blockedExecutable
-  }
-
-  return null
+export function resolveDistribution(value: unknown): Distribution {
+  return resolve(value) as Distribution
 }
 
-export function getStoreDownloadPolicyErrorKey(fileName: string) {
-  return getStoreFilePolicyErrorKey(fileName)
+function readDistributionEnvironment() {
+  // Expo inlines EXPO_PUBLIC_* variables at bundle time.
+  if (typeof process !== 'undefined') {
+    return process.env.EXPO_PUBLIC_MOST_DISTRIBUTION
+  }
+  return undefined
+}
+
+export const DISTRIBUTION = resolveDistribution(readDistributionEnvironment())
+
+export function isExecutableFileName(fileName: string): boolean {
+  return isExecutable(fileName)
+}
+
+export function getReceivedFileName(
+  fileName: string,
+  distribution: Distribution = DISTRIBUTION
+): string {
+  return storeReceivedFileName(fileName, distribution)
 }

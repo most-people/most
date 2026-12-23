@@ -6,13 +6,13 @@
 [![Node.js version](https://img.shields.io/badge/node-%3E%3D24-brightgreen)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[下载客户端](https://most.box/download) · [在线入口](https://most.box) · [开发与发行路线](docs/roadmap.md) · [文档入口](docs/README.md) · [验收指南](docs/acceptance.md) · [P2P 风险红线](docs/p2p-risk-boundaries.md) · [ST 邀请集成](docs/st-chat-join-integration.md) · [参与贡献](CONTRIBUTING.md) · [问题讨论](https://github.com/most-people/most/discussions)
+[下载](https://most.box/download) · [在线入口](https://most.box) · [X](https://x.com/MostBoxApp) · [开发与发行路线](docs/roadmap.md) · [文档入口](docs/README.md) · [验收指南](docs/acceptance.md) · [P2P 风险红线](docs/p2p-risk-boundaries.md) · [ST 邀请集成](docs/st-chat-join-integration.md) · [参与贡献](CONTRIBUTING.md) · [问题讨论](https://github.com/most-people/most/discussions)
 
 **长期目标：成为能脱离创始人长期存在的公共协议。** 第三方能够依据公开规范实现兼容节点，自行运行基础设施，并接手维护与分发；官方服务不可用时，已有群体仍能通信，新节点仍能加入。该目标尚未完成整体验收，见[长期方案](docs/decentralization-plan.md)与[验证状态](docs/validation-status.md)。
 
 本仓库提供协议规范、测试向量与参考客户端。当前优先补齐独立实现、基础设施接替和可靠性证据；客户端先验证全功能版，再适配海外和中国大陆 APP 商店版。商店是分发渠道之一。
 
-项目仍处早期，未来较长阶段不承担历史版本兼容，允许有明确版本边界的不兼容升级，不默认保留兼容分支或承诺旧数据迁移。何时进入稳定兼容阶段另行确定，见[早期协议兼容策略](docs/decentralization-plan.md#早期协议兼容策略)。
+项目仍处早期：1.0.0 之前不承担历史版本兼容，允许有明确版本边界的不兼容升级，不默认保留兼容分支或承诺旧数据迁移。自 1.0.0 起冻结当时的现行协议，只增不改，新能力用 `features` 协商，见[协议兼容与冻结策略](docs/decentralization-plan.md#协议兼容与冻结策略)。
 
 MostBox 以去中心化 P2P 频道聊天为核心。用户加入频道交换消息，也可以发送 `most://` 文件链接；接收者从在线节点下载完整文件并重算 CID，校验通过后默认继续做种。
 
@@ -59,11 +59,11 @@ MostBox 以去中心化 P2P 频道聊天为核心。用户加入频道交换消�
 
 ### 方式一：桌面客户端（推荐）与 Android App
 
-前往 [MostBox 下载页](https://Most.Box/download) 下载客户端，支持 Windows、macOS、Linux 和 Android。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
+前往 [MostBox 下载页](https://Most.Box/download) 下载 Windows、macOS、Linux 桌面端；Android 与 iOS 分别从 [Google Play](https://play.google.com/store/apps/details?id=most.box) 和 [App Store](https://apps.apple.com/app/id6843857137) 安装。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
 
 ### iOS / Android
 
-iOS / Android 使用共享 React Native UI 和 Bare Worklet P2P 核心。当前先开发全功能版，包含本机与远程节点、身份、频道聊天、文件传输及独立工具；海外和中国大陆 APP 商店版在全功能版稳定后按目标渠道适配。中国大陆 Android 包名为 `most.people`（`inkbox` 配置），尚无正式签名与候选包，不能直接提交。开发流程见 [Android 验收](docs/mobile-android-alpha.md)与[iOS 验收](docs/mobile-ios-feasibility.md)，功能完成情况和验证限制见[验证状态](docs/validation-status.md)。
+iOS / Android 使用共享 React Native UI 和 Bare Worklet P2P 核心。当前先开发全功能版，包含本机与远程节点、身份、频道聊天、文件传输及独立工具，再按目标渠道适配商店版。海外 Android `most.box / 0.8.4` 已在 [Google Play](https://play.google.com/store/apps/details?id=most.box) 上架，海外 iOS `most.box` 已在 [App Store](https://apps.apple.com/app/id6843857137) 上架（中国大陆区与法国暂未供应）；中国大陆 Android 包名为 `most.people`（`inkbox` 配置），2026-11-26 已生成永久签名候选包并完成小文件前台接力烟测，完整合规与商店验收仍待完成。开发流程见 [Android 验收](docs/mobile-android-alpha.md)与[iOS 验收](docs/mobile-ios-feasibility.md)，功能完成情况和验证限制见[验证状态](docs/validation-status.md)。
 
 移动端工程入口以 `app/` 子包为准，Android 与 iOS 共享 React Native UI 和 Bare Worklet P2P 核心。仓库根目录不提供 `android:start`、`android:test` 或 `android:build` 包装脚本，本地开发、测试和打包命令统一在子包目录执行：
 
@@ -71,7 +71,7 @@ iOS / Android 使用共享 React Native UI 和 Bare Worklet P2P 核心。当前�
 cd app
 npm install
 npm start      # 启动 Expo Web，默认访问 http://localhost:2021
-npm test       # 运行移动端 CID、most://、P2P Ping 和 Bare Worklet IPC 测试
+npm test       # 运行移动端 CID、most:// 和 Bare Worklet IPC 测试
 npm run typecheck
 npm run build  # 生成内部 Alpha APK 和 SHA256 校验文件
 npm run build:release # 使用永久 App Signing Key 生成 GitHub Release APK
@@ -96,7 +96,7 @@ npx most-box@latest
 ## 需求
 
 - 使用桌面客户端：无需单独安装 Node.js。
-- 使用 `npx most-box@latest` 或本地源码开发：建议 Node.js >= 24。当前 TanStack Start static prerender 前端和 Electron 44 开发/打包都建议 Node.js >= 24。
+- 使用 `npx most-box@latest` 或本地源码开发：建议 Node.js >= 24。当前 TanStack Start static prerender 前端和 Electron 45 开发/打包都建议 Node.js >= 24。
 - MostBox Web 界面只连接已有节点；在线入口或单独打开的浏览器页面不会替你启动 P2P 节点。
 - MostBox 会创建本地身份用于本机数据隔离和 API 签名；这不是云端注册账号。
 
@@ -131,10 +131,6 @@ MOSTBOX_ALLOWED_ORIGINS='https://web.example.com,https://admin.example.com' npm 
 
 该配置同时用于 HTTP 和 WebSocket 的来源检查，修改后需要重启 daemon。生产部署请在服务进程或容器的环境变量中设置；来源白名单不替代远程访问所需的邀请码和请求签名。
 
-## MCP（AI 客户端）
-
-启动 daemon 后，在 `/admin/` 的“MCP 客户端”中创建凭证，再连接本机回环端点 `http://127.0.0.1:1976/mcp`。客户端配置、scope、授权目录与安全边界统一见 [MCP 文档](docs/mcp.md#使用入口)。
-
 ## 项目结构
 
 前端源码集中在 `src/`：
@@ -158,7 +154,7 @@ npm run test:unit     # 只运行后端单元测试
 npm run test:protocol # 运行 CID / 发布 / 下载 / P2P 接力协议回归
 
 cd app
-npm test              # 运行 Android 子包协议、P2P Ping 和 IPC 测试
+npm test              # 运行 Android 子包协议和 IPC 测试
 ```
 
 ## 访问场景
@@ -190,7 +186,7 @@ npm test              # 运行 Android 子包协议、P2P Ping 和 IPC 测试
 ```yaml
 services:
   mostbox:
-    image: ghcr.io/most-people/most-box:0.8.5
+    image: ghcr.io/most-people/most-box:0.9.1
     container_name: mostbox
     network_mode: host
     restart: unless-stopped
@@ -214,7 +210,7 @@ http://192.168.31.107:1976
 
 看到 MostBox 页面后，就可以在 NAS 上发布文件。发布后点击文件卡片上的分享按钮，在 CID 页面复制 `most://<cid>?filename=...` 链接发给别人；下载者运行自己的 MostBox，粘贴链接下载。你的 NAS 会继续在线做种，关闭浏览器页面也不影响容器做种。
 
-首次从局域网打开 `/admin/` 时，需要先用本地身份登录并认领节点管理权限。认领信息保存在节点数据目录中；之后只有同一身份可以从局域网查看或修改管理配置。本机回环地址仍可用于恢复管理权限。
+节点管理 `/admin/` 只对本机回环地址开放，局域网里的其他电脑和手机打不开。要管理 NAS 上的节点，按下方「远程管理节点」用 SSH 隧道转发 1976 端口后，在本机打开 `http://127.0.0.1:1976/admin/`。
 
 升级到新版本时，把 Compose 里的镜像 tag 改成新版本，然后重新拉取并启动：
 
@@ -260,6 +256,8 @@ mostbox.example.com {
 
 开放到公网时，在 `/admin/` 中配置邀请码，远程请求必须携带有效邀请码。节点本身不做请求限流，邀请码请使用长随机串（如 `openssl rand -hex 16`），防刷交给前面的反向代理或 CDN。
 
+分享给朋友：连上远程节点后，在「连接节点」页点「分享给朋友」，复制邀请链接或让对方扫码。链接形如 `https://<网页地址>/connect/#node=<节点地址>&invite=<邀请码>`，可加 `&to=/games/` 指定连上后打开的页面。参数放在 `#` 后，不会发给服务器、不进访问日志；打开后页面会先从地址栏清除再连接。链接就是凭证：可以给每位朋友配不同的邀请码（`remoteInvites` 支持多个），想收回时只删那一个。
+
 ## 核心功能
 
 1. **CID 优先的 P2P 文件发布**
@@ -287,10 +285,6 @@ mostbox.example.com {
 6. **网络连通性测试**
    - 内置 Ping 工具检测 P2P 网络状态
 
-7. **受控 MCP 接入**
-   - Codex、Claude Desktop 和 VS Code 可读取节点与文件元数据，并按 scope 发布或下载
-   - 本地文件发布受目录白名单约束，下载仍执行 CID 校验并在成功后默认做种
-
 ## 常见问题
 
 ### 文件存储在哪里？
@@ -299,7 +293,13 @@ mostbox.example.com {
 
 ### 双方都无法打洞时怎么办？
 
-默认不使用中继。桌面/daemon 可在节点配置的 `relayPublicKey` 中填写自己运行或信任的盲中继公钥（中继程序见 `scripts/blind-relay.js`）：只在本机 NAT 随机分配端口或打洞失败时转发双方的加密连接（之后若打洞成功会改为直连），中继看不到文件和消息内容，但能看到双方 IP、公钥、连接时间和流量。移动端暂不支持配置中继。详见[隐私政策](PRIVACY.md)。
+默认不使用中继。桌面/daemon 可在节点配置的 `relayPublicKey` 中填写自己运行或信任的盲中继公钥（中继程序见 `scripts/blind-relay.js`，默认最多 256 个并发会话、每个对端公钥 16 个、每会话转发 10 GiB，可用 `--max-sessions`、`--max-sessions-per-peer`、`--max-session-bytes` 调整，0 为不限）：只在本机 NAT 随机分配端口或打洞失败时转发双方的加密连接（之后若打洞成功会改为直连），中继看不到文件和消息内容，但能看到双方 IP、公钥、连接时间和流量。MostBox 移动 App 的内置节点可在「节点 → 诊断 → 盲中继（高级）」填写同样的公钥，重启 App 后生效；墨盒（大陆商店版）不提供此设置。详见[隐私政策](PRIVACY.md)。
+
+### 节点配置在哪里？能不能不用默认的引导节点？
+
+桌面/daemon 的节点配置是 `~/.most-box/config.json`（Windows 为 `%USERPROFILE%\.most-box\config.json`），默认数据目录是 `~/most-data`，可在 Web 管理台「设置」中修改。`node` 下的常用字段：`host`、`capacityBytes`、`maxFileSizeBytes`、`remoteInvites`、`relayPublicKey`，以及 `bootstrap`。
+
+`bootstrap` 是 DHT 引导节点列表（`host:port` 或 `ip@host:port`），留空使用上游公共引导节点。群体可以在一台有公网 IPv4 的主机上运行 `node scripts/dht-bootstrap.js --host <公网IP>`（默认引导端口 49800，另起 8 个常驻 DHT 节点于 49790–49797，这些 UDP 端口都要放行入站），再让成员节点填写 `<公网IP>:49800`，修改后重启生效。只运行一个 `DHT.bootstrapper` 不够：与上游隔离的 DHT 里公网节点太少，NAT 后的节点无法得知自己的地址，也找不到彼此。完整步骤见[自建引导节点与中继](docs/self-hosting.md)。手机在「节点 → 诊断」中设置。
 
 ### 如何分享文件给其他人？
 
@@ -317,9 +317,9 @@ mostbox.example.com {
 
 这里的登录是本地身份，不是云端账号注册。MostBox 用它隔离同一节点上的不同用户文件列表，并为本地 HTTP API 请求生成短期签名；知道 `most://` 链接的人仍然可以尝试下载对应 CID 内容。
 
-### 本地账号备份和文件分享是什么关系？
+### 换设备或丢了设备怎么办？
 
-账号备份只导出到用户选择的本地文件，不会上传到 MostBox 官方服务器，也不会把 MostBox 发布的文件变成云盘内容。备份包含身份、偏好、文件目录和频道偏好；文件附件仍由文件模块发布、下载、CID 校验和持续做种。
+MostBox 没有备份文件，也没有云端副本：登录同一账号的设备会自动同步群、文件列表和资料，聊天记录在每台加入群的设备上。换设备时用原来的用户名和密码登录，只要还有一台旧设备在线就能恢复。资料页显示已同步的设备数，只有一台时会提示风险；想让某台设备持有全部文件内容，打开“在这台设备上保存我的全部文件”。详见[换设备与恢复](docs/account-recovery.md)。
 
 ### 支持大文件吗？
 
@@ -364,7 +364,7 @@ npx most-box@latest
 - **前端**: React 19, Vite, TanStack Start static prerender, TanStack Router, TypeScript, Zustand, Lucide React
 - **后端**: Hono + @hono/node-server + WebSocket
 - **P2P**: Hyperswarm 4.x, Hyperdrive 13.x, Corestore 7.x
-- **桌面**: Electron 44, electron-builder
+- **桌面**: Electron 45, electron-builder
 - **移动端**: Expo 57, React Native 0.86, react-native-bare-kit / Bare Worklet
 - **测试**: Node.js built-in test runner
 
@@ -373,14 +373,6 @@ npx most-box@latest
 发布前先完成发版提交，再推送 tag 触发自动构建。每次发版必须更新 `CHANGELOG.md`，并将版本号同步到根目录 `package.json` / `package-lock.json`、`app/package.json` / `app/package-lock.json`、`app/app.json` 和文档里的 Docker 示例 tag；`app/app.json` 的 Android `versionCode` 与 iOS `buildNumber` 也必须同步，例如 `0.4.8` 对应 `408`。Android APK 文件名虽然由发布 tag 驱动，但移动端子包版本和 Expo 可见版本也要每次一起更新。`npm run check:versions -- --tag vx.x.x` 会检查这些版本和移动端构建号；本地 iOS 原生工程存在时也会校验其版本，并由 `app` 下的 `npm run bundle:ios` 自动同步。
 
 Expo Web 生产入口由 Cloudflare Pages 直接连接 `most-people/most` 仓库：production branch 为 `pre`，Root directory 应设置为 `app`，Build command 为 `npm run build:web`，Build output directory 为 `web-dist`。若 Pages 后台仍使用旧值 `mobile`，需先改为 `app`；仓库修改不会自动同步后台配置。推送到 `pre` 后由 Pages 自动构建并发布到 `https://app.most.box`，不使用 GitHub Actions 或 Cloudflare API Token。
-
-### 协议 v2 切换
-
-协议 v2 首次切换需将节点与 Expo Web 安排在同一维护窗口，顺序如下：
-
-1. 记录当前节点版本和 Pages 部署，暂停写入，正常停节点，在原路径可恢复地备份完整数据目录（含节点身份、Corestore、频道及账号元数据）。先在隔离实例验证能恢复；不要把打开中的数据库当作备份。
-2. 保留旧实例及备份，用候选节点启动数据副本，限定测试账号访问。确认旧凭据登录、带标识的旧频道文本、首次登录文件列表、按 CID 下载和新签名消息双向收发，再切换节点流量。新旧客户端不能混用消息接口。
-3. 节点通过后，将**同一已验收提交**快进到 `pre`，核对 Pages 成功部署和线上 Web 到目标节点的上述操作，再恢复正常写入。如果检查失败，停止新写入，将 Pages、节点程序和升级前的数据一起恢复；切换后的新增数据单独保留，不用旧程序直接打开已迁移目录。
 
 ### Code signing policy
 
@@ -406,6 +398,7 @@ git push origin vx.x.x
 4. **Linux 打包** — 构建 `.AppImage` 安装包（x64 + arm64）并上传 Release
 5. **Android 打包** — 使用固定的永久 App Signing Key 构建 Android `.apk` 和 SHA256 校验文件并上传 Release
 6. **下载镜像** — 将 Release 资产同步到 Cloudflare R2，生成 `releases/latest.json`，并在新版本校验成功后删除旧版本安装包
+7. **清单签名（半自动）** — Release 完成后，负责人在保管私钥的电脑上运行 `npm run release:sign -- --key <私钥>`：核对清单与 GitHub Release、离线签名、上传 `latest.json.sig` 并从公开地址复核；签名上传前桌面客户端不会提示新版本，步骤见[更新清单签名](docs/release-signing.md)
 
 GitHub Release 是可信备用源；下载页优先读取 R2 的 `releases/latest.json` 并使用 R2 下载链接。
 
@@ -447,7 +440,7 @@ Release workflow 不设置 Infrequent Access，R2 对象保持默认 Standard �
 `public, max-age=31536000, immutable`；`releases/latest.json` 使用
 `public, max-age=60, stale-while-revalidate=300`。
 R2 只保留最新版本：新版本安装包和 manifest 上传并校验成功后，Release workflow 会删除
-`releases/` 下除当前版本目录和 `latest.json` 以外的对象。GitHub Release 仍保留历史版本，
+`releases/` 下除当前版本目录、`latest.json` 和 `latest.json.sig` 以外的对象。GitHub Release 仍保留历史版本，
 可作为回退下载源。
 桶级 CORS 是持久基础设施配置，只在规则变更时使用具备 `PutBucketCors` 权限的管理密钥运行
 `npm run r2:cors`。Release workflow 不需要桶级管理权限，而是在上传完成后严格验证公开域名对
@@ -475,7 +468,10 @@ macOS `.dmg`、Linux `.AppImage`、Android `.apk`），不再发布 updater / bl
 
 下载页默认读取 `https://download.most.box/releases/latest.json`。部署环境可额外配置
 `VITE_R2_PUBLIC_BASE_URL` 覆盖公开域名，或直接配置
-`VITE_RELEASE_MANIFEST_URL` 指向指定的 `latest.json`。
+`VITE_RELEASE_MANIFEST_URL` 指向指定的 `latest.json`。清单不可用时的回退下载页可用
+`VITE_RELEASE_FALLBACK_URL` 替换（默认本项目 GitHub Releases）；网页分享链接
+`/cid/<cid>` 的站点可用 `VITE_CID_SHARE_ORIGIN` 替换（默认 `https://most.box`）。
+语音打洞的 STUN 服务器可用 `VITE_STUN_URLS`（逗号分隔，默认公共 `stun:stun.l.google.com:19302`）替换。第三方自行发行时用这些变量换成自己的站点，不依赖官方域名。
 
 ## 社区
 

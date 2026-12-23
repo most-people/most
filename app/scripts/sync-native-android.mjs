@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
+const require = createRequire(import.meta.url)
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const projectDir = path.resolve(scriptDir, '..')
 const androidDir = path.join(projectDir, 'android')
@@ -75,16 +77,21 @@ const androidManifestPath = path.join(
   'main',
   'AndroidManifest.xml'
 )
-const resValuesDir = path.join(
-  androidDir,
-  'app',
-  'src',
-  'main',
-  'res',
-  'values'
-)
+const androidResDir = path.join(androidDir, 'app', 'src', 'main', 'res')
+const resValuesDir = path.join(androidResDir, 'values')
 const stringsXmlPath = path.join(resValuesDir, 'strings.xml')
 const colorsXmlPath = path.join(resValuesDir, 'colors.xml')
+const colorsNightXmlPath = path.join(
+  androidResDir,
+  'values-night',
+  'colors.xml'
+)
+const stylesXmlPath = path.join(resValuesDir, 'styles.xml')
+const icLauncherBackgroundPath = path.join(
+  androidResDir,
+  'drawable',
+  'ic_launcher_background.xml'
+)
 const nativeHelperJniDir = path.join(androidDir, 'app', 'src', 'main', 'jni')
 const nativeHelperCMakePath = path.join(nativeHelperJniDir, 'CMakeLists.txt')
 const nativeHelperShimPath = path.join(
@@ -148,7 +155,7 @@ JNIEXPORT jint JNICALL JNI_GetCreatedJavaVMs(JavaVM **vmBuf, jsize bufLen, jsize
 }
 `
 
-export function syncNativeAndroidProject({
+export async function syncNativeAndroidProject({
   version = process.env.MOST_ANDROID_RELEASE_VERSION ||
     appJson.version ||
     packageJson.version ||
@@ -191,6 +198,7 @@ export function syncNativeAndroidProject({
   cleanupNativeHelperManifestDeclaration()
   syncAndroidManifestPolicy()
   syncLauncherIcons()
+  await syncSplashScreen()
 
   console.log(
     syncVersionValues
@@ -357,6 +365,8 @@ export function resolveAndroidManifestPolicy(
         ...(androidConfig.blockedPermissions || []),
         'android.permission.CAMERA',
         'android.permission.POST_NOTIFICATIONS',
+        // Play Install Referrer 附带，墨盒不使用安装来源统计。
+        'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
       ]),
     ]
   }
@@ -833,6 +843,198 @@ function syncLauncherIcons() {
   }
 }
 
+export function resolveSplashPluginProps(expoConfig) {
+  const plugins = Array.isArray(expoConfig?.plugins) ? expoConfig.plugins : []
+  for (const plugin of plugins) {
+    const name = Array.isArray(plugin) ? plugin[0] : plugin
+    if (name === 'expo-splash-screen') {
+      return Array.isArray(plugin) ? plugin[1] || {} : {}
+    }
+  }
+  return null
+}
+
+export function applySplashColorsXml(colorsXml, backgroundColor) {
+  const entry = `<color name="splashscreen_background">${escapeXml(
+    backgroundColor
+  )}</color>`
+  if (colorsXml.includes('name="splashscreen_background"')) {
+    return colorsXml.replace(
+      /<color name="splashscreen_background">[\s\S]*?<\/color>/,
+      entry
+    )
+  }
+  return appendResourceEntry(colorsXml, entry)
+}
+
+// 也接受空文件或自闭合的 <resources/>，否则新条目会被静默丢掉。
+function appendResourceEntry(resourcesXml, entry) {
+  const expanded = resourcesXml.trim()
+    ? resourcesXml.replace(
+        /<resources([^>]*?)\s*\/>/,
+        '<resources$1>\n</resources>'
+      )
+    : '<resources>\n</resources>\n'
+  if (!/<\/resources>/.test(expanded)) {
+    throw new Error('Android resources XML has no <resources> element')
+  }
+  return expanded.replace(/<\/resources>/, `  ${entry}\n</resources>`)
+}
+
+export function applySplashStringsXml(stringsXml, resizeMode) {
+  const entry = `<string name="expo_splash_screen_resize_mode" translatable="false">${escapeXml(
+    resizeMode
+  )}</string>`
+  if (stringsXml.includes('name="expo_splash_screen_resize_mode"')) {
+    return stringsXml.replace(
+      /<string name="expo_splash_screen_resize_mode"[^>]*>[\s\S]*?<\/string>/,
+      entry
+    )
+  }
+  return appendResourceEntry(stringsXml, entry)
+}
+
+export function applySplashStylesXml(stylesXml) {
+  const splashStyle = [
+    '  <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">',
+    '    <item name="windowSplashScreenBackground">@color/splashscreen_background</item>',
+    '    <item name="windowSplashScreenAnimatedIcon">@drawable/splashscreen_logo</item>',
+    '    <item name="postSplashScreenTheme">@style/AppTheme</item>',
+    '    <item name="android:windowSplashScreenBehavior">icon_preferred</item>',
+    '  </style>',
+  ].join('\n')
+  const withoutSplash = stylesXml
+    .replace(
+      /\n?[ \t]*<style name="Theme\.App\.SplashScreen"[\s\S]*?<\/style>/,
+      ''
+    )
+    .replace(/\s*<\/resources>\s*$/, '\n</resources>\n')
+  return withoutSplash.replace(
+    /\n<\/resources>\n$/,
+    `\n${splashStyle}\n</resources>\n`
+  )
+}
+
+export function applySplashMainActivity(source) {
+  let next = source
+  if (
+    /setTheme\(R\.style\.AppTheme\)/.test(next) &&
+    !/\/\/\s*setTheme\(R\.style\.AppTheme\)/.test(next)
+  ) {
+    next = next.replace(
+      /(\/\/ )?setTheme\(R\.style\.AppTheme\)/,
+      '// setTheme(R.style.AppTheme)'
+    )
+  }
+  if (!next.includes('import expo.modules.splashscreen.SplashScreenManager')) {
+    next = next.replace(
+      /^(import expo\.modules\.ReactActivityDelegateWrapper[ \t]*)$/m,
+      'import expo.modules.splashscreen.SplashScreenManager\n$1'
+    )
+  }
+  if (!next.includes('SplashScreenManager.registerOnActivity(this)')) {
+    next = next.replace(
+      /^([ \t]*)super\.onCreate\(null\)[ \t]*$/m,
+      '$1SplashScreenManager.registerOnActivity(this)\n$1super.onCreate(null)'
+    )
+  }
+  if (
+    !next.includes('import expo.modules.splashscreen.SplashScreenManager') ||
+    !next.includes('SplashScreenManager.registerOnActivity(this)')
+  ) {
+    throw new Error('Unable to register expo-splash-screen in MainActivity')
+  }
+  return next
+}
+
+const splashLayerDrawable = `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/splashscreen_background"/>
+  <item>
+    <bitmap android:gravity="center" android:src="@drawable/splashscreen_logo"/>
+  </item>
+</layer-list>
+`
+
+// 这两个函数来自 expo-splash-screen 的插件构建产物，不是公开 API；
+// 升级 expo-splash-screen 后由 sync-native-android.test.mjs 检查它们仍可用。
+export function loadSplashPluginHelpers(root = projectDir) {
+  const splashPackageJson = require.resolve('expo-splash-screen/package.json', {
+    paths: [root],
+  })
+  const splashPluginBuildDir = path.join(
+    path.dirname(splashPackageJson),
+    'plugin',
+    'build'
+  )
+  const { getAndroidSplashConfig } = require(
+    path.join(splashPluginBuildDir, 'getAndroidSplashConfig.js')
+  )
+  const { setSplashImageDrawablesAsync } = require(
+    path.join(splashPluginBuildDir, 'withAndroidSplashImages.js')
+  )
+  if (
+    typeof getAndroidSplashConfig !== 'function' ||
+    typeof setSplashImageDrawablesAsync !== 'function'
+  ) {
+    throw new Error('expo-splash-screen plugin helpers are unavailable')
+  }
+  return { getAndroidSplashConfig, setSplashImageDrawablesAsync }
+}
+
+async function syncSplashScreen() {
+  const splashProps = resolveSplashPluginProps(appJson)
+  if (!splashProps || !splashProps.image) return
+
+  const { getAndroidSplashConfig, setSplashImageDrawablesAsync } =
+    loadSplashPluginHelpers()
+  const splash = getAndroidSplashConfig(splashProps)
+  await setSplashImageDrawablesAsync(splash, projectDir)
+
+  fs.mkdirSync(path.dirname(icLauncherBackgroundPath), { recursive: true })
+  writeIfChanged(icLauncherBackgroundPath, splashLayerDrawable)
+
+  fs.mkdirSync(resValuesDir, { recursive: true })
+  const fallback = '<resources>\n</resources>\n'
+  const colorsXml = fs.existsSync(colorsXmlPath)
+    ? fs.readFileSync(colorsXmlPath, 'utf8')
+    : fallback
+  writeIfChanged(
+    colorsXmlPath,
+    applySplashColorsXml(colorsXml, splash.backgroundColor)
+  )
+  if (splash.dark?.backgroundColor) {
+    const nightColorsXml = fs.existsSync(colorsNightXmlPath)
+      ? fs.readFileSync(colorsNightXmlPath, 'utf8')
+      : fallback
+    fs.mkdirSync(path.dirname(colorsNightXmlPath), { recursive: true })
+    writeIfChanged(
+      colorsNightXmlPath,
+      applySplashColorsXml(nightColorsXml, splash.dark.backgroundColor)
+    )
+  }
+
+  const stringsXml = fs.existsSync(stringsXmlPath)
+    ? fs.readFileSync(stringsXmlPath, 'utf8')
+    : fallback
+  writeIfChanged(
+    stringsXmlPath,
+    applySplashStringsXml(stringsXml, splash.resizeMode)
+  )
+
+  if (fs.existsSync(stylesXmlPath)) {
+    const stylesXml = fs.readFileSync(stylesXmlPath, 'utf8')
+    writeIfChanged(stylesXmlPath, applySplashStylesXml(stylesXml))
+  }
+
+  const mainActivityPath = path.join(androidPackageDir, 'MainActivity.kt')
+  if (!fs.existsSync(mainActivityPath)) {
+    throw new Error(`MainActivity is missing: ${mainActivityPath}`)
+  }
+  const mainActivity = fs.readFileSync(mainActivityPath, 'utf8')
+  writeIfChanged(mainActivityPath, applySplashMainActivity(mainActivity))
+}
+
 function writeIfChanged(filePath, content) {
   if (
     fs.existsSync(filePath) &&
@@ -845,5 +1047,5 @@ function writeIfChanged(filePath, content) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  syncNativeAndroidProject()
+  await syncNativeAndroidProject()
 }

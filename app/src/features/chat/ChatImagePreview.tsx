@@ -14,6 +14,7 @@ import type { MostBoxMobileCore } from '../../mobileCore/types'
 import { useMostBoxTheme } from '../../ui/theme'
 import { useI18n } from '../../i18n'
 import { MostButton } from '../../ui/components'
+import { FeedbackModalHost } from '../../ui/feedback'
 
 type ChatImagePreviewProps = {
   client: MostBoxMobileCore
@@ -181,6 +182,7 @@ export function ChatImagePreview({
             </MostButton>
           </View>
         </SafeAreaView>
+        <FeedbackModalHost />
       </Modal>
     </>
   ) : (

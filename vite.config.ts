@@ -1,11 +1,32 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 import { requiredStaticRoutes } from './scripts/static-routes.mjs'
 
+// The dev server serves JSON as a JS module but keeps `with { type: 'json' }`
+// on dynamic imports, so the browser rejects the MIME type and the import
+// fails (e.g. avatar styles in server/src/utils/avatar.js). Node needs the
+// attribute and the production build inlines the JSON, so strip it in dev only.
+const DYNAMIC_JSON_IMPORT_ATTRIBUTE =
+  /import\(\s*(['"][^'"]+\.json['"])\s*,\s*\{\s*with:\s*\{\s*type:\s*['"]json['"]\s*\}\s*,?\s*\}\s*\)/g
+
+const stripDevJsonImportAttributes = (): Plugin => ({
+  name: 'most:strip-dev-json-import-attributes',
+  apply: 'serve',
+  enforce: 'pre',
+  transform(code, id) {
+    if (id.includes('/node_modules/') || !code.includes("type: 'json'")) {
+      return null
+    }
+    const stripped = code.replace(DYNAMIC_JSON_IMPORT_ATTRIBUTE, 'import($1)')
+    return stripped === code ? null : { code: stripped, map: null }
+  },
+})
+
 export default defineConfig({
   plugins: [
+    stripDevJsonImportAttributes(),
     tanstackStart({
       pages: requiredStaticRoutes.map(path => ({ path })),
       spa: {

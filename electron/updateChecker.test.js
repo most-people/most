@@ -145,6 +145,24 @@ describe('desktop update checker', () => {
       isSafeReleaseDownloadUrl('https://download.most.box.evil.test/x'),
       false
     )
+    assert.equal(
+      isSafeReleaseDownloadUrl(
+        'https://github.com/most-people/most/releases/download/v0.1.3/MostBox.exe'
+      ),
+      true
+    )
+    assert.equal(
+      isSafeReleaseDownloadUrl(
+        'https://github.com/someone-else/most/releases/download/v0.1.3/MostBox.exe'
+      ),
+      false
+    )
+    assert.equal(
+      isSafeReleaseDownloadUrl(
+        'https://github.com/most-people/most/releases/../../evil/x'
+      ),
+      false
+    )
 
     const unsafeManifest = {
       ...manifest,

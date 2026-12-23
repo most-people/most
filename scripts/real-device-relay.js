@@ -22,7 +22,8 @@ import { fileURLToPath } from 'node:url'
 import { spawnWorkerCommand } from './relay-churn.js'
 
 const FILE_SIZE = 256 * 1024
-const PHONE_TIMEOUT = 60000
+// Longer than the app's own 60 s seed search, so the app decides a failure.
+const PHONE_TIMEOUT = 90000
 const DOWNLOAD_TIMEOUT = 60000
 const CONFIRM_TEXT = '确认下载'
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))

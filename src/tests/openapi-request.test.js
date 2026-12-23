@@ -65,7 +65,7 @@ describe('OpenAPI interactive request adapter', () => {
     assert.equal(sentRequest.headers.get('x-mostbox-invite'), 'invite-code')
   })
 
-  it('preserves an explicit MCP bearer token', async () => {
+  it('preserves an explicit authorization header', async () => {
     const { createOpenApiFetch } = await importRequestHelper()
     let sentRequest
     const customFetch = createOpenApiFetch({
@@ -78,11 +78,11 @@ describe('OpenAPI interactive request adapter', () => {
       },
     })
 
-    await customFetch('http://localhost:1976/api/mcp/me', {
-      headers: { Authorization: 'Bearer mcp-token' },
+    await customFetch('http://localhost:1976/api/files', {
+      headers: { Authorization: 'explicit-header' },
     })
 
-    assert.equal(sentRequest.headers.get('authorization'), 'Bearer mcp-token')
+    assert.equal(sentRequest.headers.get('authorization'), 'explicit-header')
   })
 
   it('does not send a sensitive request when confirmation is cancelled', async () => {

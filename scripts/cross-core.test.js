@@ -1,5 +1,6 @@
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -22,10 +23,15 @@ import {
   defaultWallet,
 } from '../app/backend/signed-message.test-helper.mjs'
 import { calculateCid } from '../server/src/core/cid.js'
+import {
+  CHANNEL as PEER_LOSS_CHANNEL,
+  runPeerLossScenario,
+} from '../server/tests/helpers/peerLossScenario.js'
 import { getCidInfo } from '../server/src/core/cidTopic.js'
 import {
-  createChannelKey,
+  channelTopics,
   encodeChannelCredential,
+  resolveChannelHandle,
 } from '../server/src/core/channelKeysV2.js'
 
 // createSwarm below gives the mobile core this package's Hyperswarm.
@@ -105,6 +111,14 @@ it(
     })
     assert.ok(missed > 0)
     assert.deepEqual(fs.readFileSync(download.savedPath), content)
+    // The HyperDHT path patch labels the mobile core's connections too.
+    const { node } = mobile.getSnapshot()
+    assert.ok(node.peerCount > 0)
+    assert.equal(
+      Object.values(node.connectionPaths).reduce((a, b) => a + b, 0),
+      node.peerCount
+    )
+    assert.equal(node.connectionPaths.unknown, 0)
   }
 )
 
@@ -218,7 +232,7 @@ it(
       await mobile.start()
       nodes.push(mobile)
 
-      const credential = encodeChannelCredential(createChannelKey())
+      const credential = encodeChannelCredential(randomBytes(32))
       for (const handle of [credential, 'cross-core-public']) {
         const desktopChannel = await desktop.createChannel(handle, 'group', {
           ownerAddress: owner,
@@ -351,3 +365,542 @@ it(
     }
   }
 )
+
+// A mobile core that is already running joins a channel right after a desktop
+// node created it. Without the post-join re-lookups (discovery.md §4) neither
+// side found the other for Hyperswarm's ten-minute re-lookup interval.
+it(
+  'connects a running mobile core to a desktop channel joined moments earlier',
+  { timeout: 90000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-join-race-'))
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+    const ownerWallet = Wallet.createRandom()
+    const owner = ownerWallet.address.toLowerCase()
+
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+
+    await desktop.createChannel('join-race-room', 'public', {
+      ownerAddress: owner,
+    })
+    await mobile.createChannel({ name: 'join-race-room' })
+    await sendTestMessage(desktop, 'join-race-room', 'race-hello', {
+      signer: ownerWallet,
+      ownerAddress: owner,
+    })
+    await waitForMessage(
+      () => mobile.getChannelMessages({ channelName: 'join-race-room' }),
+      'race-hello',
+      30000
+    )
+  }
+)
+
+// F2: a seed that goes silent mid-transfer (its process stops) is skipped
+// after the stall timeout; the mobile core continues from its resume cache
+// with another seed and still verifies the CID.
+it(
+  'mobile core moves on from a seed that goes silent mid-download',
+  { timeout: 180000 },
+  async () => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-stall-')
+    )
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+
+    try {
+      const content = Buffer.alloc(64 * 1024 * 1024).map((_, i) => i % 251)
+      const silent = new MostBoxEngine({
+        dataPath: path.join(directory, 'silent'),
+        bootstrap,
+      })
+      await silent.start()
+      nodes.push(silent)
+      const { cid, link } = await silent.publishFile(content, 'big.bin')
+
+      const mobile = new MobileP2PCore({
+        storagePath: path.join(directory, 'mobile'),
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      await mobile.start()
+      nodes.push(mobile)
+
+      const download = mobile.downloadLink({ link, timeout: 90000 })
+      // Stop the first seed as soon as bytes have started to arrive.
+      let receivedBeforeStop = 0
+      for (;;) {
+        const transfer = mobile
+          .getSnapshot()
+          .transfers.find(item => item.cid === cid)
+        if (transfer?.status !== 'running') break
+        if (transfer.phase === 'downloading' && transfer.completedBytes > 0) {
+          receivedBeforeStop = transfer.completedBytes
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 5))
+      }
+      assert.ok(receivedBeforeStop > 0, 'download finished before the stop')
+      assert.ok(receivedBeforeStop < content.length)
+      await silent.stop()
+
+      const honest = new MostBoxEngine({
+        dataPath: path.join(directory, 'honest'),
+        bootstrap,
+      })
+      await honest.start()
+      nodes.push(honest)
+      await honest.publishFile(content, 'big.bin')
+
+      const result = await download
+      assert.equal(result.holding.cid, cid)
+      assert.equal(result.holding.status, 'active')
+      assert.ok(fs.readFileSync(result.savedPath).equals(content))
+      assert.ok(
+        mobile
+          .getSnapshot()
+          .logs.some(log => /stalled .*trying another seed/.test(log.message))
+      )
+    } finally {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  }
+)
+
+it(
+  'mobile core goes back to its only seed after the seed returns',
+  { timeout: 180000 },
+  async () => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-stall-retry-')
+    )
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    const seedOptions = {
+      dataPath: path.join(directory, 'seed'),
+      bootstrap,
+    }
+
+    try {
+      const content = Buffer.alloc(64 * 1024 * 1024).map((_, i) => i % 251)
+      const seed = new MostBoxEngine(seedOptions)
+      await seed.start()
+      nodes.push(seed)
+      const { cid, link } = await seed.publishFile(content, 'big.bin')
+
+      const mobile = new MobileP2PCore({
+        storagePath: path.join(directory, 'mobile'),
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      await mobile.start()
+      nodes.push(mobile)
+
+      const download = mobile.downloadLink({ link, timeout: 90000 })
+      for (;;) {
+        const transfer = mobile
+          .getSnapshot()
+          .transfers.find(item => item.cid === cid)
+        if (transfer?.status !== 'running') break
+        if (transfer.phase === 'downloading' && transfer.completedBytes > 0) {
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 5))
+      }
+      await seed.stop()
+      // The same seed (same drive key) comes back once the download has
+      // given up on it once.
+      for (;;) {
+        if (
+          mobile
+            .getSnapshot()
+            .logs.some(log => /stalled .*trying another seed/.test(log.message))
+        ) {
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      const returned = new MostBoxEngine(seedOptions)
+      await returned.start()
+      nodes.push(returned)
+
+      const result = await download
+      assert.equal(result.holding.cid, cid)
+      assert.equal(result.holding.status, 'active')
+      assert.ok(fs.readFileSync(result.savedPath).equals(content))
+    } finally {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  }
+)
+
+// Messages replicate over the data swarm, not the chat connection. When the
+// mobile core's first queries of a channel's data topic miss, it must keep
+// looking it up after the chat connection exists
+// (docs/protocol/v2/discovery.md §4).
+it(
+  'mobile core finds the data topic after a chat connection when the first lookups missed',
+  { timeout: 120000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-data-'))
+    const testnet = await createTestnet(3)
+    const channel = 'data-topic-mobile-room'
+    const replicationTopic = channelTopics(
+      resolveChannelHandle(channel).key
+    ).replication
+    const original = {
+      announce: DHT.prototype.announce,
+      lookup: DHT.prototype.lookup,
+    }
+    const nodes = []
+    t.after(async () => {
+      Object.assign(DHT.prototype, original)
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+    // The desktop never finds anyone on the data topic itself; the mobile
+    // core's queries of it find nobody for its first 3 seconds.
+    const firstDhts = new Set()
+    let joinedAt = 0
+    for (const method of ['announce', 'lookup']) {
+      DHT.prototype[method] = function (topic, ...rest) {
+        const query = original[method].call(this, topic, ...rest)
+        if (!b4a.equals(topic, replicationTopic)) return query
+        if (!joinedAt) firstDhts.add(this)
+        if (!firstDhts.has(this) && Date.now() - joinedAt >= 3000) return query
+        return {
+          get closestNodes() {
+            return query.closestNodes
+          },
+          destroy: () => query.destroy(),
+          async *[Symbol.asyncIterator]() {
+            for await (const data of query) yield { ...data, peers: [] }
+          },
+        }
+      }
+    }
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    await desktop.createChannel(channel, 'public')
+    await sendTestMessage(desktop, channel, 'from the desktop before join')
+
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    joinedAt = Date.now()
+    await mobile.createChannel({ name: channel })
+
+    const deadline = Date.now() + 25000
+    let contents = []
+    while (Date.now() < deadline) {
+      contents = (
+        await mobile.getChannelMessages({ channelName: channel })
+      ).map(message => message.content)
+      if (contents.includes('from the desktop before join')) break
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+    assert.ok(
+      contents.includes('from the desktop before join'),
+      `mobile never received the message (${Date.now() - joinedAt} ms)`
+    )
+  }
+)
+
+// A phone on cellular can take longer than 30 s to find a seed behind NAT;
+// the default download deadline is 60 s, the limit for the "no online seed"
+// message (AGENTS.md). Here the mobile core's lookups find nobody for 32 s.
+it(
+  'mobile core keeps looking for a seed for 60 s by default',
+  { timeout: 120000 },
+  async t => {
+    const blindMs = 32000
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-slow-'))
+    const testnet = await createTestnet(3)
+    const original = {
+      announce: DHT.prototype.announce,
+      lookup: DHT.prototype.lookup,
+    }
+    const nodes = []
+    t.after(async () => {
+      Object.assign(DHT.prototype, original)
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+
+    const content = Buffer.from('found after more than 30 seconds')
+    const { topic } = getCidInfo((await calculateCid(content)).cid.toString())
+    const desktopDhts = new Set()
+    let mobileStartedAt = 0
+    for (const method of ['announce', 'lookup']) {
+      DHT.prototype[method] = function (...args) {
+        const query = original[method].apply(this, args)
+        if (!b4a.equals(args[0], topic)) return query
+        if (!mobileStartedAt) desktopDhts.add(this)
+        if (
+          !mobileStartedAt ||
+          desktopDhts.has(this) ||
+          Date.now() - mobileStartedAt > blindMs
+        ) {
+          return query
+        }
+        return {
+          get closestNodes() {
+            return query.closestNodes
+          },
+          destroy: () => query.destroy(),
+          async *[Symbol.asyncIterator]() {
+            for await (const data of query) yield { ...data, peers: [] }
+          },
+        }
+      }
+    }
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    const { cid } = await desktop.publishFile(content, 'slow.txt')
+    mobileStartedAt = Date.now()
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    const download = await mobile.downloadLink({
+      link: `most://${cid}?filename=slow.txt`,
+    })
+    assert.ok(Date.now() - mobileStartedAt > blindMs)
+    assert.deepEqual(fs.readFileSync(download.savedPath), content)
+  }
+)
+
+// Swarm key pairs come from the node secret (connection.md §2): a restart
+// keeps them, so peers can redial a known node and no dead announcements are
+// left behind. Checked for both implementations.
+it('desktop engine and mobile core keep their swarm keys across restarts', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-keys-'))
+  const testnet = await createTestnet(3)
+  const join = Hyperswarm.prototype.join
+  let seen = new Set()
+  Hyperswarm.prototype.join = function (...args) {
+    seen.add(b4a.toString(this.keyPair.publicKey, 'hex'))
+    return join.apply(this, args)
+  }
+  t.after(async () => {
+    Hyperswarm.prototype.join = join
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const keysOf = async create => {
+    seen = new Set()
+    const node = create()
+    await node.start()
+    if (node instanceof MobileP2PCore) {
+      await node.createChannel({ name: 'keys-room' })
+    } else {
+      await node.createChannel('keys-room', 'public')
+    }
+    await node.stop()
+    return [...seen].sort()
+  }
+  const desktop = () =>
+    new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+  const mobile = () =>
+    new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+  for (const create of [desktop, mobile]) {
+    const first = await keysOf(create)
+    assert.equal(first.length, 2, 'a file and a chat swarm key')
+    assert.deepEqual(await keysOf(create), first)
+  }
+})
+
+// Chat first: after a restart the mobile core rejoins its held files' topics
+// only once its channels have a replication peer (or after 20 s), so that
+// many seeded files do not slow the channel lookups (mobile-core.mjs
+// #restoreHoldingsAfterChannels).
+it('mobile core resumes seeding after its channel connects', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-seed-'))
+  const testnet = await createTestnet(3)
+  const nodes = []
+  t.after(async () => {
+    await Promise.allSettled(nodes.map(node => node.stop()))
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const channel = 'restore-after-chat-room'
+  const createMobile = () =>
+    new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options =>
+        new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+    })
+  const first = createMobile()
+  await first.start()
+  await first.createChannel({ name: channel })
+  const { holding } = await first.publishFile({
+    name: 'held.txt',
+    contentBase64: Buffer.from('held while chatting').toString('base64'),
+  })
+  await first.stop()
+
+  const mobile = createMobile()
+  const startedAt = Date.now()
+  await mobile.start()
+  nodes.push(mobile)
+  const statusOf = () =>
+    mobile.getSnapshot().holdings.find(h => h.cid === holding.cid)?.status
+  // Nobody else is in the channel yet: seeding waits.
+  await new Promise(resolve => setTimeout(resolve, 3000))
+  assert.equal(statusOf(), 'queued', 'rejoined before the channel connected')
+
+  const desktop = new MostBoxEngine({
+    dataPath: path.join(directory, 'desktop'),
+    bootstrap: testnet.bootstrap,
+  })
+  await desktop.start()
+  nodes.push(desktop)
+  await desktop.createChannel(channel, 'public')
+  while (statusOf() !== 'active' && Date.now() - startedAt < 30000) {
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
+  assert.equal(statusOf(), 'active')
+  assert.ok(
+    Date.now() - startedAt < 18000,
+    `seeding resumed after ${Date.now() - startedAt} ms, not with the channel`
+  )
+})
+
+// The desktop engine runs the same scenario in
+// server/tests/integration/channelPeerLossRefresh.test.js.
+it(
+  'mobile core reconnects a channel whose inbound connections dropped',
+  { timeout: 180000 },
+  t =>
+    runPeerLossScenario(t, (storagePath, bootstrap) => {
+      const node = new MobileP2PCore({
+        storagePath,
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+      })
+      return {
+        node,
+        join: () => node.createChannel({ name: PEER_LOSS_CHANNEL }),
+        contents: async () =>
+          (
+            await node.getChannelMessages({ channelName: PEER_LOSS_CHANNEL })
+          ).map(m => m.content),
+      }
+    })
+)
+
+// After a network change a phone drops the connections whose sends time out
+// and looks its channels up again, instead of waiting for them to time out
+// completely (mobile-core.mjs #reconnectOnNetworkChange).
+it('mobile core reconnects after a network change', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-netchg-'))
+  const testnet = await createTestnet(3)
+  const nodes = []
+  t.after(async () => {
+    await Promise.allSettled(nodes.map(node => node.stop()))
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const channel = 'network-change-room'
+  const desktop = new MostBoxEngine({
+    dataPath: path.join(directory, 'desktop'),
+    bootstrap: testnet.bootstrap,
+  })
+  await desktop.start()
+  nodes.push(desktop)
+  await desktop.createChannel(channel, 'public')
+  const swarms = []
+  const mobile = new MobileP2PCore({
+    storagePath: path.join(directory, 'mobile'),
+    createSwarm: options => {
+      const swarm = new Hyperswarm({ ...options, bootstrap: testnet.bootstrap })
+      swarms.push(swarm)
+      return swarm
+    },
+  })
+  await mobile.start()
+  nodes.push(mobile)
+  await mobile.createChannel({ name: channel })
+  const has = async content =>
+    (await mobile.getChannelMessages({ channelName: channel })).some(
+      m => m.content === content
+    )
+  const waitFor = async (check, ms) => {
+    const deadline = Date.now() + ms
+    while (!(await check()) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+    return check()
+  }
+  await sendTestMessage(desktop, channel, 'before the change')
+  assert.ok(await waitFor(() => has('before the change'), 30000))
+
+  // The file swarm's sends stop being acknowledged (as after moving to a new
+  // address): their retransmission timeouts count up. The chat swarm's are
+  // healthy.
+  const [fileSwarm, chatSwarm] = swarms
+  const silent = [...fileSwarm.connections]
+  const live = [...chatSwarm.connections]
+  assert.ok(silent.length > 0 && live.length > 0)
+  for (const conn of silent) {
+    const start = Date.now()
+    const base = conn.rawStream.rtoCount
+    Object.defineProperty(conn.rawStream, 'rtoCount', {
+      get: () => base + Math.floor((Date.now() - start) / 1000),
+    })
+  }
+  for (const swarm of swarms) swarm.dht.emit('network-change', [])
+  await new Promise(resolve => setTimeout(resolve, 5000))
+  for (const conn of silent) assert.ok(conn.destroyed, 'silent connection kept')
+  for (const conn of live) assert.ok(!conn.destroyed, 'live connection dropped')
+  await sendTestMessage(desktop, channel, 'after the change')
+  assert.ok(await waitFor(() => has('after the change'), 20000))
+})

@@ -1,9 +1,5 @@
-import {
-  api,
-  getApiErrorMessage,
-  getApiErrorPayload,
-  getApiUrl,
-} from '~server/src/utils/api'
+import { api, getApiErrorPayload, getApiUrl } from '~server/src/utils/api'
+import { getApiErrorMessage } from '~/lib/apiError'
 import { getDownloadCheckErrorMessageFromPayload } from '~server/src/utils/downloadMessages.js'
 import {
   getPublishFileLimitViolation,
@@ -104,11 +100,18 @@ type Translate = (
   params?: Record<string, string | number>
 ) => string
 
-async function publishFile(file: File, customName?: string) {
+async function publishFile(
+  file: File,
+  customName?: string,
+  options: { renameOnConflict?: boolean } = {}
+) {
   const formData = new FormData()
   formData.append('file', file, customName || file.name)
   const res = await api.post('/api/publish', {
     body: formData,
+    searchParams: options.renameOnConflict
+      ? { renameOnConflict: 'true' }
+      : undefined,
     timeout: false,
     throwHttpErrors: false,
   })
@@ -199,12 +202,19 @@ export const fileApi = {
         json: selectedPaths?.length ? { link, selectedPaths } : { link },
       })
       .json<DownloadFileResult>(),
-  downloadFileInBackground: (link: string, selectedPaths?: string[]) =>
+  downloadFileInBackground: (
+    link: string,
+    selectedPaths?: string[],
+    options: { renameOnConflict?: boolean } = {}
+  ) =>
     api
       .post('/api/download', {
-        json: selectedPaths?.length
-          ? { link, selectedPaths, background: true }
-          : { link, background: true },
+        json: {
+          link,
+          ...(selectedPaths?.length ? { selectedPaths } : {}),
+          background: true,
+          ...(options.renameOnConflict ? { renameOnConflict: true } : {}),
+        },
       })
       .json<DownloadFileResult>(),
   listDownloadTasks: () =>

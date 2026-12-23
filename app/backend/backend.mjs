@@ -25,11 +25,21 @@ function send(type, payload = {}, requestId = '') {
   IPC.write(encodeEvent(createEvent(type, payload, requestId)))
 }
 
-function getCore(storagePath = '') {
+function getCore(
+  storagePath = '',
+  bootstrap = [],
+  relayPublicKey = '',
+  distribution = ''
+) {
   if (!core) {
     core = new MobileP2PCore({
+      distribution,
       storagePath: storagePath || getInitialStoragePath(),
       send: (type, payload) => send(type, payload),
+      bootstrap,
+      relayThrough: /^[0-9a-f]{64}$/i.test(relayPublicKey)
+        ? b4a.from(relayPublicKey, 'hex')
+        : null,
     })
   }
   return core
@@ -47,7 +57,17 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.NODE_START) {
       const storagePath =
         typeof payload.storagePath === 'string' ? payload.storagePath : ''
-      const snapshot = await getCore(storagePath).start()
+      const bootstrap = Array.isArray(payload.bootstrap)
+        ? payload.bootstrap.filter(item => typeof item === 'string')
+        : []
+      const relayPublicKey =
+        typeof payload.relayPublicKey === 'string' ? payload.relayPublicKey : ''
+      const snapshot = await getCore(
+        storagePath,
+        bootstrap,
+        relayPublicKey,
+        typeof payload.distribution === 'string' ? payload.distribution : ''
+      ).start()
       send(EVENTS.NODE_READY, snapshot, requestId)
       return
     }
@@ -74,36 +94,6 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.DEV_SCRYPT_BENCHMARK) {
       const runs = await benchmarkNativeScrypt()
       send(EVENTS.DEV_SCRYPT_BENCHMARK_RESULT, { runs }, requestId)
-      return
-    }
-
-    if (command.type === COMMANDS.P2P_PING_START) {
-      const ping = await getCore().startP2PPing(payload)
-      send(
-        EVENTS.P2P_PING_STATUS,
-        { ping, snapshot: getCore().getSnapshot() },
-        requestId
-      )
-      return
-    }
-
-    if (command.type === COMMANDS.P2P_PING_CANCEL) {
-      const ping = getCore().cancelP2PPing(payload)
-      send(
-        EVENTS.P2P_PING_STATUS,
-        { ping, snapshot: getCore().getSnapshot() },
-        requestId
-      )
-      return
-    }
-
-    if (command.type === COMMANDS.P2P_PING_STATUS) {
-      const ping = getCore().getP2PPing(payload)
-      send(
-        EVENTS.P2P_PING_STATUS,
-        { ping, snapshot: getCore().getSnapshot() },
-        requestId
-      )
       return
     }
 
@@ -224,6 +214,51 @@ async function handleCommand(command) {
     if (command.type === COMMANDS.CHANNEL_LEAVE) {
       const result = await getCore().leaveChannel(payload)
       send(EVENTS.CHANNEL_LEFT, result, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_REGISTER) {
+      const status = await getCore().registerAccountSync(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_UNREGISTER) {
+      const status = await getCore().unregisterAccountSync(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
+      return
+    }
+
+    // Quick send (docs/protocol/v2/chat.md §8.4).
+    const quickSendCommands = {
+      [COMMANDS.QUICK_SEND_LIST]: () => getCore().listQuickSend(payload),
+      [COMMANDS.QUICK_SEND_SEND]: () => getCore().sendQuickSend(payload),
+      [COMMANDS.QUICK_SEND_DELETE]: () => getCore().deleteQuickSend(payload),
+    }
+    if (Object.hasOwn(quickSendCommands, command.type)) {
+      const result = (await quickSendCommands[command.type]()) ?? null
+      send(EVENTS.QUICK_SEND_RESULT, { result }, requestId)
+      return
+    }
+
+    // Random-match Gomoku (docs/protocol/v2/gomoku.md).
+    const gomokuCommands = {
+      [COMMANDS.GOMOKU_GET]: () => getCore().getGomoku(),
+      [COMMANDS.GOMOKU_START]: () => getCore().startGomoku(payload),
+      [COMMANDS.GOMOKU_NEXT]: () => getCore().nextGomoku(payload),
+      [COMMANDS.GOMOKU_LEAVE]: () => getCore().leaveGomoku(),
+      [COMMANDS.GOMOKU_SEND]: () => getCore().sendGomokuMessage(payload),
+      [COMMANDS.GOMOKU_MOVE]: () => getCore().playGomokuMove(payload),
+    }
+    if (Object.hasOwn(gomokuCommands, command.type)) {
+      const state = gomokuCommands[command.type]()
+      send(EVENTS.GOMOKU_STATE, { state }, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.ACCOUNT_SYNC_STATUS) {
+      const status = getCore().getAccountSyncStatus(payload)
+      send(EVENTS.ACCOUNT_SYNC_STATE, { status }, requestId)
       return
     }
 
@@ -357,6 +392,5 @@ send(EVENTS.SNAPSHOT, {
   channels: [],
   channelMessages: {},
   channelPresence: {},
-  p2pPing: null,
   logs: [],
 })

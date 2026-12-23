@@ -26,6 +26,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import type { VoiceRecording } from './src/features/chat/voiceRecordingSession'
 import * as IntentLauncher from 'expo-intent-launcher'
 import * as Sharing from 'expo-sharing'
+import * as SplashScreen from 'expo-splash-screen'
 import { saveFileToDirectory } from './src/files/nativeFileExport'
 import b4a from 'b4a'
 import {
@@ -35,7 +36,6 @@ import {
   HardDrive,
   ListChecks,
   MessageCircle,
-  ShieldCheck,
   UserRound,
   Users,
   X,
@@ -54,18 +54,25 @@ import {
   type FileFolder,
 } from './src/features/files/filesModel'
 import {
+  CONNECT_PATH,
+  LOGIN_PATH,
   getRootBackAction,
   getRootTabFromPathname,
   getRootTabPath,
   getTabPressAction,
+  isConnectPath,
+  isLoginPath,
   type RootTab,
 } from './src/navigation/rootNavigation'
 import { NodeScreen } from './src/features/node/NodeScreen'
+import { LoginScreen } from './src/features/node/LoginScreen'
+import {
+  ConnectScreen,
+  formatNodeHost,
+} from './src/features/node/ConnectScreen'
 import { MeScreen } from './src/features/node/MeScreen'
 import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
-import { NodeConnectionPanel } from './src/features/node/NodeConnectionPanel'
-import { P2PPingScreen } from './src/features/node/P2PPingScreen'
 import { TransfersScreen } from './src/features/transfers/TransfersScreen'
 import {
   getTransferRuntimePolicy,
@@ -92,17 +99,20 @@ import {
   useMostBoxTheme,
 } from './src/ui/theme'
 import {
+  buildMostLink,
   parseIncomingMostLink,
   parseMostLink,
   type IncomingMostLink,
 } from './src/mobileCore/protocol'
-import { inspectReceiveLink } from './src/mobileCore/receiveFlow'
+import { QuickSendScreen } from './src/features/send/QuickSendScreen'
+import { GamesScreen } from './src/features/games/GamesScreen'
 import {
-  getStoreDownloadPolicyErrorKey,
-  getStoreFilePolicyErrorKey,
-} from './src/mobileCore/storeFilePolicy'
+  inspectReceiveLink,
+  toReceivedIntent,
+} from './src/mobileCore/receiveFlow'
 import {
   getFriendlyCoreError,
+  getFriendlyRemoteConnectionError,
   getMostLinkErrorMessage,
   usesAccessibilityLayout,
 } from './src/ui/presentation'
@@ -112,7 +122,11 @@ import {
   MostButton,
   MostTextInput,
 } from './src/ui/components'
-import { FeedbackProvider, useFeedback } from './src/ui/feedback'
+import {
+  FeedbackModalHost,
+  FeedbackProvider,
+  useFeedback,
+} from './src/ui/feedback'
 import { PrivacyConsentGate } from './src/privacy/PrivacyConsentGate'
 import {
   ACCOUNT_DELETION_URL,
@@ -127,6 +141,7 @@ import type {
   MobileHolding,
   MobileTransfer,
   MostBoxMobileClient,
+  QuickSendItem,
 } from './src/mobileCore/types'
 
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
@@ -167,11 +182,31 @@ function getInitialRootTab(fallback: RootTab) {
   return getRootTabFromPathname(window.location.pathname, fallback)
 }
 
-function updateRootTabRoute(tab: RootTab, replace = false) {
+function updateWebRoute(
+  path: string,
+  replace = false,
+  state: Record<string, unknown> = {}
+) {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return
   const method = replace ? 'replaceState' : 'pushState'
-  window.history[method]({}, '', getRootTabPath(tab))
+  window.history[method](state, '', path)
   window.dispatchEvent(new Event('most-route-change'))
+}
+
+function updateRootTabRoute(tab: RootTab, replace = false) {
+  updateWebRoute(getRootTabPath(tab), replace)
+}
+
+function getWebNodeView(pathname: string) {
+  if (pathname === '/transfer') return 'transfers'
+  if (isConnectPath(pathname)) return 'status'
+  return null
+}
+
+function getWebPath() {
+  return Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.pathname
+    : ''
 }
 
 async function readDevCidBytes(file: DocumentPickerAsset) {
@@ -257,23 +292,63 @@ function triggerWebFile(fileUri: string, fileName: string, open = false) {
   }
 }
 
+// 原生开屏（见 app.json 的 expo-splash-screen 配置）保持到 React 首帧完成布局，
+// 避免 JS 启动期间露出空白的原生窗口。
+void SplashScreen.preventAutoHideAsync().catch(() => {})
+SplashScreen.setOptions({ duration: 250, fade: true })
+
+const rootLayoutStyle = { flex: 1 }
+
 export default function App() {
+  const hideSplashScreen = useCallback(() => {
+    void SplashScreen.hideAsync()
+  }, [])
+
   return (
-    <ThemeProvider>
-      <I18nProvider>
-        <FeedbackProvider>
-          <PrivacyConsentGate>
-            <MostBoxApp />
-          </PrivacyConsentGate>
-        </FeedbackProvider>
-      </I18nProvider>
-    </ThemeProvider>
+    <View style={rootLayoutStyle} onLayout={hideSplashScreen}>
+      <ThemeProvider>
+        <I18nProvider>
+          <FeedbackProvider>
+            <PrivacyConsentGate>
+              <MostBoxApp />
+            </PrivacyConsentGate>
+          </FeedbackProvider>
+        </I18nProvider>
+      </ThemeProvider>
+    </View>
   )
 }
 
 function MostBoxApp() {
   const { locale, setLocale, t } = useI18n()
   const { alert, toast } = useFeedback()
+  const [signingOut, setSigningOut] = useState(false)
+  const confirmSignOut = () => {
+    alert(
+      t('node.account.signOutConfirmTitle'),
+      t('node.account.signOutConfirmBody'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('node.account.signOut'),
+          style: 'destructive',
+          onPress: () => {
+            const client = coreRef.current
+            if (!client) return
+            setSigningOut(true)
+            // Web: signed out, the app shows /login/ on its own.
+            // Native: Me stays, now without an account.
+            void client
+              .signOut()
+              .catch(error =>
+                toast(getFriendlyRemoteConnectionError(error, locale), 'error')
+              )
+              .finally(() => setSigningOut(false))
+          },
+        },
+      ]
+    )
+  }
   const theme = useMostBoxTheme()
   const styles = appStyles[theme.mode]
   const { fontScale } = useWindowDimensions()
@@ -290,7 +365,9 @@ function MostBoxApp() {
     getInitialRootTab(defaultRootTab)
   )
   const [chatDetailRoute, setChatDetailRoute] = useState(isChatDetailRoute)
-  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'p2pPing'>('home')
+  const [discoverRoute, setDiscoverRoute] = useState<'home' | 'send' | 'games'>(
+    'home'
+  )
   const [joinedChannels, setJoinedChannels] = useState<JoinedChannel[]>([])
   const [filesView, setFilesView] = useState<'contacts' | 'library'>(
     PRODUCT_PROFILE.features.chat ? 'contacts' : 'library'
@@ -298,13 +375,16 @@ function MostBoxApp() {
   const [joinChannelRequest, setJoinChannelRequest] = useState(0)
   const [chatUnread, setChatUnread] = useState(0)
   const chatNotifications = useChatNotificationPreference()
-  const [nodeView, setNodeView] = useState<'me' | 'status' | 'transfers'>(() =>
-    Platform.OS === 'web' &&
-    typeof window !== 'undefined' &&
-    window.location.pathname === '/transfer'
-      ? 'transfers'
-      : 'me'
+  const [nodeView, setNodeView] = useState<'me' | 'status' | 'transfers'>(
+    () =>
+      (Platform.OS === 'web' && typeof window !== 'undefined'
+        ? getWebNodeView(window.location.pathname)
+        : null) || 'me'
   )
+  const [webPath, setWebPath] = useState(getWebPath)
+  // Main-app address the web connect/sign-in pages stood in for; opened again
+  // once the node is connected and signed in.
+  const returnPathRef = useRef('')
   const [openChannelRequest, setOpenChannelRequest] = useState<{
     channel: string
     token: number
@@ -405,13 +485,12 @@ function MostBoxApp() {
         defaultRootTab
       )
       setActiveTab(nextTab)
-      setNodeView(current =>
-        window.location.pathname === '/transfer'
-          ? 'transfers'
-          : current === 'transfers'
-            ? 'me'
-            : current
+      setNodeView(
+        current =>
+          getWebNodeView(window.location.pathname) ||
+          (current === 'me' ? current : 'me')
       )
+      setWebPath(getWebPath())
       setDiscoverRoute('home')
       setChatDetailRoute(isChatDetailRoute())
     }
@@ -422,7 +501,9 @@ function MostBoxApp() {
       window.location.pathname !== '/file' &&
       window.location.pathname !== '/transfer' &&
       window.location.pathname !== '/explore' &&
-      window.location.pathname !== '/dot'
+      window.location.pathname !== '/me' &&
+      !isConnectPath(window.location.pathname) &&
+      !isLoginPath(window.location.pathname)
     ) {
       updateRootTabRoute(defaultRootTab, true)
     }
@@ -431,6 +512,35 @@ function MostBoxApp() {
       window.removeEventListener('most-route-change', onRouteChange)
     }
   }, [defaultRootTab])
+
+  // Web: connect first (/connect/), then sign in (/login/), then the app.
+  const webGate: 'connect' | 'login' | null =
+    Platform.OS !== 'web' || !startupComplete || isReady || isReconnecting
+      ? null
+      : isNodeOnline && !isConnectPath(webPath)
+        ? 'login'
+        : 'connect'
+
+  const leaveWebGate = () => {
+    const next = returnPathRef.current || getRootTabPath(defaultRootTab)
+    returnPathRef.current = ''
+    updateWebRoute(next, true)
+  }
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return
+    const { pathname, hash } = window.location
+    if (webGate) {
+      if (!isConnectPath(pathname) && !isLoginPath(pathname))
+        returnPathRef.current = pathname + hash
+      if (webGate === 'login' && !isLoginPath(pathname))
+        updateWebRoute(LOGIN_PATH, true)
+      if (webGate === 'connect' && !isConnectPath(pathname))
+        updateWebRoute(CONNECT_PATH, true)
+    } else if (isReady && isLoginPath(pathname)) {
+      leaveWebGate()
+    }
+  }, [webGate, isReady, webPath])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -451,38 +561,35 @@ function MostBoxApp() {
   }, [core])
 
   const openDownloadIntent = useCallback(
-    (intent: IncomingMostLink, openAfterComplete = false) => {
-      const policyErrorKey = getStoreDownloadPolicyErrorKey(intent.fileName)
-      const policyError = policyErrorKey ? t(policyErrorKey) : ''
+    (incoming: IncomingMostLink, openAfterComplete = false) => {
+      const intent = toReceivedIntent(incoming)
       setDownloadModalOpen(true)
       setDownloadLinkInput(intent.link)
-      setDownloadIntent(policyError ? null : intent)
-      setDownloadLinkError(policyError || '')
-      setOpenDownloadAfterComplete(openAfterComplete && !policyError)
+      setDownloadIntent(intent)
+      setDownloadLinkError('')
+      setOpenDownloadAfterComplete(openAfterComplete)
     },
-    [t]
+    []
   )
+
+  const handleIncomingUrl = useEffectEvent((url: string) => {
+    try {
+      const intent = parseIncomingMostLink(url)
+      if (intent) openDownloadIntent(intent)
+    } catch (error) {
+      alert(t('app.link.invalidTitle'), getMostLinkErrorMessage(error, locale))
+    }
+  })
 
   useEffect(() => {
     let active = true
-    const handleUrl = (url: string) => {
-      try {
-        const intent = parseIncomingMostLink(url)
-        if (intent) openDownloadIntent(intent)
-      } catch (error) {
-        alert(
-          t('app.link.invalidTitle'),
-          getMostLinkErrorMessage(error, locale)
-        )
-      }
-    }
     const subscription = Linking.addEventListener('url', event => {
-      handleUrl(event.url)
+      handleIncomingUrl(event.url)
     })
 
     void Linking.getInitialURL()
       .then(url => {
-        if (active && url) handleUrl(url)
+        if (active && url) handleIncomingUrl(url)
       })
       .catch(() => {})
 
@@ -490,7 +597,7 @@ function MostBoxApp() {
       active = false
       subscription.remove()
     }
-  }, [locale, openDownloadIntent, t])
+  }, [openDownloadIntent])
 
   const guardReady = () => {
     if (isReady) return true
@@ -541,8 +648,13 @@ function MostBoxApp() {
 
   const openNodeStatus = () => {
     setNodeView('status')
-    updateRootTabRoute('node')
+    updateWebRoute(CONNECT_PATH)
     setActiveTab('node')
+  }
+
+  const closeNodeStatus = () => {
+    setNodeView('me')
+    updateRootTabRoute('node')
   }
 
   const openContactChannel = (channel: string) => {
@@ -593,14 +705,34 @@ function MostBoxApp() {
     }
   }
 
-  const handleStartP2PPing = (role: 'host' | 'join', code?: string) => {
-    if (!isNodeOnline) {
-      return Promise.reject(new Error(t('app.core.notReadyBody')))
+  // Quick send (docs/protocol/v2/chat.md §8.4): a held file opens as usual;
+  // one not held goes through the usual receive flow, so the store build's
+  // .1 rule and the CID check apply.
+  const handleOpenQuickSendFile = (item: QuickSendItem) => {
+    if (!item.cid) return
+    const holding = currentSnapshot.holdings.find(
+      entry => entry.cid === item.cid && entry.localAvailable !== false
+    )
+    if (holding) {
+      void handleOpenHolding(holding)
+      return
     }
-    return core.startP2PPing({ role, code })
+    openDownloadIntent(
+      {
+        ...inspectReceiveLink(
+          buildMostLink(item.cid, item.fileName || item.cid)
+        ),
+        size: item.size,
+      },
+      true
+    )
   }
 
-  const handleCancelP2PPing = (id?: string) => core.cancelP2PPing({ id })
+  const pickQuickSendFile = async () => {
+    const result = await publishPickedFile()
+    if (!result) return null
+    return result.transfer.cid || parseMostLink(result.link).cid
+  }
 
   const publishPickedFile = async (
     targetPath = '',
@@ -670,11 +802,6 @@ function MostBoxApp() {
     file: DocumentPickerAsset,
     targetPath = ''
   ) => {
-    const policyErrorKey = getStoreFilePolicyErrorKey(file.name, file.mimeType)
-    if (policyErrorKey) {
-      alert(t('app.file.unsupported'), t(policyErrorKey))
-      return null
-    }
     const normalizedTargetPath = normalizeFileDisplayPath(targetPath)
     const publishName = normalizedTargetPath
       ? `${normalizedTargetPath}/${file.name}`
@@ -826,6 +953,7 @@ function MostBoxApp() {
       activeTab,
       downloadModalOpen,
       transfersOpen: activeTab === 'node' && nodeView === 'transfers',
+      nodeStatusOpen: activeTab === 'node' && nodeView === 'status',
       filesLibraryOpen:
         PRODUCT_PROFILE.features.chat &&
         activeTab === 'files' &&
@@ -847,6 +975,10 @@ function MostBoxApp() {
     }
     if (action === 'closeTransfers') {
       closeTransfers()
+      return true
+    }
+    if (action === 'closeNodeStatus') {
+      closeNodeStatus()
       return true
     }
     if (action === 'closeDiscoverChild') {
@@ -890,12 +1022,7 @@ function MostBoxApp() {
 
   const handleInspectDownload = () => {
     try {
-      const inspection = inspectReceiveLink(downloadLinkInput)
-      if (inspection.kind === 'blocked') {
-        setDownloadLinkError(t(inspection.errorKey as MessageKey))
-        return
-      }
-      setDownloadIntent(inspection.intent)
+      setDownloadIntent(inspectReceiveLink(downloadLinkInput))
       setDownloadLinkError('')
     } catch (error) {
       setDownloadIntent(null)
@@ -994,9 +1121,17 @@ function MostBoxApp() {
 
   const handleDeleteHolding = (holding: MobileHolding) => {
     if (!guardReady()) return
+    const accountOnly = holding.accountOnly === true
     alert(
-      t('app.holding.deleteTitle'),
-      t('app.holding.deleteBody', { fileName: holding.fileName }),
+      t(
+        accountOnly
+          ? 'app.holding.deleteRecordTitle'
+          : 'app.holding.deleteTitle'
+      ),
+      t(
+        accountOnly ? 'app.holding.deleteRecordBody' : 'app.holding.deleteBody',
+        { fileName: holding.fileName }
+      ),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -1006,13 +1141,20 @@ function MostBoxApp() {
             setDeletingCid(holding.cid)
             void core
               .deleteHolding({ cid: holding.cid })
-              .then(() => toast(t('app.holding.deleted'), 'success'))
+              .then(() =>
+                toast(
+                  t(
+                    accountOnly
+                      ? 'app.holding.recordDeleted'
+                      : 'app.holding.deleted'
+                  ),
+                  'success'
+                )
+              )
               .catch(error => {
                 alert(
                   t('app.holding.deleteFailedTitle'),
-                  error instanceof Error
-                    ? error.message
-                    : t('app.holding.deleteFailedBody')
+                  getFriendlyCoreError(error, locale)
                 )
               })
               .finally(() => setDeletingCid(null))
@@ -1189,6 +1331,25 @@ function MostBoxApp() {
         triggerWebFile(exported.fileUri, exported.fileName)
         return
       }
+      if (Platform.OS === 'ios') {
+        const { Directory, File } = await import('expo-file-system')
+        let destination: InstanceType<typeof Directory>
+        try {
+          destination = await Directory.pickDirectoryAsync()
+        } catch (pickError) {
+          if (pickError instanceof Error && /cancel/i.test(pickError.message)) {
+            return
+          }
+          throw pickError
+        }
+        const target = new File(destination, exported.fileName)
+        await new File(exported.fileUri).copy(target, { overwrite: true })
+        alert(
+          t('app.file.saveSuccessTitle'),
+          t('app.file.saveSuccessBody', { fileName: exported.fileName })
+        )
+        return
+      }
       if (Platform.OS !== 'android') {
         if (!(await Sharing.isAvailableAsync())) {
           throw new Error(t('app.device.exportUnavailable'))
@@ -1262,28 +1423,40 @@ function MostBoxApp() {
     setLanguageModalOpen(true)
   }
 
-  const isDiscoverChild = activeTab === 'explore' && discoverRoute === 'p2pPing'
+  const isDiscoverChild = activeTab === 'explore' && discoverRoute !== 'home'
   const isFilesLibrary =
     PRODUCT_PROFILE.features.chat &&
     activeTab === 'files' &&
     filesView === 'library'
   const isChatDetail = activeTab === 'chat' && chatDetailRoute
   const isTransfersPage = activeTab === 'node' && nodeView === 'transfers'
-  const isSecondaryPage = isDiscoverChild || isFilesLibrary || isTransfersPage
+  const isNodeStatusPage = activeTab === 'node' && nodeView === 'status'
+  const isSecondaryPage =
+    isDiscoverChild || isFilesLibrary || isTransfersPage || isNodeStatusPage
   const hideTabBar =
-    isDiscoverChild || isChatDetail || isFilesLibrary || isTransfersPage
+    isDiscoverChild ||
+    isChatDetail ||
+    isFilesLibrary ||
+    isTransfersPage ||
+    isNodeStatusPage
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
-    : isDiscoverChild
-      ? t('p2pPing.title')
-      : isFilesLibrary
-        ? t('nav.files')
-        : t(TAB_LABEL_KEYS[activeTab])
+    : isNodeStatusPage
+      ? t('me.nodeTitle')
+      : isDiscoverChild
+        ? t(discoverRoute === 'games' ? 'games.title' : 'quickSend.title')
+        : isFilesLibrary
+          ? t('nav.files')
+          : t(TAB_LABEL_KEYS[activeTab])
   const headerBackLabel = isSecondaryPage ? t('common.back') : ''
 
   const handleHeaderBack = () => {
     if (isTransfersPage) {
       closeTransfers()
+      return
+    }
+    if (isNodeStatusPage) {
+      closeNodeStatus()
       return
     }
     if (isDiscoverChild) {
@@ -1310,37 +1483,41 @@ function MostBoxApp() {
     )
   }
 
-  if (Platform.OS === 'web' && !isReady && !isReconnecting) {
+  if (webGate) {
     return (
       <SafeAreaProvider>
         <SafeAreaView
           edges={['top', 'right', 'bottom', 'left']}
-          style={styles.onboardingScreen}
+          style={styles.screen}
         >
           <StatusBar
             barStyle={theme.statusBarStyle}
             backgroundColor={theme.colors.background}
           />
-          <View style={styles.onboardingHeader}>
-            <View style={styles.brandMark}>
-              <ShieldCheck size={19} color={theme.colors.accent} />
-            </View>
-            <View style={styles.brandTextGroup}>
-              <Text style={styles.brandName}>
-                {PRODUCT_PROFILE.displayName}
-              </Text>
-              <Text style={styles.pageTitle}>
-                {t('node.connection.modalTitle')}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.onboardingContent}>
-            <NodeConnectionPanel
-              autoOpen
+          {webGate === 'login' ? (
+            <LoginScreen
+              client={core}
+              nodeHost={formatNodeHost(currentSnapshot.node.endpoint || '')}
+              onChangeNode={() => updateWebRoute(CONNECT_PATH)}
+            />
+          ) : (
+            <ConnectScreen
+              standalone
               client={core}
               snapshot={currentSnapshot}
+              onConnected={() => {
+                if (core.getSnapshot().node.authenticated === true)
+                  leaveWebGate()
+                else updateWebRoute(LOGIN_PATH, true)
+              }}
+              onContinue={
+                isNodeOnline
+                  ? () => updateWebRoute(LOGIN_PATH, true)
+                  : undefined
+              }
+              onOpenUrl={url => void openExternalUrl(url)}
             />
-          </View>
+          )}
         </SafeAreaView>
       </SafeAreaProvider>
     )
@@ -1439,12 +1616,28 @@ function MostBoxApp() {
               activeTab !== 'explore' ? styles.tabPanelHidden : null,
             ]}
           >
-            {discoverRoute === 'p2pPing' ? (
-              <P2PPingScreen
-                ping={currentSnapshot.p2pPing}
-                ready={isNodeOnline}
-                onStart={handleStartP2PPing}
-                onCancel={handleCancelP2PPing}
+            {discoverRoute === 'games' ? (
+              <GamesScreen
+                blockedReason={isRemote ? 'games.unavailable' : null}
+                client={core}
+              />
+            ) : discoverRoute === 'send' ? (
+              <QuickSendScreen
+                blockedReason={
+                  isRemote
+                    ? 'quickSend.unavailable'
+                    : !currentSnapshot.node.userAddress
+                      ? 'quickSend.signedOut'
+                      : null
+                }
+                onSignIn={openNodeStatus}
+                revision={currentSnapshot.quickSendRevision || 0}
+                textEnabled={PRODUCT_PROFILE.features.quickSendText}
+                load={options => core.loadQuickSend(options)}
+                post={input => core.postQuickSend(input)}
+                remove={id => core.removeQuickSend(id)}
+                pickFile={pickQuickSendFile}
+                openFile={handleOpenQuickSendFile}
               />
             ) : (
               <DiscoverScreen
@@ -1456,8 +1649,8 @@ function MostBoxApp() {
                 onReceiveFile={openDownloadModal}
                 onOpenFiles={openFileLibrary}
                 onOpenTransfers={openTransfers}
-                onOpenNode={openNodeStatus}
-                onOpenP2PPing={() => setDiscoverRoute('p2pPing')}
+                onOpenQuickSend={() => setDiscoverRoute('send')}
+                onOpenGames={() => setDiscoverRoute('games')}
               />
             )}
           </View>
@@ -1487,16 +1680,11 @@ function MostBoxApp() {
                 onPublishVoiceMessage={handlePublishVoiceMessage}
                 onSaveAttachment={handleSaveHolding}
                 onReceiveAttachment={attachment => {
-                  const inspection = inspectReceiveLink(attachment.link)
-                  if (inspection.kind === 'blocked') {
-                    alert(
-                      t('app.download.retryFailed'),
-                      t(inspection.errorKey as MessageKey)
-                    )
-                    return
-                  }
                   openDownloadIntent(
-                    { ...inspection.intent, size: attachment.size },
+                    {
+                      ...inspectReceiveLink(attachment.link),
+                      size: attachment.size,
+                    },
                     true
                   )
                 }}
@@ -1521,6 +1709,10 @@ function MostBoxApp() {
                 onOpenTransfers={openTransfers}
                 onOpenLanguage={openLanguageMenu}
                 onOpenAbout={() => setAboutOpen(true)}
+                onSignOut={
+                  currentSnapshot.node.username ? confirmSignOut : undefined
+                }
+                signingOut={signingOut}
                 notificationsEnabled={chatNotifications.enabled}
                 notificationPermissionAllowed={
                   chatNotifications.permissionAllowed
@@ -1560,6 +1752,12 @@ function MostBoxApp() {
                 onOpenHolding={showHoldingDetails}
                 onRetryTransfer={handleRetryTransfer}
                 onShowTransferDetails={handleShowTransferDetails}
+              />
+            ) : Platform.OS === 'web' ? (
+              <ConnectScreen
+                client={core}
+                snapshot={currentSnapshot}
+                onOpenUrl={url => void openExternalUrl(url)}
               />
             ) : (
               <NodeScreen
@@ -1734,6 +1932,7 @@ function MostBoxApp() {
               </View>
             </BottomSheetCard>
           </View>
+          <FeedbackModalHost />
         </Modal>
 
         <Modal
@@ -1970,6 +2169,7 @@ function MostBoxApp() {
               </ScrollView>
             </KeyboardAvoidingView>
           </View>
+          <FeedbackModalHost />
         </Modal>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -2088,24 +2288,6 @@ function createStyles(theme: MostBoxTheme) {
       fontSize: 14,
       fontWeight: '600',
     },
-    onboardingScreen: {
-      backgroundColor: colors.background,
-      flex: 1,
-    },
-    onboardingHeader: {
-      alignItems: 'center',
-      borderBottomColor: colors.borderStrong,
-      borderBottomWidth: 1,
-      flexDirection: 'row',
-      gap: 10,
-      minHeight: 58,
-      paddingHorizontal: 16,
-    },
-    onboardingContent: {
-      flex: 1,
-      justifyContent: 'center',
-      paddingBottom: 24,
-    },
     header: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -2156,30 +2338,6 @@ function createStyles(theme: MostBoxTheme) {
       color: colors.text,
       flex: 1,
       fontSize: 20,
-      fontWeight: '700',
-    },
-    brandMark: {
-      width: 32,
-      height: 32,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radii.medium,
-      backgroundColor: colors.accentSoft,
-    },
-    brandTextGroup: {
-      flex: 1,
-      gap: 0,
-    },
-    brandName: {
-      color: colors.accent,
-      fontSize: 10,
-      fontWeight: '600',
-    },
-    pageTitle: {
-      color: colors.text,
-      fontSize: 22,
       fontWeight: '700',
     },
     content: {

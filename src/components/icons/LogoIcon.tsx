@@ -2,43 +2,23 @@ interface LogoIconProps {
   size?: number
 }
 
+// MostBox 标志“人人”：两个“人”字一笔连成 M（人人为我，我为人人）。
 export function LogoIcon({ size = 24 }: LogoIconProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 200 200"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <rect
-        x="2"
-        y="2"
-        width="8"
-        height="8"
-        rx="2"
-        fill="var(--accent)"
-        opacity="0.4"
+      <path
+        d="M22 164Q60 116 68 36L100 128L132 36Q140 116 178 164"
+        stroke="currentColor"
+        strokeWidth="26"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <rect
-        x="14"
-        y="2"
-        width="8"
-        height="8"
-        rx="2"
-        fill="var(--accent)"
-        opacity="0.7"
-      />
-      <rect
-        x="2"
-        y="14"
-        width="8"
-        height="8"
-        rx="2"
-        fill="var(--accent)"
-        opacity="0.7"
-      />
-      <rect x="14" y="14" width="8" height="8" rx="2" fill="var(--accent)" />
     </svg>
   )
 }

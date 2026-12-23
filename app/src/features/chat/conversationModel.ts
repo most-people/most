@@ -25,7 +25,7 @@ export type JoinedChannel = {
   /** Public channel ID (64 hex); the key the app uses for a conversation. */
   name: string
   /**
-   * What people type to join: a public name, a v1 ID or a private credential.
+   * What people type to join: a public name or a private credential.
    * Empty when unknown.
    */
   handle: string
@@ -35,7 +35,7 @@ export type JoinedChannel = {
   public: boolean
 }
 
-// Public names and v1 IDs are at most 30 characters; a 52-character private
+// Public names are at most 30 characters; a 52-character private
 // credential is a secret and is never used as a label.
 const MAX_LABEL_HANDLE_LENGTH = 30
 
@@ -64,6 +64,7 @@ export function getJoinedChannels(
   channels: Array<{
     channelKey?: unknown
     channelId?: unknown
+    handle?: unknown
     name?: unknown
     remark?: unknown
     pinned?: unknown
@@ -75,9 +76,17 @@ export function getJoinedChannels(
     const key = channel.channelKey || channel.channelId || channel.name
     const name = typeof key === 'string' ? normalizeChatChannel(key) : ''
     if (!name || result.has(name)) continue
+    // JoinedChannel entries already carry `handle`; keep them idempotent so
+    // re-normalizing them in another screen never falls back to the channel key.
+    const handle =
+      typeof channel.channelId === 'string' && channel.channelId
+        ? channel.channelId
+        : typeof channel.handle === 'string'
+          ? channel.handle
+          : ''
     result.set(name, {
       name,
-      handle: typeof channel.channelId === 'string' ? channel.channelId : '',
+      handle,
       remark: typeof channel.remark === 'string' ? channel.remark : '',
       pinned: channel.pinned === true,
       public: channel.public === true,
@@ -86,12 +95,6 @@ export function getJoinedChannels(
   return [...result.values()].sort(
     (left, right) => Number(right.pinned) - Number(left.pinned)
   )
-}
-
-export function getJoinedChannelNames(
-  channels: Array<{ channelKey?: string; channelId?: string; name?: string }>
-) {
-  return getJoinedChannels(channels).map(channel => channel.name)
 }
 
 export function normalizeHiddenConversations(value: unknown): string[] {
@@ -104,10 +107,6 @@ export function normalizeHiddenConversations(value: unknown): string[] {
         .filter(Boolean)
     ),
   ]
-}
-
-export function getVisibleConversations(joined: string[], hidden: string[]) {
-  return joined.filter(channel => !hidden.includes(channel))
 }
 
 export function getRemainingHiddenConversations(

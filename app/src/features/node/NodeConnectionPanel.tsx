@@ -1,4 +1,3 @@
-import { AccountSyncRow } from './AccountSyncRow'
 import { isPasswordShort } from '../../remoteNode/identity'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -31,7 +30,7 @@ import type {
 } from '../../mobileCore/types'
 import { useI18n } from '../../i18n'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
-import { useFeedback } from '../../ui/feedback'
+import { FeedbackModalHost, useFeedback } from '../../ui/feedback'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 import { getFriendlyRemoteConnectionError } from '../../ui/presentation'
 import {
@@ -398,13 +397,6 @@ export function NodeConnectionPanel({
                   )}
                 </View>
 
-                {accountName ? (
-                  <AccountSyncRow
-                    client={client}
-                    refreshKey={`${node.endpoint}|${accountAddress}`}
-                  />
-                ) : null}
-
                 <View style={styles.formSection}>
                   <Text style={styles.formTitle}>
                     {t('node.connection.remote')}
@@ -516,6 +508,7 @@ export function NodeConnectionPanel({
             </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
+        <FeedbackModalHost />
       </Modal>
     </>
   )

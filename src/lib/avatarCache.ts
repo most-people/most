@@ -7,7 +7,25 @@
  * explicit avatars remain delegated to `generateAvatar` so avatar changes are
  * reflected immediately.
  */
-import { generateAvatar } from '~server/src/utils/avatar.js'
+import { useSyncExternalStore } from 'react'
+import {
+  generateAvatar,
+  getLoadedAvatarStyleCount,
+  subscribeAvatarStyles,
+} from '~server/src/utils/avatar.js'
+
+/**
+ * Draws again when an avatar style finishes loading: a component that shows
+ * chosen avatars calls this, so they replace the address avatar once their
+ * style is here.
+ */
+export function useAvatarStyles() {
+  useSyncExternalStore(
+    subscribeAvatarStyles,
+    getLoadedAvatarStyleCount,
+    getLoadedAvatarStyleCount
+  )
+}
 
 export const AVATAR_CACHE_LIMIT = 500
 
@@ -42,12 +60,4 @@ export function getCachedAvatar(
   if (cached !== undefined) return cached
 
   return writeCache(address, generate(address, avatar))
-}
-
-export function getAvatarCacheSize() {
-  return cache.size
-}
-
-export function clearAvatarCache() {
-  cache.clear()
 }
