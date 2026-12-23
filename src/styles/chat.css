@@ -171,6 +171,46 @@
   }
 }
 
+/* Images and voice already on this node, shown in the message itself. */
+.chat-image-attachment {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  cursor: zoom-in;
+
+  img {
+    display: block;
+    max-width: min(240px, 100%);
+    max-height: 240px;
+    object-fit: contain;
+  }
+}
+
+.chat-voice-clip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 80px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-message.self .chat-voice-clip {
+  flex-direction: row-reverse;
+}
+
+.chat-voice-clip-duration {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Follow-up messages from the same sender sit close to the one before and
    keep the avatar column empty. */
 .chat-message.grouped {

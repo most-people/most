@@ -78,6 +78,10 @@ import { selectLocalizedTag } from '~/lib/localizedTag'
 import { isChannelMemberJoinedSystemMessage } from '~/lib/channelMessages.js'
 import { useGlobalVoiceRoom } from '~/features/chat/GlobalVoiceRoom'
 import { ChatRestoringIndicator } from '~/features/chat/ChatRestoringIndicator'
+import {
+  ChatInlineMedia,
+  getInlineMediaKind,
+} from '~/features/chat/ChatInlineMedia'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
 import { shortAddress } from '~/lib/format'
 import { buildProfileBody, isChannelId, signChatBody } from '~/lib/chatSigning'
@@ -208,6 +212,7 @@ function ChatPageContent() {
   useAvatarStyles()
   const navigate = useNavigate()
   const hasBackend = useAppStore(s => s.hasBackend)
+  const activeBackendUrl = useAppStore(s => s.activeBackendUrl)
   const appearance = useAppStore(s => s.appearance)
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
   const resolvedAppearance = resolveAppearancePreference(
@@ -644,10 +649,13 @@ function ChatPageContent() {
             }),
             'success'
           )
-          openAttachmentPreview(
-            attachment,
-            data.fileName || attachment.fileName
-          )
+          // Images and voice show in the message once received.
+          if (!getInlineMediaKind(attachment)) {
+            openAttachmentPreview(
+              attachment,
+              data.fileName || attachment.fileName
+            )
+          }
         }
         break
       }
@@ -1597,10 +1605,12 @@ function ChatPageContent() {
             message: t('chat.attachment.previewAvailable'),
           },
         }))
-        openAttachmentPreview(
-          { ...attachment, fileName: result.fileName || attachment.fileName },
-          result.fileName || attachment.fileName
-        )
+        if (!getInlineMediaKind(attachment)) {
+          openAttachmentPreview(
+            { ...attachment, fileName: result.fileName || attachment.fileName },
+            result.fileName || attachment.fileName
+          )
+        }
         return
       }
 
@@ -2062,8 +2072,7 @@ function ChatPageContent() {
     const attachment = msg.attachment
     const downloadState = attachmentDownloadStatus[attachment.cid]
     const downloadStatus = downloadState?.status
-
-    return (
+    const card = (
       <ChatAttachmentBubble>
         <ChatAttachmentCard
           attachment={attachment}
@@ -2073,6 +2082,28 @@ function ChatPageContent() {
           onOpen={handleOpenAttachment}
         />
       </ChatAttachmentBubble>
+    )
+    const mediaKind = getInlineMediaKind(attachment)
+    if (!mediaKind) return card
+
+    return (
+      <ChatInlineMedia
+        key={attachment.cid}
+        attachment={attachment}
+        kind={mediaKind}
+        enabled={isBackendReady && !msg.pending}
+        reloadKey={`${activeBackendUrl}:${downloadStatus === 'available' ? 'available' : ''}`}
+        getFileDownloadUrl={fileApi.getFileDownloadUrl}
+        onOpenImage={item => openAttachmentPreview(item)}
+        renderBubble={(kind, content) =>
+          kind === 'audio' ? (
+            <ChatTextBubble>{content}</ChatTextBubble>
+          ) : (
+            <ChatAttachmentBubble>{content}</ChatAttachmentBubble>
+          )
+        }
+        fallback={card}
+      />
     )
   }
 
