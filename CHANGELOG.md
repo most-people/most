@@ -4,13 +4,31 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-24
+
 ### Added
 
 - Gomoku chat can be reported and blocked. Report opens an email to the report address with what the opponent said; Block ends the game at once and hides their messages (matching stays anonymous, so the same person can be matched again later). Chat is also filtered: offensive words are replaced with `＊` before sending and after receiving. On the web page, in the desktop app and in the full mobile edition (HTTP API `POST /api/games/gomoku/block`, end reason `blocked`).
+- Chat images and voice messages up to 2 MB arrive on their own, without a tap, on mobile and on web/desktop. They are received one at a time with the usual CID check; one that fails shows on the message with a retry.
+- Web and desktop: an image or voice attachment the node already holds shows inside the message, as a thumbnail that opens the full preview or as a play bar with its length.
+- Web: Copy link in the channel details on a remote node gives a link that connects a friend to that node and opens the channel in one step.
+- Web: separate `/connect/` and `/login/` pages. The app asks you to pick a node, then to sign in, and returns to the page you asked for.
 
 ### Changed
 
 - The protocol will be frozen from 1.0.0: from then on `most://` links, topic and key derivations, and signature, frame and entry formats only gain additions, new capabilities are negotiated with `features`, and older nodes keep chatting and transferring files. Draft protocols such as `most-gomoku/1` stay outside the freeze. Until 1.0.0, releases may still change the protocol incompatibly. See `docs/decentralization-plan.md`.
+- The Me tab is at `/me`, and the node page is reached from Me.
+- Quick send explains what it does when it is empty, and the games page lists the games in its sidebar.
+- The home page title is bolder, with a light sweeping across it every 10 seconds (off when the system asks for reduced motion).
+
+### Fixed
+
+- Web: avatar, name and tag changes now reach your other browsers through the node; before, the profile stayed in each browser.
+- Web: quick send refreshes as soon as its tab becomes visible again, instead of up to a minute later.
+- Web: a copied channel link opens the same web app it was copied from.
+- Mobile app: Me shows Sign out whenever an account is signed in, also on the built-in node.
+- iOS app: declares that it uses only exempt encryption, matching the App Store export compliance answer.
+- 墨盒 (inkbox) Android builds fail if the package would include components that start on boot or receive push messages.
 
 ## [0.9.1] - 2026-12-22
 
