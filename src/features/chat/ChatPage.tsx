@@ -197,9 +197,14 @@ function getChannelShareLink(channelId: string, hasBackend: boolean | null) {
       includesNode: false,
     }
   }
+  // The link opens this same web app; the node goes in the fragment. Only a
+  // page not served over http(s), with no address to share, uses the node.
+  const base = /^https?:$/.test(window.location.protocol)
+    ? window.location.origin
+    : nodeInviteBase(window.location.origin, connectedUrl)
   return {
     url: buildNodeInviteLink({
-      base: nodeInviteBase(window.location.origin, connectedUrl),
+      base,
       node: connectedUrl,
       invite: getRemoteInviteExport(),
       to: buildChatSharePath(channelId),
