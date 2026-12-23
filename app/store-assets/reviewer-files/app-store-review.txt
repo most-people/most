@@ -1,6 +1,6 @@
 MostBox App Store review notes (template)
 Version: 0.8.4 (build 804) — Bundle ID most.box
-Last updated: 2026-11-24
+Last updated: 2026-12-24 (games section added for 0.9.x)
 
 MostBox is a peer-to-peer channel chat and file transfer app. There is no
 login and no server-side account: a local identity is generated on first
@@ -63,6 +63,32 @@ FUNCTIONAL NOTES FOR THE REVIEWER
   only for those user-supplied node endpoints; the app itself talks to no
   developer-operated server and has no fixed backend domain. No user
   traffic goes through any host controlled by us.
+
+GAMES (RANDOM-MATCH GOMOKU) AND USER SAFETY
+
+Discover -> Games -> Gomoku -> Find an opponent pairs the user with a random
+player for a game of Gomoku with text chat. While waiting, the user plays a
+practice game against a built-in AI, so the screen can be reviewed on a single
+device; a second device running MostBox makes a real match.
+
+- 18+ only, stated under the start button together with the fact that the
+  other player can see the user's IP address.
+- Filter: chat is filtered on the device for offensive words (English,
+  Simplified and Traditional Chinese). Matches are replaced with ＊ before a
+  message is sent and again when it is received, so a modified client on the
+  other side is still filtered.
+- Report: the Report button under the board, or press and hold the other
+  player's message. It opens an email draft to dev@most.box with the mode,
+  the time and the other player's recent messages. Nothing is sent
+  automatically.
+- Block: the Block button, or press and hold the other player's message.
+  After confirming, the game ends at once and the other player's messages
+  are hidden. New opponent starts a new search.
+- Players are anonymous: each game uses a new temporary key that is not linked
+  to an account, and there is no game server. A block therefore applies to
+  that game; the app tells the user they may meet the same person again.
+- The terms of use state there is no tolerance for objectionable content or
+  abusive users. Reports to dev@most.box are reviewed and answered.
 
 SAMPLE CONTENT
 
