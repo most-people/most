@@ -92,6 +92,13 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 
 因此 `bafk…`、`most://bafk…`、`https://任意站点/任意路径/bafk…?filename=x` 都会被接受为同一个 CID。
 
+由上述步骤得出、向量已固定的边界（2026-12-24 补充，三处实现一致）：
+
+- 能解析为 URL 时片段（`#…`）被丢弃，不报错；
+- 协议名不区分大小写，`most:<cid>` 与 `most:/<cid>` 也按第 2 步取得 CID；
+- `most://<cid>/` 没有查询时取到的尾部目标为空，报 CID 无效；有查询时（`most://<cid>/?filename=x`）接受；
+- 同时存在非法 CID 和不允许的查询参数时，参考实现先报 CID 错误。错误类别以向量为准，独立实现不必复现两种错误的先后。
+
 桌面：`server/src/core/mostLink.js:29-61`、`91-131`（查询串用 `URLSearchParams`）；移动：`app/backend/mobile-core.mjs:242-289`（下载）、`app/src/mobileCore/protocol.ts:54-118`（界面），查询串共用 `app/shared/form-urlencoded.mjs`。
 
 2026-12-10 起三处一致。此前的差异：`most://<cid>?&` 桌面报错、移动接受；`filename` 含非法 `%` 序列时移动下载入口报错、界面保留原文；`?=x` 桌面接受、移动报错。这些只影响文件名或是否接受链接，不影响 CID，合法链接的解析结果不变。用例见 `docs/protocol/vectors/links.json`。

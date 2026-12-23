@@ -242,7 +242,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 
 ### 8.2 日志 core
 
-每台设备在 `namespace("account-sync-" ‖ 账号地址小写)` 下用 `name = "log-" ‖ 16 字节随机十六进制` 打开自己的 core（`valueEncoding: json`），每块是一个信封字符串。`deviceId` 为该 core 公钥十六进制。经文件 swarm 的账号同步 topic 复制。
+每台设备在 `namespace("account-sync-" ‖ 账号地址小写)` 下用 `name = "log-" ‖ 16 字节随机十六进制` 打开自己的 core（`valueEncoding: json`），每块是一个信封字符串。`deviceId` 为该 core 的 Hypercore key（`core.key`）十六进制，不是 writer 签名公钥（区别见 [频道密钥](channel-keys.md) §6.1）。经文件 swarm 的账号同步 topic 复制。
 
 合并：按 `kind:id` 取最新，比较 `(updatedAt, deviceId, JSON(data))`。`updatedAt = max(本机时间, 已见最大 + 1)`。当前 `kind`：`profile`（id `self`）、`file`（id 为 CID）、`channel`（id 为频道公开 `channelId`）、`send`（快传，见 §8.4）。每个账号最多 64 个 writer core。
 
@@ -261,7 +261,7 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 { "v": 2, "type": "account-hello", "envelope": "ma://1.<nonce>.<ciphertext>" }
 ```
 
-信封内 `entry = {kind: "hello", id: "writers", data: {writerCoreKeys: [...], appPublicKey: "<文件 swarm 公钥 hex>"}}`。
+信封内 `entry = {kind: "hello", id: "writers", deviceId, updatedAt, data: {writerCoreKeys: [...], appPublicKey: "<文件 swarm 公钥 hex>"}}`；`writerCoreKeys` 含发送方自己的日志 core key，接收方每次最多处理 64 个。
 
 - 在每条聊天 swarm 连接建立时、为本机每个启用同步的账号各发一次，不经持有证明；没有 `syncKey` 的一方无法解密，也看不出属于哪个账号。
 - 接收方逐个账号尝试解密；成功则按 `appPublicKey` 在文件 swarm 上 `joinPeer` 拨号（[发现](discovery.md) §3.3），打开新的 writer core；学到新 core 时向所有连接重发 hello。

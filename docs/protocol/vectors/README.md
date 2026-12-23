@@ -46,4 +46,4 @@ CID 曾由 kubo 0.43.1 独立确认（`npm run test:cid-oracle`）。早期根�
 | 移动核心 | `app/backend/protocol-v2.test.mjs`、`protocol-vectors.test.mjs` 及相关签名测试                   |
 | 移动 App | `app/src/mobileCore/protocolVectors.test.ts`                                                     |
 
-移动端没有实现的提及、账号日志同步、语音不冒充已覆盖。向量没有覆盖的真实网络、丢块、重启、证书撤销与第三方互通问题，按 [验收指南](../../acceptance.md)和 [验证状态](../../validation-status.md)核对。
+移动端没有实现的提及、语音不冒充已覆盖。向量没有覆盖的真实网络、丢块、重启、证书撤销与第三方互通问题，按 [验收指南](../../acceptance.md)和 [验证状态](../../validation-status.md)核对。
