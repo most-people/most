@@ -337,6 +337,7 @@ function MostBoxApp() {
             if (!client) return
             setSigningOut(true)
             // Web: signed out, the app shows /login/ on its own.
+            // Native: Me stays, now without an account.
             void client
               .signOut()
               .catch(error =>
@@ -1709,10 +1710,7 @@ function MostBoxApp() {
                 onOpenLanguage={openLanguageMenu}
                 onOpenAbout={() => setAboutOpen(true)}
                 onSignOut={
-                  currentSnapshot.node.mode === 'remote' &&
-                  currentSnapshot.node.authenticated === true
-                    ? confirmSignOut
-                    : undefined
+                  currentSnapshot.node.username ? confirmSignOut : undefined
                 }
                 signingOut={signingOut}
                 notificationsEnabled={chatNotifications.enabled}

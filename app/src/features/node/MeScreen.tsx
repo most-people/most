@@ -42,7 +42,7 @@ export type MeScreenProps = {
   notificationPermissionAllowed: boolean
   notificationsDisabled: boolean
   onToggleNotifications: () => void
-  /** Shown when signed in to a remote node. */
+  /** Shown while an account is signed in. */
   onSignOut?: () => void
   signingOut?: boolean
 }
