@@ -36,7 +36,14 @@ import { InputModal, ConfirmModal, ModalOverlay } from '~/components/ui'
 import OpenSidebarButton from '~/components/OpenSidebarButton'
 import { AppTop } from '~/components/AppTop'
 import { LogoIcon } from '~/components/icons/LogoIcon'
-import { api, getApiRequestHeaders } from '~server/src/utils/api'
+import {
+  api,
+  getApiRequestHeaders,
+  getBackendUrlExport,
+  getRemoteInviteExport,
+  getRemoteUrlExport,
+} from '~server/src/utils/api'
+import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
@@ -168,6 +175,35 @@ function randomUuid() {
   return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`
 }
 
+/**
+ * The channel link to share. Connected to a chosen remote node, it also
+ * carries that node and its invite, so a friend without a node connects and
+ * lands in the channel from one link. A local node is reachable only from
+ * this device, so then the link is the channel alone.
+ */
+function getChannelShareLink(channelId: string, hasBackend: boolean | null) {
+  if (typeof window === 'undefined') {
+    return { url: buildChatSharePath(channelId), includesNode: false }
+  }
+  const remoteUrl = getRemoteUrlExport().trim().replace(/\/+$/, '')
+  const connectedUrl = getBackendUrlExport().trim().replace(/\/+$/, '')
+  if (hasBackend !== true || !remoteUrl || remoteUrl !== connectedUrl) {
+    return {
+      url: buildChatShareUrl(channelId, window.location.origin),
+      includesNode: false,
+    }
+  }
+  return {
+    url: buildNodeInviteLink({
+      base: nodeInviteBase(window.location.origin, connectedUrl),
+      node: connectedUrl,
+      invite: getRemoteInviteExport(),
+      to: buildChatSharePath(channelId),
+    }),
+    includesNode: true,
+  }
+}
+
 function ChatPageContent() {
   useAvatarStyles()
   const navigate = useNavigate()
@@ -241,6 +277,10 @@ function ChatPageContent() {
   const inviteTicketUrl =
     isInviteUser && userIdentity?.data ? userIdentity.data : ''
   const inviteBaseLogo = userIdentity?.logo || ''
+  const channelShareLink = getChannelShareLink(
+    activeChannel ? getChannelId(activeChannel) : '',
+    hasBackend
+  )
   const inviteDarkLogo =
     resolvedAppearance === 'dark' ? userIdentity?.logo_dark || '' : ''
   const invitePreferredLogo = inviteDarkLogo || inviteBaseLogo
@@ -2974,18 +3014,16 @@ function ChatPageContent() {
                       className="btn btn-secondary"
                     />
                     <CopyButton
-                      text={
-                        typeof window === 'undefined'
-                          ? buildChatSharePath(getChannelId(activeChannel))
-                          : buildChatShareUrl(
-                              getChannelId(activeChannel),
-                              window.location.origin
-                            )
-                      }
+                      text={channelShareLink.url}
                       label={t('chat.details.copyLink')}
                       className="btn btn-secondary"
                     />
                   </div>
+                  {channelShareLink.includesNode && (
+                    <p className="channel-detail-public-notice">
+                      {t('chat.details.linkIncludesNode')}
+                    </p>
+                  )}
                 </div>
               )}
 

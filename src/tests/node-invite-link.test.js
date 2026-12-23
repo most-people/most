@@ -51,6 +51,20 @@ test('round-trips node, invite and a destination page', () => {
   })
 })
 
+test('carries a channel link as the destination', () => {
+  const link = buildNodeInviteLink({
+    base: 'https://x.most.red',
+    node: 'https://x.most.red',
+    invite: 'code',
+    to: '/chat/#9527',
+  })
+  assert.equal(
+    link,
+    'https://x.most.red/connect/#node=https%3A%2F%2Fx.most.red&invite=code&to=%2Fchat%2F%239527'
+  )
+  assert.equal(parseNodeInviteHash(new URL(link).hash).to, '/chat/#9527')
+})
+
 test('leaves out an empty invite and the default destination', () => {
   const link = buildNodeInviteLink({
     base: 'http://192.168.1.5:1976',
