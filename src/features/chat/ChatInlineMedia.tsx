@@ -8,6 +8,9 @@ import { getApiRequestHeaders } from '~server/src/utils/api'
 /** Larger files stay a card: inline media is read into memory whole. */
 export const INLINE_MEDIA_MAX_BYTES = 20 * 1024 * 1024
 
+/** Images and voice up to this size are received without a tap. */
+export const AUTO_RECEIVE_MAX_BYTES = 5 * 1024 * 1024
+
 export type InlineMediaKind = 'image' | 'audio'
 
 /** Images and voice/audio clips this node may show in the message itself. */
@@ -28,9 +31,12 @@ function useLocalMediaUrl(
   cid: string,
   getFileDownloadUrl: (cid: string) => string,
   enabled: boolean,
-  reloadKey: string
+  reloadKey: string,
+  onMissing: () => void
 ) {
   const [url, setUrl] = useState('')
+  const onMissingRef = useRef(onMissing)
+  onMissingRef.current = onMissing
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
@@ -46,7 +52,10 @@ function useLocalMediaUrl(
           ),
           signal: controller.signal,
         })
-        if (!res.ok) return
+        if (!res.ok) {
+          if (res.status === 404) onMissingRef.current()
+          return
+        }
         const blob = await res.blob()
         if (controller.signal.aborted) return
         objectUrl = URL.createObjectURL(blob)
@@ -148,6 +157,7 @@ export function ChatInlineMedia({
   reloadKey,
   getFileDownloadUrl,
   onOpenImage,
+  onAutoReceive,
   renderBubble,
   fallback,
 }: {
@@ -158,16 +168,31 @@ export function ChatInlineMedia({
   reloadKey: string
   getFileDownloadUrl: (cid: string) => string
   onOpenImage: (attachment: ChannelAttachment) => void
+  /** Called once when a small one is not on this node yet. */
+  onAutoReceive?: (attachment: ChannelAttachment) => void
   /** Wraps the inline media in the right message bubble. */
   renderBubble: (kind: InlineMediaKind, content: ReactNode) => ReactNode
   fallback: ReactNode
 }) {
   const { t } = useI18n()
+  const autoReceiveTried = useRef(false)
   const url = useLocalMediaUrl(
     attachment.cid,
     getFileDownloadUrl,
     enabled,
-    reloadKey
+    reloadKey,
+    () => {
+      const size = Number(attachment.size)
+      if (
+        onAutoReceive &&
+        !autoReceiveTried.current &&
+        Number.isFinite(size) &&
+        size <= AUTO_RECEIVE_MAX_BYTES
+      ) {
+        autoReceiveTried.current = true
+        onAutoReceive(attachment)
+      }
+    }
   )
   const [imageFailed, setImageFailed] = useState(false)
   useEffect(() => setImageFailed(false), [url])

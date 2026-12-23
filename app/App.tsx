@@ -1080,6 +1080,23 @@ function MostBoxApp() {
     }
   }
 
+  // Small chat images and voice receive on their own, one at a time, through
+  // the same receive path (store file naming, CID check) as a tapped
+  // receive. A failure stays quiet: the message shows it with a retry.
+  const autoReceiveQueue = useRef(Promise.resolve())
+  const handleAutoReceiveAttachment = useCallback(
+    (attachment: ChatAttachment) => {
+      const intent = inspectReceiveLink(attachment.link)
+      autoReceiveQueue.current = autoReceiveQueue.current
+        .then(() => core.downloadLink({ link: intent.link }))
+        .then(
+          () => {},
+          () => {}
+        )
+    },
+    [core]
+  )
+
   const handleRetryTransfer = async (transfer: MobileTransfer) => {
     if (!guardReady()) return
     if (transfer.kind === 'publish') {
@@ -1688,6 +1705,9 @@ function MostBoxApp() {
                     true
                   )
                 }}
+                onAutoReceiveAttachment={
+                  isReady ? handleAutoReceiveAttachment : undefined
+                }
                 onOpenAttachment={handleOpenHolding}
                 snapshot={currentSnapshot}
               />
