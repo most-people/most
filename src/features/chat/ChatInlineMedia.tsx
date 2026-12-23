@@ -9,7 +9,7 @@ import { getApiRequestHeaders } from '~server/src/utils/api'
 export const INLINE_MEDIA_MAX_BYTES = 20 * 1024 * 1024
 
 /** Images and voice up to this size are received without a tap. */
-export const AUTO_RECEIVE_MAX_BYTES = 5 * 1024 * 1024
+export const AUTO_RECEIVE_MAX_BYTES = 2 * 1024 * 1024
 
 export type InlineMediaKind = 'image' | 'audio'
 

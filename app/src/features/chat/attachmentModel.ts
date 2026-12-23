@@ -43,7 +43,7 @@ export function getAttachmentState(
 }
 
 /** Images and voice up to this size are received without a tap. */
-export const AUTO_RECEIVE_MAX_BYTES = 5 * 1024 * 1024
+export const AUTO_RECEIVE_MAX_BYTES = 2 * 1024 * 1024
 
 /**
  * Whether a chat image or voice message should be received on its own, as
