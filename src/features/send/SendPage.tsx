@@ -112,9 +112,15 @@ function SendTimeline() {
     }
     tick()
     const timer = window.setInterval(tick, POLL_MS)
+    // A hidden tab's timers run about once a minute: catch up on return.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       stopped = true
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [refresh, fail])
 
