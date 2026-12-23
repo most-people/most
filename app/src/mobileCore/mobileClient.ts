@@ -491,6 +491,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
       !core.leaveGomoku ||
       !core.sendGomokuMessage ||
       !core.playGomokuMove ||
+      !core.blockGomoku ||
       !core.subscribeGomoku
     ) {
       throw new Error('Games are unavailable on this node')
@@ -504,6 +505,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
         | 'leaveGomoku'
         | 'sendGomokuMessage'
         | 'playGomokuMove'
+        | 'blockGomoku'
         | 'subscribeGomoku'
       >
     >
@@ -531,6 +533,10 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   async playGomokuMove(cell: number) {
     return this.#gomokuTarget().playGomokuMove(cell)
+  }
+
+  async blockGomoku() {
+    return this.#gomokuTarget().blockGomoku()
   }
 
   subscribeGomoku(listener: GomokuListener) {

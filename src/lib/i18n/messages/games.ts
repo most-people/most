@@ -16,7 +16,8 @@ export const zhCNGamesMessages = {
     '开局前在中央随机摆好黑白各 2–3 颗，每局起点都不一样。',
   'games.mode.blocked.desc': '随机封掉 6–10 个点不能落子，挡住常见的连线。',
   'games.mode.locked': '这局下完才能换模式',
-  'games.notice': '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。',
+  'games.notice':
+    '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。聊天会过滤不当用语；遇到骚扰可以举报或屏蔽对方。',
   'games.start': '开始匹配',
   'games.next': '换个对手',
   'games.leave': '离开',
@@ -52,6 +53,12 @@ export const zhCNGamesMessages = {
   'games.error.load': '无法读取对局状态',
   'games.error.action': '操作失败',
   'games.error.rateLimited': '发得太快了，稍等几秒再发',
+  'games.status.blocked': '你已屏蔽对方，对局已结束',
+  'games.report': '举报',
+  'games.report.hint': '会打开邮件应用，内容附上对方说过的话',
+  'games.block': '屏蔽',
+  'games.block.confirm':
+    '屏蔽对方？对局会立即结束，对方的消息会被隐藏。匹配是匿名的，以后仍可能再次匹配到同一个人。',
 } as const
 
 export const zhTWGamesMessages = {
@@ -71,7 +78,8 @@ export const zhTWGamesMessages = {
     '開局前在中央隨機擺好黑白各 2–3 顆，每局起點都不一樣。',
   'games.mode.blocked.desc': '隨機封掉 6–10 個點不能落子，擋住常見的連線。',
   'games.mode.locked': '這局下完才能換模式',
-  'games.notice': '僅限 18 歲以上。開始即表示你了解對方能看到你的 IP 位址。',
+  'games.notice':
+    '僅限 18 歲以上。開始即表示你了解對方能看到你的 IP 位址。聊天會過濾不當用語；遇到騷擾可以檢舉或封鎖對方。',
   'games.start': '開始配對',
   'games.next': '換個對手',
   'games.leave': '離開',
@@ -107,6 +115,12 @@ export const zhTWGamesMessages = {
   'games.error.load': '無法讀取對局狀態',
   'games.error.action': '操作失敗',
   'games.error.rateLimited': '發得太快了，稍等幾秒再發',
+  'games.status.blocked': '你已封鎖對方，對局已結束',
+  'games.report': '檢舉',
+  'games.report.hint': '會開啟郵件 App，內容附上對方說過的話',
+  'games.block': '封鎖',
+  'games.block.confirm':
+    '封鎖對方？對局會立即結束，對方的訊息會被隱藏。配對是匿名的，之後仍可能再次配對到同一個人。',
 } as const
 
 export const enGamesMessages = {
@@ -128,7 +142,7 @@ export const enGamesMessages = {
     '6–10 random points are closed and break up the usual lines.',
   'games.mode.locked': 'Finish this game before changing the mode',
   'games.notice':
-    '18+ only. By starting you understand the other player can see your IP address.',
+    '18+ only. By starting you understand the other player can see your IP address. Chat is filtered for offensive words; you can report or block a player who harasses you.',
   'games.start': 'Find an opponent',
   'games.next': 'New opponent',
   'games.leave': 'Leave',
@@ -166,4 +180,10 @@ export const enGamesMessages = {
   'games.error.load': 'Could not read the game',
   'games.error.action': 'Something went wrong',
   'games.error.rateLimited': 'You are sending too fast; wait a few seconds',
+  'games.status.blocked': 'You blocked this player; the game is over',
+  'games.report': 'Report',
+  'games.report.hint': 'Opens your mail app with what the player said',
+  'games.block': 'Block',
+  'games.block.confirm':
+    'Block this player? The game ends at once and their messages are hidden. Matching is anonymous, so you may be matched with the same person again later.',
 } as const

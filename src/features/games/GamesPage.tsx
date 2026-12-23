@@ -11,11 +11,13 @@ import {
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
+  Flag,
   Grid3x3,
   LoaderCircle,
   LogOut,
   RotateCcw,
   Share2,
+  ShieldOff,
   SkipForward,
 } from 'lucide-react'
 import AppShell from '~/components/AppShell'
@@ -43,6 +45,11 @@ import {
   playMove,
 } from '~server/src/core/gomoku.js'
 
+/** Where game chat is reported (gomoku.md §6); the same address as the app. */
+const REPORT_EMAIL = 'dev@most.box'
+/** Opponent messages quoted in a report email. */
+const REPORTED_MESSAGES = 20
+
 type Color = 'black' | 'white'
 type Mode = 'normal' | 'opening' | 'blocked'
 type MatchStatus = 'idle' | 'searching' | 'matched' | 'ended'
@@ -67,7 +74,7 @@ type GomokuMessage = {
 type GomokuState = {
   status: MatchStatus
   mode: Mode
-  endReason: 'left' | 'disconnected' | 'invalid' | null
+  endReason: 'left' | 'disconnected' | 'invalid' | 'blocked' | null
   lobbyPeers: number
   messages: GomokuMessage[]
   game: GomokuGameState | null
@@ -299,7 +306,7 @@ function GomokuPanel() {
   }, [practice])
 
   const act = useCallback(
-    async (path: 'start' | 'next' | 'leave', nextMode?: Mode) => {
+    async (path: 'start' | 'next' | 'leave' | 'block', nextMode?: Mode) => {
       setBusy(true)
       try {
         const result = await api
@@ -364,6 +371,33 @@ function GomokuPanel() {
     } finally {
       setSending(false)
     }
+  }
+
+  // Report by email: the opponent is anonymous, so the email quotes what
+  // they said; there is no account or key to name (gomoku.md §6).
+  const reportHref = () => {
+    const said = (state?.messages ?? [])
+      .filter(message => message.from === 'opponent')
+      .slice(-REPORTED_MESSAGES)
+    const body = [
+      `Game: Gomoku (${state?.mode ?? mode})`,
+      `Time: ${new Date().toISOString()}`,
+      'Opponent: anonymous random match',
+      '',
+      'Opponent messages (as shown, after the word filter):',
+      ...(said.length
+        ? said.map(
+            message => `[${new Date(message.at).toISOString()}] ${message.text}`
+          )
+        : ['(none)']),
+      '',
+      'Reason:',
+    ].join('\n')
+    return `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('MostBox report: Gomoku')}&body=${encodeURIComponent(body)}`
+  }
+
+  const block = () => {
+    if (window.confirm(t('games.block.confirm'))) void act('block')
   }
 
   const modeSwitch = (
@@ -457,9 +491,11 @@ function GomokuPanel() {
     statusText =
       state?.endReason === 'left'
         ? t('games.status.left')
-        : state?.endReason === 'invalid'
-          ? t('games.status.invalid')
-          : t('games.status.disconnected')
+        : state?.endReason === 'blocked'
+          ? t('games.status.blocked')
+          : state?.endReason === 'invalid'
+            ? t('games.status.invalid')
+            : t('games.status.disconnected')
   }
 
   return (
@@ -542,6 +578,18 @@ function GomokuPanel() {
           <LogOut size={16} />
           <span>{t('games.leave')}</span>
         </button>
+        {online && (
+          <a className="btn" href={reportHref()} title={t('games.report.hint')}>
+            <Flag size={16} />
+            <span>{t('games.report')}</span>
+          </a>
+        )}
+        {online && state?.endReason !== 'blocked' && (
+          <button className="btn" disabled={busy} onClick={block}>
+            <ShieldOff size={16} />
+            <span>{t('games.block')}</span>
+          </button>
+        )}
         <button
           type="button"
           className="btn games-invite-action"

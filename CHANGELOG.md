@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Gomoku chat can be reported and blocked. Report opens an email to the report address with what the opponent said; Block ends the game at once and hides their messages (matching stays anonymous, so the same person can be matched again later). Chat is also filtered: offensive words are replaced with `＊` before sending and after receiving. On the web page, in the desktop app and in the full mobile edition (HTTP API `POST /api/games/gomoku/block`, end reason `blocked`).
+
 ### Changed
 
 - The protocol will be frozen from 1.0.0: from then on `most://` links, topic and key derivations, and signature, frame and entry formats only gain additions, new capabilities are negotiated with `features`, and older nodes keep chatting and transferring files. Draft protocols such as `most-gomoku/1` stay outside the freeze. Until 1.0.0, releases may still change the protocol incompatibly. See `docs/decentralization-plan.md`.

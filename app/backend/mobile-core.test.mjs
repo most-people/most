@@ -2807,5 +2807,32 @@ describe('mobile Gomoku', () => {
       10000
     )
     assert.equal(b.getGomoku().endReason, 'left')
+
+    // Next game: a filtered message, then b blocks a.
+    a.startGomoku({ mode: 'normal' })
+    b.nextGomoku({ mode: 'normal' })
+    await waitFor(
+      () =>
+        a.getGomoku().status === 'matched' &&
+        b.getGomoku().status === 'matched',
+      'both nodes matched again',
+      30000
+    )
+    a.sendGomokuMessage({ text: '加我微信' })
+    await waitFor(
+      () => b.getGomoku().messages.length === 1,
+      'filtered chat delivered',
+      10000
+    )
+    assert.equal(b.getGomoku().messages[0].text, '＊＊＊＊')
+    const blocked = b.blockGomoku()
+    assert.equal(blocked.endReason, 'blocked')
+    assert.deepEqual(blocked.messages, [])
+    await waitFor(
+      () => a.getGomoku().status === 'ended',
+      'blocked side sees the game end',
+      10000
+    )
+    assert.equal(a.getGomoku().endReason, 'left')
   })
 })

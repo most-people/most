@@ -249,6 +249,7 @@ async function handleCommand(command) {
       [COMMANDS.GOMOKU_LEAVE]: () => getCore().leaveGomoku(),
       [COMMANDS.GOMOKU_SEND]: () => getCore().sendGomokuMessage(payload),
       [COMMANDS.GOMOKU_MOVE]: () => getCore().playGomokuMove(payload),
+      [COMMANDS.GOMOKU_BLOCK]: () => getCore().blockGomoku(),
     }
     if (Object.hasOwn(gomokuCommands, command.type)) {
       const state = gomokuCommands[command.type]()

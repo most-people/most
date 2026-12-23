@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -14,14 +15,23 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { LogOut, RotateCcw, Send, SkipForward } from 'lucide-react-native'
+import {
+  Flag,
+  LogOut,
+  RotateCcw,
+  Send,
+  ShieldOff,
+  SkipForward,
+} from 'lucide-react-native'
 import { useI18n, type MessageKey } from '../../i18n'
 import type {
   GomokuColor,
   GomokuListener,
+  GomokuMessage,
   GomokuMode,
   GomokuState,
 } from '../../mobileCore/types'
+import { REPORT_EMAIL } from '../../privacy/legalUrls'
 import { useMostBoxTheme, type MostBoxTheme } from '../../ui/theme'
 import { getGlassSurfaceStyle } from '../../ui/components'
 import { useFeedback } from '../../ui/feedback'
@@ -47,6 +57,7 @@ export type GamesClient = {
   leaveGomoku: () => Promise<GomokuState>
   sendGomokuMessage: (text: string) => Promise<GomokuState>
   playGomokuMove: (cell: number) => Promise<GomokuState>
+  blockGomoku: () => Promise<GomokuState>
   subscribeGomoku: (listener: GomokuListener) => () => void
 }
 
@@ -61,6 +72,8 @@ const AI_DELAY_MS = 450
 const MAX_TEXT_LENGTH = 1000
 /** Messages shown under the board; the node keeps more. */
 const SHOWN_MESSAGES = 50
+/** Opponent messages quoted in a report email. */
+const REPORTED_MESSAGES = 20
 /** Star points: the four 3-3 points and tengen. */
 const STAR_POINTS = new Set([48, 56, 112, 168, 176])
 
@@ -160,7 +173,7 @@ function Board({
 
 export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
   const { t } = useI18n()
-  const { toast } = useFeedback()
+  const { alert, toast } = useFeedback()
   const theme = useMostBoxTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
   const frameRef = useRef<View>(null)
@@ -264,6 +277,62 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
     } finally {
       setSending(false)
     }
+  }
+
+  // Report by email (gomoku.md §6): the opponent is anonymous, so the email
+  // quotes what they said; there is no account or key to name.
+  const report = () => {
+    const said = (state?.messages ?? [])
+      .filter(message => message.from === 'opponent')
+      .slice(-REPORTED_MESSAGES)
+    const body = [
+      `Game: Gomoku (${state?.mode ?? mode})`,
+      `Time: ${new Date().toISOString()}`,
+      'Opponent: anonymous random match',
+      '',
+      'Opponent messages (as shown, after the word filter):',
+      ...(said.length
+        ? said.map(
+            message => `[${new Date(message.at).toISOString()}] ${message.text}`
+          )
+        : ['(none)']),
+      '',
+      'Reason:',
+    ].join('\n')
+    const url = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('MostBox report: Gomoku')}&body=${encodeURIComponent(body)}`
+    void Linking.openURL(url).catch(() =>
+      toast(t('games.report.unavailable', { email: REPORT_EMAIL }), 'error')
+    )
+  }
+
+  const confirmBlock = () => {
+    alert(t('games.block.title'), t('games.block.hint'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('games.block'),
+        style: 'destructive',
+        onPress: () => {
+          setBusy(true)
+          client
+            .blockGomoku()
+            .then(next => {
+              setState(next)
+              toast(t('games.block.done'), 'success')
+            })
+            .catch(fail)
+            .finally(() => setBusy(false))
+        },
+      },
+    ])
+  }
+
+  const showMessageMenu = (message: GomokuMessage) => {
+    if (message.from !== 'opponent') return
+    alert(t('games.chat.options'), undefined, [
+      { text: t('games.report'), onPress: report },
+      { text: t('games.block'), style: 'destructive', onPress: confirmBlock },
+      { text: t('common.cancel'), style: 'cancel' },
+    ])
   }
 
   if (blockedReason) {
@@ -386,9 +455,11 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
     statusText =
       state?.endReason === 'left'
         ? t('games.status.left')
-        : state?.endReason === 'invalid'
-          ? t('games.status.invalid')
-          : t('games.status.disconnected')
+        : state?.endReason === 'blocked'
+          ? t('games.status.blocked')
+          : state?.endReason === 'invalid'
+            ? t('games.status.invalid')
+            : t('games.status.disconnected')
   }
   const messages = (state?.messages ?? []).slice(-SHOWN_MESSAGES)
 
@@ -446,6 +517,30 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
               <Text style={styles.smallButtonText}>{t('games.leave')}</Text>
             </Pressable>
           </View>
+          {online ? (
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={report}
+                style={[styles.smallButton, busy ? styles.disabled : null]}
+              >
+                <Flag color={theme.colors.text} size={16} />
+                <Text style={styles.smallButtonText}>{t('games.report')}</Text>
+              </Pressable>
+              {state?.endReason !== 'blocked' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={confirmBlock}
+                  style={[styles.smallButton, busy ? styles.disabled : null]}
+                >
+                  <ShieldOff color={theme.colors.text} size={16} />
+                  <Text style={styles.smallButtonText}>{t('games.block')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           {status === 'searching' ? (
             <Text style={styles.hint}>{t('games.practice.title')}</Text>
           ) : null}
@@ -494,8 +589,15 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
               <Text style={styles.hint}>{t('games.chat.empty')}</Text>
             ) : (
               messages.map(message => (
-                <View
+                <Pressable
                   key={`${message.from}-${message.seq}`}
+                  accessibilityHint={
+                    message.from === 'opponent'
+                      ? t('games.chat.optionsHint')
+                      : undefined
+                  }
+                  delayLongPress={350}
+                  onLongPress={() => showMessageMenu(message)}
                   style={[
                     styles.message,
                     message.from === 'me' ? styles.messageMine : null,
@@ -506,10 +608,13 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
                       ? t('games.player.me')
                       : t('games.player.opponent')}
                   </Text>
-                  <Text selectable style={styles.messageText}>
+                  <Text
+                    selectable={message.from === 'me'}
+                    style={styles.messageText}
+                  >
                     {message.text}
                   </Text>
-                </View>
+                </Pressable>
               ))
             )}
           </View>

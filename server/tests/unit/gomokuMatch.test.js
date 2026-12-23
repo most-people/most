@@ -564,6 +564,62 @@ describe('GomokuMatch lobby and chat', () => {
     b.match.destroy()
     assert.throws(() => a.match.start(), { code: 'STOPPED' })
   })
+
+  it('masks objectionable words it sends and receives (§6)', async () => {
+    const a = createNode()
+    const b = createNode()
+    a.match.start()
+    b.match.start()
+    connect(a.swarm, b.swarm)
+    await waitFor(() => b.match.getState().status === 'matched')
+    b.match.send('you are a 傻逼')
+    await waitFor(() => a.match.getState().messages.length === 1)
+    assert.equal(a.match.getState().messages[0].text, 'you are a ＊＊')
+    assert.equal(b.match.getState().messages[0].text, 'you are a ＊＊')
+
+    // A peer that does not filter: the receiver still masks.
+    const c = createNode()
+    c.match.start()
+    const { deliver } = scriptedPeer(c)
+    deliver({ type: 'propose', nonce: 'e'.repeat(32), mode: 'normal' })
+    deliver({ type: 'msg', seq: 1, text: 'fuck off' })
+    assert.equal(c.match.getState().messages[0].text, '＊＊＊＊ off')
+    for (const node of [a, b, c]) node.match.destroy()
+  })
+
+  it('blocks: ends the game, hides their messages, and allows next', async () => {
+    const a = createNode()
+    assert.throws(() => a.match.block(), { code: 'NOT_MATCHED' })
+    const b = createNode()
+    a.match.start()
+    b.match.start()
+    connect(a.swarm, b.swarm)
+    await waitFor(() => a.match.getState().status === 'matched')
+    await waitFor(() => b.match.getState().status === 'matched')
+    b.match.send('rude message')
+    await waitFor(() => a.match.getState().messages.length === 1)
+    a.match.send('please stop')
+
+    const state = a.match.block()
+    assert.equal(state.status, 'ended')
+    assert.equal(state.endReason, 'blocked')
+    assert.deepEqual(
+      state.messages.map(message => [message.from, message.text]),
+      [['me', 'please stop']]
+    )
+    assert.ok(state.game, 'the board stays visible')
+    await waitFor(() => b.match.getState().status === 'ended')
+    assert.equal(b.match.getState().endReason, 'left')
+
+    // Blocking again after the game ended only hides messages.
+    assert.equal(a.match.block().endReason, 'blocked')
+
+    a.match.next()
+    assert.equal(a.match.getState().status, 'searching')
+    assert.equal(a.match.getState().messages.length, 0)
+    a.match.destroy()
+    b.match.destroy()
+  })
 })
 
 function stonesOf(cells) {

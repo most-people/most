@@ -106,6 +106,18 @@ it('matches two players, plays moves, chats and starts over after one leaves', a
       one.getGomoku(ALICE).status === 'matched' &&
       two.getGomoku(CAROL).status === 'matched'
   )
+
+  // Carol's message is filtered; Alice blocks her: the game ends on both
+  // sides and Carol's messages disappear from Alice's state.
+  two.sendGomokuMessage(CAROL, 'fuck you')
+  await waitFor(() => one.getGomoku(ALICE).messages.length === 1)
+  assert.equal(one.getGomoku(ALICE).messages[0].text, '＊＊＊＊ you')
+  const blocked = one.blockGomoku(ALICE)
+  assert.equal(blocked.status, 'ended')
+  assert.equal(blocked.endReason, 'blocked')
+  assert.deepEqual(blocked.messages, [])
+  await waitFor(() => two.getGomoku(CAROL).status === 'ended')
+  assert.equal(two.getGomoku(CAROL).endReason, 'left')
   one.leaveGomoku(ALICE)
   two.leaveGomoku(CAROL)
 
@@ -134,6 +146,7 @@ it('requires a user and refuses to play without a match', async t => {
   assert.throws(() => engine.playGomokuMove(ALICE, 112), {
     code: 'NOT_MATCHED',
   })
+  assert.throws(() => engine.blockGomoku(ALICE), { code: 'NOT_MATCHED' })
   assert.equal(engine.getGomoku(ALICE).status, 'idle')
   assert.equal(engine.getGomoku(ALICE).game, null)
 })

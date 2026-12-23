@@ -425,7 +425,10 @@ const schemas = {
       mode: { type: 'string', enum: ['normal', 'opening', 'blocked'] },
       endReason: {
         oneOf: [
-          { type: 'string', enum: ['left', 'disconnected', 'invalid'] },
+          {
+            type: 'string',
+            enum: ['left', 'disconnected', 'invalid', 'blocked'],
+          },
           { type: 'null' },
         ],
       },
@@ -1429,6 +1432,23 @@ export function createOpenApiSpec({
               200: jsonResponse('Gomoku state', ref('GomokuResponse')),
             },
             [401, 500]
+          ),
+        }),
+      },
+      '/api/games/gomoku/block': {
+        post: operation({
+          tag: 'Node',
+          operationId: 'blockGomoku',
+          summary: 'End the game at once and hide the opponent messages',
+          description:
+            'Random-match Gomoku (docs/protocol/v2/gomoku.md, draft): ends the current game and removes the opponent messages from the state (endReason blocked). Also works on an ended game. Matching is anonymous, so the same person can be matched again later.',
+          security: signedSecurity,
+          sideEffect: 'write',
+          responses: responses(
+            {
+              200: jsonResponse('Gomoku state', ref('GomokuResponse')),
+            },
+            [401, 409, 500]
           ),
         }),
       },
