@@ -36,7 +36,14 @@ import { InputModal, ConfirmModal, ModalOverlay } from '~/components/ui'
 import OpenSidebarButton from '~/components/OpenSidebarButton'
 import { AppTop } from '~/components/AppTop'
 import { LogoIcon } from '~/components/icons/LogoIcon'
-import { api, getApiRequestHeaders } from '~server/src/utils/api'
+import {
+  api,
+  getApiRequestHeaders,
+  getBackendUrlExport,
+  getRemoteInviteExport,
+  getRemoteUrlExport,
+} from '~server/src/utils/api'
+import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
@@ -71,6 +78,10 @@ import { selectLocalizedTag } from '~/lib/localizedTag'
 import { isChannelMemberJoinedSystemMessage } from '~/lib/channelMessages.js'
 import { useGlobalVoiceRoom } from '~/features/chat/GlobalVoiceRoom'
 import { ChatRestoringIndicator } from '~/features/chat/ChatRestoringIndicator'
+import {
+  ChatInlineMedia,
+  getInlineMediaKind,
+} from '~/features/chat/ChatInlineMedia'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
 import { shortAddress } from '~/lib/format'
 import { buildProfileBody, isChannelId, signChatBody } from '~/lib/chatSigning'
@@ -168,10 +179,45 @@ function randomUuid() {
   return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`
 }
 
+/**
+ * The channel link to share. Connected to a chosen remote node, it also
+ * carries that node and its invite, so a friend without a node connects and
+ * lands in the channel from one link. A local node is reachable only from
+ * this device, so then the link is the channel alone.
+ */
+function getChannelShareLink(channelId: string, hasBackend: boolean | null) {
+  if (typeof window === 'undefined') {
+    return { url: buildChatSharePath(channelId), includesNode: false }
+  }
+  const remoteUrl = getRemoteUrlExport().trim().replace(/\/+$/, '')
+  const connectedUrl = getBackendUrlExport().trim().replace(/\/+$/, '')
+  if (hasBackend !== true || !remoteUrl || remoteUrl !== connectedUrl) {
+    return {
+      url: buildChatShareUrl(channelId, window.location.origin),
+      includesNode: false,
+    }
+  }
+  // The link opens this same web app; the node goes in the fragment. Only a
+  // page not served over http(s), with no address to share, uses the node.
+  const base = /^https?:$/.test(window.location.protocol)
+    ? window.location.origin
+    : nodeInviteBase(window.location.origin, connectedUrl)
+  return {
+    url: buildNodeInviteLink({
+      base,
+      node: connectedUrl,
+      invite: getRemoteInviteExport(),
+      to: buildChatSharePath(channelId),
+    }),
+    includesNode: true,
+  }
+}
+
 function ChatPageContent() {
   useAvatarStyles()
   const navigate = useNavigate()
   const hasBackend = useAppStore(s => s.hasBackend)
+  const activeBackendUrl = useAppStore(s => s.activeBackendUrl)
   const appearance = useAppStore(s => s.appearance)
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
   const resolvedAppearance = resolveAppearancePreference(
@@ -241,6 +287,10 @@ function ChatPageContent() {
   const inviteTicketUrl =
     isInviteUser && userIdentity?.data ? userIdentity.data : ''
   const inviteBaseLogo = userIdentity?.logo || ''
+  const channelShareLink = getChannelShareLink(
+    activeChannel ? getChannelId(activeChannel) : '',
+    hasBackend
+  )
   const inviteDarkLogo =
     resolvedAppearance === 'dark' ? userIdentity?.logo_dark || '' : ''
   const invitePreferredLogo = inviteDarkLogo || inviteBaseLogo
@@ -277,6 +327,9 @@ function ChatPageContent() {
     new Map<string, ChannelAttachment>()
   )
   const activeAttachmentDownloadsRef = useRef(new Set<string>())
+  // Downloads started on their own (small images and voice): no toasts.
+  const quietAttachmentTasksRef = useRef(new Set<string>())
+  const autoReceiveQueueRef = useRef(Promise.resolve())
   const isSendingChannelMessageRef = useRef(false)
   const refreshChannelsRef = useRef<() => Promise<void>>(async () => {})
   // Socket events that change the channel list arrive in bursts: account sync
@@ -590,6 +643,7 @@ function ChatPageContent() {
         if (attachment) {
           pendingAttachmentPreviewsRef.current.delete(data.taskId)
           activeAttachmentDownloadsRef.current.delete(attachment.cid)
+          const quiet = quietAttachmentTasksRef.current.delete(data.taskId)
           setAttachmentDownloadStatus(prev => ({
             ...prev,
             [attachment.cid]: {
@@ -597,17 +651,22 @@ function ChatPageContent() {
               message: t('chat.attachment.previewAvailable'),
             },
           }))
-          addToast(
-            t('chat.attachment.downloadCompleted', {
-              fileName:
-                data.fileName || getAttachmentBaseFileName(attachment.fileName),
-            }),
-            'success'
-          )
-          openAttachmentPreview(
-            attachment,
-            data.fileName || attachment.fileName
-          )
+          if (!quiet)
+            addToast(
+              t('chat.attachment.downloadCompleted', {
+                fileName:
+                  data.fileName ||
+                  getAttachmentBaseFileName(attachment.fileName),
+              }),
+              'success'
+            )
+          // Images and voice show in the message once received.
+          if (!getInlineMediaKind(attachment)) {
+            openAttachmentPreview(
+              attachment,
+              data.fileName || attachment.fileName
+            )
+          }
         }
         break
       }
@@ -618,6 +677,7 @@ function ChatPageContent() {
         if (attachment) {
           pendingAttachmentPreviewsRef.current.delete(data.taskId)
           activeAttachmentDownloadsRef.current.delete(attachment.cid)
+          const quiet = quietAttachmentTasksRef.current.delete(data.taskId)
           setAttachmentDownloadStatus(prev => ({
             ...prev,
             [attachment.cid]: {
@@ -628,12 +688,13 @@ function ChatPageContent() {
                   : data.error || t('chat.attachment.downloadFailed'),
             },
           }))
-          addToast(
-            event === 'download:cancelled'
-              ? t('chat.attachment.downloadCancelled')
-              : data.error || t('chat.attachment.downloadFailed'),
-            'error'
-          )
+          if (!quiet)
+            addToast(
+              event === 'download:cancelled'
+                ? t('chat.attachment.downloadCancelled')
+                : data.error || t('chat.attachment.downloadFailed'),
+              'error'
+            )
         }
         break
       }
@@ -1528,6 +1589,24 @@ function ChatPageContent() {
     }
   }
 
+  /**
+   * A small image or voice message this node does not hold yet: receive it
+   * without a tap, one at a time and without toasts. A failure shows on the
+   * card, which keeps its retry.
+   */
+  function handleAutoReceiveAttachment(attachment: ChannelAttachment) {
+    if (!userIdentity || !isBackendReady) return
+    if (attachmentDownloadStatus[attachment.cid]) return
+    autoReceiveQueueRef.current = autoReceiveQueueRef.current
+      .then(async () => {
+        if (activeAttachmentDownloadsRef.current.has(attachment.cid)) return
+        if (await checkAttachmentAvailability(attachment)) {
+          await startAttachmentDownload(attachment, { quiet: true })
+        }
+      })
+      .catch(() => {})
+  }
+
   async function handleRetryAttachmentCheck(attachment: ChannelAttachment) {
     setFailedAttachment(null)
     const ok = await checkAttachmentAvailability(attachment)
@@ -1536,7 +1615,10 @@ function ChatPageContent() {
     }
   }
 
-  async function startAttachmentDownload(attachment: ChannelAttachment) {
+  async function startAttachmentDownload(
+    attachment: ChannelAttachment,
+    { quiet = false }: { quiet?: boolean } = {}
+  ) {
     if (activeAttachmentDownloadsRef.current.has(attachment.cid)) return
     activeAttachmentDownloadsRef.current.add(attachment.cid)
     setAttachmentDownloadStatus(prev => ({
@@ -1557,16 +1639,19 @@ function ChatPageContent() {
             message: t('chat.attachment.previewAvailable'),
           },
         }))
-        openAttachmentPreview(
-          { ...attachment, fileName: result.fileName || attachment.fileName },
-          result.fileName || attachment.fileName
-        )
+        if (!getInlineMediaKind(attachment)) {
+          openAttachmentPreview(
+            { ...attachment, fileName: result.fileName || attachment.fileName },
+            result.fileName || attachment.fileName
+          )
+        }
         return
       }
 
       if (result.taskId) {
         pendingAttachmentPreviewsRef.current.set(result.taskId, attachment)
-        addToast(t('chat.attachment.downloadStarted'), 'success')
+        if (quiet) quietAttachmentTasksRef.current.add(result.taskId)
+        else addToast(t('chat.attachment.downloadStarted'), 'success')
       }
     } catch {
       activeAttachmentDownloadsRef.current.delete(attachment.cid)
@@ -2022,8 +2107,7 @@ function ChatPageContent() {
     const attachment = msg.attachment
     const downloadState = attachmentDownloadStatus[attachment.cid]
     const downloadStatus = downloadState?.status
-
-    return (
+    const card = (
       <ChatAttachmentBubble>
         <ChatAttachmentCard
           attachment={attachment}
@@ -2033,6 +2117,29 @@ function ChatPageContent() {
           onOpen={handleOpenAttachment}
         />
       </ChatAttachmentBubble>
+    )
+    const mediaKind = getInlineMediaKind(attachment)
+    if (!mediaKind) return card
+
+    return (
+      <ChatInlineMedia
+        key={attachment.cid}
+        attachment={attachment}
+        kind={mediaKind}
+        enabled={isBackendReady && !msg.pending}
+        reloadKey={`${activeBackendUrl}:${downloadStatus === 'available' ? 'available' : ''}`}
+        getFileDownloadUrl={fileApi.getFileDownloadUrl}
+        onOpenImage={item => openAttachmentPreview(item)}
+        onAutoReceive={handleAutoReceiveAttachment}
+        renderBubble={(kind, content) =>
+          kind === 'audio' ? (
+            <ChatTextBubble>{content}</ChatTextBubble>
+          ) : (
+            <ChatAttachmentBubble>{content}</ChatAttachmentBubble>
+          )
+        }
+        fallback={card}
+      />
     )
   }
 
@@ -2974,18 +3081,16 @@ function ChatPageContent() {
                       className="btn btn-secondary"
                     />
                     <CopyButton
-                      text={
-                        typeof window === 'undefined'
-                          ? buildChatSharePath(getChannelId(activeChannel))
-                          : buildChatShareUrl(
-                              getChannelId(activeChannel),
-                              window.location.origin
-                            )
-                      }
+                      text={channelShareLink.url}
                       label={t('chat.details.copyLink')}
                       className="btn btn-secondary"
                     />
                   </div>
+                  {channelShareLink.includesNode && (
+                    <p className="channel-detail-public-notice">
+                      {t('chat.details.linkIncludesNode')}
+                    </p>
+                  )}
                 </div>
               )}
 

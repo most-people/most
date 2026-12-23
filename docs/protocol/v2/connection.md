@@ -18,7 +18,7 @@
 | 存储与命名 | Corestore                                                          | 7.16.1   | 7.16.1   | https://github.com/holepunchto/corestore                |
 | 文件系统   | Hyperdrive                                                         | 13.3.4   | 13.3.4   | https://github.com/holepunchto/hyperdrive               |
 
-版本取自 `node_modules/<包>/package.json` 与 `app/node_modules/<包>/package.json`（2026-12-02）。两端版本不同；桌面引擎 ↔ 移动核心的双向下载由 `npm run test:cross-core`（Node 宿主、本地 DHT testnet）覆盖，见 [验证状态](../../validation-status.md)。本仓库用到的 compact-encoding 编码（`fixed32`、`fixed64`）在 2.x 与 3.x 中都是不带长度前缀的原始字节。
+版本取自 `node_modules/<包>/package.json` 与 `app/node_modules/<包>/package.json`（2026-12-02），两端相同。桌面引擎 ↔ 移动核心的双向下载由 `npm run test:cross-core`（Node 宿主、本地 DHT testnet）覆盖，见 [验证状态](../../validation-status.md)。本仓库用到的 compact-encoding 编码（`fixed32`、`fixed64`）在 2.x 与 3.x 中都是不带长度前缀的原始字节。
 
 连接建立后，`conn.remotePublicKey` 是对端在该 swarm 中的 32 字节 ed25519 公钥，由 Noise 握手认证。频道持有证明（`chat.md`）把双方的这个公钥绑进 HMAC。
 
@@ -72,7 +72,7 @@ peerId 在 `channel-hello` 中上线，hello 的 `authorName` 为 peerId 前 4 �
 - 桌面：`server/src/index.js:903-906`、`7270-7274`。
 - 移动：`app/backend/mobile-core.mjs:3599-3605`（取不到时回退为字符串 `android`）、`2170-2174`。
 
-两端差异：桌面 peerId 跨重启不变；移动每次启动都变。
+两端 peerId 都跨重启不变（移动文件 swarm 自 2026-12-07 起由 `node-secret` 派生，见 §2.2）。
 
 ## 3. 各 swarm 连接上的协议
 
@@ -86,7 +86,7 @@ peerId 在 `channel-hello` 中上线，hello 的 `authorName` 为 peerId 前 4 �
 
 ## 4. 互通检查
 
-原语见 [版本与信封](envelope.md) §3。节点种子向量是 `../vectors/node.json`。设备配对（`most-pair/1`，2026-12-20 移除，未进入发布版本）已由账号同步上的快传取代，见 [聊天](chat.md) §8；协议名 `most-pair/1` 不得复用。上游版本表是 2026-11-18 的核对快照，不代表以后安装的版本已通过同样验证。
+原语见 [版本与信封](envelope.md) §3。节点种子向量是 `../vectors/node.json`。设备配对（`most-pair/1`，2026-12-20 移除，未进入发布版本）已由账号同步上的快传取代，见 [聊天](chat.md) §8；协议名 `most-pair/1` 不得复用。上游版本表是 2026-12-02 的核对快照，不代表以后安装的版本已通过同样验证。
 
 ---
 

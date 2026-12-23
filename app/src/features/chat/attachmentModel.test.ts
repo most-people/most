@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getAttachmentState, getMessageAttachment } from './attachmentModel'
+import {
+  AUTO_RECEIVE_MAX_BYTES,
+  getAttachmentState,
+  getMessageAttachment,
+  shouldAutoReceiveAttachment,
+} from './attachmentModel'
 import type { MobileHolding, MobileTransfer } from '../../mobileCore/types'
 
 const CID = 'bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e'
@@ -74,5 +79,62 @@ test('shows active download progress and retries failures instead of duplicate d
   assert.equal(
     getAttachmentState(CID, [], [{ ...download, status: 'completed' }]).status,
     'ready'
+  )
+})
+
+test('receives small chat images and voice on their own, once', () => {
+  const image = {
+    kind: 'image' as const,
+    cid: CID,
+    fileName: 'a.png',
+    link,
+    size: 1024,
+  }
+  const voice = { ...image, kind: 'audio' as const, fileName: 'v.m4a' }
+  const idle = getAttachmentState(CID, [], [])
+  assert.equal(shouldAutoReceiveAttachment(image, idle), true)
+  assert.equal(shouldAutoReceiveAttachment(voice, idle), true)
+  assert.equal(
+    shouldAutoReceiveAttachment(
+      { ...image, size: AUTO_RECEIVE_MAX_BYTES },
+      idle
+    ),
+    true
+  )
+  // Too large, size unknown, or not an image or voice: wait for a tap.
+  assert.equal(
+    shouldAutoReceiveAttachment(
+      { ...image, size: AUTO_RECEIVE_MAX_BYTES + 1 },
+      idle
+    ),
+    false
+  )
+  assert.equal(
+    shouldAutoReceiveAttachment({ ...image, size: undefined }, idle),
+    false
+  )
+  assert.equal(
+    shouldAutoReceiveAttachment({ ...image, kind: 'file' }, idle),
+    false
+  )
+  assert.equal(
+    shouldAutoReceiveAttachment({ ...image, kind: 'video' }, idle),
+    false
+  )
+  // Already here, being received, or failed (retry is the user's call).
+  assert.equal(
+    shouldAutoReceiveAttachment(image, getAttachmentState(CID, [holding], [])),
+    false
+  )
+  assert.equal(
+    shouldAutoReceiveAttachment(image, getAttachmentState(CID, [], [download])),
+    false
+  )
+  assert.equal(
+    shouldAutoReceiveAttachment(
+      image,
+      getAttachmentState(CID, [], [{ ...download, status: 'failed' }])
+    ),
+    false
   )
 })

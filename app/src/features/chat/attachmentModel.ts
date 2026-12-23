@@ -42,6 +42,25 @@ export function getAttachmentState(
   return { status, holding: undefined, transfer }
 }
 
+/** Images and voice up to this size are received without a tap. */
+export const AUTO_RECEIVE_MAX_BYTES = 2 * 1024 * 1024
+
+/**
+ * Whether a chat image or voice message should be received on its own, as
+ * chat apps do: small, of a known size, not here yet, and not already being
+ * received or failed (a failed one waits for the user's retry).
+ */
+export function shouldAutoReceiveAttachment(
+  attachment: ChatAttachment,
+  state: ReturnType<typeof getAttachmentState>
+) {
+  if (attachment.kind !== 'image' && attachment.kind !== 'audio') return false
+  const size = Number(attachment.size)
+  if (!Number.isFinite(size) || size < 0 || size > AUTO_RECEIVE_MAX_BYTES)
+    return false
+  return state.status === 'ready' && !state.transfer
+}
+
 export function formatAttachmentSize(size: number) {
   if (size < 1024) return `${size} B`
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`

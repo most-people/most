@@ -22,6 +22,7 @@ import {
   buildNodeInviteLink,
   nodeInviteBase,
   parseNodeInviteHash,
+  type NodeInviteLink,
 } from '~/lib/nodeInviteLink'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
@@ -140,22 +141,37 @@ export default function ConnectPage() {
   const isConnecting = Boolean(connectingUrl)
 
   // A shared invite link (#node=…&invite=…&to=…): take the values out of the
-  // address bar first, so they are not kept in history or copied on, then
-  // connect and open the page the link points to.
+  // address bar first, so they are not kept in history or copied on.
+  const [inviteLink, setInviteLink] = useState<NodeInviteLink | null>(null)
+  const inviteLinkRead = useRef(false)
   useEffect(() => {
-    if (inviteLinkHandled.current) return
-    inviteLinkHandled.current = true
+    if (inviteLinkRead.current) return
+    inviteLinkRead.current = true
     const link = parseNodeInviteHash(window.location.hash)
     if (!link) return
     const { pathname, search } = window.location
     window.history.replaceState(window.history.state, '', pathname + search)
+    setInviteLink(link)
+  }, [])
+
+  // Once the current connection is known: someone already on a node who opens
+  // a link to a page (such as a channel shared with its node) keeps their own
+  // node and goes straight there. Otherwise connect and open the page.
+  useEffect(() => {
+    if (inviteLinkHandled.current || !inviteLink || hasBackend === null) return
+    inviteLinkHandled.current = true
+    const link = inviteLink
+    if (hasBackend === true && link.to !== '/') {
+      void navigate({ href: link.to, replace: true })
+      return
+    }
     const known = getNodeHistoryExport().some(
       node => normalizeNodeUrl(node.url) === normalizeNodeUrl(link.node)
     )
     if (known) void connect(link.node, link.invite, link.to)
     else setPendingInvite(link)
     // Runs once, for the link the page was opened with.
-  }, [])
+  }, [hasBackend, inviteLink])
 
   // A web page served by a node itself: offer that node in one click.
   useEffect(() => {
@@ -461,7 +477,16 @@ export default function ConnectPage() {
               className="connect-form ui-glass-surface"
               onSubmit={event => {
                 event.preventDefault()
-                void connect(urlInput, inviteInput)
+                // Retrying the node of an invite link that failed to connect
+                // still opens the page the link points to.
+                const linkNext =
+                  inviteLink &&
+                  inviteLink.to !== '/' &&
+                  normalizeNodeUrl(inviteLink.node) ===
+                    normalizeNodeUrl(urlInput)
+                    ? inviteLink.to
+                    : undefined
+                void connect(urlInput, inviteInput, linkNext)
               }}
               noValidate
             >

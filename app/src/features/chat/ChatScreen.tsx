@@ -84,6 +84,7 @@ import {
   formatAttachmentSize,
   getAttachmentState,
   getMessageAttachment,
+  shouldAutoReceiveAttachment,
 } from './attachmentModel'
 import { useI18n } from '../../i18n'
 import {
@@ -128,6 +129,9 @@ import { useChatNotifications } from './useChatNotifications'
 import { ChannelShareSheet } from './ChannelShareSheet'
 import { DeviceCertNotice } from '../../ui/DeviceCertNotice'
 import { ChatAvatar } from './ChatAvatar'
+
+/** Only the newest messages receive on their own, not the whole history. */
+const AUTO_RECEIVE_RECENT = 50
 
 const CHAT_EMOJIS = [
   '😀',
@@ -279,6 +283,8 @@ export type ChatScreenProps = {
     source?: 'file' | 'photos' | 'camera'
   ) => Promise<ChatAttachment | null>
   onReceiveAttachment: (attachment: ChatAttachment) => void
+  /** Receives a small image or voice message without asking. */
+  onAutoReceiveAttachment?: (attachment: ChatAttachment) => void
   onPublishVoiceMessage: (recording: VoiceRecording) => Promise<ChatAttachment>
   onOpenAttachment: (holding: MobileHolding) => void | Promise<void>
   onSaveAttachment: (holding: MobileHolding) => void | Promise<void>
@@ -300,6 +306,7 @@ export function ChatScreen({
   onPublishAttachment,
   onPublishVoiceMessage,
   onReceiveAttachment,
+  onAutoReceiveAttachment,
   onOpenAttachment,
   onSaveAttachment,
 }: ChatScreenProps) {
@@ -457,6 +464,31 @@ export function ChatScreen({
       visibleMessages.find(message => isOwnChatMessage(message, ownAddress)),
     [visibleMessages, ownAddress]
   )
+  // Small images and voice in the open conversation arrive without a tap,
+  // newest first; each CID is tried once per session, a failure waits for
+  // the user's retry.
+  const autoReceivedCids = useRef(new Set<string>())
+  useEffect(() => {
+    if (!active || !onAutoReceiveAttachment) return
+    for (const message of visibleMessages.slice(0, AUTO_RECEIVE_RECENT)) {
+      const attachment = getMessageAttachment(message)
+      if (!attachment || autoReceivedCids.current.has(attachment.cid)) continue
+      const state = getAttachmentState(
+        attachment.cid,
+        snapshot.holdings,
+        snapshot.transfers
+      )
+      if (!shouldAutoReceiveAttachment(attachment, state)) continue
+      autoReceivedCids.current.add(attachment.cid)
+      onAutoReceiveAttachment(attachment)
+    }
+  }, [
+    active,
+    onAutoReceiveAttachment,
+    snapshot.holdings,
+    snapshot.transfers,
+    visibleMessages,
+  ])
   useChatNotifications({
     scope: conversationScope,
     channels,

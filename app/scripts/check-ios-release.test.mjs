@@ -80,7 +80,7 @@ describe('iOS release preflight', () => {
           supportsTablet: true,
           infoPlist: {
             ...expo.ios.infoPlist,
-            ITSAppUsesNonExemptEncryption: false,
+            ITSAppUsesNonExemptEncryption: true,
           },
           privacyManifests: {
             ...expo.ios.privacyManifests,

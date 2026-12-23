@@ -43,7 +43,7 @@
 
 ### 1.3 目录 CID（仅桌面）
 
-目录集合用同一组参数导入多个文件，路径按 `localeCompare` 排序，根为 UnixFS 目录（dag-pb）。路径必须是相对路径，不得含 `..`，`.` 与空段被丢弃，重复路径报错。若所有路径有共同的第一段，则以它为根目录名。
+目录集合用同一组参数导入多个文件，路径按 `localeCompare` 排序，根为 UnixFS 目录（dag-pb）。路径必须是相对路径，不得含 `..`，`.` 与空段被丢弃，重复路径报错。所有文件必须位于同一个顶层目录下（共同的第一段），以它为根目录名；否则报错（2026-12-24 起：此前不报错，但 CID 只包含最后一个顶层目录）。
 
 桌面：`server/src/core/cid.js:31-69`、`149` 起。移动端不生成目录 CID。
 
@@ -91,6 +91,13 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 6. `filename` 为空时以 CID 作为文件名。
 
 因此 `bafk…`、`most://bafk…`、`https://任意站点/任意路径/bafk…?filename=x` 都会被接受为同一个 CID。
+
+由上述步骤得出、向量已固定的边界（2026-12-24 补充，三处实现一致）：
+
+- 能解析为 URL 时片段（`#…`）被丢弃，不报错；
+- 协议名不区分大小写，`most:<cid>` 与 `most:/<cid>` 也按第 2 步取得 CID；
+- `most://<cid>/` 没有查询时取到的尾部目标为空，报 CID 无效；有查询时（`most://<cid>/?filename=x`）接受；
+- 同时存在非法 CID 和不允许的查询参数时，参考实现先报 CID 错误。错误类别以向量为准，独立实现不必复现两种错误的先后。
 
 桌面：`server/src/core/mostLink.js:29-61`、`91-131`（查询串用 `URLSearchParams`）；移动：`app/backend/mobile-core.mjs:242-289`（下载）、`app/src/mobileCore/protocol.ts:54-118`（界面），查询串共用 `app/shared/form-urlencoded.mjs`。
 

@@ -23,7 +23,7 @@
 | 文件  | 由持久节点 secret 派生（connection §2.1）；用于文件与 core 复制                        | Corestore 复制与 `most-cid-drive/3` |
 | 聊天  | 由同一 secret 派生（connection §2.2）；用于频道授权、hello、在线状态、语音和账号 hello | 换行分隔 JSON                       |
 
-两个长期 swarm 的本地参数为 `maxPeers: 64`、`firewall: () => false`、`connectionKeepAlive: 5000`、`randomPunchInterval: 20000`、`handshakeTimeout: 120000`。接受连接不等于授予频道权限。同一对端可在两个 swarm 中分别建立连接；文件公钥和聊天公钥不能混用。
+两个长期 swarm 的本地参数为 `maxPeers: 64`、`firewall: () => false`、`connectionKeepAlive: 5000`、`randomPunchInterval: 20000`、`handshakeTimeout: 120000`、`maxParallel: 16`（原因见 §4）。接受连接不等于授予频道权限。同一对端可在两个 swarm 中分别建立连接；文件公钥和聊天公钥不能混用。
 
 ## 3. Topic
 
@@ -46,7 +46,7 @@
 
 ### 3.3 账号同步
 
-`syncKey` 是原始 32 字节子密钥，见 [签名与账号](signatures.md) §7。不得对带 `0x` 的字符串另加 `:chat` 求哈希。收到成功解密的 `account-hello` 后，桌面按其中的 `appPublicKey` 在文件 swarm 调用 `joinPeer`，日志格式见 [聊天](chat.md) §8。移动核心未实现账号同步。
+`syncKey` 是原始 32 字节子密钥，见 [签名与账号](signatures.md) §7。不得对带 `0x` 的字符串另加 `:chat` 求哈希。收到成功解密的 `account-hello` 后，按其中的 `appPublicKey` 在文件 swarm 调用 `joinPeer`，日志格式见 [聊天](chat.md) §8。桌面与移动内置节点共用同一实现（`server/src/core/accountSyncLog.js`）。
 
 ### 3.4 向量
 

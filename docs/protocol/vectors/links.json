@@ -40,6 +40,41 @@
       "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=%FFx%C3%A9",
       "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
       "fileName": "�xé"
+    },
+    {
+      "input": "  most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=x  ",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "x"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e/?filename=x",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "x"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e#frag",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=x#frag",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "x"
+    },
+    {
+      "input": "most:bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e"
+    },
+    {
+      "input": "MOST://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=%20%20",
+      "cid": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e",
+      "fileName": "bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e"
     }
   ],
   "invalid": [
@@ -61,6 +96,14 @@
     },
     {
       "input": "most://notacid",
+      "errorKind": "invalid_cid"
+    },
+    {
+      "input": "most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e/",
+      "errorKind": "invalid_cid"
+    },
+    {
+      "input": "most://BAFKREIFZJUT3TE2NHYEKKLSS27NH3K72YSCO7Y32KOAO5EEI66WOF36N5E",
       "errorKind": "invalid_cid"
     }
   ],
