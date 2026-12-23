@@ -9,13 +9,12 @@ import {
   Text,
   View,
 } from 'react-native'
-import { ArrowLeft, Eye, EyeOff, UserRound } from 'lucide-react-native'
+import { Eye, EyeOff, UserRound } from 'lucide-react-native'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
 import { useI18n } from '../../i18n'
 import { isPasswordShort } from '../../remoteNode/identity'
 import { AvatarSvg } from '../../ui/AvatarSvg'
 import {
-  IconButton,
   MostButton,
   MostTextInput,
   getGlassSurfaceStyle,
@@ -26,8 +25,9 @@ import { type MostBoxTheme, useMostBoxTheme } from '../../ui/theme'
 
 type LoginScreenProps = {
   client: MostBoxMobileClient
-  onBack: () => void
-  onSignedIn: () => void
+  /** Host of the connected node, shown with a way to change it. */
+  nodeHost: string
+  onChangeNode: () => void
 }
 
 function shortAddress(value: string) {
@@ -39,7 +39,11 @@ function shortAddress(value: string) {
  * Two-step sign-in, mirroring the web /login/ page: preview the avatar and
  * address the credentials derive, then confirm to sign in.
  */
-export function LoginScreen({ client, onBack, onSignedIn }: LoginScreenProps) {
+export function LoginScreen({
+  client,
+  nodeHost,
+  onChangeNode,
+}: LoginScreenProps) {
   const { locale, t } = useI18n()
   const theme = useMostBoxTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
@@ -84,8 +88,8 @@ export function LoginScreen({ client, onBack, onSignedIn }: LoginScreenProps) {
     setLoading(true)
     setError('')
     try {
+      // Signed in: the app leaves this page on its own.
       await client.signIn({ username, password })
-      onSignedIn()
     } catch (nextError) {
       setError(getFriendlyRemoteConnectionError(nextError, locale))
       setLoading(false)
@@ -103,16 +107,6 @@ export function LoginScreen({ client, onBack, onSignedIn }: LoginScreenProps) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.fill}
     >
-      <View style={styles.topBar}>
-        <IconButton
-          accessibilityLabel={t('common.back')}
-          disabled={loading}
-          onPress={onBack}
-          variant="ghost"
-        >
-          <ArrowLeft size={22} color={theme.colors.text} />
-        </IconButton>
-      </View>
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -121,6 +115,19 @@ export function LoginScreen({ client, onBack, onSignedIn }: LoginScreenProps) {
           <Text accessibilityRole="header" style={styles.title}>
             {t('node.account.signIn')}
           </Text>
+          <View style={styles.nodeRow}>
+            <Text numberOfLines={1} style={styles.nodeText}>
+              {t('node.login.connectedTo', { host: nodeHost })}
+            </Text>
+            <Pressable
+              accessibilityRole="link"
+              disabled={loading}
+              hitSlop={8}
+              onPress={onChangeNode}
+            >
+              <Text style={styles.nodeLink}>{t('node.login.changeNode')}</Text>
+            </Pressable>
+          </View>
           <View style={styles.avatar}>
             {avatarXml ? (
               <AvatarSvg xml={avatarXml} size={72} />
@@ -231,8 +238,15 @@ function createStyles(theme: MostBoxTheme) {
   const { colors, radii } = theme
   return StyleSheet.create({
     fill: { flex: 1 },
-    topBar: { paddingHorizontal: 8, paddingTop: 8 },
-    scroll: { flexGrow: 1, padding: 20, paddingTop: 12 },
+    scroll: { flexGrow: 1, padding: 20, paddingTop: 32 },
+    nodeRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'center',
+    },
+    nodeText: { color: colors.textSecondary, flexShrink: 1, fontSize: 13 },
+    nodeLink: { color: colors.accent, fontSize: 13, fontWeight: '600' },
     card: {
       ...getGlassSurfaceStyle(theme, 'elevated'),
       alignSelf: 'center',

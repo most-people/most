@@ -51,8 +51,6 @@ export type NodeConnectionPanelProps = {
   autoOpen?: boolean
   client: MostBoxMobileClient
   snapshot: MobileCoreSnapshot
-  /** Web only: opens the sign-in page. Native signs in inside the sheet. */
-  onRequestSignIn?: () => void
 }
 
 type NodeOperation = 'connect' | 'local' | 'signIn' | 'signOut'

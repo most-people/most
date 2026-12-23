@@ -8,15 +8,12 @@ import {
   View,
 } from 'react-native'
 import {
-  Activity,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   ExternalLink,
   FileText,
-  HardDrive,
   Radio,
-  ShieldCheck,
 } from 'lucide-react-native'
 import { useI18n, type MessageKey } from '../../i18n'
 import type {
@@ -37,6 +34,7 @@ import {
   useMostBoxTheme,
 } from '../../ui/theme'
 import { NodeConnectionPanel } from './NodeConnectionPanel'
+import { NodeMetrics } from './NodeMetrics'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 import { ScryptBenchmarkPanel } from '../../devtools/ScryptBenchmarkPanel'
 import { BootstrapSection } from './BootstrapSection'
@@ -60,7 +58,6 @@ export type NodeScreenProps = {
   onOpenAccountDeletion: () => void | Promise<void>
   onOpenTerms: () => void | Promise<void>
   onRetryStartCore: () => void | Promise<void>
-  onRequestSignIn?: () => void
 }
 
 const LOG_LEVEL_LABELS: Record<LogLevel, MessageKey> = {
@@ -105,30 +102,6 @@ function SectionTitle({
   )
 }
 
-function Metric({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode
-  label: string
-  value: string
-}) {
-  const theme = useMostBoxTheme()
-  const styles = nodeScreenStyles[theme.mode]
-  return (
-    <View style={styles.metric}>
-      <View style={styles.metricIcon}>{icon}</View>
-      <Text maxFontSizeMultiplier={2} style={styles.metricValue}>
-        {value}
-      </Text>
-      <Text maxFontSizeMultiplier={2} style={styles.metricLabel}>
-        {label}
-      </Text>
-    </View>
-  )
-}
-
 export function NodeScreen({
   client,
   reselectToken,
@@ -139,7 +112,6 @@ export function NodeScreen({
   onOpenAccountDeletion,
   onOpenTerms,
   onRetryStartCore,
-  onRequestSignIn,
 }: NodeScreenProps) {
   const { locale, t } = useI18n()
   const theme = useMostBoxTheme()
@@ -165,11 +137,7 @@ export function NodeScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <NodeConnectionPanel
-        client={client}
-        snapshot={snapshot}
-        onRequestSignIn={onRequestSignIn}
-      />
+      <NodeConnectionPanel client={client} snapshot={snapshot} />
       <BackgroundServicePanel
         localReady={
           snapshot.node.mode !== 'remote' && snapshot.node.status === 'ready'
@@ -215,30 +183,7 @@ export function NodeScreen({
             </Pressable>
           </View>
         ) : null}
-        <View
-          style={[
-            styles.metrics,
-            accessibilityLayout ? styles.metricsAccessibility : null,
-          ]}
-        >
-          <Metric
-            icon={<Activity size={17} color={theme.colors.accent} />}
-            label={t('node.metric.onlinePeers')}
-            value={String(snapshot.node.peerCount)}
-          />
-          <Metric
-            icon={<HardDrive size={17} color={theme.colors.info} />}
-            label={t(
-              isRemote ? 'node.metric.remoteFiles' : 'node.metric.localSeeds'
-            )}
-            value={String(snapshot.holdings.length)}
-          />
-          <Metric
-            icon={<ShieldCheck size={17} color={theme.colors.warning} />}
-            label={t('node.metric.attachmentVerification')}
-            value={t('node.metric.enabled')}
-          />
-        </View>
+        <NodeMetrics snapshot={snapshot} />
       </View>
 
       <View style={styles.section}>
@@ -441,28 +386,6 @@ function createStyles(theme: MostBoxTheme) {
     sectionMeta: {
       color: colors.textSecondary,
       fontSize: 12,
-      fontWeight: '500',
-    },
-    metrics: { flexDirection: 'row', gap: 8 },
-    metricsAccessibility: { flexDirection: 'column' },
-    metric: {
-      backgroundColor: colors.glassSubtle,
-      borderColor: colors.border,
-      borderRadius: radii.medium,
-      borderWidth: 1,
-      flex: 1,
-      gap: 4,
-      justifyContent: 'center',
-      minHeight: 108,
-      minWidth: 0,
-      paddingHorizontal: 10,
-      paddingVertical: 14,
-    },
-    metricIcon: { height: 24, justifyContent: 'center', width: 24 },
-    metricValue: { color: colors.text, fontSize: 24, fontWeight: '700' },
-    metricLabel: {
-      color: colors.textSecondary,
-      fontSize: 10,
       fontWeight: '500',
     },
     commandRow: {

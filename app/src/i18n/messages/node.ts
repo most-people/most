@@ -578,6 +578,141 @@ export const nodeMessages = {
       '密碼少於 18 個字元，帳號可能被離線暴力破解。建議用一句詩或一句歌詞作密碼；你也可以忽略此提示繼續使用。',
     en: 'This password is shorter than 18 characters, so the account could be cracked offline. A line of a poem or song works well. You can ignore this warning and continue.',
   },
+  'connect.title': {
+    'zh-CN': '连接节点',
+    'zh-TW': '連接節點',
+    en: 'Connect a node',
+  },
+  'connect.desc': {
+    'zh-CN':
+      '聊天和传文件都要通过一台 MostBox 节点。网页版需要连接已有的节点。',
+    'zh-TW':
+      '聊天和傳檔案都要透過一台 MostBox 節點。網頁版需要連接已有的節點。',
+    en: 'Chat and file sharing run through a MostBox node. The web app connects to an existing node.',
+  },
+  'connect.status.connected': {
+    'zh-CN': '已连接到',
+    'zh-TW': '已連接到',
+    en: 'Connected to',
+  },
+  'connect.status.disconnected': {
+    'zh-CN': '还没有连接节点',
+    'zh-TW': '還沒有連接節點',
+    en: 'No node connected',
+  },
+  'connect.status.continue': {
+    'zh-CN': '继续登录',
+    'zh-TW': '繼續登入',
+    en: 'Continue to sign in',
+  },
+  'connect.form.title': {
+    'zh-CN': '输入节点信息',
+    'zh-TW': '輸入節點資訊',
+    en: 'Enter node details',
+  },
+  'connect.form.switchTitle': {
+    'zh-CN': '切换到其他节点',
+    'zh-TW': '切換到其他節點',
+    en: 'Switch to another node',
+  },
+  'connect.form.urlLabel': {
+    'zh-CN': '节点地址',
+    'zh-TW': '節點位址',
+    en: 'Node address',
+  },
+  'connect.form.urlHint': {
+    'zh-CN': '域名或 IP，可以带端口',
+    'zh-TW': '網域或 IP，可以帶連接埠',
+    en: 'Domain or IP, with an optional port',
+  },
+  'connect.form.inviteLabel': {
+    'zh-CN': '邀请码',
+    'zh-TW': '邀請碼',
+    en: 'Invite code',
+  },
+  'connect.form.inviteHint': {
+    'zh-CN': '远程节点必须填写，向节点主人索取',
+    'zh-TW': '遠端節點必須填寫，向節點主人索取',
+    en: 'Required for remote nodes. Ask the node owner for one.',
+  },
+  'connect.form.submit': {
+    'zh-CN': '连接',
+    'zh-TW': '連接',
+    en: 'Connect',
+  },
+  'connect.recent.title': {
+    'zh-CN': '最近连接',
+    'zh-TW': '最近連接',
+    en: 'Recent nodes',
+  },
+  'connect.guide.title': {
+    'zh-CN': '还没有节点？',
+    'zh-TW': '還沒有節點？',
+    en: 'No node yet?',
+  },
+  'connect.guide.desc': {
+    'zh-CN':
+      '节点是替你在 P2P 网络里收发消息和文件的设备。可以用下面任一方式获得：',
+    'zh-TW':
+      '節點是替你在 P2P 網路裡收發訊息和檔案的裝置。可以用下面任一方式取得：',
+    en: 'A node is the device that sends and receives messages and files for you on the P2P network. Get one in any of these ways:',
+  },
+  'connect.guide.friendTitle': {
+    'zh-CN': '向朋友要',
+    'zh-TW': '向朋友要',
+    en: 'Ask a friend',
+  },
+  'connect.guide.friendDesc': {
+    'zh-CN':
+      '请已经运行 MostBox 节点的朋友给你节点地址和邀请码，填进上面的表单。',
+    'zh-TW':
+      '請已經執行 MostBox 節點的朋友給你節點位址和邀請碼，填進上面的表單。',
+    en: 'Ask a friend who runs a MostBox node for its address and invite code, and enter them in the form above.',
+  },
+  'connect.guide.clientTitle': {
+    'zh-CN': '安装客户端',
+    'zh-TW': '安裝用戶端',
+    en: 'Install the client',
+  },
+  'connect.guide.clientDesc': {
+    'zh-CN':
+      '桌面客户端和手机 APP 自带节点，安装后直接使用，不需要连接别人的节点。',
+    'zh-TW':
+      '桌面用戶端和手機 APP 內建節點，安裝後直接使用，不需要連接別人的節點。',
+    en: 'The desktop client and mobile app include their own node. Install one and use it directly, with no need to connect to someone else’s node.',
+  },
+  'connect.guide.clientAction': {
+    'zh-CN': '下载客户端',
+    'zh-TW': '下載用戶端',
+    en: 'Download the client',
+  },
+  'connect.guide.selfHostTitle': {
+    'zh-CN': '自己部署',
+    'zh-TW': '自己部署',
+    en: 'Run your own',
+  },
+  'connect.guide.selfHostDesc': {
+    'zh-CN':
+      '在云服务器或 NAS 上运行 npx most-box@latest 或 Docker 镜像，设置邀请码后就能连接。',
+    'zh-TW':
+      '在雲端伺服器或 NAS 上執行 npx most-box@latest 或 Docker 映像，設定邀請碼後就能連接。',
+    en: 'Run npx most-box@latest or the Docker image on a cloud server or NAS, set an invite code, then connect to it.',
+  },
+  'connect.guide.selfHostAction': {
+    'zh-CN': '查看部署方式',
+    'zh-TW': '查看部署方式',
+    en: 'See deployment options',
+  },
+  'node.login.connectedTo': {
+    'zh-CN': '已连接到 {host}',
+    'zh-TW': '已連接到 {host}',
+    en: 'Connected to {host}',
+  },
+  'node.login.changeNode': {
+    'zh-CN': '更换节点',
+    'zh-TW': '更換節點',
+    en: 'Change node',
+  },
   'node.login.next': {
     'zh-CN': '下一步',
     'zh-TW': '下一步',

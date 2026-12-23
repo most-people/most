@@ -36,7 +36,6 @@ import {
   HardDrive,
   ListChecks,
   MessageCircle,
-  ShieldCheck,
   UserRound,
   Users,
   X,
@@ -67,10 +66,13 @@ import {
 } from './src/navigation/rootNavigation'
 import { NodeScreen } from './src/features/node/NodeScreen'
 import { LoginScreen } from './src/features/node/LoginScreen'
+import {
+  ConnectScreen,
+  formatNodeHost,
+} from './src/features/node/ConnectScreen'
 import { MeScreen } from './src/features/node/MeScreen'
 import { AboutMostBox } from './src/features/node/AboutMostBox'
 import { ProfileScreen } from './src/features/node/ProfileScreen'
-import { NodeConnectionPanel } from './src/features/node/NodeConnectionPanel'
 import { TransfersScreen } from './src/features/transfers/TransfersScreen'
 import {
   getTransferRuntimePolicy,
@@ -200,12 +202,10 @@ function getWebNodeView(pathname: string) {
   return null
 }
 
-function isLoginRoute() {
-  return (
-    Platform.OS === 'web' &&
-    typeof window !== 'undefined' &&
-    isLoginPath(window.location.pathname)
-  )
+function getWebPath() {
+  return Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.pathname
+    : ''
 }
 
 async function readDevCidBytes(file: DocumentPickerAsset) {
@@ -353,7 +353,10 @@ function MostBoxApp() {
         ? getWebNodeView(window.location.pathname)
         : null) || 'me'
   )
-  const [loginRoute, setLoginRoute] = useState(isLoginRoute)
+  const [webPath, setWebPath] = useState(getWebPath)
+  // Main-app address the web connect/sign-in pages stood in for; opened again
+  // once the node is connected and signed in.
+  const returnPathRef = useRef('')
   const [openChannelRequest, setOpenChannelRequest] = useState<{
     channel: string
     token: number
@@ -459,7 +462,7 @@ function MostBoxApp() {
           getWebNodeView(window.location.pathname) ||
           (current === 'me' ? current : 'me')
       )
-      setLoginRoute(isLoginRoute())
+      setWebPath(getWebPath())
       setDiscoverRoute('home')
       setChatDetailRoute(isChatDetailRoute())
     }
@@ -482,11 +485,34 @@ function MostBoxApp() {
     }
   }, [defaultRootTab])
 
-  // /login/ is only for signing in; once signed in it leads to the node page.
-  const signedInForRoute = currentSnapshot.node.authenticated === true
+  // Web: connect first (/connect/), then sign in (/login/), then the app.
+  const webGate: 'connect' | 'login' | null =
+    Platform.OS !== 'web' || !startupComplete || isReady || isReconnecting
+      ? null
+      : isNodeOnline && !isConnectPath(webPath)
+        ? 'login'
+        : 'connect'
+
+  const leaveWebGate = () => {
+    const next = returnPathRef.current || getRootTabPath(defaultRootTab)
+    returnPathRef.current = ''
+    updateWebRoute(next, true)
+  }
+
   useEffect(() => {
-    if (loginRoute && signedInForRoute) updateWebRoute(CONNECT_PATH, true)
-  }, [loginRoute, signedInForRoute])
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return
+    const { pathname, hash } = window.location
+    if (webGate) {
+      if (!isConnectPath(pathname) && !isLoginPath(pathname))
+        returnPathRef.current = pathname + hash
+      if (webGate === 'login' && !isLoginPath(pathname))
+        updateWebRoute(LOGIN_PATH, true)
+      if (webGate === 'connect' && !isConnectPath(pathname))
+        updateWebRoute(CONNECT_PATH, true)
+    } else if (isReady && isLoginPath(pathname)) {
+      leaveWebGate()
+    }
+  }, [webGate, isReady, webPath])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -601,22 +627,6 @@ function MostBoxApp() {
   const closeNodeStatus = () => {
     setNodeView('me')
     updateRootTabRoute('node')
-  }
-
-  // Marked so Back returns to the page that opened it; a /login/ opened
-  // directly (new tab, bookmark) has no such page and goes to /connect/.
-  const openLogin = () =>
-    updateWebRoute(LOGIN_PATH, false, { mostOpenedLogin: true })
-
-  const leaveLogin = () => {
-    if (
-      typeof window !== 'undefined' &&
-      window.history.state?.mostOpenedLogin === true
-    ) {
-      window.history.back()
-    } else {
-      updateWebRoute(CONNECT_PATH, true)
-    }
   }
 
   const openContactChannel = (channel: string) => {
@@ -1445,8 +1455,7 @@ function MostBoxApp() {
     )
   }
 
-  const signedIn = currentSnapshot.node.authenticated === true
-  if (Platform.OS === 'web' && loginRoute && isNodeOnline && !signedIn) {
+  if (webGate) {
     return (
       <SafeAreaProvider>
         <SafeAreaView
@@ -1457,48 +1466,30 @@ function MostBoxApp() {
             barStyle={theme.statusBarStyle}
             backgroundColor={theme.colors.background}
           />
-          <LoginScreen
-            client={core}
-            onBack={leaveLogin}
-            onSignedIn={() => updateWebRoute(CONNECT_PATH, true)}
-          />
-        </SafeAreaView>
-      </SafeAreaProvider>
-    )
-  }
-
-  if (Platform.OS === 'web' && !isReady && !isReconnecting) {
-    return (
-      <SafeAreaProvider>
-        <SafeAreaView
-          edges={['top', 'right', 'bottom', 'left']}
-          style={styles.onboardingScreen}
-        >
-          <StatusBar
-            barStyle={theme.statusBarStyle}
-            backgroundColor={theme.colors.background}
-          />
-          <View style={styles.onboardingHeader}>
-            <View style={styles.brandMark}>
-              <ShieldCheck size={19} color={theme.colors.accent} />
-            </View>
-            <View style={styles.brandTextGroup}>
-              <Text style={styles.brandName}>
-                {PRODUCT_PROFILE.displayName}
-              </Text>
-              <Text style={styles.pageTitle}>
-                {t('node.connection.modalTitle')}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.onboardingContent}>
-            <NodeConnectionPanel
-              autoOpen
+          {webGate === 'login' ? (
+            <LoginScreen
+              client={core}
+              nodeHost={formatNodeHost(currentSnapshot.node.endpoint || '')}
+              onChangeNode={() => updateWebRoute(CONNECT_PATH)}
+            />
+          ) : (
+            <ConnectScreen
+              standalone
               client={core}
               snapshot={currentSnapshot}
-              onRequestSignIn={openLogin}
+              onConnected={() => {
+                if (core.getSnapshot().node.authenticated === true)
+                  leaveWebGate()
+                else updateWebRoute(LOGIN_PATH, true)
+              }}
+              onContinue={
+                isNodeOnline
+                  ? () => updateWebRoute(LOGIN_PATH, true)
+                  : undefined
+              }
+              onOpenUrl={url => void openExternalUrl(url)}
             />
-          </View>
+          )}
         </SafeAreaView>
       </SafeAreaProvider>
     )
@@ -1611,7 +1602,7 @@ function MostBoxApp() {
                       ? 'quickSend.signedOut'
                       : null
                 }
-                onSignIn={Platform.OS === 'web' ? openLogin : openNodeStatus}
+                onSignIn={openNodeStatus}
                 revision={currentSnapshot.quickSendRevision || 0}
                 textEnabled={PRODUCT_PROFILE.features.quickSendText}
                 load={options => core.loadQuickSend(options)}
@@ -1730,6 +1721,12 @@ function MostBoxApp() {
                 onRetryTransfer={handleRetryTransfer}
                 onShowTransferDetails={handleShowTransferDetails}
               />
+            ) : Platform.OS === 'web' ? (
+              <ConnectScreen
+                client={core}
+                snapshot={currentSnapshot}
+                onOpenUrl={url => void openExternalUrl(url)}
+              />
             ) : (
               <NodeScreen
                 client={core}
@@ -1743,7 +1740,6 @@ function MostBoxApp() {
                 }
                 onOpenTerms={() => openExternalUrl(TERMS_URL)}
                 onRetryStartCore={handleStartCore}
-                onRequestSignIn={Platform.OS === 'web' ? openLogin : undefined}
               />
             )}
           </View>
@@ -2260,24 +2256,6 @@ function createStyles(theme: MostBoxTheme) {
       fontSize: 14,
       fontWeight: '600',
     },
-    onboardingScreen: {
-      backgroundColor: colors.background,
-      flex: 1,
-    },
-    onboardingHeader: {
-      alignItems: 'center',
-      borderBottomColor: colors.borderStrong,
-      borderBottomWidth: 1,
-      flexDirection: 'row',
-      gap: 10,
-      minHeight: 58,
-      paddingHorizontal: 16,
-    },
-    onboardingContent: {
-      flex: 1,
-      justifyContent: 'center',
-      paddingBottom: 24,
-    },
     header: {
       alignItems: 'center',
       flexDirection: 'row',
@@ -2328,30 +2306,6 @@ function createStyles(theme: MostBoxTheme) {
       color: colors.text,
       flex: 1,
       fontSize: 20,
-      fontWeight: '700',
-    },
-    brandMark: {
-      width: 32,
-      height: 32,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radii.medium,
-      backgroundColor: colors.accentSoft,
-    },
-    brandTextGroup: {
-      flex: 1,
-      gap: 0,
-    },
-    brandName: {
-      color: colors.accent,
-      fontSize: 10,
-      fontWeight: '600',
-    },
-    pageTitle: {
-      color: colors.text,
-      fontSize: 22,
       fontWeight: '700',
     },
     content: {
