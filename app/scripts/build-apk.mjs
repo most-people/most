@@ -10,6 +10,10 @@ import {
   withAutolinkingExclude,
 } from './autolinking-exclude.mjs'
 import { verifyApkSigningIdentity } from './verify-apk-signature.mjs'
+import {
+  dumpApkManifest,
+  verifyNoAutoStartComponents,
+} from './verify-apk-manifest.mjs'
 import { ensureBareAndroidRuntime } from './build-bare-android.mjs'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
@@ -323,6 +327,10 @@ if (!fs.existsSync(packageSource)) {
   )
 }
 verifySignedReleasePackage(packageSource)
+if (!buildAppBundle && autolinkingExclude.length > 0) {
+  console.log('[android] verifying APK has no auto-start or push components...')
+  verifyNoAutoStartComponents(dumpApkManifest(packageSource))
+}
 
 fs.mkdirSync(outputDir, { recursive: true })
 fs.copyFileSync(packageSource, packageTarget)
