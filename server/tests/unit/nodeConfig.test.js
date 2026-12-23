@@ -286,9 +286,11 @@ describe('normalizeNodeConfig', () => {
       const messages = await Promise.all(results)
       const saves = messages.map(message => message.result)
 
-      assert.strictEqual(
-        saves.every(result => result.success),
-        true
+      // Name the failure reason (e.g. CONFIG_LOCK_TIMEOUT, EPERM): this
+      // test has failed rarely under full-suite load and passes alone.
+      assert.deepStrictEqual(
+        saves.filter(result => !result.success).map(result => result.reason),
+        []
       )
       assert.ok(
         sizes.includes(
