@@ -18,6 +18,7 @@ import { cidDriveName } from '../../src/core/cidDriveExchange.js'
 import { loadOrCreateNodeSeed } from '../../src/node/nodeIdentity.js'
 import {
   GLOBAL_SHARED_SEED_STRING,
+  HOLDING_REJOIN_BATCH_DELAY,
   HOLDING_REJOIN_BATCH_SIZE,
 } from '../../src/config.js'
 
@@ -94,6 +95,42 @@ async function waitFor(check, timeout = 5000) {
     await sleep(20)
   }
   throw new Error('condition not met in time')
+}
+
+// Make Hyperdrive#entry misbehave for one key: `slow` answers after 1 s,
+// `closedOnce` throws a closed-session error on the first drive instance
+// that asks (as when its session was closed underneath) and works on any
+// instance opened after it; `failOnce` does the same with another error.
+function patchEntry(key, mode) {
+  const original = Hyperdrive.prototype.entry
+  const dead = new WeakSet()
+  let marked = false
+  Hyperdrive.prototype.entry = function (name, ...rest) {
+    if (name === key) {
+      if (mode === 'slow') {
+        return sleep(1000).then(() => original.call(this, name, ...rest))
+      }
+      if (mode === 'closedOnce' || mode === 'failOnce') {
+        if (!marked) {
+          dead.add(this)
+          marked = true
+        }
+        if (dead.has(this)) {
+          return Promise.reject(
+            mode === 'failOnce'
+              ? new Error('disk read failed')
+              : Object.assign(new Error('closed session'), {
+                  code: 'SESSION_CLOSED',
+                })
+          )
+        }
+      }
+    }
+    return original.call(this, name, ...rest)
+  }
+  cleanups.push(async () => {
+    Hyperdrive.prototype.entry = original
+  })
 }
 
 describe('holding records', () => {
@@ -266,15 +303,69 @@ describe('holding recovery after restart', () => {
     )
 
     const checked = new Map()
+    const times = []
     const engine = await startEngine(dataPath, event => {
+      times.push({ ...event, at: performance.now() })
       if (event.status !== 'checking') return
       checked.set(event.cid, (checked.get(event.cid) || 0) + 1)
     })
     await waitFor(() =>
       engine.listHoldings().every(item => item.seedStatus === 'error')
     )
+    // Let a run that would go over the holdings again show itself.
+    await sleep(300)
     assert.strictEqual(checked.size, count)
-    assert.ok([...checked.values()].every(times => times === 1))
+    assert.ok([...checked.values()].every(n => n === 1))
+
+    // Batches are paced: the next one starts after the delay, not at once.
+    const firstBatch = new Set(cids.slice(0, HOLDING_REJOIN_BATCH_SIZE))
+    const firstDone = Math.max(
+      ...times.filter(e => firstBatch.has(e.cid)).map(e => e.at)
+    )
+    const secondStart = times.find(
+      e => e.cid === cids[HOLDING_REJOIN_BATCH_SIZE] && e.status === 'checking'
+    ).at
+    assert.ok(
+      secondStart - firstDone >= HOLDING_REJOIN_BATCH_DELAY - 10,
+      `second batch started ${secondStart - firstDone} ms after the first`
+    )
+  })
+
+  it('skips a holding removed while recovery is running', async () => {
+    const dataPath = await initDataPath()
+    // The third batch has two holdings: one stays, one is removed.
+    const count = HOLDING_REJOIN_BATCH_SIZE * 2 + 2
+    const cids = []
+    for (let i = 0; i < count; i += 1) cids.push(await cidOf(`removed ${i}`))
+    writeHoldings(
+      dataPath,
+      cids.map(cid => ({ cid, size: 1 }))
+    )
+    const removed = cids.at(-1)
+    // Hold the second batch long enough for the removal to finish first.
+    patchEntry('/' + cids[HOLDING_REJOIN_BATCH_SIZE], 'slow')
+
+    const checked = []
+    const done = new Set()
+    let removal = null
+    await startEngine(
+      dataPath,
+      event => {
+        if (event.status === 'checking') checked.push(event.cid)
+        else done.add(event.cid)
+      },
+      eng =>
+        eng.on('holding:resume', event => {
+          if (event.cid === cids[0] && event.status === 'checking') {
+            removal = eng.deletePublishedFile(removed)
+          }
+        })
+    )
+    await waitFor(() => done.has(cids.at(-2)), 10000)
+    await removal
+    await sleep(100)
+    assert.strictEqual(checked.includes(removed), false)
+    assert.strictEqual(checked.length, count - 1)
   })
 
   it('answers availability and downloads from a holding without a library record', async () => {
@@ -398,45 +489,46 @@ describe('storing a verified download', () => {
     assert.deepStrictEqual(downloader.listHoldings(), [])
     assert.deepStrictEqual(downloader.listPublishedFiles(), [])
   })
+
+  it('records nothing when the written entry has no readable blocks', async () => {
+    const seed = await startEngine(tempDataPath())
+    const downloader = await startEngine(tempDataPath())
+    const content = Buffer.from('entry written, blocks not there')
+    const { cid } = await seed.publishFile(content, 'blockless.txt')
+    const link = seed.replicateWith(downloader)
+    cleanups.push(async () => link.close())
+
+    // Once the downloader has written /<cid>, every drive denies having its
+    // blocks, as if the store lost them right after the write.
+    const originalWrite = Hyperdrive.prototype.createWriteStream
+    const originalHas = Hyperdrive.prototype.has
+    let written = false
+    Hyperdrive.prototype.createWriteStream = function (name, ...rest) {
+      if (name === '/' + cid) written = true
+      return originalWrite.call(this, name, ...rest)
+    }
+    Hyperdrive.prototype.has = function (name, ...rest) {
+      if (written && name === '/' + cid) return Promise.resolve(false)
+      return originalHas.call(this, name, ...rest)
+    }
+    cleanups.push(async () => {
+      Hyperdrive.prototype.createWriteStream = originalWrite
+      Hyperdrive.prototype.has = originalHas
+    })
+
+    await assert.rejects(
+      downloader.downloadFile(`most://${cid}?filename=blockless.txt`, null, {
+        timeout: 5000,
+      }),
+      /Failed to write file to Hyperdrive for seeding: \/b/
+    )
+    assert.deepStrictEqual(downloader.listHoldings(), [])
+  })
 })
 
 describe('local content lookup', () => {
   const OWNER_A = '0x' + 'a'.repeat(40)
   const OWNER_B = '0x' + 'b'.repeat(40)
-
-  // Make Hyperdrive#entry misbehave for one key: `slow` answers after 1 s,
-  // `closedOnce` throws a closed-session error on the first drive instance
-  // that asks (as when its session was closed underneath) and works on any
-  // instance opened after it.
-  function patchEntry(key, mode) {
-    const original = Hyperdrive.prototype.entry
-    const dead = new WeakSet()
-    let marked = false
-    Hyperdrive.prototype.entry = function (name, ...rest) {
-      if (name === key) {
-        if (mode === 'slow') {
-          return sleep(1000).then(() => original.call(this, name, ...rest))
-        }
-        if (mode === 'closedOnce') {
-          if (!marked) {
-            dead.add(this)
-            marked = true
-          }
-          if (dead.has(this)) {
-            return Promise.reject(
-              Object.assign(new Error('closed session'), {
-                code: 'SESSION_CLOSED',
-              })
-            )
-          }
-        }
-      }
-      return original.call(this, name, ...rest)
-    }
-    cleanups.push(async () => {
-      Hyperdrive.prototype.entry = original
-    })
-  }
 
   it('finds a file record only in its owner library unless asked for public', async () => {
     const engine = await startEngine(tempDataPath())
@@ -494,6 +586,61 @@ describe('local content lookup', () => {
 
     const result = await engine.readFileRaw(cid)
     assert.strictEqual(result.buffer.toString(), 'closed then reopened')
+  })
+
+  it('does not reopen the drive for other read errors', async () => {
+    const engine = await startEngine(tempDataPath())
+    const { cid } = await engine.publishFile(
+      Buffer.from('read fails once'),
+      'fail.txt'
+    )
+    patchEntry('/' + cid, 'failOnce')
+
+    await assert.rejects(engine.readFileRaw(cid))
+  })
+
+  it('names a held collection after its holding when no record has it', async () => {
+    const engine = await startEngine(tempDataPath())
+    const { cid } = await engine.publishCollection(
+      [
+        { path: 'Album/a.txt', content: Buffer.from('first') },
+        { path: 'Album/b.txt', content: Buffer.from('second') },
+      ],
+      'Held album',
+      { addToLibrary: false }
+    )
+    assert.deepStrictEqual(engine.listPublishedFiles(), [])
+    assert.strictEqual(
+      engine.listHoldings().find(item => item.cid === cid).fileName,
+      'Held album'
+    )
+
+    const collection = await engine.getCollection(cid)
+    assert.strictEqual(collection.fileName, 'Held album')
+    assert.strictEqual(collection.fileCount, 2)
+  })
+})
+
+describe('local availability in the file list', () => {
+  it('is true for a seeded file and false once its topic join failed', async () => {
+    const dataPath = tempDataPath()
+    const first = await startEngine(dataPath)
+    const { cid } = await first.publishFile(Buffer.from('listed'), 'list.txt')
+    const listed = () =>
+      first.listPublishedFiles().find(file => file.cid === cid)
+    assert.strictEqual(listed().localAvailable, true)
+    await first.stop()
+
+    const engine = await startEngine(dataPath, null, eng =>
+      eng.on('file:topic:joined', () => {
+        throw new Error('join broke')
+      })
+    )
+    const file = () =>
+      engine.listPublishedFiles().find(item => item.cid === cid)
+    await waitFor(() => file()?.seedStatus === 'error')
+    // The topic was joined before the failure; the error still wins.
+    assert.strictEqual(file().localAvailable, false)
   })
 })
 

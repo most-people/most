@@ -30,6 +30,15 @@ import {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+// Compare file bytes without assert's element diff: on a mismatch of large
+// buffers that diff takes many GB (it did under mutation testing).
+function assertSameBytes(actual, expected) {
+  assert.ok(
+    Buffer.isBuffer(actual) && actual.equals(expected),
+    `bytes differ: got ${actual?.length} bytes, expected ${expected.length}`
+  )
+}
+
 async function waitForHoldingStatus(
   engine,
   cid,
@@ -2418,7 +2427,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         links.push(uploader.replicateWith(relaySeed))
         const relayResult = await relayPull
         assert.strictEqual(relayResult.localAvailable, true)
-        assert.deepStrictEqual(
+        assertSameBytes(
           (await relaySeed.readFileRaw(publishResult.cid)).buffer,
           content
         )
@@ -2440,7 +2449,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         const downloadResult = await downloadPull
 
         assert.strictEqual(downloadResult.localAvailable, true)
-        assert.deepStrictEqual(
+        assertSameBytes(
           (await downloader.readFileRaw(publishResult.cid)).buffer,
           content
         )
@@ -2503,7 +2512,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         links.push(seeder.replicateWith(downloader))
         const result = await downloader.pullByCid(pullInput)
         assert.strictEqual(result.localAvailable, true)
-        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assertSameBytes((await downloader.readFileRaw(cid)).buffer, good)
         assert.ok(downloader.listHoldings().some(h => h.cid === cid))
       } finally {
         for (const link of links) link.close()
@@ -2659,10 +2668,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
                 ]
           try {
             await downloader.pullByCid({ cid, fileName: 'seed.bin' })
-            assert.deepStrictEqual(
-              (await downloader.readFileRaw(cid)).buffer,
-              good
-            )
+            assertSameBytes((await downloader.readFileRaw(cid)).buffer, good)
           } finally {
             for (const link of runLinks) link.close()
           }
@@ -2748,7 +2754,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
         const result = await download
         assert.strictEqual(result.cid, cid)
-        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assertSameBytes((await downloader.readFileRaw(cid)).buffer, good)
         assert.ok(downloader.listHoldings().some(h => h.cid === cid))
       } finally {
         Corestore.prototype.replicate = replicate
@@ -2830,7 +2836,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         } finally {
           console.warn = warn
         }
-        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assertSameBytes((await downloader.readFileRaw(cid)).buffer, good)
         assert.ok(downloader.listHoldings().some(h => h.cid === cid))
         assert.ok(warnings.some(line => /stalled for .* \(1\)/.test(line)))
       } finally {
@@ -2978,7 +2984,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         await new Promise(resolve => setTimeout(resolve, 300))
         links.push(seeder.replicateWith(downloader))
         await download
-        assert.deepStrictEqual((await downloader.readFileRaw(cid)).buffer, good)
+        assertSameBytes((await downloader.readFileRaw(cid)).buffer, good)
       } finally {
         for (const link of links) link.close()
         await Promise.allSettled(engines.map(nextEngine => nextEngine.stop()))
