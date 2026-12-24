@@ -642,6 +642,27 @@ describe('local availability in the file list', () => {
     // The topic was joined before the failure; the error still wins.
     assert.strictEqual(file().localAvailable, false)
   })
+
+  it('is false for a collection file whose topic was joined without a holding', async () => {
+    const engine = await startEngine(tempDataPath())
+    const { cid } = await engine.publishCollection(
+      [
+        { path: 'Share/a.txt', content: Buffer.from('child a') },
+        { path: 'Share/b.txt', content: Buffer.from('child b') },
+      ],
+      'Share',
+      { seedChildFiles: false }
+    )
+    const child = (await engine.getCollection(cid)).files[0]
+    assert.ok(!engine.listHoldings().some(item => item.cid === child.cid))
+
+    await engine.joinCidTopic(child.cid)
+    const after = (await engine.getCollection(cid)).files.find(
+      file => file.cid === child.cid
+    )
+    assert.strictEqual(after.seedStatus, 'active')
+    assert.strictEqual(after.localAvailable, false)
+  })
 })
 
 describe('storing a verified download over a damaged copy', () => {
