@@ -11,16 +11,16 @@ Windows 11 x64（10.0.26300），Node v26.13.0，本机单机；未用真机、�
 | 范围                                                                     | 配置                                   | 变异体 | 杀死 / 超时 | 存活 | 得分   |
 | ------------------------------------------------------------------------ | -------------------------------------- | ------ | ----------- | ---- | ------ |
 | CID 计算与 `most://` 解析（`cid.js`、`mostLink.js`）                     | `scripts/mutation/stryker.cid.json`    | 358    | 313 / 0     | 45   | 87.43% |
-| 下载 CID 比较、写入复核、本地内容、holding 恢复与加载（`index.js` 6 段） | `scripts/mutation/stryker.engine.json` | 245    | 187 / 2     | 56   | 77.14% |
-| 合计（未扣等价）                                                         |                                        | 603    | 502         | 101  | 83.25% |
-| 合计（扣除 95 个已列明的等价变异）                                       |                                        | 508    | 502         | 6    | 98.82% |
+| 下载 CID 比较、写入复核、本地内容、holding 恢复与加载（`index.js` 6 段） | `scripts/mutation/stryker.engine.json` | 245    | 190 / 2     | 53   | 78.37% |
+| 合计（未扣等价）                                                         |                                        | 603    | 505         | 98   | 83.75% |
+| 合计（扣除 98 个已列明的等价变异）                                       |                                        | 505    | 505         | 0    | 100%   |
 
-- 结论：**达标**（98.82% ≥ 85%）。CID 比较判断（下载重算 CID 与链接 CID 不一致就跳过该种子）的 4 个变异体全部杀死。重算：`node scripts/mutation/score.mjs docs/evidence/2026-12-24-mutation-cid-final.json.gz docs/evidence/2026-12-24-mutation-engine.json.gz`。
-- 被测代码 `c0dbf82`（CID 部分含 `549ca39` 放宽后的解析）。测试为本次提交（CID 第 4 次、引擎第 6 次）。
-- 引擎部分逐次提升：53.47%（第 2 次）→ 69.80%（第 5 次）→ 77.14%（第 6 次）。第 3、4 次以及第 6 次的前两次尝试都因内存耗尽中止。原因：CID 比较变异体放过错误字节后，`engine.test.js` 用 `assert.deepStrictEqual` 比较 128 KiB–8 MiB 的 Buffer，失败时 Node 生成逐字节 diff，单进程超过 25 GB。现改用 `Buffer.equals`（`assertSameBytes`）。
+- 结论：**达标**（100% ≥ 85%，除已列明的等价变异外没有存活）。CID 比较判断（下载重算 CID 与链接 CID 不一致就跳过该种子）的 4 个变异体全部杀死。重算：`node scripts/mutation/score.mjs docs/evidence/2026-12-24-mutation-cid-final.json.gz docs/evidence/2026-12-24-mutation-engine.json.gz`。
+- 被测代码 `c0dbf82`（CID 部分含 `549ca39` 放宽后的解析）。测试为 `e77c439`（CID 第 4 次、引擎第 7 次）。
+- 引擎部分逐次提升：53.47%（第 2 次）→ 69.80%（第 5 次）→ 77.14%（第 6 次）→ 78.37%（第 7 次）。第 3、4 次以及第 6 次的前两次尝试都因内存耗尽中止。原因：CID 比较变异体放过错误字节后，`engine.test.js` 用 `assert.deepStrictEqual` 比较 128 KiB–8 MiB 的 Buffer，失败时 Node 生成逐字节 diff，单进程超过 25 GB。现改用 `Buffer.equals`（`assertSameBytes`）。
 - 过程中发现并修复一个缺陷：`calculateDirectoryCid` 在文件分属多个顶层目录时，只算最后一个目录的 CID（`c6a773f`，现改为拒绝；生产调用方只传单个目录，已发布内容不受影响）。
-- 95 个等价变异（CID 45、引擎 50）逐条列在 `scripts/mutation/equivalent-mutants.json`，每条有理由。CID 部分：importer 默认值、只写 blockstore 的读方法、不可达的兜底分支。引擎部分：日志文本、禁网时不可观察的 drive 参数、`withTimeout` 已兜底的超时开关、本机 entry 的 `wait` 选项、恢复批次收尾等。分组说明见 `docs/evidence/2026-12-24-mutation-engine-survivors.md`。
-- 6 个未覆盖存活计入分母：本机是否可用 5 个（`index.js` 4205–4209，所需的“发布记录在而无 holding”或“有 discovery 无 seedState”状态在禁网测试中构造不出）；会话连续两次关闭 1 个（4294，可补测试）。
+- 98 个等价变异（CID 45、引擎 53）逐条列在 `scripts/mutation/equivalent-mutants.json`，每条有理由。CID 部分：importer 默认值、只写 blockstore 的读方法、不可达的兜底分支。引擎部分：日志文本、禁网时不可观察的 drive 参数、`withTimeout` 已兜底的超时开关、本机 entry 的 `wait` 选项、恢复批次收尾等。分组说明见 `docs/evidence/2026-12-24-mutation-engine-survivors.md`。
+- 第 6 次后剩下的 6 个未覆盖存活：本机是否可用的“无 holding”判断 3 个（4205–4206），由 `e77c439` 的测试杀死（目录子文件只 join 不持有）；seedState 分支 2 个（4209）复核后为等价（有 holding 必有 seedState）；4294 复核后为等价（循环后仍返回 null）。
 - 计分方式由创始人于 2026-12-24 确定。脚本会核对清单：列为等价的变异体若被杀死或在报告中找不到（代码改动后行号移动），计分失败，需重新审核清单。
 - 引擎配置按行号区间变异，`index.js` 改动后需核对区间。
 - 原始报告：`docs/evidence/2026-12-24-mutation-cid-final.json.gz`、`2026-12-24-mutation-engine.json.gz`（Stryker JSON，含每个变异体的状态）。

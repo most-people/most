@@ -415,21 +415,21 @@
   },
   {
     "file": "server/src/index.js",
-    "line": 2117,
-    "column": 55,
-    "end": "2117:70",
-    "mutator": "ObjectLiteral",
-    "replacement": "{}",
-    "reason": "读本机刚写入或已有的 entry，wait 与否结果相同"
-  },
-  {
-    "file": "server/src/index.js",
     "line": 1829,
     "column": 43,
     "end": "1829:69",
     "mutator": "MethodExpression",
     "replacement": "source.keyHex",
     "reason": "只改警告日志文本"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2117,
+    "column": 55,
+    "end": "2117:70",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "读本机刚写入或已有的 entry，wait 与否结果相同"
   },
   {
     "file": "server/src/index.js",
@@ -496,6 +496,24 @@
   },
   {
     "file": "server/src/index.js",
+    "line": 4209,
+    "column": 9,
+    "end": "4209:26",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "有 holding 必有 seedState：启动时为每个 holding 写 queued，其余写 holding 的路径都先 join（join 第一步写 seedState），seedState 只在 #removeHolding 中随 holding 一起清除；所以 seedState 分支总会进入"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4209,
+    "column": 9,
+    "end": "4209:26",
+    "mutator": "OptionalChaining",
+    "replacement": "seedState.status",
+    "reason": "有 holding 必有 seedState：启动时为每个 holding 写 queued，其余写 holding 的路径都先 join（join 第一步写 seedState），seedState 只在 #removeHolding 中随 holding 一起清除；所以 seedState 分支总会进入"
+  },
+  {
+    "file": "server/src/index.js",
     "line": 4244,
     "column": 28,
     "end": "4244:81",
@@ -541,15 +559,6 @@
   },
   {
     "file": "server/src/index.js",
-    "line": 4251,
-    "column": 63,
-    "end": "4255:6",
-    "mutator": "ObjectLiteral",
-    "replacement": "{}",
-    "reason": "drive 打开参数只影响网络宣告与打开超时，禁网且打开不卡住时不可观察"
-  },
-  {
-    "file": "server/src/index.js",
     "line": 4252,
     "column": 15,
     "end": "4252:19",
@@ -565,6 +574,15 @@
     "mutator": "BooleanLiteral",
     "replacement": "true",
     "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4251,
+    "column": 63,
+    "end": "4255:6",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "drive 打开参数只影响网络宣告与打开超时，禁网且打开不卡住时不可观察"
   },
   {
     "file": "server/src/index.js",
@@ -640,21 +658,21 @@
   },
   {
     "file": "server/src/index.js",
-    "line": 4264,
-    "column": 34,
-    "end": "4266:10",
-    "mutator": "BlockStatement",
-    "replacement": "{}",
-    "reason": "entry 缺失时后续 drive.has 也为 false，同样返回 null；entry 存在时 value 总存在"
-  },
-  {
-    "file": "server/src/index.js",
     "line": 4269,
     "column": 11,
     "end": "4269:61",
     "mutator": "StringLiteral",
     "replacement": "``",
     "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4264,
+    "column": 34,
+    "end": "4266:10",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "entry 缺失时后续 drive.has 也为 false，同样返回 null；entry 存在时 value 总存在"
   },
   {
     "file": "server/src/index.js",
@@ -667,6 +685,15 @@
   },
   {
     "file": "server/src/index.js",
+    "line": 4288,
+    "column": 19,
+    "end": "4288:32",
+    "mutator": "OptionalChaining",
+    "replacement": "holding.kind",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
     "line": 4286,
     "column": 23,
     "end": "4286:40",
@@ -676,12 +703,12 @@
   },
   {
     "file": "server/src/index.js",
-    "line": 4288,
-    "column": 19,
-    "end": "4288:32",
-    "mutator": "OptionalChaining",
-    "replacement": "holding.kind",
-    "reason": "同上"
+    "line": 4294,
+    "column": 13,
+    "end": "4294:26",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "第二次也遇到会话关闭时多重开一次 drive，随后跳出循环，仍由循环后的 return null 返回 null"
   },
   {
     "file": "server/src/index.js",
@@ -805,8 +832,8 @@
     "line": 5882,
     "column": 11,
     "end": "5882:62",
-    "mutator": "ConditionalExpression",
-    "replacement": "true",
+    "mutator": "EqualityOperator",
+    "replacement": "index + HOLDING_REJOIN_BATCH_SIZE <= holdings.length",
     "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
   },
   {
@@ -814,8 +841,8 @@
     "line": 5882,
     "column": 11,
     "end": "5882:62",
-    "mutator": "EqualityOperator",
-    "replacement": "index + HOLDING_REJOIN_BATCH_SIZE <= holdings.length",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
     "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
   },
   {
