@@ -36,6 +36,7 @@ export const COMMANDS = Object.freeze({
   GOMOKU_LEAVE: 'gomoku.leave',
   GOMOKU_SEND: 'gomoku.send',
   GOMOKU_MOVE: 'gomoku.move',
+  GOMOKU_BLOCK: 'gomoku.block',
 })
 
 export const EVENTS = Object.freeze({

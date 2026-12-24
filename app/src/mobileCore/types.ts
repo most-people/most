@@ -209,7 +209,7 @@ export type GomokuMessage = {
 export type GomokuState = {
   status: 'idle' | 'searching' | 'matched' | 'ended'
   mode: GomokuMode
-  endReason: 'left' | 'disconnected' | 'invalid' | null
+  endReason: 'left' | 'disconnected' | 'invalid' | 'blocked' | null
   lobbyPeers: number
   messages: GomokuMessage[]
   game: GomokuGameState | null
@@ -355,6 +355,7 @@ export type MostBoxMobileCore = {
   leaveGomoku?: () => Promise<GomokuState>
   sendGomokuMessage?: (text: string) => Promise<GomokuState>
   playGomokuMove?: (cell: number) => Promise<GomokuState>
+  blockGomoku?: () => Promise<GomokuState>
   /** Every state change the core pushes, until the returned call. */
   subscribeGomoku?: (listener: GomokuListener) => () => void
   /** Account sync (docs/protocol/v2/chat.md §8): the signed-in account on this node. */
@@ -401,6 +402,7 @@ export type MostBoxMobileClient = MostBoxMobileCore & {
   leaveGomoku: () => Promise<GomokuState>
   sendGomokuMessage: (text: string) => Promise<GomokuState>
   playGomokuMove: (cell: number) => Promise<GomokuState>
+  blockGomoku: () => Promise<GomokuState>
   subscribeGomoku: (listener: GomokuListener) => () => void
   /** Dev only: native scrypt timing in the Bare backend. */
   runNativeScryptBenchmark?: () => Promise<NativeScryptRun[]>

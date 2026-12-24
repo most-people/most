@@ -82,6 +82,11 @@ export function registerGomokuRoutes(app, { engine }) {
   )
 
   app.post(
+    '/api/games/gomoku/block',
+    run((c, owner) => state(c, engine.blockGomoku(owner)))
+  )
+
+  app.post(
     '/api/games/gomoku/moves',
     run(async (c, owner) => {
       const body = await readBody(c)

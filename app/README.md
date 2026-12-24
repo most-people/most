@@ -156,6 +156,8 @@ npm run build:store
 
 构建脚本的默认文件名仍为 `mostbox-android-<version>-store-release.apk`，应先核对实际包名、显示名和签名，再按发行目标另行归档，避免用文件名判断产品配置。
 
+不带通知模块的发行版（墨盒）在 APK 构建结束时会检查最终 manifest：只要存在接收开机、重启或覆盖安装广播（`BOOT_COMPLETED`、`REBOOT`、`MY_PACKAGE_REPLACED` 等）的组件，或者存在 `expo.modules.notifications`、Firebase 推送组件，构建就会失败。应用商店的隐私检测会把这类组件判为「频繁自启动和关联启动」。商店包必须通过上述 `npm run build:*` 入口构建，不要手动 `expo prebuild` 后直接跑 Gradle；手动构建的包可以用 `node scripts/verify-apk-manifest.mjs <apk>` 单独检查。
+
 ## 验收
 
 Android 真机验收清单见[Android 验收](../docs/mobile-android-alpha.md)。最高优先级回归仍是原发布者退出后，由 Android 前台种子继续向新节点传播。从仓库根目录执行：

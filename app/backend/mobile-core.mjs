@@ -3990,6 +3990,11 @@ export class MobileP2PCore {
     return this.#activeGomoku().move(input.cell)
   }
 
+  // Ends the game at once and hides the opponent's messages (gomoku.md §6).
+  blockGomoku() {
+    return this.#activeGomoku().block()
+  }
+
   #activeGomoku() {
     if (!this.#gomoku) throw new GomokuError('No opponent', 'NOT_MATCHED')
     return this.#gomoku

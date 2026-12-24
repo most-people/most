@@ -64,8 +64,8 @@ describe('mobile holding deletion records', () => {
   it('compares Windows-style paths case-insensitively for local tests', () => {
     assert.equal(
       isPathInsideDirectory(
-        'C:\\Users\\4u\\AppData\\MostBox\\downloads\\hello.txt',
-        'c:\\users\\4u\\appdata\\mostbox\\downloads',
+        'C:\\Users\\alice\\AppData\\MostBox\\downloads\\hello.txt',
+        'c:\\users\\alice\\appdata\\mostbox\\downloads',
         path.win32
       ),
       true
@@ -73,8 +73,8 @@ describe('mobile holding deletion records', () => {
 
     assert.equal(
       isPathInsideDirectory(
-        'C:\\Users\\4u\\AppData\\MostBox\\downloads-old\\hello.txt',
-        'c:\\users\\4u\\appdata\\mostbox\\downloads',
+        'C:\\Users\\alice\\AppData\\MostBox\\downloads-old\\hello.txt',
+        'c:\\users\\alice\\appdata\\mostbox\\downloads',
         path.win32
       ),
       false

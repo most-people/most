@@ -173,8 +173,12 @@ draw(n)：取下一个字 w；若 w < 2^32 − (2^32 mod n)，返回 w mod n；�
 
 - **IP 可见**：任何人都能加入公开的 `lobbyTopic`，经 DHT 看到在线等待者的 IP；匹配成功的对方经直连看到本机 IP（经中继时看到中继）。界面须在“开始匹配”前如实提示。
 - **匿名只到协议层**：临时公钥不关联设备或账号，但对方仍可能通过 IP、时间、聊天内容认出你。
-- **无审核、无封禁**：没有服务器，任何人无法替用户封禁他人。MVP 只提供本地“换个对手”。不做本地屏蔽列表（换密钥后也无法识别同一人）。
-- **年龄**：“开始匹配”按钮下一行提示仅限 18 岁以上、对方能看到 IP；点击开始即视为知悉，不另设勾选。
+- **无中心审核**：没有服务器，任何人无法替用户封禁他人。本地提供以下手段，均不是协议的一部分、不新增帧：
+  - **屏蔽**：立即结束当前会话（发 `bye`，对方看到 `left`），并从本端状态中删除对方的全部消息，结束原因为 `blocked`；对已结束的会话也可用，只隐藏消息。不做跨会话的屏蔽列表：换密钥后无法识别同一人，界面须如实说明以后仍可能再次匹配到对方。
+  - **用语过滤**：`server/src/core/chatFilter.js` 用内置词表（简体、繁体、英文）把不当用语逐字替换成 `＊`，长度不变；发送前和收到后各过滤一次，因此对方不过滤时本端仍会过滤。词表保守，必然有漏网与误伤，靠举报和屏蔽兜底。
+  - **举报**：界面打开邮件，收件人为产品配置的举报邮箱，正文附模式、时间和对方最近 20 条（过滤后的）消息。对方是匿名的，举报无法指认具体的人，只用于了解滥用情况。
+  - “换个对手”与离开照旧。
+- **年龄**：“开始匹配”按钮下一行提示仅限 18 岁以上、对方能看到 IP、聊天会过滤不当用语、可以举报和屏蔽；点击开始即视为知悉，不另设勾选。
 - **不保存**：棋局与消息不写入磁盘、日志或 HTTP 响应缓存；daemon 日志只记录匹配 / 结束事件，不记录棋步、正文和对方公钥。
 - **加密**：两端之间由 Noise + secretstream 加密；不额外签名，因为没有需要证明的长期身份。
 - **不防作弊**：本方对局只由两端各自验证，没有第三方裁判；非法着只能让对局结束，不能“判负”给任何人。
@@ -204,9 +208,10 @@ draw(n)：取下一个字 w；若 w < 2^32 − (2^32 mod n)，返回 w mod n；�
 
 ## 9. 参考实现（MVP，桌面与手机）
 
+- 用语过滤：`server/src/core/chatFilter.js`（无导入，三端共用），单元测试 `server/tests/unit/chatFilter.test.js`；`GomokuMatch` 在 `send()` 与收到 `msg` 时调用，`block()` 实现屏蔽，见 `server/tests/unit/gomokuMatch.test.js`。
 - 规则、开局与 AI：`server/src/core/gomoku.js`，纯函数、无任何导入，daemon 校验对方着法与网页棋盘、AI 练习共用。单元测试 `server/tests/unit/gomoku.test.js`。
 - 匹配状态机、帧编解码与种子派生：`server/src/core/gomokuMatch.js`（只依赖 `node:` 内置和相对路径，桌面与手机共用）。单元测试 `server/tests/unit/gomokuMatch.test.js` 覆盖 §4.2 各分支、S1–S7、模式隔离与切换、限速、畸形帧、非法着，并逐字节核对向量。
-- daemon：`server/src/node/gomokuSessions.js` 为每位已登录用户各开一个会话，每节点最多 8 个；页面 60 秒没有读取（关闭标签页）即自动离开。HTTP 接口 `GET /api/games/gomoku`、`POST /api/games/gomoku/start|next|leave|moves|messages`（`start` / `next` 可带 `{ mode }`），需要登录，已写入 OpenAPI。页面每秒轮询，不走 WebSocket。日志只记匹配与结束，不记棋步、正文和公钥。
+- daemon：`server/src/node/gomokuSessions.js` 为每位已登录用户各开一个会话，每节点最多 8 个；页面 60 秒没有读取（关闭标签页）即自动离开。HTTP 接口 `GET /api/games/gomoku`、`POST /api/games/gomoku/start|next|leave|block|moves|messages`（`start` / `next` 可带 `{ mode }`），需要登录，已写入 OpenAPI。页面每秒轮询，不走 WebSocket。日志只记匹配与结束，不记棋步、正文和公钥。
 - 网页：`/games/`，首页“游戏”卡片；模式用三个按钮切换。
 - 集成测试 `server/tests/integration/gomoku.test.js`：两个引擎在 `hyperdht/testnet` 上以随机禁区模式匹配、比对开局、互下数手、聊天、离开、再匹配，并检查数据目录不变。
 - 手机（全功能版，墨盒 `features.games` 关闭）：“发现 → 游戏”。Bare 核心 `app/backend/mobile-core.mjs` 每个 App 一局，状态变化经 RPC 事件 `gomoku.state` 推送，离开页面即离开；棋盘页 `app/src/features/games/GamesScreen.tsx` 与网页共用规则模块。测试 `app/backend/mobile-core.test.mjs` 在 `hyperdht/testnet` 上让两个手机核心匹配、聊天、落子、离开。2026-12-22 两台安卓真机（Wi-Fi）实测匹配、落子、聊天、连五、离开、未交换帧时收到 `bye` 回到大厅和 AI 练习。

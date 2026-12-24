@@ -673,6 +673,10 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     return this.#gomoku(COMMANDS.GOMOKU_MOVE, { cell })
   }
 
+  blockGomoku() {
+    return this.#gomoku(COMMANDS.GOMOKU_BLOCK)
+  }
+
   subscribeGomoku(listener: GomokuListener) {
     this.#gomokuListeners.add(listener)
     return () => {

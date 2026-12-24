@@ -6,6 +6,7 @@
 // imports only node: builtins and relative paths; the caller passes a
 // factory for the swarm, Protomux, compact-encoding and b4a.
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
+import { maskObjectionable } from './chatFilter.js'
 import { H } from './protocolV2.js'
 import { freshLookup } from './topicRefresh.js'
 import {
@@ -258,14 +259,38 @@ export class GomokuMatch {
     return this.getState()
   }
 
+  /**
+   * Ends the game at once and hides the opponent's messages (§6). Works on
+   * an ended game too, to hide what was said. Matching is anonymous, so the
+   * same person can be matched again later.
+   */
+  block() {
+    this.#ensureAlive()
+    if (this.#status === 'matched' && this.#run?.session) {
+      this.#closeRun(true)
+    } else if (this.#status !== 'ended') {
+      throw new GomokuError('No opponent', 'NOT_MATCHED')
+    }
+    this.#status = 'ended'
+    this.#endReason = 'blocked'
+    this.#messages = this.#messages.filter(
+      message => message.from !== 'opponent'
+    )
+    this.#log('ended: blocked')
+    this.#emit()
+    return this.getState()
+  }
+
   send(input) {
     const run = this.#requireSession()
-    const text = normalizeGomokuText(input)
-    if (!text) {
+    const normalized = normalizeGomokuText(input)
+    if (!normalized) {
       throw new GomokuError(
         `Message must be 1–${GOMOKU_MAX_TEXT_LENGTH} characters`
       )
     }
+    // The local word filter (§6) masks what this side sends as well.
+    const text = maskObjectionable(normalized).text
     const seq = run.sentSeq + 1
     // Escaped characters can push a short text over the frame limit, which
     // would make the opponent close the connection (§4.4).
@@ -638,9 +663,10 @@ export class GomokuMatch {
 
   #onMessage(run, handle, frame) {
     if (!this.#acceptSeq(run, handle, frame)) return
-    const text = normalizeGomokuText(frame.text)
-    if (!text) return
+    const normalized = normalizeGomokuText(frame.text)
+    if (!normalized) return
     run.seenSeq = frame.seq
+    const { text } = maskObjectionable(normalized)
     this.#keep({ from: 'opponent', seq: frame.seq, text, at: this.#now() })
     this.#emit()
   }

@@ -67,6 +67,10 @@ export class GomokuSessions {
     }
   }
 
+  block(owner) {
+    return this.#active(owner).match.block()
+  }
+
   send(owner, text) {
     return this.#active(owner).match.send(text)
   }

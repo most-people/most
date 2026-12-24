@@ -1008,6 +1008,11 @@ export class MostBoxEngine extends EventEmitter {
     return this.#gomoku.leave(ownerAddress)
   }
 
+  blockGomoku(ownerAddress) {
+    this.#ensureInitialized()
+    return this.#gomoku.block(ownerAddress)
+  }
+
   sendGomokuMessage(ownerAddress, text) {
     this.#ensureInitialized()
     return this.#gomoku.send(ownerAddress, text)

@@ -25,13 +25,13 @@ const { buildNodeInviteLink, nodeInviteBase, parseNodeInviteHash } =
 
 test('builds a link with the node and invite in the fragment', () => {
   const link = buildNodeInviteLink({
-    base: 'https://x.most.red/',
-    node: 'https://x.most.red',
-    invite: 'x-most-red',
+    base: 'https://node.example/',
+    node: 'https://node.example',
+    invite: 'example-invite',
   })
   assert.equal(
     link,
-    'https://x.most.red/connect/#node=https%3A%2F%2Fx.most.red&invite=x-most-red'
+    'https://node.example/connect/#node=https%3A%2F%2Fnode.example&invite=example-invite'
   )
   // Nothing secret before the fragment: it is never sent to a server.
   assert.equal(new URL(link).search, '')
@@ -40,12 +40,12 @@ test('builds a link with the node and invite in the fragment', () => {
 test('round-trips node, invite and a destination page', () => {
   const link = buildNodeInviteLink({
     base: 'https://app.most.box',
-    node: 'https://x.most.red',
+    node: 'https://node.example',
     invite: 'a&b=c #码',
     to: '/games/',
   })
   assert.deepEqual(parseNodeInviteHash(new URL(link).hash), {
-    node: 'https://x.most.red',
+    node: 'https://node.example',
     invite: 'a&b=c #码',
     to: '/games/',
   })
@@ -53,14 +53,14 @@ test('round-trips node, invite and a destination page', () => {
 
 test('carries a channel link as the destination', () => {
   const link = buildNodeInviteLink({
-    base: 'https://x.most.red',
-    node: 'https://x.most.red',
+    base: 'https://node.example',
+    node: 'https://node.example',
     invite: 'code',
     to: '/chat/#9527',
   })
   assert.equal(
     link,
-    'https://x.most.red/connect/#node=https%3A%2F%2Fx.most.red&invite=code&to=%2Fchat%2F%239527'
+    'https://node.example/connect/#node=https%3A%2F%2Fnode.example&invite=code&to=%2Fchat%2F%239527'
   )
   assert.equal(parseNodeInviteHash(new URL(link).hash).to, '/chat/#9527')
 })
@@ -99,18 +99,18 @@ test('only follows same-site destinations', () => {
     'javascript:alert(1)',
     'games/',
   ]) {
-    const hash = `#node=x.most.red&to=${encodeURIComponent(to)}`
+    const hash = `#node=node.example&to=${encodeURIComponent(to)}`
     assert.equal(parseNodeInviteHash(hash).to, '/', to)
   }
   assert.equal(
-    parseNodeInviteHash('#node=x.most.red&to=%2Fchat%2F%3Fa%3D1').to,
+    parseNodeInviteHash('#node=node.example&to=%2Fchat%2F%3Fa%3D1').to,
     '/chat/?a=1'
   )
 })
 
 test('links to this site unless it is only reachable on this computer', () => {
   assert.equal(
-    nodeInviteBase('https://app.most.box', 'https://x.most.red'),
+    nodeInviteBase('https://app.most.box', 'https://node.example'),
     'https://app.most.box'
   )
   assert.equal(
@@ -125,8 +125,8 @@ test('links to this site unless it is only reachable on this computer', () => {
     'null',
   ]) {
     assert.equal(
-      nodeInviteBase(origin, 'https://x.most.red/'),
-      'https://x.most.red',
+      nodeInviteBase(origin, 'https://node.example/'),
+      'https://node.example',
       origin
     )
   }

@@ -49,9 +49,11 @@ export const gamesMessages = {
     en: '6–10 random points are closed and break up the usual lines.',
   },
   'games.notice': {
-    'zh-CN': '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。',
-    'zh-TW': '僅限 18 歲以上。開始即表示你了解對方能看到你的 IP 位址。',
-    en: '18+ only. By starting you understand the other player can see your IP address.',
+    'zh-CN':
+      '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。聊天会过滤不当用语；遇到骚扰可以举报或屏蔽对方。',
+    'zh-TW':
+      '僅限 18 歲以上。開始即表示你了解對方能看到你的 IP 位址。聊天會過濾不當用語；遇到騷擾可以檢舉或封鎖對方。',
+    en: '18+ only. By starting you understand the other player can see your IP address. Chat is filtered for offensive words; you can report or block a player who harasses you.',
   },
   'games.start': {
     'zh-CN': '开始匹配',
@@ -92,6 +94,11 @@ export const gamesMessages = {
     'zh-CN': '连接已断开',
     'zh-TW': '連線已中斷',
     en: 'The connection was lost',
+  },
+  'games.status.blocked': {
+    'zh-CN': '你已屏蔽对方，对局已结束',
+    'zh-TW': '你已封鎖對方，對局已結束',
+    en: 'You blocked this player; the game is over',
   },
   'games.status.invalid': {
     'zh-CN': '对方的走法不合规则，对局已结束',
@@ -207,5 +214,47 @@ export const gamesMessages = {
     'zh-CN': '发送',
     'zh-TW': '傳送',
     en: 'Send',
+  },
+  'games.report': {
+    'zh-CN': '举报',
+    'zh-TW': '檢舉',
+    en: 'Report',
+  },
+  'games.report.unavailable': {
+    'zh-CN': '无法打开邮件应用，请发邮件到 {email} 举报',
+    'zh-TW': '無法開啟郵件 App，請寄信到 {email} 檢舉',
+    en: 'Could not open your mail app. Email {email} to report.',
+  },
+  'games.block': {
+    'zh-CN': '屏蔽',
+    'zh-TW': '封鎖',
+    en: 'Block',
+  },
+  'games.block.title': {
+    'zh-CN': '屏蔽对方？',
+    'zh-TW': '封鎖對方？',
+    en: 'Block this player?',
+  },
+  'games.block.hint': {
+    'zh-CN':
+      '对局会立即结束，对方的消息会被隐藏。匹配是匿名的，以后仍可能再次匹配到同一个人。',
+    'zh-TW':
+      '對局會立即結束，對方的訊息會被隱藏。配對是匿名的，之後仍可能再次配對到同一個人。',
+    en: 'The game ends at once and their messages are hidden. Matching is anonymous, so you may be matched with the same person again later.',
+  },
+  'games.block.done': {
+    'zh-CN': '已屏蔽',
+    'zh-TW': '已封鎖',
+    en: 'Blocked',
+  },
+  'games.chat.options': {
+    'zh-CN': '这条消息',
+    'zh-TW': '這則訊息',
+    en: 'This message',
+  },
+  'games.chat.optionsHint': {
+    'zh-CN': '长按可举报或屏蔽',
+    'zh-TW': '長按可檢舉或封鎖',
+    en: 'Long press to report or block',
   },
 } as const
