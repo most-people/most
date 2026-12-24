@@ -4,6 +4,16 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Gomoku shows a new message from the opponent while the chat is off screen: a bar with the text that jumps to the chat, and on the web page also an unread count in the tab title.
+
+### Changed
+
+- Gomoku no longer leaves its lobby announcement behind when a game starts or the player leaves. Those leftovers piled up with every search and could keep a live opponent queued for a minute or more; the search now also dials 32 players at once instead of 3.
+- Gomoku finds an opponent sooner: the search starts from the DHT nodes the app already knows and looks again every 1.5 seconds for the first 30 seconds (every 5 before).
+- Gomoku players who picked different modes can now be matched; the game uses the mode of the side that proposed it. Switching modes while searching no longer starts the search over. The lobby topic changed, so 0.9.2 and earlier are not matched with this version (draft protocol `most-gomoku/1`).
+
 ## [0.9.2] - 2026-12-24
 
 ### Added

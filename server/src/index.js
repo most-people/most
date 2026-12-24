@@ -51,7 +51,7 @@ import {
   isV2Frame,
 } from './core/channelSession.js'
 import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
-import { GomokuMatch } from './core/gomokuMatch.js'
+import { GOMOKU_MAX_PARALLEL, GomokuMatch } from './core/gomokuMatch.js'
 import { GomokuSessions } from './node/gomokuSessions.js'
 import { ChannelStreamAuth } from './node/channelStreamAuth.js'
 import { freshLookup } from './core/topicRefresh.js'
@@ -749,7 +749,11 @@ export class MostBoxEngine extends EventEmitter {
             return new Hyperswarm({
               seed: crypto.randomBytes(32),
               maxPeers: 16,
+              maxParallel: GOMOKU_MAX_PARALLEL,
               bootstrap: this.#options.bootstrap,
+              // DHT nodes already known, so the search need not find them
+              // again (gomoku.md §2).
+              nodes: this.#chatSwarm?.dht?.toArray?.() ?? [],
               firewall: () => false,
               connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
               relayThrough: this.#options.relayThrough,

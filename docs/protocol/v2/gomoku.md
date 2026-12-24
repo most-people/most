@@ -2,7 +2,7 @@
 
 > **状态：草案。** 参考实现（桌面与手机）见 §9，测试向量见 [vectors/v2/gomoku.json](../vectors/v2/gomoku.json)。只有本仓库实现，未经第三方实现或评审，独立实现无需支持。2026-12-22 取代原“陌生人随机聊天”（`most-strangers/1`），旧协议不再实现，两者不互通。
 
-两个互不认识的用户选好模式后一键进入该模式的公共大厅，被随机配成一对，下一局五子棋，可以边下边纯文字聊天；任一方点“换个对手”或离开即结束，棋局和消息都不保存。模式有三种（§5.2），由用户自己切换：
+两个互不认识的用户选好模式后一键进入同一个公共大厅（不同模式也能互相匹配，按发起方的模式开局），被随机配成一对，下一局五子棋，可以边下边纯文字聊天；任一方点“换个对手”或离开即结束，棋局和消息都不保存。模式有三种（§5.2），由用户自己切换：
 
 - **正常**：空棋盘。
 - **随机开局**：开局前在中央随机摆好黑白各 2–3 颗。
@@ -26,7 +26,7 @@
 | 历史   | 全部同步保存，可分页读取           | 只在内存中，会话结束即丢弃             |
 | 参与者 | 群内多人                           | 恰好两人                               |
 | 不变量 | C1–C5                              | 不适用；见 §6                          |
-| 发现   | 由群加入值派生的私有 topic         | 每种模式一个公开大厅 topic             |
+| 发现   | 由群加入值派生的私有 topic         | 一个公开大厅 topic                     |
 
 ## 2. 临时 swarm
 
@@ -38,27 +38,30 @@ keyPair = crypto_sign_keypair()      // 随机 ed25519，不由节点种子派�
 
 - 不复用文件 swarm 或聊天 swarm（[连接](connection.md) §2）：那两者的公钥长期不变，会让对手跨会话认出同一设备，也会把长期公钥暴露在公开大厅中。
 - 引导节点与长期 swarm 相同（[发现](discovery.md) §1）；节点配置了 `relayPublicKey` 时同样作为 `relayThrough` 传入。
-- 本地参数：`maxPeers: 16`，`firewall: () => false`，`connectionKeepAlive: 5000`。
+- 已知 DHT 节点地址（长期聊天 swarm 路由表中的 `host:port`）可作为初始节点传入，省去重新发现；密钥、套接字与 DHT 节点 ID 仍是全新的。
+- 本地参数：`maxPeers: 16`，`maxParallel: 32`（大厅里可能有已离开者的登记，每个约 10 秒才拨号失败；并行太少会让在线的对手排队），`firewall: () => false`，`connectionKeepAlive: 5000`。
 - 会话结束（§4.5）或用户离开页面时销毁整个实例，密钥随之丢弃。下一次匹配换新密钥，两次会话之间在协议层不可关联。
 
 ## 3. 大厅
 
 ```
-lobbyTopic = H("gomoku/lobby", mode)      // mode 为 ASCII："normal"、"opening" 或 "blocked"
+lobbyTopic = H("gomoku/lobby")
 ```
 
-每种模式一个大厅，只和选了同一模式的人匹配。等待匹配的节点以 server/client 双模式加入所选模式的 `lobbyTopic`，并按 `freshLookup` 每 5 秒重查一次（见 [发现](discovery.md) §4），直到匹配成功或用户取消。大厅中每条连接都打开 `most-gomoku/1` 通道（§4）。
+所有模式共用一个大厅，选了不同模式的人也会互相匹配，本局模式由 §4.2 决定。等待匹配的节点以 server/client 双模式加入 `lobbyTopic`，并按 `freshLookup` 重查：前 30 秒每 1.5 秒一次，之后每 5 秒一次（见 [发现](discovery.md) §4），直到匹配成功或用户取消。大厅中每条连接都打开 `most-gomoku/1` 通道（§4）。
 
-等待中切换模式：销毁当前临时 swarm，用新密钥进入新模式的大厅（与“换个对手”相同）。对局未结束时不能切换模式；对局结束或对方离开后切换，等同于以新模式“换个对手”。
+2026-12-25 前每种模式各有一个大厅（`H("gomoku/lobby", mode)`），已停用；新旧版本在不同 topic，互不匹配。
+
+等待中切换模式：留在大厅继续匹配，只影响之后发出的 `propose`；已发出的提议仍按其中的 `mode` 开局。对局未结束时不能切换模式；对局结束或对方离开后切换，等同于以新模式“换个对手”。“换个对手”不带新模式时，用本方自己选的模式，不沿用上一局的模式。
 
 匹配成功后立即 `leave(lobbyTopic)` 并关闭除会话连接以外的全部连接。
+
+匹配成功、取消或换对手时，必须从 DHT 撤销本次临时公钥在 `lobbyTopic` 的登记，销毁 swarm 前最多等 10 秒。首次 announce 未完成时 Hyperswarm 的 `leave()` 不会撤销，参考实现因此另外执行一次 `unannounce`。进程被强制结束时登记会留到过期（约 20 分钟）。
 
 ### 3.1 向量
 
 ```text
-normal  = 355dc15af1107fb2c694c181a3f959e2afb62854f36fda62b5f2e5a12e8ca154
-opening = 1ad899840d0191b82e249911c0aedd8c93faf9036f813520399c8ca8c25d6d96
-blocked = 1d183711e37b8be7746cb203e2a70d47e0dcabeb3de15f11f40bb035078aa77c
+lobbyTopic = 0017f5341cd96a8149ff3f7477051ef81545cfffec9ba60209a06c1cb117d79e
 ```
 
 各帧的规范编码、开局样例与文字边界见 [gomoku.json](../vectors/v2/gomoku.json)。
@@ -95,7 +98,8 @@ idle ──收到 propose 并 accept──▶ matched
 
 1. 处于 `idle` 的节点，每当连接集合变化或上一次提议失败后，等待 0–1000 ms 随机延迟，从当前已打开通道、且未在本轮拒绝过自己的连接中**均匀随机**选一条，发送 `propose`（`nonce` 为 16 字节随机数），进入 `proposing`。
 2. 5 秒内未收到同 `nonce` 的 `accept` / `decline`，视为失败，回到 `idle`，本轮不再向该连接提议；之后若迟到的 `accept` 到达，回 `bye` 并关闭该连接。接受方此时已进入 `matched`，在会话里尚未收发任何 `move` / `msg` 时收到 `bye`，按 §4.5 回到大厅重新匹配。所有连接都在本轮拒绝或超时后，等 2 秒清空本轮记录重新开始。
-3. 收到 `propose` 时，若其 `mode` 与本方模式不同（只会出现在实现有误的对端上），回 `decline`；否则：
+3. 收到 `propose` 时，若其 `mode` 不是 §5.2 的三种模式之一，回 `decline`；否则：
+   - 本局模式一律为**发起方** `propose` 中的 `mode`，与应答方所选无关。
    - 本节点 `idle`：生成 16 字节随机 `salt`，回 `accept`，进入 `matched`。发起方是对方，`initiatorNonce = 对方 nonce`，`responderNonce = salt`。
    - 本节点 `proposing`，且未决提议正是发往**同一连接**（双方同时提议）：双方各自都会收到对方的 `propose`，据此直接进入 `matched`，不回 `accept`，也不再另发帧。以临时公钥（`noise.publicKey` 与 `noise.remotePublicKey`）按字节序较小的一方为发起方：`initiatorNonce` 为发起方自己 `propose` 的 `nonce`，`responderNonce` 为另一方 `propose` 的 `nonce`。双方结论一致。
    - 其他情况（`proposing` 到别的连接、已 `matched`）：回 `decline`。
@@ -191,7 +195,7 @@ draw(n)：取下一个字 w；若 w < 2^32 − (2^32 mod n)，返回 w mod n；�
 - S3 用户点“换个对手”或离开后，进程内不保留棋局和消息正文；数据目录始终没有因本功能新增的文件。
 - S4 两次会话使用不同的临时公钥；长期文件 / 聊天 swarm 公钥从不出现在大厅中。
 - S5 同时提议（§4.2 第 3 条）时双方得出同一匹配结果与同一种子，不会一方 `matched` 而另一方仍在 `proposing`。
-- S6 匹配后双方的模式和开局完全相同、执子颜色相反；不同模式的用户不会匹配到一起。
+- S6 匹配后双方的模式和开局完全相同、执子颜色相反，模式为发起方所选。
 - S7 每一手合法着法之后双方棋盘相同，连五时双方判定同一胜者；非法着使会话结束，不会让两端棋盘分叉。
 
 聊天 C1–C5 与文件 F1–F5 不适用于本功能。
@@ -204,17 +208,17 @@ draw(n)：取下一个字 w；若 w < 2^32 − (2^32 mod n)，返回 w mod n；�
 
 - 新标签：`gomoku/lobby`、`gomoku/setup`、`gomoku/draw`，已登记到 [版本与信封](envelope.md) §3.3。`strangers/lobby` 停用，不得复用。
 - 新 Protomux 协议名：`most-gomoku/1`（`most-strangers/1` 停用）。
-- 向量：[vectors/v2/gomoku.json](../vectors/v2/gomoku.json)，含三个模式的 `lobbyTopic`、各帧的规范编码、开局样例（模式、种子、前几次抽签、全部非空点、执子颜色、尝试次数）与文字边界。由不导入实现的独立脚本 `node scripts/protocol-vectors/v2_gomoku.mjs docs/protocol/vectors/v2/gomoku.json`（只用 `node:crypto`，开局算法按本文重写一遍）生成。
+- 向量：[vectors/v2/gomoku.json](../vectors/v2/gomoku.json)，含 `lobbyTopic`、各帧的规范编码、开局样例（模式、种子、前几次抽签、全部非空点、执子颜色、尝试次数）与文字边界。由不导入实现的独立脚本 `node scripts/protocol-vectors/v2_gomoku.mjs docs/protocol/vectors/v2/gomoku.json`（只用 `node:crypto`，开局算法按本文重写一遍）生成。
 
 ## 9. 参考实现（MVP，桌面与手机）
 
 - 用语过滤：`server/src/core/chatFilter.js`（无导入，三端共用），单元测试 `server/tests/unit/chatFilter.test.js`；`GomokuMatch` 在 `send()` 与收到 `msg` 时调用，`block()` 实现屏蔽，见 `server/tests/unit/gomokuMatch.test.js`。
 - 规则、开局与 AI：`server/src/core/gomoku.js`，纯函数、无任何导入，daemon 校验对方着法与网页棋盘、AI 练习共用。单元测试 `server/tests/unit/gomoku.test.js`。
-- 匹配状态机、帧编解码与种子派生：`server/src/core/gomokuMatch.js`（只依赖 `node:` 内置和相对路径，桌面与手机共用）。单元测试 `server/tests/unit/gomokuMatch.test.js` 覆盖 §4.2 各分支、S1–S7、模式隔离与切换、限速、畸形帧、非法着，并逐字节核对向量。
-- daemon：`server/src/node/gomokuSessions.js` 为每位已登录用户各开一个会话，每节点最多 8 个；页面 60 秒没有读取（关闭标签页）即自动离开。HTTP 接口 `GET /api/games/gomoku`、`POST /api/games/gomoku/start|next|leave|block|moves|messages`（`start` / `next` 可带 `{ mode }`），需要登录，已写入 OpenAPI。页面每秒轮询，不走 WebSocket。日志只记匹配与结束，不记棋步、正文和公钥。
+- 匹配状态机、帧编解码与种子派生：`server/src/core/gomokuMatch.js`（只依赖 `node:` 内置和相对路径，桌面与手机共用）。单元测试 `server/tests/unit/gomokuMatch.test.js` 覆盖 §4.2 各分支、S1–S7、不同模式互相匹配与切换、限速、畸形帧、非法着，并逐字节核对向量。
+- daemon：`server/src/node/gomokuSessions.js` 为每位已登录用户各开一个会话，每节点最多 8 个；页面 60 秒没有读取（关闭标签页）即自动离开。HTTP 接口 `GET /api/games/gomoku`、`POST /api/games/gomoku/start|next|leave|block|moves|messages`（`start` / `next` 可带 `{ mode }`），需要登录，已写入 OpenAPI。页面每秒轮询，不走 WebSocket；对方新消息不在屏幕上时，页面底部浮出提示条，标签页标题显示未读数。日志只记匹配与结束，不记棋步、正文和公钥。
 - 网页：`/games/`，首页“游戏”卡片；模式用三个按钮切换。
 - 集成测试 `server/tests/integration/gomoku.test.js`：两个引擎在 `hyperdht/testnet` 上以随机禁区模式匹配、比对开局、互下数手、聊天、离开、再匹配，并检查数据目录不变。
-- 手机（全功能版，墨盒 `features.games` 关闭）：“发现 → 游戏”。Bare 核心 `app/backend/mobile-core.mjs` 每个 App 一局，状态变化经 RPC 事件 `gomoku.state` 推送，离开页面即离开；棋盘页 `app/src/features/games/GamesScreen.tsx` 与网页共用规则模块。测试 `app/backend/mobile-core.test.mjs` 在 `hyperdht/testnet` 上让两个手机核心匹配、聊天、落子、离开。2026-12-22 两台安卓真机（Wi-Fi）实测匹配、落子、聊天、连五、离开、未交换帧时收到 `bye` 回到大厅和 AI 练习。
+- 手机（全功能版，墨盒 `features.games` 关闭）：“发现 → 游戏”。Bare 核心 `app/backend/mobile-core.mjs` 每个 App 一局，状态变化经 RPC 事件 `gomoku.state` 推送，离开页面即离开；聊天区不在屏幕上时，对方新消息以提示条浮在输入框上方，点击跳到消息；棋盘页 `app/src/features/games/GamesScreen.tsx` 与网页共用规则模块。测试 `app/backend/mobile-core.test.mjs` 在 `hyperdht/testnet` 上让两个手机核心匹配、聊天、落子、离开。2026-12-22 两台安卓真机（Wi-Fi）实测匹配、落子、聊天、连五、离开、未交换帧时收到 `bye` 回到大厅和 AI 练习。
 - 未做：跨 NAT、iOS 真机和量化统计。
 
 ---

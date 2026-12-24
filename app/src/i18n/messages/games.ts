@@ -48,6 +48,11 @@ export const gamesMessages = {
     'zh-TW': '隨機封掉 6–10 個點不能落子，擋住常見的連線。',
     en: '6–10 random points are closed and break up the usual lines.',
   },
+  'games.mode.mixed': {
+    'zh-CN': '选不同模式的人也会互相匹配，按其中一方选的模式开局。',
+    'zh-TW': '選不同模式的人也會互相配對，按其中一方選的模式開局。',
+    en: 'Players who pick different modes can be matched; the game uses one side’s mode.',
+  },
   'games.notice': {
     'zh-CN':
       '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。聊天会过滤不当用语；遇到骚扰可以举报或屏蔽对方。',
@@ -184,6 +189,11 @@ export const gamesMessages = {
     'zh-CN': '还没有消息',
     'zh-TW': '還沒有訊息',
     en: 'No messages yet',
+  },
+  'games.chat.new': {
+    'zh-CN': '对手：{text}',
+    'zh-TW': '對手：{text}',
+    en: 'Opponent: {text}',
   },
   'games.error.action': {
     'zh-CN': '操作失败',

@@ -62,7 +62,7 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 | `p2p-ping/topic`、`p2p-ping/proof-key`、`p2p-ping/proof` | 已停用（2026-12-14 移除 P2P Ping），不得复用      | —               |
 | `pair/topic`、`pair/key`、`pair/proof`                   | 已停用（2026-12-20 移除设备配对），不得复用       | —               |
 | `strangers/lobby`                                        | 已停用（2026-12-22 陌生人聊天改为游戏），不得复用 | —               |
-| `gomoku/lobby`                                           | 五子棋各模式大厅 topic（草案，临时 swarm）        | gomoku §3       |
+| `gomoku/lobby`                                           | 五子棋公共大厅 topic（草案，临时 swarm）          | gomoku §3       |
 | `gomoku/setup`                                           | 五子棋开局种子                                    | gomoku §5.1     |
 | `gomoku/draw`                                            | 五子棋开局抽签字流                                | gomoku §5.2     |
 

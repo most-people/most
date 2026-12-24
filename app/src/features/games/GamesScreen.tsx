@@ -18,6 +18,7 @@ import {
 import {
   Flag,
   LogOut,
+  MessageCircle,
   RotateCcw,
   Send,
   ShieldOff,
@@ -72,6 +73,8 @@ const AI_DELAY_MS = 450
 const MAX_TEXT_LENGTH = 1000
 /** Messages shown under the board; the node keeps more. */
 const SHOWN_MESSAGES = 50
+/** Closer to the end of the page than this counts as reading the chat. */
+const CHAT_END_SLACK = 24
 /** Opponent messages quoted in a report email. */
 const REPORTED_MESSAGES = 20
 /** Star points: the four 3-3 points and tengen. */
@@ -185,6 +188,11 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
+  // The chat is below the board: opponent messages count as unread until
+  // the page is scrolled to its end.
+  const [seenSeq, setSeenSeq] = useState(0)
+  const scrollRef = useRef<ScrollView>(null)
+  const scrollBox = useRef({ offset: 0, viewport: 0, content: 0 })
 
   const fail = useCallback(
     (error: unknown) => toast(t(errorKey(error)), 'error'),
@@ -221,6 +229,31 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
       client.leaveGomoku().catch(() => {})
     }
   }, [blockedReason, client])
+
+  const received = (state?.messages ?? []).filter(
+    message => message.from === 'opponent'
+  )
+  const lastSeq = received.at(-1)?.seq ?? 0
+  const lastSeqRef = useRef(lastSeq)
+  lastSeqRef.current = lastSeq
+  const unread = received.filter(message => message.seq > seenSeq).length
+
+  // Sequence numbers start over with each opponent.
+  useEffect(() => {
+    if (lastSeq === 0) setSeenSeq(0)
+  }, [lastSeq])
+
+  const measureChat = (change: Partial<typeof scrollBox.current>) => {
+    const before = scrollBox.current
+    const box = { ...before, ...change }
+    scrollBox.current = box
+    const atEnd = (b: typeof box) =>
+      b.offset + b.viewport >= b.content - CHAT_END_SLACK
+    if (atEnd(box)) setSeenSeq(lastSeqRef.current)
+    // Someone who scrolled down to the chat stays with the newest message.
+    else if (box.content > before.content && before.offset > 0 && atEnd(before))
+      scrollRef.current?.scrollToEnd({ animated: true })
+  }
 
   const status = state?.status ?? 'idle'
   const mode: GomokuMode =
@@ -381,6 +414,7 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
         <Text style={styles.subtitle}>{t('games.gomoku.subtitle')}</Text>
         {modeSwitch}
         <Text style={styles.hint}>{t(`games.mode.${mode}.desc`)}</Text>
+        <Text style={styles.hint}>{t('games.mode.mixed')}</Text>
         <Pressable
           accessibilityRole="button"
           disabled={busy || !state}
@@ -477,8 +511,17 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
         style={styles.page}
       >
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.play}
           keyboardShouldPersistTaps="handled"
+          onContentSizeChange={(_width, content) => measureChat({ content })}
+          onLayout={event =>
+            measureChat({ viewport: event.nativeEvent.layout.height })
+          }
+          onScroll={event =>
+            measureChat({ offset: event.nativeEvent.contentOffset.y })
+          }
+          scrollEventThrottle={100}
         >
           {modeSwitch}
           <View style={styles.statusRow}>
@@ -619,6 +662,25 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
             )}
           </View>
         </ScrollView>
+        {unread > 0 ? (
+          <Pressable
+            accessibilityLiveRegion="polite"
+            accessibilityRole="button"
+            onPress={() => {
+              setSeenSeq(lastSeq)
+              scrollRef.current?.scrollToEnd({ animated: true })
+            }}
+            style={styles.unread}
+          >
+            <MessageCircle color={theme.colors.onAccent} size={16} />
+            <Text numberOfLines={1} style={styles.unreadText}>
+              {t('games.chat.new', { text: received.at(-1)?.text ?? '' })}
+            </Text>
+            {unread > 1 ? (
+              <Text style={styles.unreadCount}>{unread}</Text>
+            ) : null}
+          </Pressable>
+        ) : null}
 
         <View style={styles.composer}>
           <TextInput
@@ -812,6 +874,20 @@ function createStyles(theme: MostBoxTheme) {
       backgroundColor: colors.accentSoft,
     },
     messageText: { color: colors.text, fontSize: 15, lineHeight: 21 },
+    unread: {
+      alignItems: 'center',
+      alignSelf: 'center',
+      backgroundColor: colors.accent,
+      borderRadius: radii.full,
+      flexDirection: 'row',
+      gap: 8,
+      marginVertical: 8,
+      maxWidth: '86%',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    unreadText: { color: colors.onAccent, flexShrink: 1, fontSize: 14 },
+    unreadCount: { color: colors.onAccent, fontSize: 14, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: 12, justifyContent: 'center' },
     composer: {
       alignItems: 'flex-end',

@@ -34,7 +34,7 @@
 | 频道聊天   | `H("topic/channel-chat", K)`            | 聊天                 | 加入或恢复频道                  |
 | 账号复制   | `H("topic/account-sync", syncKey)`      | 文件                 | 账号在本节点登录                |
 | 账号 hello | `H("topic/account-sync-chat", syncKey)` | 聊天                 | 同上                            |
-| 五子棋大厅 | `H("gomoku/lobby", mode)`               | 临时（每次随机密钥） | 等待匹配期间（gomoku §3，草案） |
+| 五子棋大厅 | `H("gomoku/lobby")`                     | 临时（每次随机密钥） | 等待匹配期间（gomoku §3，草案） |
 
 ### 3.1 文件
 
