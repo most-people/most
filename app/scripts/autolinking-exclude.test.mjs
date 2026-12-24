@@ -6,14 +6,25 @@ import {
 } from './autolinking-exclude.mjs'
 
 const inkboxProfile = {
-  features: { chat: false, backgroundSeeding: false },
+  features: { chat: false, voice: false, backgroundSeeding: false },
 }
-const mostProfile = { features: { chat: true, backgroundSeeding: true } }
+const mostProfile = {
+  features: { chat: true, voice: true, backgroundSeeding: true },
+}
 
-test('inkbox excludes the notification module from autolinking', () => {
+test('inkbox excludes notification, voice and background modules', () => {
   assert.deepEqual(resolveAutolinkingExclude(inkboxProfile), [
     'expo-notifications',
+    'expo-audio',
+    'most-background',
   ])
+})
+
+test('features that are not declared keep their modules', () => {
+  assert.deepEqual(
+    resolveAutolinkingExclude({ features: { chat: false } }),
+    ['expo-notifications']
+  )
 })
 
 test('profiles that keep chat or background seeding link the module', () => {
@@ -22,7 +33,7 @@ test('profiles that keep chat or background seeding link the module', () => {
     resolveAutolinkingExclude({
       features: { chat: true, backgroundSeeding: false },
     }),
-    []
+    ['most-background']
   )
   assert.deepEqual(
     resolveAutolinkingExclude({

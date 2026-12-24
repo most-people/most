@@ -4,6 +4,8 @@ import { describe, it } from 'node:test'
 import {
   findAutoStartViolations,
   parseManifestComponents,
+  parseUsesPermissions,
+  verifyExcludedPackagePermissions,
   verifyNoAutoStartComponents,
 } from './verify-apk-manifest.mjs'
 
@@ -93,5 +95,47 @@ describe('verifyNoAutoStartComponents', () => {
     assert.deepEqual(findAutoStartViolations(manifest), [
       'service com.google.firebase.messaging.FirebaseMessagingService (push component)',
     ])
+  })
+})
+
+const permissionManifest = [
+  '  E: manifest (line=2)',
+  '    E: uses-permission (line=10)',
+  attr('android.permission.INTERNET', 6),
+  '    E: uses-permission (line=11)',
+  attr('android.permission.MODIFY_AUDIO_SETTINGS', 6),
+  '    E: uses-permission (line=12)',
+  attr('android.permission.FOREGROUND_SERVICE_DATA_SYNC', 6),
+  '    E: application (line=20)',
+  '      E: activity (line=60)',
+  attr('most.people.MainActivity', 8),
+].join('\n')
+
+describe('excluded module permissions', () => {
+  it('reads only uses-permission names', () => {
+    assert.deepEqual(parseUsesPermissions(permissionManifest), [
+      'android.permission.INTERNET',
+      'android.permission.MODIFY_AUDIO_SETTINGS',
+      'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+    ])
+  })
+
+  it('rejects permissions left behind by excluded modules', () => {
+    assert.throws(
+      () =>
+        verifyExcludedPackagePermissions(permissionManifest, [
+          'expo-audio',
+          'most-background',
+        ]),
+      /MODIFY_AUDIO_SETTINGS \(expo-audio is excluded\)[\s\S]*FOREGROUND_SERVICE_DATA_SYNC \(most-background is excluded\)/
+    )
+  })
+
+  it('allows permissions of modules that are still linked', () => {
+    assert.doesNotThrow(() =>
+      verifyExcludedPackagePermissions(permissionManifest, [
+        'expo-notifications',
+      ])
+    )
   })
 })

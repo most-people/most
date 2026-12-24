@@ -87,6 +87,52 @@ export function verifyNoAutoStartComponents(xmltree) {
   }
 }
 
+// Permissions that native modules declare in their own manifests. A profile
+// that excludes the module must not end up with the permission anyway.
+export const PERMISSIONS_BY_EXCLUDED_PACKAGE = {
+  'expo-audio': [
+    'android.permission.MODIFY_AUDIO_SETTINGS',
+    'android.permission.RECORD_AUDIO',
+  ],
+  'most-background': [
+    'android.permission.FOREGROUND_SERVICE',
+    'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+  ],
+}
+
+export function parseUsesPermissions(xmltree) {
+  const permissions = []
+  let inUsesPermission = false
+  for (const line of String(xmltree).split(/\r?\n/)) {
+    const element = line.match(/^\s*E: ([\w-]+)/)
+    if (element) {
+      inUsesPermission = element[1] === 'uses-permission'
+      continue
+    }
+    if (!inUsesPermission) continue
+    const attribute = line.match(/^\s*A: android:name\([^)]*\)="([^"]*)"/)
+    if (attribute) {
+      permissions.push(attribute[1])
+      inUsesPermission = false
+    }
+  }
+  return permissions
+}
+
+export function verifyExcludedPackagePermissions(xmltree, excludedPackages) {
+  const declared = new Set(parseUsesPermissions(xmltree))
+  const violations = excludedPackages.flatMap(pkg =>
+    (PERMISSIONS_BY_EXCLUDED_PACKAGE[pkg] || [])
+      .filter(permission => declared.has(permission))
+      .map(permission => `${permission} (${pkg} is excluded)`)
+  )
+  if (violations.length > 0) {
+    throw new Error(
+      `APK declares permissions of excluded modules:\n  - ${violations.join('\n  - ')}`
+    )
+  }
+}
+
 export function resolveAapt() {
   const executable = process.platform === 'win32' ? 'aapt.exe' : 'aapt'
   const sdkRoots = [

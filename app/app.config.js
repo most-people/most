@@ -26,6 +26,13 @@ export default {
     name: profile.appName,
     slug: productId === 'most' ? baseConfig.slug : 'mohe',
     scheme: profile.scheme,
+    // 关闭语音时不运行 expo-audio 的配置插件：它会直接写入 MODIFY_AUDIO_SETTINGS，
+    // 绕过下方 blockedPermissions；iOS 上也会写入麦克风用途说明。
+    plugins: (baseConfig.plugins || []).filter(
+      plugin =>
+        profile.features.voice ||
+        (Array.isArray(plugin) ? plugin[0] : plugin) !== 'expo-audio'
+    ),
     android: {
       ...baseConfig.android,
       package: profile.androidPackage,
