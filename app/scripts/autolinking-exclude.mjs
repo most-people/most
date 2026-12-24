@@ -5,6 +5,10 @@ import path from 'node:path'
 // expo-modules-autolinking 从 package.json 的 expo.autolinking 读取排除项，
 // 因此按发行版排除原生模块只能在这一层做。
 export const NOTIFICATIONS_PACKAGES = ['expo-notifications']
+// 语音录制与播放；带进安装包会声明 MODIFY_AUDIO_SETTINGS。
+export const VOICE_PACKAGES = ['expo-audio']
+// 本地模块：后台做种的 dataSync 前台服务（FOREGROUND_SERVICE_DATA_SYNC）。
+export const BACKGROUND_SEEDING_PACKAGES = ['most-background']
 
 export function resolveAutolinkingExclude(profile) {
   if (!profile || !profile.features) {
@@ -13,8 +17,14 @@ export function resolveAutolinkingExclude(profile) {
     )
   }
   const features = profile.features
-  if (features.chat || features.backgroundSeeding) return []
-  return [...NOTIFICATIONS_PACKAGES]
+  const exclude = []
+  if (!features.chat && !features.backgroundSeeding)
+    exclude.push(...NOTIFICATIONS_PACKAGES)
+  // 只在发行版明确关闭时排除，未声明的功能按打包处理。
+  if (features.voice === false) exclude.push(...VOICE_PACKAGES)
+  if (features.backgroundSeeding === false)
+    exclude.push(...BACKGROUND_SEEDING_PACKAGES)
+  return exclude
 }
 
 export function applyAutolinkingExclude(packageJsonText, exclude) {

@@ -1,10 +1,13 @@
-import { AudioModule, RecordingPresets, setAudioModeAsync } from 'expo-audio'
 import * as FileSystem from 'expo-file-system/legacy'
 import type { VoiceRecorder, VoiceRecording } from './voiceRecordingSession'
+import { getExpoAudio } from './expoAudio'
 
 export class MicrophonePermissionError extends Error {}
 
 export async function prepareVoiceRecorder(): Promise<VoiceRecorder> {
+  const audio = getExpoAudio()
+  if (!audio) throw new Error('Voice recording is not available in this build')
+  const { AudioModule, RecordingPresets, setAudioModeAsync } = audio
   let permission = await AudioModule.getRecordingPermissionsAsync()
   if (!permission.granted)
     permission = await AudioModule.requestRecordingPermissionsAsync()
