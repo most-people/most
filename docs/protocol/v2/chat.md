@@ -244,6 +244,8 @@ envelope = "ma://1" ‖ "." ‖ base64(nonce) ‖ "." ‖ base64(secretbox(JSON(
 
 每台设备在 `namespace("account-sync-" ‖ 账号地址小写)` 下用 `name = "log-" ‖ 16 字节随机十六进制` 打开自己的 core（`valueEncoding: json`），每块是一个信封字符串。`deviceId` 为该 core 的 Hypercore key（`core.key`）十六进制，不是 writer 签名公钥（区别见 [频道密钥](channel-keys.md) §6.1）。经文件 swarm 的账号同步 topic 复制。
 
+该 core 的签名私钥由 Corestore 主密钥、namespace 与 name 派生。参考实现的 Corestore 主密钥是公开常量，所以写权限只靠 16 字节 nonce 保密：nonce 存在设备本地，不随条目、hello 或复制传出；知道 nonce 的人可以伪造该设备日志的追加，但条目内容仍须用 `syncKey` 解密（上文信封），伪造者没有 `syncKey` 时只能追加解不开的块，其他设备读取时跳过（`AccountSyncLog` 扫描中 `openAccountEntry` 返回 null 即 `continue`），但这些块仍占用复制流量与存储。2026-12-24 创始人确认接受这一设计；独立实现可以用任意方式生成自己的 core 密钥，只要 `deviceId` 为其 `core.key`。
+
 合并：按 `kind:id` 取最新，比较 `(updatedAt, deviceId, JSON(data))`。`updatedAt = max(本机时间, 已见最大 + 1)`。当前 `kind`：`profile`（id `self`）、`file`（id 为 CID）、`channel`（id 为频道公开 `channelId`）、`send`（快传，见 §8.4）。每个账号最多 64 个 writer core。
 
 应用规则（参考实现）：
