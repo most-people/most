@@ -140,7 +140,7 @@ cd app/android
 
 ### 测试有效性与输入健壮性
 
-- 变异测试（如 Stryker）针对 `server/src/core/cid.js`、下载校验与 holding 恢复路径；故意改坏校验时测试必须变红。三条路径合计得分 ≥85%，CID 比较判断的变异体 100% 被杀死。**已建，未达标**：配置 `scripts/mutation/stryker.{cid,engine}.json`（`npm run test:mutation:cid`、`test:mutation:engine`）；2026-12-24 CID 计算与 `most://` 解析 87.2%、引擎下载校验与 holding 恢复 53.5%，合计 73.6%，CID 比较 100% 杀死，见 `docs/validation-status.md`。
+- 变异测试（如 Stryker）针对 `server/src/core/cid.js`、下载校验与 holding 恢复路径；故意改坏校验时测试必须变红。三条路径合计得分 ≥85%，CID 比较判断的变异体 100% 被杀死。**已建，未达标**：配置 `scripts/mutation/stryker.{cid,engine}.json`（`npm run test:mutation:cid`、`test:mutation:engine`）；2026-12-24 CID 计算与 `most://` 解析 87.4%、引擎下载校验与 holding 恢复 77.1%，合计 83.3%，CID 比较 100% 杀死；剩余存活约 9 成为等价变异，现行口径下难以达到 85%，见 `docs/validation-status.md`。
 - 属性测试/模糊测试（如 `fast-check`）覆盖 `most://` 解析、频道帧编解码与历史合并。**待建**。
 
 ### 隐私边界实测
