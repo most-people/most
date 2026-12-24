@@ -156,7 +156,7 @@ npm run build:store
 
 构建脚本的默认文件名仍为 `mostbox-android-<version>-store-release.apk`，应先核对实际包名、显示名和签名，再按发行目标另行归档，避免用文件名判断产品配置。
 
-不带通知模块的发行版（墨盒）在 APK 构建结束时会检查最终 manifest：只要存在接收开机、重启或覆盖安装广播（`BOOT_COMPLETED`、`REBOOT`、`MY_PACKAGE_REPLACED` 等）的组件，或者存在 `expo.modules.notifications`、Firebase 推送组件，构建就会失败。应用商店的隐私检测会把这类组件判为「频繁自启动和关联启动」。商店包必须通过上述 `npm run build:*` 入口构建，不要手动 `expo prebuild` 后直接跑 Gradle；手动构建的包可以用 `node scripts/verify-apk-manifest.mjs <apk>` 单独检查。
+不带通知模块的发行版（墨盒）在 APK 构建结束时会检查最终 manifest：只要存在接收开机、重启或覆盖安装广播（`BOOT_COMPLETED`、`REBOOT`、`MY_PACKAGE_REPLACED` 等）的组件，或者存在 `expo.modules.notifications`、Firebase 推送组件，构建就会失败。应用商店的隐私检测会把这类组件判为「频繁自启动和关联启动」。关闭语音（`features.voice: false`）或后台做种（`features.backgroundSeeding: false`）的发行版，构建时还会排除 `expo-audio` 或本地模块 `most-background`，最终 APK 若仍声明它们的权限（`MODIFY_AUDIO_SETTINGS`、`RECORD_AUDIO`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`）同样构建失败；语音代码在运行时解析 `expo-audio`，模块缺席时不显示播放器、录音直接报错。商店包必须通过上述 `npm run build:*` 入口构建，不要手动 `expo prebuild` 后直接跑 Gradle；手动构建的包可以用 `node scripts/verify-apk-manifest.mjs <apk>` 单独检查。
 
 ## 验收
 

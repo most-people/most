@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
 import { Pause, Volume2 } from 'lucide-react-native'
-import {
-  setAudioModeAsync,
-  useAudioPlayer,
-  useAudioPlayerStatus,
-} from 'expo-audio'
 import { useI18n } from '../../i18n'
 import { useMostBoxTheme } from '../../ui/theme'
 import { useFeedback } from '../../ui/feedback'
+import { getExpoAudio, type ExpoAudioApi } from './expoAudio'
 
 type VoiceAudioPlayerProps = {
   loadUri: () => Promise<string>
@@ -18,13 +14,21 @@ type VoiceAudioPlayerProps = {
   onLongPress?: () => void
 }
 
-export function VoiceAudioPlayer({
+export function VoiceAudioPlayer(props: VoiceAudioPlayerProps) {
+  const audio = getExpoAudio()
+  if (!audio) return null
+  return <LoadedVoiceAudioPlayer {...props} audio={audio} />
+}
+
+function LoadedVoiceAudioPlayer({
+  audio,
   loadUri,
   active,
   onPlay,
   mine = false,
   onLongPress,
-}: VoiceAudioPlayerProps) {
+}: VoiceAudioPlayerProps & { audio: ExpoAudioApi }) {
+  const { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } = audio
   const { t } = useI18n()
   const theme = useMostBoxTheme()
   const foreground = mine ? '#152515' : theme.colors.text
