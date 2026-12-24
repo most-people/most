@@ -108,6 +108,26 @@ jobs:
       - name: Lint
         run: npm run lint
 
+  frozen-vectors:
+    name: Frozen protocol vectors
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          # The check compares against the tag v1.0.0; before that tag
+          # exists it passes with a note.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Check frozen protocol vectors
+        run: npm run check:frozen-vectors
+
   android-test:
     name: Android Tests
     runs-on: ubuntu-latest

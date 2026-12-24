@@ -145,11 +145,12 @@ describe('parseMostLink', () => {
     assert.strictEqual(result.errorCode, undefined)
   })
 
-  it('rejects trailing slashes without a CID tail', () => {
-    assertInvalidLink(
-      `most://${VALID_CID}///`,
-      MOST_LINK_ERROR_CODES.INVALID_CID_FORMAT
-    )
+  it('accepts a most link whose path is only slashes', () => {
+    for (const tail of ['/', '///', '/?filename=a.txt']) {
+      const result = parseMostLink(`most://${VALID_CID}${tail}`)
+      assert.strictEqual(result.cid, VALID_CID)
+      assert.strictEqual(result.errorCode, undefined)
+    }
   })
 
   it('rejects extra path components after the CID tail', () => {

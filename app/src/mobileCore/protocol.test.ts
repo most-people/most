@@ -77,10 +77,12 @@ describe('mobile most link protocol', () => {
       () => parseMostLink(`most://${VALID_CID}/extra`),
       new Error(MOST_LINK_ERROR_CODES.invalidCid)
     )
-    assert.throws(
-      () => parseMostLink(`most://${VALID_CID}///`),
-      new Error(MOST_LINK_ERROR_CODES.invalidCid)
-    )
+  })
+
+  it('accepts a most link whose path is only slashes', () => {
+    for (const tail of ['/', '///', '/?filename=a.txt']) {
+      assert.equal(parseMostLink(`most://${VALID_CID}${tail}`).cid, VALID_CID)
+    }
   })
 
   it('accepts native most link intents and ignores unrelated app URLs', () => {

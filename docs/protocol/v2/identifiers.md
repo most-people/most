@@ -83,7 +83,7 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 
 1. 去首尾空白，为空则报错。
 2. 取「尾部目标」：
-   - 若能解析为 URL 且协议是 `most:`，且路径为空（或有查询且路径只有 `/`），取 `host + search`；
+   - 若能解析为 URL 且协议是 `most:`，且路径为空或只有 `/`，取 `host + search`；
    - 否则（含其他协议的 URL、无法解析为绝对 URL 时以 `https://most.box/` 为基准解析），取路径最后一段（有查询时先去掉末尾 `/`）加 `search`。
 3. 以第一个 `?` 分开 CID 与查询串。
 4. 查询串按 WHATWG URL 标准的 `application/x-www-form-urlencoded` 解析（即 `URLSearchParams` 的规则）：去掉开头一个 `?`，按 `&` 分段并跳过空段，`+` 为空格；`%` 后不是两位十六进制时原样保留，解码出的非法 UTF-8 替换为 U+FFFD。只允许 `filename`；出现其他键（含空键名，如 `?=x`）即报错。多次出现取第一个，去首尾空白。
@@ -96,7 +96,7 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 
 - 能解析为 URL 时片段（`#…`）被丢弃，不报错；
 - 协议名不区分大小写，`most:<cid>` 与 `most:/<cid>` 也按第 2 步取得 CID；
-- `most://<cid>/` 没有查询时取到的尾部目标为空，报 CID 无效；有查询时（`most://<cid>/?filename=x`）接受；
+- `most://<cid>/`、`most://<cid>//` 与带查询的 `most://<cid>/?filename=x` 都接受（2026-12-24 放宽：此前末尾 `/` 且无查询时报 CID 无效）；
 - 同时存在非法 CID 和不允许的查询参数时，参考实现先报 CID 错误。错误类别以向量为准，独立实现不必复现两种错误的先后。
 
 桌面：`server/src/core/mostLink.js:29-61`、`91-131`（查询串用 `URLSearchParams`）；移动：`app/backend/mobile-core.mjs:242-289`（下载）、`app/src/mobileCore/protocol.ts:54-118`（界面），查询串共用 `app/shared/form-urlencoded.mjs`。

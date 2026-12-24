@@ -64,7 +64,7 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
    - 没有候选时，距上次查找满 5000 ms（`TOPIC_LOOKUP_INTERVAL`）就对该 topic 调用 `discovery.refresh()`，然后最多等 500 ms 或下一个 `have` 到达。
 3. **读取与校验**：
    - 用只读会话打开对端 drive（`new Hyperdrive(store.session(), driveKey)`；关闭 drive 会关闭传入会话，因此不得传主 store），等待 `/<cid>` 条目出现（最长 10 s，`STREAM_READ_TIMEOUT`）。
-   - 桌面：若条目声明的 blob 大小超过 `maxFileSizeBytes`，中止；读取字节超出声明大小也中止。
+   - 若条目声明的 blob 大小超过上限，中止（错误码 `FILE_SIZE_ERROR`）；读取字节超出声明大小也中止（移动端的读取流本身以声明大小为界）。上限：桌面为节点配置 `maxFileSizeBytes`（默认 10 GiB），移动端为 10 GiB（`MAX_DOWNLOAD_FILE_BYTES`，与桌面默认相同）。
    - 读取全部字节到临时文件；`STREAM_READ_TIMEOUT` 内没有新数据即为停滞，回到第 2 步。停滞可能只是连接短暂中断，因此同一 driveKey 在一次下载中停滞后最多再试 `SOURCE_STALL_RETRIES` 次，且排在没停滞过的来源之后。某个 driveKey 用完重试次数后，第 2 步只再等一个 `STREAM_READ_TIMEOUT` 寻找其他来源，仍没有就立即失败并报告停滞，不再等到截止时间。
    - 用与发布相同的参数重算 UnixFS CID v1。
 4. **结果**：
@@ -78,7 +78,7 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
 
 两端差异：移动端把下载写到 `<downloadPath>/<cid>.part` 并支持续传；若校验失败且本次用了续传的旧字节，删除 `.part` 后对同一来源从 0 重试一次（`app/backend/mobile-core.mjs:1339-1351`）。桌面每次从 0 读。
 
-两端差异：移动端没有 `maxFileSizeBytes` 检查（`app/backend/mobile-core.mjs:1275` 只读取声明大小用于进度），与 AGENTS.md 中 F2 的「不超过 `maxFileSizeBytes`」口径不一致。
+移动端的上限自 2026-12-24 起才有（此前只读取声明大小用于进度，F2「不超过 `maxFileSizeBytes`」在移动端不成立）；测试见 `scripts/cross-core.test.js`「mobile core refuses a file larger than its maximum file size」。
 
 ## 7. 时间常量
 

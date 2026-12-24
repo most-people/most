@@ -1,0 +1,32 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test --test-name-pattern=\"recomputed CID does not exactly match|skips a seed drive with wrong bytes|rejects truncated bytes|honest and a bad seed|declares more than maxFileSizeBytes|rejects holdings for non-v1|derives manual holding topic|normalizes manual holding driveName|persists holdings and rejoins|does not resume missing local content|does not report queued holdings|pulls through local seed nodes in a three-node line|does not treat metadata-only|repairs missing holding|does not resume deleted holdings|uses CID content instead|reads collection files with local availability|publishes a file from Buffer|adds a holding and joins CID topic|rewrites content when an existing CID record\" server/tests/integration/engine.test.js && node --test server/tests/integration/holdingRecovery.test.js"
+  },
+  "mutate": [
+    "server/src/index.js:1818-1833",
+    "server/src/index.js:2116-2137",
+    "server/src/index.js:4204-4214",
+    "server/src/index.js:4227-4303",
+    "server/src/index.js:5808-5923",
+    "server/src/index.js:6695-6707"
+  ],
+  "ignorePatterns": [
+    "/*",
+    "!/server",
+    "!/scripts",
+    "!/docs",
+    "!/src",
+    "!/package.json"
+  ],
+  "coverageAnalysis": "off",
+  "concurrency": 3,
+  "timeoutMS": 180000,
+  "reporters": ["clear-text", "json", "progress"],
+  "jsonReporter": {
+    "fileName": ".codex-logs/mutation/engine.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": "always"
+}

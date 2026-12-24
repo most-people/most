@@ -418,6 +418,59 @@ it(
 // after the stall timeout; the mobile core continues from its resume cache
 // with another seed and still verifies the CID.
 it(
+  'mobile core refuses a file larger than its maximum file size',
+  { timeout: 120000 },
+  async () => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-too-large-')
+    )
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+
+    try {
+      const seed = new MostBoxEngine({
+        dataPath: path.join(directory, 'seed'),
+        bootstrap,
+      })
+      await seed.start()
+      nodes.push(seed)
+      const { cid, link } = await seed.publishFile(randomBytes(4096), 'big.bin')
+
+      const mobile = new MobileP2PCore({
+        storagePath: path.join(directory, 'mobile'),
+        createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+        maxFileSizeBytes: 1024,
+      })
+      await mobile.start()
+      nodes.push(mobile)
+
+      await assert.rejects(mobile.downloadLink({ link, timeout: 30000 }), {
+        code: 'FILE_SIZE_ERROR',
+      })
+      const snapshot = mobile.getSnapshot()
+      assert.equal(
+        snapshot.holdings.some(holding => holding.cid === cid),
+        false
+      )
+      assert.equal(
+        snapshot.transfers.find(item => item.cid === cid)?.status,
+        'failed'
+      )
+      const downloads = path.join(directory, 'mobile', 'downloads')
+      const saved = fs.existsSync(downloads)
+        ? fs.readdirSync(downloads).filter(name => !name.endsWith('.part'))
+        : []
+      assert.deepEqual(saved, [])
+    } finally {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  }
+)
+
+it(
   'mobile core moves on from a seed that goes silent mid-download',
   { timeout: 180000 },
   async () => {

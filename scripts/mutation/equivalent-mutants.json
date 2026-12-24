@@ -1,0 +1,884 @@
+[
+  {
+    "file": "server/src/core/cid.js",
+    "line": 24,
+    "column": 22,
+    "end": "26:6",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 23,
+    "column": 10,
+    "end": "23:34",
+    "mutator": "ArrowFunction",
+    "replacement": "() => undefined",
+    "reason": "只写 blockstore：importer 计算单文件 CID 时只调用 put，不读 get/has"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 25,
+    "column": 23,
+    "end": "25:65",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 27,
+    "column": 10,
+    "end": "27:27",
+    "mutator": "ArrowFunction",
+    "replacement": "() => undefined",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 27,
+    "column": 22,
+    "end": "27:27",
+    "mutator": "BooleanLiteral",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 35,
+    "column": 7,
+    "end": "35:15",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "空路径兜底：后面的 parts.length === 0 检查抛出同一个错误"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 35,
+    "column": 17,
+    "end": "37:4",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "空路径兜底：后面的 parts.length === 0 检查抛出同一个错误"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 59,
+    "column": 17,
+    "end": "59:32",
+    "mutator": "OptionalChaining",
+    "replacement": "paths[0].split",
+    "reason": "调用方保证 paths 非空且首段非空"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 59,
+    "column": 44,
+    "end": "59:46",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "reason": "调用方保证 paths 非空且首段非空"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 67,
+    "column": 10,
+    "end": "67:32",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "根目录 entry 已被前面的 filter 排除，相等分支不可达；相等时 slice 结果也是空串"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 67,
+    "column": 35,
+    "end": "67:37",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "reason": "根目录 entry 已被前面的 filter 排除，相等分支不可达；相等时 slice 结果也是空串"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 74,
+    "column": 7,
+    "end": "74:31",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "importer 直接接受 Buffer（Uint8Array），是否包成 Readable 结果相同"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 74,
+    "column": 33,
+    "end": "76:4",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "importer 直接接受 Buffer（Uint8Array），是否包成 Readable 结果相同"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 105,
+    "column": 15,
+    "end": "105:21",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "wrapWithDirectory 为 false 时单文件的 path 不影响 CID"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 113,
+    "column": 15,
+    "end": "113:21",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 120,
+    "column": 15,
+    "end": "120:21",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 127,
+    "column": 60,
+    "end": "131:6",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "ipfs-unixfs-importer 17.1.1 默认参数与显式传入的 cidVersion 1、rawLeaves、不包目录相同"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 138,
+    "column": 7,
+    "end": "138:15",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "importer 对一个文件源总会产出根 entry，兜底不可达"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 138,
+    "column": 17,
+    "end": "140:4",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "importer 对一个文件源总会产出根 entry，兜底不可达"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 139,
+    "column": 21,
+    "end": "139:69",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 192,
+    "column": 23,
+    "end": "198:6",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "目录 blockstore 的读方法 importer 不调用；调用方只用返回的 blocks Map"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 194,
+    "column": 11,
+    "end": "194:17",
+    "mutator": "BooleanLiteral",
+    "replacement": "block",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 194,
+    "column": 11,
+    "end": "194:17",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 194,
+    "column": 11,
+    "end": "194:17",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 194,
+    "column": 19,
+    "end": "196:8",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 195,
+    "column": 25,
+    "end": "195:50",
+    "mutator": "StringLiteral",
+    "replacement": "``",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 199,
+    "column": 10,
+    "end": "199:49",
+    "mutator": "ArrowFunction",
+    "replacement": "() => undefined",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 207,
+    "column": 19,
+    "end": "207:21",
+    "mutator": "ArrayDeclaration",
+    "replacement": "[\"Stryker was here\"]",
+    "reason": "预置的非 entry 元素既不是最后一项，也被 path 过滤掉"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 208,
+    "column": 58,
+    "end": "212:4",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 217,
+    "column": 7,
+    "end": "217:58",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "前面已要求所有文件在同一顶层目录下，最后一个 entry 必是带 CID 的目录"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 217,
+    "column": 7,
+    "end": "217:58",
+    "mutator": "LogicalOperator",
+    "replacement": "!rootEntry?.cid && !rootEntry.unixfs?.isDirectory()",
+    "reason": "前面已要求所有文件在同一顶层目录下，最后一个 entry 必是带 CID 的目录"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 217,
+    "column": 8,
+    "end": "217:22",
+    "mutator": "OptionalChaining",
+    "replacement": "rootEntry.cid",
+    "reason": "前面已要求所有文件在同一顶层目录下，最后一个 entry 必是带 CID 的目录"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 217,
+    "column": 27,
+    "end": "217:56",
+    "mutator": "OptionalChaining",
+    "replacement": "rootEntry.unixfs.isDirectory",
+    "reason": "前面已要求所有文件在同一顶层目录下，最后一个 entry 必是带 CID 的目录"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 217,
+    "column": 60,
+    "end": "219:4",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "前面已要求所有文件在同一顶层目录下，最后一个 entry 必是带 CID 的目录"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 218,
+    "column": 21,
+    "end": "218:56",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 221,
+    "column": 22,
+    "end": "222:66",
+    "mutator": "MethodExpression",
+    "replacement": "entries",
+    "reason": "冗余过滤：根 entry 是目录，会被下一道过滤去掉"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 222,
+    "column": 22,
+    "end": "222:65",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 222,
+    "column": 22,
+    "end": "222:65",
+    "mutator": "LogicalOperator",
+    "replacement": "entry.path || entry.path !== rootEntry.path",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 222,
+    "column": 36,
+    "end": "222:65",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 223,
+    "column": 23,
+    "end": "223:52",
+    "mutator": "OptionalChaining",
+    "replacement": "entry.unixfs?.isDirectory()",
+    "reason": "importer 产出的 entry 都有 unixfs"
+  },
+  {
+    "file": "server/src/core/cid.js",
+    "line": 227,
+    "column": 20,
+    "end": "227:46",
+    "mutator": "OptionalChaining",
+    "replacement": "entry.unixfs?.fileSize()",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/core/mostLink.js",
+    "line": 35,
+    "column": 13,
+    "end": "37:6",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "catch 返回 undefined 与 null，调用方都按假值处理"
+  },
+  {
+    "file": "server/src/core/mostLink.js",
+    "line": 52,
+    "column": 54,
+    "end": "52:60",
+    "mutator": "Regex",
+    "replacement": "/\\/+/",
+    "reason": "只去尾部斜杠还是去第一段斜杠，取最后一段非空路径的结果相同"
+  },
+  {
+    "file": "server/src/core/mostLink.js",
+    "line": 52,
+    "column": 54,
+    "end": "52:60",
+    "mutator": "Regex",
+    "replacement": "/\\/$/",
+    "reason": "只去尾部斜杠还是去第一段斜杠，取最后一段非空路径的结果相同"
+  },
+  {
+    "file": "server/src/core/mostLink.js",
+    "line": 53,
+    "column": 66,
+    "end": "53:68",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "reason": "尾部为空时，换成任意非 CID 字符串，CID 校验同样报 invalid_cid_format"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 1829,
+    "column": 19,
+    "end": "1829:109",
+    "mutator": "StringLiteral",
+    "replacement": "``",
+    "reason": "只改警告日志文本"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 1829,
+    "column": 43,
+    "end": "1829:69",
+    "mutator": "MethodExpression",
+    "replacement": "source.keyHex",
+    "reason": "只改警告日志文本"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2117,
+    "column": 55,
+    "end": "2117:70",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "读本机刚写入或已有的 entry，wait 与否结果相同"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2117,
+    "column": 63,
+    "end": "2117:68",
+    "mutator": "BooleanLiteral",
+    "replacement": "true",
+    "reason": "读本机刚写入或已有的 entry，wait 与否结果相同"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2119,
+    "column": 7,
+    "end": "2120:58",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "已有完整副本时也重写同一 CID 的同一字节，对外不可见；或 entry 为 null 时可选链已短路"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2119,
+    "column": 15,
+    "end": "2119:41",
+    "mutator": "OptionalChaining",
+    "replacement": "existingEntry?.value.blob",
+    "reason": "已有完整副本时也重写同一 CID 的同一字节，对外不可见；或 entry 为 null 时可选链已短路"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2121,
+    "column": 9,
+    "end": "2121:25",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "已有完整副本时也重写同一 CID 的同一字节，对外不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2127,
+    "column": 53,
+    "end": "2127:68",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2127,
+    "column": 61,
+    "end": "2127:66",
+    "mutator": "BooleanLiteral",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 2129,
+    "column": 15,
+    "end": "2129:39",
+    "mutator": "OptionalChaining",
+    "replacement": "verifyEntry?.value.blob",
+    "reason": "entry 为 null 时可选链已短路，entry 存在时 value 总存在"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4209,
+    "column": 9,
+    "end": "4209:26",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "有 holding 必有 seedState：启动时为每个 holding 写 queued，其余写 holding 的路径都先 join（join 第一步写 seedState），seedState 只在 #removeHolding 中随 holding 一起清除；所以 seedState 分支总会进入"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4209,
+    "column": 9,
+    "end": "4209:26",
+    "mutator": "OptionalChaining",
+    "replacement": "seedState.status",
+    "reason": "有 holding 必有 seedState：启动时为每个 holding 写 queued，其余写 holding 的路径都先 join（join 第一步写 seedState），seedState 只在 #removeHolding 中随 holding 一起清除；所以 seedState 分支总会进入"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4244,
+    "column": 28,
+    "end": "4244:81",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "withTimeout 对非正数和 NaN 直接返回原 promise，开关取值不影响结果"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4244,
+    "column": 28,
+    "end": "4244:81",
+    "mutator": "LogicalOperator",
+    "replacement": "Number.isFinite(probeTimeoutMs) || probeTimeoutMs > 0",
+    "reason": "withTimeout 对非正数和 NaN 直接返回原 promise，开关取值不影响结果"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4244,
+    "column": 63,
+    "end": "4244:81",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "withTimeout 对非正数和 NaN 直接返回原 promise，开关取值不影响结果"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4244,
+    "column": 63,
+    "end": "4244:81",
+    "mutator": "EqualityOperator",
+    "replacement": "probeTimeoutMs >= 0",
+    "reason": "withTimeout 对非正数和 NaN 直接返回原 promise，开关取值不影响结果"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4245,
+    "column": 25,
+    "end": "4245:54",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "超时错误被本函数 catch 吞掉返回 null，错误码不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4252,
+    "column": 15,
+    "end": "4252:19",
+    "mutator": "BooleanLiteral",
+    "replacement": "false",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4253,
+    "column": 15,
+    "end": "4253:20",
+    "mutator": "BooleanLiteral",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4251,
+    "column": 63,
+    "end": "4255:6",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "drive 打开参数只影响网络宣告与打开超时，禁网且打开不卡住时不可观察"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4258,
+    "column": 27,
+    "end": "4258:38",
+    "mutator": "EqualityOperator",
+    "replacement": "attempt <= 2",
+    "reason": "只有 attempt === 0 时才重试，第二次失败必返回 null，多一轮或计数倒退走不到别的分支"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4258,
+    "column": 40,
+    "end": "4258:52",
+    "mutator": "AssignmentOperator",
+    "replacement": "attempt -= 1",
+    "reason": "只有 attempt === 0 时才重试，第二次失败必返回 null，多一轮或计数倒退走不到别的分支"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4261,
+    "column": 33,
+    "end": "4261:48",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "读本机 entry，wait 与否结果相同"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4261,
+    "column": 41,
+    "end": "4261:46",
+    "mutator": "BooleanLiteral",
+    "replacement": "true",
+    "reason": "读本机 entry，wait 与否结果相同"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4262,
+    "column": 11,
+    "end": "4262:62",
+    "mutator": "StringLiteral",
+    "replacement": "``",
+    "reason": "超时提示文本被 catch 吞掉"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4264,
+    "column": 13,
+    "end": "4264:32",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "entry 缺失时后续 drive.has 也为 false，同样返回 null；entry 存在时 value 总存在"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4264,
+    "column": 14,
+    "end": "4264:32",
+    "mutator": "OptionalChaining",
+    "replacement": "entry?.value.blob",
+    "reason": "entry 缺失时后续 drive.has 也为 false，同样返回 null；entry 存在时 value 总存在"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4264,
+    "column": 14,
+    "end": "4264:26",
+    "mutator": "OptionalChaining",
+    "replacement": "entry.value",
+    "reason": "entry 缺失时后续 drive.has 也为 false，同样返回 null；entry 存在时 value 总存在"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4269,
+    "column": 11,
+    "end": "4269:61",
+    "mutator": "StringLiteral",
+    "replacement": "``",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4264,
+    "column": 34,
+    "end": "4266:10",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "entry 缺失时后续 drive.has 也为 false，同样返回 null；entry 存在时 value 总存在"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4278,
+    "column": 18,
+    "end": "4278:31",
+    "mutator": "OptionalChaining",
+    "replacement": "holding.size",
+    "reason": "需同时满足有发布记录、无 holding、字节为 0、记录大小为 0；发布总会写 holding，不可达"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4288,
+    "column": 19,
+    "end": "4288:32",
+    "mutator": "OptionalChaining",
+    "replacement": "holding.kind",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4286,
+    "column": 23,
+    "end": "4286:40",
+    "mutator": "OptionalChaining",
+    "replacement": "holding.fileName",
+    "reason": "回退分支只在 holding 存在时进入"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4294,
+    "column": 13,
+    "end": "4294:26",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "第二次也遇到会话关闭时多重开一次 drive，随后跳出循环，仍由循环后的 return null 返回 null"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4295,
+    "column": 60,
+    "end": "4299:12",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4296,
+    "column": 21,
+    "end": "4296:25",
+    "mutator": "BooleanLiteral",
+    "replacement": "false",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 4297,
+    "column": 21,
+    "end": "4297:26",
+    "mutator": "BooleanLiteral",
+    "replacement": "true",
+    "reason": "同上"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5809,
+    "column": 9,
+    "end": "5809:63",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "恢复只在 start() 调用一次，stop() 清空任务，不会并发或空跑出可见差异"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5809,
+    "column": 9,
+    "end": "5809:63",
+    "mutator": "LogicalOperator",
+    "replacement": "this.#holdingResumeTask && this.#holdings.length === 0",
+    "reason": "恢复只在 start() 调用一次，stop() 清空任务，不会并发或空跑出可见差异"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5809,
+    "column": 36,
+    "end": "5809:63",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "reason": "恢复只在 start() 调用一次，stop() 清空任务，不会并发或空跑出可见差异"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5809,
+    "column": 65,
+    "end": "5811:6",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "恢复只在 start() 调用一次，stop() 清空任务，不会并发或空跑出可见差异"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5817,
+    "column": 9,
+    "end": "5817:32",
+    "mutator": "EqualityOperator",
+    "replacement": "index <= holdings.length",
+    "reason": "多一轮空批次，不发事件"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5834,
+    "column": 25,
+    "end": "5834:29",
+    "mutator": "BooleanLiteral",
+    "replacement": "false",
+    "reason": "恢复遍历的都是 holding，allowHoldingFallback 已覆盖无记录的情况"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5861,
+    "column": 27,
+    "end": "5861:73",
+    "mutator": "StringLiteral",
+    "replacement": "``",
+    "reason": "只改日志文本"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5863,
+    "column": 47,
+    "end": "5868:16",
+    "mutator": "ObjectLiteral",
+    "replacement": "{}",
+    "reason": "#joinCidTopicInternal 失败时已自行把 seedState 写成 error，seedError 相同"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5882,
+    "column": 11,
+    "end": "5883:28",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5882,
+    "column": 11,
+    "end": "5883:28",
+    "mutator": "LogicalOperator",
+    "replacement": "index + HOLDING_REJOIN_BATCH_SIZE < holdings.length || this.#initialized",
+    "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5882,
+    "column": 11,
+    "end": "5882:62",
+    "mutator": "EqualityOperator",
+    "replacement": "index + HOLDING_REJOIN_BATCH_SIZE <= holdings.length",
+    "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5882,
+    "column": 11,
+    "end": "5882:62",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5882,
+    "column": 11,
+    "end": "5882:44",
+    "mutator": "ArithmeticOperator",
+    "replacement": "index - HOLDING_REJOIN_BATCH_SIZE",
+    "reason": "只让最后一批之后多等 25 ms 或与原条件等值，任务结束时刻对外不可见"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5889,
+    "column": 21,
+    "end": "5891:8",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "catch 清空后仍吞掉错误，只少一条日志"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5890,
+    "column": 22,
+    "end": "5890:60",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "reason": "只改日志文本"
+  },
+  {
+    "file": "server/src/index.js",
+    "line": 5892,
+    "column": 22,
+    "end": "5894:8",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "reason": "下一次恢复前必经 stop()，stop() 会重置任务"
+  }
+]

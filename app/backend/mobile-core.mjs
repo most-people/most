@@ -122,6 +122,10 @@ const RuntimeURL =
 
 const GLOBAL_SHARED_SEED_STRING = 'most-box-global-shared-seed-v1'
 const MAX_PEERS = 64
+// Largest file a download accepts, by the size the seed declares; same as
+// the desktop default (server/src/config.js MAX_FILE_SIZE). This bounds what
+// one bad seed can make the phone receive in one attempt (F2).
+export const MAX_DOWNLOAD_FILE_BYTES = 10 * 1024 * 1024 * 1024
 // Same as the desktop engine (server/src/config.js MAX_PARALLEL_CONNECTS).
 const MAX_PARALLEL_CONNECTS = 16
 const CONNECTION_TIMEOUT = 120000
@@ -283,7 +287,7 @@ function extractTailTarget(value) {
 
   if (
     url.protocol === 'most:' &&
-    (!url.pathname || (url.search && /^\/+$/u.test(url.pathname)))
+    (!url.pathname || /^\/+$/u.test(url.pathname))
   ) {
     return `${url.hostname}${url.search}`
   }
@@ -650,6 +654,7 @@ export class MobileP2PCore {
   #keepAllFilesAgainDelay = null
   #createSwarm
   #relayThrough = null
+  #maxFileSizeBytes = MAX_DOWNLOAD_FILE_BYTES
   // 'store' unless the app says 'direct': store builds save executables
   // with an inert '.1' suffix on every download path.
   #distribution = 'store'
@@ -668,6 +673,12 @@ export class MobileP2PCore {
     this.#createSwarm =
       options.createSwarm || (swarmOptions => new Hyperswarm(swarmOptions))
     this.#relayThrough = options.relayThrough || null
+    if (
+      Number.isFinite(options.maxFileSizeBytes) &&
+      options.maxFileSizeBytes > 0
+    ) {
+      this.#maxFileSizeBytes = options.maxFileSizeBytes
+    }
     this.#distribution = resolveDistribution(options.distribution)
     this.#bootstrap =
       Array.isArray(options.bootstrap) && options.bootstrap.length > 0
@@ -1437,6 +1448,13 @@ export class MobileP2PCore {
         try {
           const entry = source.entry
           totalBytes = Number(entry?.value?.blob?.byteLength) || 0
+          if (totalBytes > this.#maxFileSizeBytes) {
+            const tooLarge = new Error(
+              'Downloaded file exceeds the configured maximum file size'
+            )
+            tooLarge.code = 'FILE_SIZE_ERROR'
+            throw tooLarge
+          }
           savePath = uniqueSavePath(this.#downloadPath, fileName)
           let resumeBytes = fileExists(tempPath)
             ? fs.statSync(tempPath).size

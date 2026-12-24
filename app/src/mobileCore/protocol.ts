@@ -65,7 +65,7 @@ function extractTailTarget(value: string) {
 
   if (
     url.protocol === MOST_LINK_PROTOCOL &&
-    (!url.pathname || (url.search && /^\/+$/u.test(url.pathname)))
+    (!url.pathname || /^\/+$/u.test(url.pathname))
   ) {
     return `${url.hostname}${url.search}`
   }

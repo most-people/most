@@ -44,7 +44,7 @@ function extractTailTarget(value) {
 
   if (
     url.protocol === 'most:' &&
-    (!url.pathname || (url.search && /^\/+$/.test(url.pathname)))
+    (!url.pathname || /^\/+$/.test(url.pathname))
   ) {
     return `${url.hostname}${url.search}`
   }

@@ -266,6 +266,23 @@ describe('calculateDirectoryCid inputs', () => {
     }
   })
 
+  it('takes Uint8Array and async iterable content as bytes', async () => {
+    async function* chunks() {
+      yield new TextEncoder().encode('sec')
+      yield new TextEncoder().encode('ond')
+    }
+    const result = await calculateDirectoryCid([
+      { path: 'Show/a.txt', content: new TextEncoder().encode('hello world') },
+      { path: 'Show/b.txt', content: chunks() },
+    ])
+    const expected = await calculateDirectoryCid([
+      file('Show/a.txt', 'hello world'),
+      file('Show/b.txt', 'second'),
+    ])
+    assert.strictEqual(result.cid.toString(), expected.cid.toString())
+    assert.strictEqual(result.files[0].cid, HELLO_CID)
+  })
+
   it('rejects missing input, paths and content', async () => {
     for (const files of [undefined, [], 'Show/a.txt']) {
       await assert.rejects(
