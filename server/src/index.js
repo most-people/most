@@ -3668,8 +3668,12 @@ export class MostBoxEngine extends EventEmitter {
       end: offset + effectiveLimit - 1,
     })
 
+    let timeoutId
     const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Stream read timeout')), timeout)
+      timeoutId = setTimeout(
+        () => reject(new Error('Stream read timeout')),
+        timeout
+      )
     })
 
     const readPromise = (async () => {
@@ -3684,7 +3688,11 @@ export class MostBoxEngine extends EventEmitter {
       }
     })()
 
-    await Promise.race([readPromise, timeoutPromise])
+    try {
+      await Promise.race([readPromise, timeoutPromise])
+    } finally {
+      clearTimeout(timeoutId)
+    }
     await readPromise.catch(() => {})
 
     const buffer = Buffer.concat(chunks)

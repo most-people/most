@@ -399,3 +399,121 @@ describe('storing a verified download', () => {
     assert.deepStrictEqual(downloader.listPublishedFiles(), [])
   })
 })
+
+describe('local content lookup', () => {
+  const OWNER_A = '0x' + 'a'.repeat(40)
+  const OWNER_B = '0x' + 'b'.repeat(40)
+
+  // Make Hyperdrive#entry misbehave for one key: `slow` answers after 1 s,
+  // `closedOnce` throws a closed-session error on the first drive instance
+  // that asks (as when its session was closed underneath) and works on any
+  // instance opened after it.
+  function patchEntry(key, mode) {
+    const original = Hyperdrive.prototype.entry
+    const dead = new WeakSet()
+    let marked = false
+    Hyperdrive.prototype.entry = function (name, ...rest) {
+      if (name === key) {
+        if (mode === 'slow') {
+          return sleep(1000).then(() => original.call(this, name, ...rest))
+        }
+        if (mode === 'closedOnce') {
+          if (!marked) {
+            dead.add(this)
+            marked = true
+          }
+          if (dead.has(this)) {
+            return Promise.reject(
+              Object.assign(new Error('closed session'), {
+                code: 'SESSION_CLOSED',
+              })
+            )
+          }
+        }
+      }
+      return original.call(this, name, ...rest)
+    }
+    cleanups.push(async () => {
+      Hyperdrive.prototype.entry = original
+    })
+  }
+
+  it('finds a file record only in its owner library unless asked for public', async () => {
+    const engine = await startEngine(tempDataPath())
+    await engine.publishFile(Buffer.from('first of a'), 'first.txt', {
+      ownerAddress: OWNER_A,
+    })
+    const { cid } = await engine.publishFile(
+      Buffer.from('second of a'),
+      'second.txt',
+      { ownerAddress: OWNER_A }
+    )
+
+    const own = await engine.readFileRaw(cid, { ownerAddress: OWNER_A })
+    assert.strictEqual(own.fileName, 'second.txt')
+    assert.strictEqual(own.buffer.toString(), 'second of a')
+    await assert.rejects(
+      engine.readFileRaw(cid, { ownerAddress: OWNER_B }),
+      /File not found/
+    )
+    const shared = await engine.readFileRaw(cid, {
+      ownerAddress: OWNER_B,
+      public: true,
+    })
+    assert.strictEqual(shared.fileName, 'second.txt')
+  })
+
+  it('reports content as unavailable when the local probe is too slow', async () => {
+    const dataPath = tempDataPath()
+    const engine = new MostBoxEngine({
+      dataPath,
+      disableNetwork: true,
+      localContentProbeTimeout: 100,
+    })
+    cleanups.push(() => engine.stop().catch(() => {}))
+    await engine.start()
+    const { cid } = await engine.publishFile(
+      Buffer.from('probe me'),
+      'probe.txt'
+    )
+    patchEntry('/' + cid, 'slow')
+
+    const started = Date.now()
+    const files = await engine.listPublishedFilesWithAvailability()
+    assert.strictEqual(files.find(f => f.cid === cid).localAvailable, false)
+    assert.ok(Date.now() - started < 5000)
+  })
+
+  it('reopens the drive once when its session was closed', async () => {
+    const engine = await startEngine(tempDataPath())
+    const { cid } = await engine.publishFile(
+      Buffer.from('closed then reopened'),
+      'reopen.txt'
+    )
+    patchEntry('/' + cid, 'closedOnce')
+
+    const result = await engine.readFileRaw(cid)
+    assert.strictEqual(result.buffer.toString(), 'closed then reopened')
+  })
+})
+
+describe('storing a verified download over a damaged copy', () => {
+  it('rewrites the bytes when the own drive has the entry but not its blocks', async () => {
+    const seed = await startEngine(tempDataPath())
+    const content = Buffer.from('bytes lost under a kept entry')
+    const { cid } = await seed.publishFile(content, 'lost.txt')
+
+    const dataPath = await initDataPath()
+    await putInOwnDrive(dataPath, cid, content, { clearBlocks: true })
+    const downloader = await startEngine(dataPath)
+    const link = seed.replicateWith(downloader)
+    cleanups.push(async () => link.close())
+
+    await downloader.downloadFile(`most://${cid}?filename=lost.txt`, null, {
+      timeout: 5000,
+    })
+    const stored = await downloader.readFileRaw(cid, { public: true })
+    assert.ok(stored.buffer.equals(content))
+    assert.strictEqual(downloader.listHoldings()[0].cid, cid)
+  })
+})

@@ -7,10 +7,10 @@
   "mutate": [
     "server/src/index.js:1818-1833",
     "server/src/index.js:2116-2137",
-    "server/src/index.js:4196-4206",
-    "server/src/index.js:4219-4295",
-    "server/src/index.js:5800-5915",
-    "server/src/index.js:6687-6699"
+    "server/src/index.js:4204-4214",
+    "server/src/index.js:4227-4303",
+    "server/src/index.js:5808-5923",
+    "server/src/index.js:6695-6707"
   ],
   "ignorePatterns": [
     "/*",
@@ -21,7 +21,7 @@
     "!/package.json"
   ],
   "coverageAnalysis": "off",
-  "concurrency": 6,
+  "concurrency": 3,
   "timeoutMS": 180000,
   "reporters": ["clear-text", "json", "progress"],
   "jsonReporter": {
