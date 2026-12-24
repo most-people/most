@@ -39,7 +39,7 @@
 - 标为草案的协议（如 `most-gomoku/1`）不在冻结范围，保留草案标记。
 - 遇到只能破坏兼容才能修复的严重安全漏洞，先请示创始人，不得自行决定。
 - 发布 1.0.0 前须完成：CI 检查已冻结的测试向量只能新增、不得修改或删除（草案向量除外）；上一发布版与 1.0.0 各起一个节点，使用隔离的数据目录，验证双向收发消息和文件接力；[envelope §7](protocol/v2/envelope.md#7-协议演进规则)改写为冻结规则。
-- 向量检查已有脚本（2026-12-24 起草，尚未接入 CI）：`npm run check:frozen-vectors` 把 `docs/protocol/vectors/` 与 `v1.0.0` 标签比较，只允许新增键和在数组末尾追加，`description` 文字与草案向量（`v2/gomoku.json`）除外；没有该标签时直接通过。发布 1.0.0 时在 `.github/workflows/ci.yml` 加这一步，checkout 须取到标签（`fetch-depth: 0` 或 `fetch-tags: true`）。
+- 向量检查（2026-12-24 起，已接入 CI 的 `frozen-vectors` 任务）：`npm run check:frozen-vectors` 把 `docs/protocol/vectors/` 与 `v1.0.0` 标签比较，只允许新增键和在数组末尾追加，`description` 文字与草案向量（`v2/gomoku.json`）除外；没有该标签时直接通过。CI 以 `fetch-depth: 0` 检出以取得标签；打 `v1.0.0` 标签后检查即生效，无需再改 CI。
 
 公共协议的长期目标保持不变。
 
