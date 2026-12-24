@@ -15,6 +15,7 @@ import {
   Grid3x3,
   LoaderCircle,
   LogOut,
+  MessageCircle,
   RotateCcw,
   Share2,
   ShieldOff,
@@ -218,15 +219,89 @@ function ModeSwitch({ mode, disabled, onChange }: ModeSwitchProps) {
   )
 }
 
-function GameMessages({ messages }: { messages: GomokuMessage[] }) {
+type UnreadMessages = {
+  count: number
+  latest: string
+  show: () => void
+}
+
+/**
+ * Opponent messages that arrived while `list` was off screen (on a narrow
+ * page it is below the board) or the tab was hidden. They are read once the
+ * list is on a visible page; until then the tab title carries the count.
+ */
+function useUnreadMessages(
+  messages: GomokuMessage[],
+  list: HTMLOListElement | null
+): UnreadMessages {
+  const [seenSeq, setSeenSeq] = useState(0)
+  const [listVisible, setListVisible] = useState(false)
+  const [pageVisible, setPageVisible] = useState(!document.hidden)
+
+  useEffect(() => {
+    const update = () => setPageVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+
+  useEffect(() => {
+    if (!list) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setListVisible(entry.isIntersecting),
+      { threshold: 0.5 }
+    )
+    observer.observe(list)
+    return () => {
+      observer.disconnect()
+      setListVisible(false)
+    }
+  }, [list])
+
+  const received = messages.filter(message => message.from === 'opponent')
+  const lastSeq = received.at(-1)?.seq ?? 0
+  // Sequence numbers start over with each opponent, so an empty list resets.
+  useEffect(() => {
+    if (lastSeq === 0 || (listVisible && pageVisible)) setSeenSeq(lastSeq)
+  }, [lastSeq, listVisible, pageVisible])
+
+  const count = received.filter(message => message.seq > seenSeq).length
+  useEffect(() => {
+    if (count === 0) return
+    const title = document.title
+    document.title = `(${count}) ${title}`
+    return () => {
+      document.title = title
+    }
+  }, [count])
+
+  return {
+    count,
+    latest: received.at(-1)?.text ?? '',
+    show: () => list?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+  }
+}
+
+type GameMessagesProps = {
+  messages: GomokuMessage[]
+  onList: (list: HTMLOListElement | null) => void
+}
+
+function GameMessages({ messages, onList }: GameMessagesProps) {
   const { t } = useI18n()
-  const listRef = useRef<HTMLOListElement>(null)
+  const listRef = useRef<HTMLOListElement | null>(null)
+  const setList = useCallback(
+    (list: HTMLOListElement | null) => {
+      listRef.current = list
+      onList(list)
+    },
+    [onList]
+  )
   useEffect(() => {
     const list = listRef.current
     if (list) list.scrollTop = list.scrollHeight
   }, [messages.length])
   return (
-    <ol className="games-messages" ref={listRef}>
+    <ol className="games-messages" ref={setList}>
       {messages.length === 0 && (
         <li className="games-messages-empty">{t('games.chat.empty')}</li>
       )}
@@ -258,6 +333,8 @@ function GomokuPanel() {
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [messageList, setMessageList] = useState<HTMLOListElement | null>(null)
+  const unread = useUnreadMessages(state?.messages ?? [], messageList)
 
   useEffect(() => {
     let cancelled = false
@@ -415,6 +492,7 @@ function GomokuPanel() {
         <p className="games-intro-subtitle">{t('games.gomoku.subtitle')}</p>
         {modeSwitch}
         <p className="games-mode-desc">{t(`games.mode.${mode}.desc`)}</p>
+        <p className="games-mode-desc">{t('games.mode.mixed')}</p>
         <button
           className="btn btn-primary"
           disabled={busy || !state}
@@ -546,7 +624,10 @@ function GomokuPanel() {
           {status === 'searching' ? (
             <p className="games-chat-waiting">{t('games.chat.waiting')}</p>
           ) : (
-            <GameMessages messages={state?.messages ?? []} />
+            <GameMessages
+              messages={state?.messages ?? []}
+              onList={setMessageList}
+            />
           )}
           <ChatComposer
             message={draft}
@@ -600,6 +681,21 @@ function GomokuPanel() {
         </button>
       </div>
       {error && <p className="games-error">{error}</p>}
+      {unread.count > 0 && (
+        <button
+          type="button"
+          className="btn games-unread"
+          onClick={unread.show}
+        >
+          <MessageCircle size={16} />
+          <span className="games-unread-text" role="status">
+            {t('games.chat.new', { text: unread.latest })}
+          </span>
+          {unread.count > 1 && (
+            <span className="games-unread-count">{unread.count}</span>
+          )}
+        </button>
+      )}
     </section>
   )
 }

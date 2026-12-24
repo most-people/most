@@ -1,7 +1,7 @@
 // Random-match Gomoku, most-gomoku/1 (docs/protocol/v2/gomoku.md): two
-// players who picked the same mode meet in that mode's public lobby topic,
-// are paired at random, play one game and may chat in plain text until
-// either side leaves. Every lobby visit uses a new swarm with a random key
+// players meet in one public lobby topic whatever mode each picked, are
+// paired at random, play one game in the initiator's mode and may chat in
+// plain text until either side leaves. Every lobby visit uses a new swarm with a random key
 // pair, and everything lives in memory only. Shared code, so this file
 // imports only node: builtins and relative paths; the caller passes a
 // factory for the swarm, Protomux, compact-encoding and b4a.
@@ -30,7 +30,20 @@ export const GOMOKU_PROPOSE_TIMEOUT_MS = 5000
 export const GOMOKU_PROPOSE_JITTER_MS = 1000
 /** Wait before proposing again once every lobby peer has said no (§4.2). */
 export const GOMOKU_RETRY_MS = 2000
+/**
+ * Re-lookups come quickly at first: two players who enter together can miss
+ * each other in the first query, which takes seconds on the public DHT. A
+ * longer wait means an empty lobby, so they slow down again (§3).
+ */
+export const GOMOKU_FAST_LOOKUP_MS = 1500
+export const GOMOKU_FAST_LOOKUP_WINDOW_MS = 30 * 1000
 export const GOMOKU_LOOKUP_INTERVAL_MS = 5000
+/**
+ * Dials at once. Players who vanished stay announced for a while and each
+ * takes about 10 s to fail; with Hyperswarm's default of 3 a few dozen of
+ * them kept the live opponent queued for a minute (real network, 2026-12-25).
+ */
+export const GOMOKU_MAX_PARALLEL = 32
 export const GOMOKU_RATE_WINDOW_MS = 10 * 1000
 export const GOMOKU_RATE_MAX_FRAMES = 30
 /**
@@ -42,10 +55,27 @@ export const GOMOKU_SEND_MAX_FRAMES = 20
 export const GOMOKU_MAX_KEPT_MESSAGES = 500
 /** Time for a bye to leave before the swarm is destroyed. */
 const BYE_GRACE_MS = 250
+/** Longest a closed swarm is kept to withdraw its announcement (§3). */
+const WITHDRAW_TIMEOUT_MS = 10 * 1000
 const NONCE_REGEX = /^[0-9a-f]{32}$/
 const TWO_32 = 2 ** 32
 
 const utf8Encoder = new TextEncoder()
+
+/**
+ * Leaves the lobby and takes the announcement back. Hyperswarm's own leave()
+ * withdraws nothing when the first announce has not finished, which is the
+ * usual case for a quick match, so this looks the records up and removes
+ * them.
+ */
+async function withdraw(run) {
+  try {
+    await run.swarm.leave?.(run.topic)
+    await run.swarm.dht?.unannounce?.(run.topic, run.swarm.keyPair)
+  } catch {
+    // Offline or already destroyed: the records expire on their own.
+  }
+}
 
 export class GomokuError extends Error {
   constructor(message, code = 'VALIDATION_ERROR') {
@@ -77,9 +107,9 @@ function compareBytes(a, b) {
   return a.length - b.length
 }
 
-/** lobbyTopic = H("gomoku/lobby", mode) (§3). */
-export function deriveLobbyTopic(mode) {
-  return H('gomoku/lobby', mode)
+/** lobbyTopic = H("gomoku/lobby"), one lobby for every mode (§3). */
+export function deriveLobbyTopic() {
+  return H('gomoku/lobby')
 }
 
 /**
@@ -174,6 +204,9 @@ export class GomokuMatch {
   #log
   #timing
   #status = 'idle'
+  // The mode this side picked; #mode is the one on screen, which a match
+  // sets to the initiator's (§4.2).
+  #preferredMode = 'normal'
   #mode = 'normal'
   #endReason = null
   #messages = []
@@ -195,6 +228,9 @@ export class GomokuMatch {
       proposeTimeoutMs: options.proposeTimeoutMs ?? GOMOKU_PROPOSE_TIMEOUT_MS,
       jitterMs: options.jitterMs ?? GOMOKU_PROPOSE_JITTER_MS,
       retryMs: options.retryMs ?? GOMOKU_RETRY_MS,
+      fastLookupMs: options.fastLookupMs ?? GOMOKU_FAST_LOOKUP_MS,
+      fastLookupWindowMs:
+        options.fastLookupWindowMs ?? GOMOKU_FAST_LOOKUP_WINDOW_MS,
       lookupIntervalMs: options.lookupIntervalMs ?? GOMOKU_LOOKUP_INTERVAL_MS,
     }
   }
@@ -212,15 +248,22 @@ export class GomokuMatch {
   }
 
   /**
-   * Enters the lobby of `mode` with a new key pair. A no-op while searching
-   * or matched in the same mode; another mode starts a new search, which a
-   * game still in progress refuses.
+   * Enters the lobby with a new key pair. While searching, another mode only
+   * changes what this side proposes next: the lobby is shared, so the search
+   * goes on. While matched, the mode already picked is a no-op and another
+   * one starts a new search, which a game still in progress refuses.
    */
-  start(mode = this.#mode) {
+  start(mode = this.#preferredMode) {
     this.#ensureAlive()
     if (!isGomokuMode(mode)) throw new GomokuError('Unknown game mode')
     const active = this.#status === 'searching' || this.#status === 'matched'
-    if (active && mode === this.#mode) return this.getState()
+    if (active && mode === this.#preferredMode) return this.getState()
+    if (this.#status === 'searching') {
+      this.#preferredMode = mode
+      this.#mode = mode
+      this.#emit()
+      return this.getState()
+    }
     if (this.#status === 'matched' && this.#game?.state.turn) {
       throw new GomokuError(
         'Finish or leave the game first',
@@ -228,6 +271,7 @@ export class GomokuMatch {
       )
     }
     if (active) this.#closeRun(true)
+    this.#preferredMode = mode
     this.#mode = mode
     this.#messages = []
     this.#game = null
@@ -239,7 +283,7 @@ export class GomokuMatch {
   }
 
   /** Ends the current game (or search) and looks for a new opponent. */
-  next(mode = this.#mode) {
+  next(mode = this.#preferredMode) {
     this.#ensureAlive()
     if (!isGomokuMode(mode)) throw new GomokuError('Unknown game mode')
     this.#closeRun(true)
@@ -387,7 +431,7 @@ export class GomokuMatch {
 
   #openRun() {
     const swarm = this.#createSwarm()
-    const topic = this.#b4a.from(deriveLobbyTopic(this.#mode))
+    const topic = this.#b4a.from(deriveLobbyTopic())
     const run = {
       swarm,
       topic,
@@ -403,6 +447,7 @@ export class GomokuMatch {
       sentFrames: [],
       seenSeq: 0,
       closed: false,
+      withdrawn: null,
     }
     this.#run = run
     swarm.on?.('connection', conn => {
@@ -415,10 +460,16 @@ export class GomokuMatch {
     })
     swarm.on?.('error', () => {})
     run.discovery = swarm.join(topic, { server: true, client: true })
-    run.lookupTimer = setInterval(
-      () => freshLookup(run.discovery),
-      this.#timing.lookupIntervalMs
-    )
+    this.#scheduleLookup(run, 0)
+  }
+
+  #scheduleLookup(run, waited) {
+    const { fastLookupMs, fastLookupWindowMs, lookupIntervalMs } = this.#timing
+    const delay = waited < fastLookupWindowMs ? fastLookupMs : lookupIntervalMs
+    run.lookupTimer = setTimeout(() => {
+      freshLookup(run.discovery)
+      this.#scheduleLookup(run, waited + delay)
+    }, delay)
   }
 
   /** Stops the run; sends bye first when a game is open and asked to. */
@@ -429,17 +480,26 @@ export class GomokuMatch {
     this.#run = null
     this.#clearTimers(run)
     if (sayBye && run.session) run.session.send({ type: 'bye' })
-    const swarm = run.swarm
-    const destroy = () =>
-      Promise.resolve()
-        .then(() => swarm.destroy())
-        .catch(() => {})
-    if (sayBye && run.session) setTimeout(destroy, BYE_GRACE_MS)
-    else destroy()
+    // The swarm outlives its connections until the announcement is gone, or
+    // later players would keep dialling a key nobody answers.
+    let timer = null
+    const timeout = new Promise(resolve => {
+      timer = setTimeout(resolve, WITHDRAW_TIMEOUT_MS)
+      timer.unref?.()
+    })
+    const destroy = async () => {
+      for (const handle of [...run.handles]) this.#drop(handle)
+      await Promise.race([(run.withdrawn ??= withdraw(run)), timeout])
+      clearTimeout(timer)
+      await run.swarm.destroy()
+    }
+    if (sayBye && run.session) {
+      setTimeout(() => destroy().catch(() => {}), BYE_GRACE_MS)
+    } else destroy().catch(() => {})
   }
 
   #clearTimers(run) {
-    clearInterval(run.lookupTimer)
+    clearTimeout(run.lookupTimer)
     clearTimeout(run.proposeTimer)
     clearTimeout(run.pending?.timer)
     run.lookupTimer = null
@@ -527,10 +587,13 @@ export class GomokuMatch {
       candidates[Math.floor(this.#random() * candidates.length)] ||
       candidates[0]
     const nonce = toHex(this.#randomBytes(16))
+    // Kept with the nonce: the user may switch modes before the answer.
+    const mode = this.#preferredMode
     run.state = 'proposing'
     run.pending = {
       handle,
       nonce,
+      mode,
       timer: setTimeout(() => {
         if (run.pending?.nonce !== nonce) return
         run.pending = null
@@ -539,7 +602,7 @@ export class GomokuMatch {
         this.#scheduleProposal(run)
       }, this.#timing.proposeTimeoutMs),
     }
-    handle.send({ type: 'propose', nonce, mode: this.#mode })
+    handle.send({ type: 'propose', nonce, mode })
   }
 
   #onFrame(run, handle, text) {
@@ -585,12 +648,11 @@ export class GomokuMatch {
     if (typeof frame.nonce !== 'string' || !NONCE_REGEX.test(frame.nonce)) {
       return
     }
-    // Lobbies are per mode, so this only trips on a confused peer (§4.2).
-    if (frame.mode !== this.#mode) {
+    // A mode this side does not know cannot be played (§4.2).
+    if (!isGomokuMode(frame.mode)) {
       handle.send({ type: 'decline', nonce: frame.nonce })
       return
     }
-    const mode = this.#mode
     if (run.state === 'idle') {
       clearTimeout(run.proposeTimer)
       run.proposeTimer = null
@@ -598,18 +660,22 @@ export class GomokuMatch {
       handle.send({ type: 'accept', nonce: frame.nonce, salt })
       this.#match(run, handle, {
         initiator: false,
-        seed: deriveGameSeed(mode, frame.nonce, salt),
+        mode: frame.mode,
+        seed: deriveGameSeed(frame.mode, frame.nonce, salt),
       })
     } else if (run.state === 'proposing' && run.pending?.handle === handle) {
       // Both proposed to each other: each side matches on the other's
       // propose, no further frame. The side with the smaller ephemeral
-      // public key is the initiator and its nonce comes first (§4.2).
+      // public key is the initiator: its mode is played and its nonce
+      // comes first (§4.2).
       const local = handle.noise.publicKey
       const remote = handle.noise.remotePublicKey
       const initiator = compareBytes(local, remote) < 0
       const mine = run.pending.nonce
+      const mode = initiator ? run.pending.mode : frame.mode
       this.#match(run, handle, {
         initiator,
+        mode,
         seed: initiator
           ? deriveGameSeed(mode, mine, frame.nonce)
           : deriveGameSeed(mode, frame.nonce, mine),
@@ -630,7 +696,8 @@ export class GomokuMatch {
     ) {
       this.#match(run, handle, {
         initiator: true,
-        seed: deriveGameSeed(this.#mode, pending.nonce, frame.salt),
+        mode: pending.mode,
+        seed: deriveGameSeed(pending.mode, pending.nonce, frame.salt),
       })
       return
     }
@@ -702,7 +769,7 @@ export class GomokuMatch {
         this.#log('bye before the first frame: searching again')
         this.#closeRun(false)
         this.#status = 'idle'
-        this.start(this.#mode)
+        this.start()
         return
       }
       this.#end(run, 'left')
@@ -717,20 +784,21 @@ export class GomokuMatch {
     this.#drop(handle)
   }
 
-  #match(run, handle, { initiator, seed }) {
+  #match(run, handle, { initiator, mode, seed }) {
     clearTimeout(run.pending?.timer)
     clearTimeout(run.proposeTimer)
-    clearInterval(run.lookupTimer)
+    clearTimeout(run.lookupTimer)
     run.proposeTimer = null
     run.lookupTimer = null
     run.pending = null
     run.state = 'matched'
     run.session = handle
-    Promise.resolve(run.swarm.leave?.(run.topic)).catch(() => {})
+    run.withdrawn = withdraw(run)
     for (const other of [...run.handles]) {
       if (other !== handle) this.#drop(other)
     }
-    const setup = deriveGameSetup(this.#mode, seed)
+    this.#mode = mode
+    const setup = deriveGameSetup(mode, seed)
     const theirs = setup.initiatorColor === BLACK ? WHITE : BLACK
     this.#game = {
       state: createGame(setup.cells),

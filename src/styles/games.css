@@ -358,6 +358,31 @@
   border-radius: var(--radius-md);
 }
 
+/* New opponent message while the list is off screen. */
+.games-unread {
+  position: fixed;
+  bottom: var(--space-6);
+  left: 50%;
+  z-index: 100;
+  max-width: min(420px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  border-color: var(--accent);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+}
+
+.games-unread-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.games-unread-count {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* Reuses the chat composer, blended into the page like /send/. */
 .games-chat-column .chat-input-area {
   padding: 0;

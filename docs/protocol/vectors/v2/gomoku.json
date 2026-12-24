@@ -1,10 +1,6 @@
 {
   "description": "Random-match Gomoku most-gomoku/1 (v2/gomoku.md), computed with a standalone node:crypto script (scripts/protocol-vectors/v2_gomoku.mjs) that does not import the implementation. Frames are the protomux string payloads. Boards are 15 x 15, cell = row * 15 + column; stones lists every non-empty cell (1 black, 2 white, 3 blocked).",
-  "lobbyTopics": {
-    "normal": "355dc15af1107fb2c694c181a3f959e2afb62854f36fda62b5f2e5a12e8ca154",
-    "opening": "1ad899840d0191b82e249911c0aedd8c93faf9036f813520399c8ca8c25d6d96",
-    "blocked": "1d183711e37b8be7746cb203e2a70d47e0dcabeb3de15f11f40bb035078aa77c"
-  },
+  "lobbyTopic": "0017f5341cd96a8149ff3f7477051ef81545cfffec9ba60209a06c1cb117d79e",
   "frames": {
     "propose": "{\"type\":\"propose\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\",\"mode\":\"blocked\"}",
     "accept": "{\"type\":\"accept\",\"version\":1,\"nonce\":\"00112233445566778899aabbccddeeff\",\"salt\":\"ffeeddccbbaa99887766554433221100\"}",

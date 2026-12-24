@@ -35,7 +35,11 @@ import {
   ACCOUNT_HELLO_TYPE,
   AccountSyncLog,
 } from '../../server/src/core/accountSyncLog.js'
-import { GomokuError, GomokuMatch } from '../../server/src/core/gomokuMatch.js'
+import {
+  GOMOKU_MAX_PARALLEL,
+  GomokuError,
+  GomokuMatch,
+} from '../../server/src/core/gomokuMatch.js'
 import nacl from 'tweetnacl'
 import {
   CHANNEL_MESSAGE_LIMIT,
@@ -4025,7 +4029,11 @@ export class MobileP2PCore {
         this.#createSwarm({
           seed: randomBytes(32),
           maxPeers: 16,
+          maxParallel: GOMOKU_MAX_PARALLEL,
           bootstrap: this.#bootstrap,
+          // DHT nodes already known, so the search need not find them again
+          // (gomoku.md §2).
+          nodes: this.#chatSwarm?.dht?.toArray?.() ?? [],
           firewall: () => false,
           connectionKeepAlive: 5000,
           relayThrough: this.#relayThrough,

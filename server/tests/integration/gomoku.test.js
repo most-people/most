@@ -100,11 +100,17 @@ it('matches two players, plays moves, chats and starts over after one leaves', a
   // A second user of the same node can be matched with Alice on "next".
   one.nextGomoku(ALICE)
   assert.equal(one.getGomoku(ALICE).game, null)
-  two.startGomoku(CAROL, 'blocked')
+  // Modes share one lobby: Carol picked another one.
+  two.startGomoku(CAROL, 'normal')
   await waitFor(
     () =>
       one.getGomoku(ALICE).status === 'matched' &&
       two.getGomoku(CAROL).status === 'matched'
+  )
+  assert.equal(one.getGomoku(ALICE).mode, two.getGomoku(CAROL).mode)
+  assert.deepEqual(
+    one.getGomoku(ALICE).game.cells,
+    two.getGomoku(CAROL).game.cells
   )
 
   // Carol's message is filtered; Alice blocks her: the game ends on both

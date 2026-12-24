@@ -15,6 +15,7 @@ export const zhCNGamesMessages = {
   'games.mode.opening.desc':
     '开局前在中央随机摆好黑白各 2–3 颗，每局起点都不一样。',
   'games.mode.blocked.desc': '随机封掉 6–10 个点不能落子，挡住常见的连线。',
+  'games.mode.mixed': '选不同模式的人也会互相匹配，按其中一方选的模式开局。',
   'games.mode.locked': '这局下完才能换模式',
   'games.notice':
     '仅限 18 岁以上。开始即表示你了解对方能看到你的 IP 地址。聊天会过滤不当用语；遇到骚扰可以举报或屏蔽对方。',
@@ -50,6 +51,7 @@ export const zhCNGamesMessages = {
   'games.chat.placeholder': '和对手说点什么',
   'games.chat.waiting': '匹配到对手后可以聊天',
   'games.chat.empty': '还没有消息',
+  'games.chat.new': '对手：{text}',
   'games.error.load': '无法读取对局状态',
   'games.error.action': '操作失败',
   'games.error.rateLimited': '发得太快了，稍等几秒再发',
@@ -77,6 +79,7 @@ export const zhTWGamesMessages = {
   'games.mode.opening.desc':
     '開局前在中央隨機擺好黑白各 2–3 顆，每局起點都不一樣。',
   'games.mode.blocked.desc': '隨機封掉 6–10 個點不能落子，擋住常見的連線。',
+  'games.mode.mixed': '選不同模式的人也會互相配對，按其中一方選的模式開局。',
   'games.mode.locked': '這局下完才能換模式',
   'games.notice':
     '僅限 18 歲以上。開始即表示你了解對方能看到你的 IP 位址。聊天會過濾不當用語；遇到騷擾可以檢舉或封鎖對方。',
@@ -112,6 +115,7 @@ export const zhTWGamesMessages = {
   'games.chat.placeholder': '和對手說點什麼',
   'games.chat.waiting': '配對到對手後可以聊天',
   'games.chat.empty': '還沒有訊息',
+  'games.chat.new': '對手：{text}',
   'games.error.load': '無法讀取對局狀態',
   'games.error.action': '操作失敗',
   'games.error.rateLimited': '發得太快了，稍等幾秒再發',
@@ -140,6 +144,8 @@ export const enGamesMessages = {
     '2–3 stones of each color start in random places near the center, so no two games start alike.',
   'games.mode.blocked.desc':
     '6–10 random points are closed and break up the usual lines.',
+  'games.mode.mixed':
+    'Players who pick different modes can be matched; the game uses one side’s mode.',
   'games.mode.locked': 'Finish this game before changing the mode',
   'games.notice':
     '18+ only. By starting you understand the other player can see your IP address. Chat is filtered for offensive words; you can report or block a player who harasses you.',
@@ -177,6 +183,7 @@ export const enGamesMessages = {
   'games.chat.placeholder': 'Say something to your opponent',
   'games.chat.waiting': 'Chat opens once you have an opponent',
   'games.chat.empty': 'No messages yet',
+  'games.chat.new': 'Opponent: {text}',
   'games.error.load': 'Could not read the game',
   'games.error.action': 'Something went wrong',
   'games.error.rateLimited': 'You are sending too fast; wait a few seconds',

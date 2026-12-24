@@ -169,11 +169,7 @@ const setupCase = (mode, initiatorNonce, responderNonce) => {
 const vectors = {
   description:
     'Random-match Gomoku most-gomoku/1 (v2/gomoku.md), computed with a standalone node:crypto script (scripts/protocol-vectors/v2_gomoku.mjs) that does not import the implementation. Frames are the protomux string payloads. Boards are 15 x 15, cell = row * 15 + column; stones lists every non-empty cell (1 black, 2 white, 3 blocked).',
-  lobbyTopics: {
-    normal: H('gomoku/lobby', Buffer.from('normal')).toString('hex'),
-    opening: H('gomoku/lobby', Buffer.from('opening')).toString('hex'),
-    blocked: H('gomoku/lobby', Buffer.from('blocked')).toString('hex'),
-  },
+  lobbyTopic: H('gomoku/lobby').toString('hex'),
   frames: {
     propose: frame({ type: 'propose', nonce: NONCE, mode: 'blocked' }),
     accept: frame({ type: 'accept', nonce: NONCE, salt: SALT }),

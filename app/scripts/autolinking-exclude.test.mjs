@@ -21,10 +21,9 @@ test('inkbox excludes notification, voice and background modules', () => {
 })
 
 test('features that are not declared keep their modules', () => {
-  assert.deepEqual(
-    resolveAutolinkingExclude({ features: { chat: false } }),
-    ['expo-notifications']
-  )
+  assert.deepEqual(resolveAutolinkingExclude({ features: { chat: false } }), [
+    'expo-notifications',
+  ])
 })
 
 test('profiles that keep chat or background seeding link the module', () => {

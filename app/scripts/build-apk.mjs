@@ -332,7 +332,9 @@ if (!buildAppBundle && autolinkingExclude.length > 0) {
   console.log('[android] verifying APK has no auto-start or push components...')
   const manifest = dumpApkManifest(packageSource)
   verifyNoAutoStartComponents(manifest)
-  console.log('[android] verifying APK has no permissions of excluded modules...')
+  console.log(
+    '[android] verifying APK has no permissions of excluded modules...'
+  )
   verifyExcludedPackagePermissions(manifest, autolinkingExclude)
 }
 

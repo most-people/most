@@ -133,6 +133,15 @@ class FakeSwarm extends EventEmitter {
     this.joined = []
     this.left = []
     this.destroyed = false
+    this.keyPair = { publicKey: this.publicKey }
+    this.withdrawn = []
+    this.dht = {
+      unannounce: async (topic, keyPair) => {
+        assert.equal(this.destroyed, false)
+        assert.equal(keyPair, this.keyPair)
+        this.withdrawn.push(Buffer.from(topic).toString('hex'))
+      },
+    }
   }
 
   join(topic) {
@@ -177,6 +186,7 @@ function createNode(options = {}) {
     jitterMs: 0,
     retryMs: 20,
     proposeTimeoutMs: 100,
+    fastLookupMs: 60_000,
     lookupIntervalMs: 60_000,
     onUpdate: state => updates.push(state),
     ...options,
@@ -212,10 +222,11 @@ function sentOn(conn) {
 }
 
 describe('gomoku match helpers', () => {
-  it('derives one lobby topic per mode (§3.1)', () => {
-    for (const [mode, topic] of Object.entries(VECTORS.lobbyTopics)) {
-      assert.equal(Buffer.from(deriveLobbyTopic(mode)).toString('hex'), topic)
-    }
+  it('derives the lobby topic shared by every mode (§3.1)', () => {
+    assert.equal(
+      Buffer.from(deriveLobbyTopic()).toString('hex'),
+      VECTORS.lobbyTopic
+    )
   })
 
   it('encodes every vector frame byte for byte', () => {
@@ -271,7 +282,7 @@ describe('GomokuMatch lobby and chat', () => {
     const b = createNode()
     a.match.start()
     b.match.start()
-    const lobby = Buffer.from(deriveLobbyTopic('normal')).toString('hex')
+    const lobby = Buffer.from(deriveLobbyTopic()).toString('hex')
     assert.deepEqual(a.swarm.joined, [lobby])
     connect(a.swarm, b.swarm)
     await waitFor(
@@ -369,6 +380,66 @@ describe('GomokuMatch lobby and chat', () => {
     assert.ok(sentOn(aSide).some(f => f.type === 'propose'))
     a.match.destroy()
     b.match.destroy()
+  })
+
+  it('looks up quickly at first, then slows down, and stops on a match (§3)', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const a = createNode({
+      fastLookupMs: 1500,
+      fastLookupWindowMs: 3000,
+      lookupIntervalMs: 5000,
+    })
+    let lookups = 0
+    const join = FakeSwarm.prototype.join
+    t.mock.method(FakeSwarm.prototype, 'join', function (topic) {
+      join.call(this, topic)
+      return {
+        // freshLookup refreshes twice; count each call once.
+        refresh: () => {
+          lookups += 0.5
+          return Promise.resolve()
+        },
+      }
+    })
+    const pass = async ms => {
+      t.mock.timers.tick(ms)
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    a.match.start()
+    await pass(1500)
+    assert.equal(lookups, 1)
+    await pass(1500)
+    assert.equal(lookups, 2)
+    await pass(4999)
+    assert.equal(lookups, 2)
+    await pass(1)
+    assert.equal(lookups, 3)
+    const { deliver } = scriptedPeer(a)
+    deliver({ type: 'propose', nonce: 'a'.repeat(32), mode: 'normal' })
+    assert.equal(a.match.getState().status, 'matched')
+    await pass(20_000)
+    assert.equal(lookups, 3)
+    a.match.destroy()
+  })
+
+  it('withdraws its announcement once, on a match or when leaving (§3)', async () => {
+    const lobby = Buffer.from(deriveLobbyTopic()).toString('hex')
+    const { a, b } = await matchedPair()
+    await waitFor(() => a.swarm.withdrawn.length === 1)
+    assert.deepEqual(a.swarm.withdrawn, [lobby])
+    assert.equal(a.swarm.destroyed, false)
+    const swarm = a.swarm
+    a.match.leave()
+    await waitFor(() => swarm.destroyed)
+    assert.equal(swarm.withdrawn.length, 1)
+    b.match.destroy()
+
+    // Leaving while still searching: withdrawn before the swarm goes.
+    const c = createNode()
+    c.match.start()
+    c.match.leave()
+    await waitFor(() => c.swarm.destroyed)
+    assert.deepEqual(c.swarm.withdrawn, [lobby])
   })
 
   it('gives up on a silent peer after the propose timeout', async () => {
@@ -702,21 +773,82 @@ describe('GomokuMatch game', () => {
     }
   })
 
-  it('only matches players of the same mode', async () => {
+  it('matches different modes and plays the proposer’s (S6)', async () => {
+    // b never gets to propose, so a is the initiator.
     const a = createNode()
-    const b = createNode()
-    a.match.start('normal')
-    b.match.start('blocked')
-    assert.notDeepEqual(a.swarm.joined, b.swarm.joined)
-    // Even if they meet anyway, the mode check declines the proposal.
-    const [left, right] = connect(a.swarm, b.swarm)
-    await waitFor(() =>
-      [...sentOn(left), ...sentOn(right)].some(f => f.type === 'decline')
+    const b = createNode({ jitterMs: 1_000_000, random: () => 0.9 })
+    a.match.start('blocked')
+    b.match.start('normal')
+    assert.deepEqual(a.swarm.joined, b.swarm.joined)
+    connect(a.swarm, b.swarm)
+    await waitFor(
+      () =>
+        a.match.getState().status === 'matched' &&
+        b.match.getState().status === 'matched'
     )
-    assert.equal(a.match.getState().status, 'searching')
-    assert.equal(b.match.getState().status, 'searching')
+    const one = a.match.getState()
+    const two = b.match.getState()
+    assert.equal(one.mode, 'blocked')
+    assert.equal(two.mode, 'blocked')
+    assert.deepEqual(one.game.cells, two.game.cells)
+    assert.ok(one.game.cells.includes(BLOCKED))
+    assert.notEqual(one.game.myColor, two.game.myColor)
+    // The next search goes back to the mode b picked.
+    b.match.next()
+    assert.equal(b.match.getState().mode, 'normal')
     a.match.destroy()
     b.match.destroy()
+  })
+
+  it('plays the smaller key’s mode when different modes cross (S5, S6)', async () => {
+    for (const mineSmaller of [true, false]) {
+      const a = createNode({ proposeTimeoutMs: 10_000 })
+      a.match.start('blocked')
+      const { conn, deliver } = scriptedPeer(a)
+      conn.publicKey = Buffer.alloc(32, mineSmaller ? 1 : 2)
+      conn.remotePublicKey = Buffer.alloc(32, mineSmaller ? 2 : 1)
+      await waitFor(() => sentOn(conn).some(f => f.type === 'propose'))
+      const mine = sentOn(conn)[0].nonce
+      const theirs = 'a'.repeat(32)
+      deliver({ type: 'propose', nonce: theirs, mode: 'opening' })
+      const mode = mineSmaller ? 'blocked' : 'opening'
+      const nonces = mineSmaller ? [mine, theirs] : [theirs, mine]
+      const state = a.match.getState()
+      assert.equal(state.status, 'matched')
+      assert.equal(state.mode, mode)
+      assert.deepEqual(state.game.cells, [
+        ...deriveGameSetup(mode, deriveGameSeed(mode, ...nonces)).cells,
+      ])
+      a.match.destroy()
+    }
+  })
+
+  it('plays the proposed mode when the user switches before the answer', async () => {
+    const a = createNode({ proposeTimeoutMs: 10_000 })
+    a.match.start('blocked')
+    const { conn, deliver } = scriptedPeer(a)
+    await waitFor(() => sentOn(conn).some(f => f.type === 'propose'))
+    const { nonce } = sentOn(conn)[0]
+    a.match.start('normal')
+    const salt = 'b'.repeat(32)
+    deliver({ type: 'accept', nonce, salt })
+    const state = a.match.getState()
+    assert.equal(state.mode, 'blocked')
+    assert.deepEqual(state.game.cells, [
+      ...deriveGameSetup('blocked', deriveGameSeed('blocked', nonce, salt))
+        .cells,
+    ])
+    a.match.destroy()
+  })
+
+  it('declines a proposal for a mode it does not know', () => {
+    const a = createNode()
+    a.match.start()
+    const { conn, deliver } = scriptedPeer(a)
+    deliver({ type: 'propose', nonce: 'c'.repeat(32), mode: 'fast' })
+    assert.equal(sentOn(conn).at(-1).type, 'decline')
+    assert.equal(a.match.getState().status, 'searching')
+    a.match.destroy()
   })
 
   it('relays moves, keeps boards equal and ends on five in a row (S7)', async () => {
@@ -809,8 +941,9 @@ describe('GomokuMatch game', () => {
     a.match.start('normal')
     a.match.start('opening')
     assert.equal(a.match.getState().mode, 'opening')
-    assert.equal(a.swarms.length, 2)
-    await waitFor(() => a.swarms[0].destroyed)
+    // The lobby is shared: switching does not start the search over.
+    assert.equal(a.swarms.length, 1)
+    assert.equal(a.swarm.destroyed, false)
     assert.throws(() => a.match.start('fast'), { code: 'VALIDATION_ERROR' })
     a.match.destroy()
 
