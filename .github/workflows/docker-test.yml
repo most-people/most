@@ -1,0 +1,66 @@
+name: Docker test
+
+# Builds the image and checks that it runs. Publishes nothing.
+on:
+  push:
+    branches: ['ci/slim-image']
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package-lock.json
+      - scripts/prune-prebuilds.mjs
+      - .github/workflows/docker-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Image on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t mostbox-test .
+
+      - name: Report size
+        run: |
+          docker image inspect -f '{{.Architecture}} {{.Size}} bytes' mostbox-test
+          echo "compressed: $(docker save mostbox-test | gzip -1 | wc -c) bytes"
+          docker run --rm mostbox-test sh -c 'du -sm node_modules out public server; du -sm node_modules/* node_modules/@*/* | sort -rn | head -40'
+
+      - name: Start with the limits of a small box
+        run: |
+          docker run -d --name box --memory 1g --cpus 1 -p 1976:1976 mostbox-test
+          for i in $(seq 60); do
+            curl -fsS -m 5 http://127.0.0.1:1976/api/node/status && break
+            sleep 1
+          done
+          curl -fsS -m 5 http://127.0.0.1:1976/api/node/status > /dev/null
+          curl -fsS -m 5 http://127.0.0.1:1976/ | grep -qi '<html'
+          docker restart box
+          for i in $(seq 60); do
+            curl -fsS -m 5 http://127.0.0.1:1976/api/node/status > /dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+
+      - name: Transfer files and sync accounts inside the image
+        run: |
+          docker run --rm mostbox-test node --test \
+            server/tests/integration/lateSeed.test.js \
+            server/tests/integration/accountSyncNetwork.test.js \
+            server/tests/integration/holdingRecovery.test.js
+
+      - name: Container log
+        if: always()
+        run: docker logs box
