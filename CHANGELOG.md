@@ -14,6 +14,12 @@ All notable changes to MostBox are documented in this file.
 - Gomoku finds an opponent sooner: the search starts from the DHT nodes the app already knows and looks again every 1.5 seconds for the first 30 seconds (every 5 before).
 - Gomoku players who picked different modes can now be matched; the game uses the mode of the side that proposed it. Switching modes while searching no longer starts the search over. The lobby topic changed, so 0.9.2 and earlier are not matched with this version (draft protocol `most-gomoku/1`).
 
+### Fixed
+
+- Android and iOS: signing in to another account on the same phone no longer adds the previous account's groups and files to the new account, nor syncs them to its other devices. Each account sees and syncs only its own groups, files and transfer history; the previous account's data stays on the phone and is back when it signs in again. Items made signed out stay on the phone and are synced only once an account uses them. Records already merged by earlier versions are not separated.
+- A downloaded file is stored once instead of twice: the copy read from the other device is removed as soon as the file is verified. Space taken by files downloaded with earlier versions is not given back.
+- Android and iOS: typing the next message while one is being sent no longer sends the first one again.
+
 ## [0.9.2] - 2026-12-24
 
 ### Added
