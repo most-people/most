@@ -12,10 +12,13 @@ function readRepoFile(relativePath) {
 }
 
 describe('Docker packaging', () => {
-  test('builds an amd64 runtime image that starts the daemon without npm at runtime', () => {
+  test('builds a runtime image that starts the daemon without npm at runtime', () => {
     const dockerfile = readRepoFile('Dockerfile')
 
-    assert.match(dockerfile, /^FROM node:24-bookworm AS build/m)
+    assert.match(
+      dockerfile,
+      /^FROM --platform=\$BUILDPLATFORM node:24-bookworm AS build/m
+    )
     assert.match(dockerfile, /^FROM node:24-bookworm AS runtime/m)
     assert.match(dockerfile, /RUN npm ci\b/)
     // npm ci runs postinstall, which needs every runtime patch script.
@@ -37,6 +40,15 @@ describe('Docker packaging', () => {
     )
   })
 
+  test('drops root before starting the daemon', () => {
+    const dockerfile = readRepoFile('Dockerfile')
+    const entrypoint = readRepoFile('docker-entrypoint.sh')
+
+    assert.match(dockerfile, /ENTRYPOINT \["docker-entrypoint\.sh"\]/)
+    assert.match(entrypoint, /^#!\/bin\/sh\n/)
+    assert.match(entrypoint, /exec setpriv --reuid=node --regid=node/)
+  })
+
   test('ships a Feiniu OS compose example with host networking and persistent data', () => {
     const compose = readRepoFile('docker-compose.example.yml')
     const version = JSON.parse(readRepoFile('package.json')).version
@@ -51,12 +63,12 @@ describe('Docker packaging', () => {
     assert.match(compose, /\/vol1\/docker\/mostbox\/home:\/data/)
   })
 
-  test('publishes only linux/amd64 images to GHCR on release tags', () => {
+  test('publishes linux/amd64 and linux/arm64 images to GHCR on release tags', () => {
     const workflow = readRepoFile('.github/workflows/docker.yml')
 
     assert.match(workflow, /packages: write/)
     assert.match(workflow, /ghcr\.io\/most-people\/most-box/)
-    assert.match(workflow, /platforms: linux\/amd64/)
+    assert.match(workflow, /platforms: linux\/amd64,linux\/arm64/)
     assert.match(workflow, /type=raw,value=latest/)
     assert.match(workflow, /type=semver,pattern=\{\{version\}\}/)
   })
