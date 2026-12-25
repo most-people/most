@@ -13,7 +13,16 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 COPY scripts/patch-unixfs-runtime.mjs scripts/patch-hyperswarm-runtime.mjs scripts/patch-hyperdht-runtime.mjs scripts/prune-prebuilds.mjs ./scripts/
-RUN npm ci --omit=dev && node scripts/prune-prebuilds.mjs
+# The pages are already built into out/, so the packages used only to build
+# them stay out of the image; the server does not import them.
+RUN npm ci --omit=dev \
+  && npm uninstall --no-save --omit=dev \
+    @scalar/api-reference-react \
+    @tanstack/react-router \
+    @tanstack/react-start \
+    @tanstack/react-table \
+    jszip \
+  && node scripts/prune-prebuilds.mjs
 
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app

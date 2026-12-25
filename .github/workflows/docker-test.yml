@@ -34,9 +34,8 @@ jobs:
 
       - name: Report size
         run: |
-          docker image inspect -f '{{.Architecture}} {{.Size}} bytes' mostbox-test
+          docker run --rm mostbox-test sh -c 'uname -m; echo "unpacked MB: $(du -smx / | cut -f1)"; du -sm node_modules out'
           echo "compressed: $(docker save mostbox-test | gzip -1 | wc -c) bytes"
-          docker run --rm mostbox-test sh -c 'du -sm node_modules out public server; du -sm node_modules/* node_modules/@*/* | sort -rn | head -40'
 
       - name: Start with the limits of a small box
         run: |
@@ -57,7 +56,9 @@ jobs:
       - name: Transfer files and sync accounts inside the image
         run: |
           docker run --rm mostbox-test node --test \
+            server/tests/integration/engine.test.js \
             server/tests/integration/lateSeed.test.js \
+            server/tests/integration/quickSend.test.js \
             server/tests/integration/accountSyncNetwork.test.js \
             server/tests/integration/holdingRecovery.test.js
 
