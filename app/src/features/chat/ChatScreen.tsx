@@ -106,6 +106,7 @@ import {
   getRemainingHiddenConversations,
   markConversationRead,
   setConversationDraft,
+  clearSentDraft,
   blockAuthor,
   unblockAuthor,
   withoutBlockedMessages,
@@ -1324,9 +1325,7 @@ export function ChatScreen({
       if (selectedChannelRef.current === targetChannel)
         setMessages(current => mergeChatMessages(current, [message]))
       conversation.update(state =>
-        getConversationDraft(state, targetChannel).trim() === content
-          ? setConversationDraft(state, targetChannel, '')
-          : state
+        clearSentDraft(state, targetChannel, content)
       )
     } catch (error) {
       if (scopeRef.current !== scope) return
