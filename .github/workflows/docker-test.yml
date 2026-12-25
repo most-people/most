@@ -3,7 +3,13 @@ name: Docker test
 # Builds the image and checks that it runs. Publishes nothing.
 on:
   push:
-    branches: ['ci/slim-image']
+    branches: [main, pre]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package-lock.json
+      - scripts/prune-prebuilds.mjs
+      - .github/workflows/docker-test.yml
   pull_request:
     paths:
       - Dockerfile
