@@ -220,19 +220,12 @@
   padding: 6px;
   border-radius: 6px;
   color: var(--text-muted);
-  opacity: 0;
+  opacity: 0.5;
 
-  &:hover {
-    color: var(--text-primary);
-  }
-
-  .chat-message:hover &,
+  &:hover,
   &:focus-visible {
+    color: var(--text-primary);
     opacity: 1;
-  }
-
-  @media (hover: none) {
-    opacity: 0.6;
   }
 }
 
