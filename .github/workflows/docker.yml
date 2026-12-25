@@ -12,38 +12,7 @@ permissions:
 
 jobs:
   smoke:
-    name: Smoke test ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Build image
-        run: docker build -t mostbox-smoke .
-
-      - name: Start as an unprivileged user on root-owned data
-        run: |
-          mkdir -p "$RUNNER_TEMP/data/most-data"
-          echo kept > "$RUNNER_TEMP/data/most-data/smoke.txt"
-          sudo chown -R root:root "$RUNNER_TEMP/data"
-          docker run -d --name smoke --network host -v "$RUNNER_TEMP/data:/data" mostbox-smoke
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:1976/api/node/status
-          test "$(docker exec smoke awk '/^Uid:/{print $2}' /proc/1/status)" = 1000
-          test "$(docker exec smoke stat -c %u /data/most-data/smoke.txt)" = 1000
-          docker restart smoke
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:1976/api/node/status
-
-      - name: Show container log
-        if: failure()
-        run: docker logs smoke
+    uses: ./.github/workflows/docker-smoke.yml
 
   publish:
     name: Publish linux/amd64 and linux/arm64 image
