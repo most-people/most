@@ -31,6 +31,7 @@ import {
   parseMostLink,
   buildMostLink,
 } from './core/cid.js'
+import { dropSourceCopy } from './core/sourceCopy.js'
 import { ACCOUNT_HELLO_TYPE, AccountSync } from './node/accountSync.js'
 import {
   compareChannelHistoryEntries,
@@ -1824,6 +1825,14 @@ export class MostBoxEngine extends EventEmitter {
               const { cid: downloadedCid, size: downloadedSize } =
                 await calculateCid(tempPath)
               const downloadedCidString = downloadedCid.toString()
+              if (!source.local) {
+                const error = await dropSourceCopy(sourceDrive, entry.key)
+                if (error) {
+                  console.warn(
+                    `[MostBox] Failed to free the seed's copy of ${cidString}: ${error.message}`
+                  )
+                }
+              }
 
               if (downloadedCidString !== cidString) {
                 sourceMismatch = new IntegrityError(

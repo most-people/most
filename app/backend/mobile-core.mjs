@@ -12,6 +12,7 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { dropSourceCopy } from '../../server/src/core/sourceCopy.js'
 import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
 import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
@@ -1545,6 +1546,15 @@ export class MobileP2PCore {
               })
             }
           )
+          if (!source.local) {
+            const error = await dropSourceCopy(source.drive, driveKey)
+            if (error) {
+              this.#log(
+                'warn',
+                `Failed to free the seed's copy of ${cid.slice(0, 16)}: ${error.message}`
+              )
+            }
+          }
           this.#assertDownloadActive(requestId)
           if (downloaded.cid !== cid) {
             safeRm(tempPath)
