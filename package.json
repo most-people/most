@@ -217,7 +217,12 @@
         }
       ],
       "icon": "public/logo-512.png",
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "entitlements": "packaging/mac/entitlements.plist",
+      "entitlementsInherit": "packaging/mac/entitlements.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MostBox uses the microphone when you speak in a voice room."
+      }
     },
     "dmg": {
       "contents": [

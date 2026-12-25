@@ -56,8 +56,8 @@ module.exports = async function afterPack(context) {
   const arch = normalizeArch(context.arch)
   const target = `${platform}-${arch}`
   const nodeModulesDir = path.join(
-    context.appOutDir,
-    'resources',
+    // macOS keeps resources inside the .app bundle.
+    context.packager.getResourcesDir(context.appOutDir),
     'app.asar.unpacked',
     'node_modules'
   )

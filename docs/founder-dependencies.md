@@ -39,16 +39,16 @@ P2P 核心（`server/src`、`app/backend`）**没有**依赖创始人运营的�
 
 这部分属于阶段 5.5「维护与发布交接」，接手者需要用自己的账号和签名替换，不能也不应共享：
 
-| 项              | 位置                                                                               | 风险                                                                             |
-| --------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| GitHub Releases | `.github/workflows/release.yml`                                                    | 下载回退链接依赖 `most-people/most` 仓库                                         |
-| npm `most-box`  | `release.yml:85-125`（OIDC 可信发布）                                              | npm 分发绑定在创始人的包所有权上                                                 |
-| Android 签名    | `release.yml:327-343` secrets；`app/scripts/verify-apk-signature.mjs` 固定证书指纹 | 密钥库丢失后，新包无法覆盖安装已有版本；第三方发行必须换签名，用户需要重装或迁移 |
-| Cloudflare R2   | `release.yml:396-560`、`verify-r2-release.yml`；`R2_*` secrets                     | 为 R4、R6 的更新清单供数                                                         |
-| Docker 镜像     | `.github/workflows/docker.yml`；`docker-compose.example.yml`                       | `ghcr.io/most-people/most-box` 绑定 GitHub 组织                                  |
-| 商店与 EAS      | `app/eas.json`、`app/app.json`、`product-profiles.json`                            | 包名、Bundle ID 和商店账号属于创始人与公司（已在已知限制中说明）                 |
-| 网页托管        | `public/_redirects`（静态托管）；部署流程不在仓库中                                | `most.box` 的部署方式在仓库里看不到，接手者无法复现；需要补充公开的部署说明      |
-| 桌面签名        | CI 中无 Windows/macOS 签名配置                                                     | 桌面包目前未签名，接手不涉及签名私钥，但用户无法验证发布者                       |
+| 项              | 位置                                                                                                  | 风险                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| GitHub Releases | `.github/workflows/release.yml`                                                                       | 下载回退链接依赖 `most-people/most` 仓库                                                    |
+| npm `most-box`  | `release.yml:85-125`（OIDC 可信发布）                                                                 | npm 分发绑定在创始人的包所有权上                                                            |
+| Android 签名    | `release.yml:327-343` secrets；`app/scripts/verify-apk-signature.mjs` 固定证书指纹                    | 密钥库丢失后，新包无法覆盖安装已有版本；第三方发行必须换签名，用户需要重装或迁移            |
+| Cloudflare R2   | `release.yml:396-560`、`verify-r2-release.yml`；`R2_*` secrets                                        | 为 R4、R6 的更新清单供数                                                                    |
+| Docker 镜像     | `.github/workflows/docker.yml`；`docker-compose.example.yml`                                          | `ghcr.io/most-people/most-box` 绑定 GitHub 组织                                             |
+| 商店与 EAS      | `app/eas.json`、`app/app.json`、`product-profiles.json`                                               | 包名、Bundle ID 和商店账号属于创始人与公司（已在已知限制中说明）                            |
+| 网页托管        | `public/_redirects`（静态托管）；部署流程不在仓库中                                                   | `most.box` 的部署方式在仓库里看不到，接手者无法复现；需要补充公开的部署说明                 |
+| 桌面签名        | Windows 无签名配置；macOS 见 `release.yml` 的 `build-mac`，`MOSTBOX_MAC_*`、`MOSTBOX_APPLE_*` secrets | macOS 证书和公证密钥属于公司 Apple 账号，第三方发行须换成自己的；Windows 用户无法验证发布者 |
 
 ## 三、处理进度
 

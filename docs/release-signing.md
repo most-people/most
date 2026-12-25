@@ -42,4 +42,4 @@ node scripts/release-signing.mjs keygen --out <离线目录>/mostbox-release-key
 
 - 签名只保护清单内容（版本、下载地址、大小、CID）。用户点击“立即下载”后由浏览器下载安装包，应用不校验安装包本身；需要时可用 MostBox 计算安装包 CID 与清单对照。
 - 网页下载页（`src/lib/downloadOptions.ts`）读取同一清单但不验签。
-- 桌面安装包本身仍未做 Windows / macOS 代码签名。
+- Windows 安装包仍未做代码签名。macOS 安装包由 Release workflow 用 Developer ID 签名并公证，与清单签名相互独立；0.9.2 及更早版本未签名。
