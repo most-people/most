@@ -36,17 +36,27 @@ jobs:
       - name: Build image
         run: docker build -t mostbox-smoke .
 
-      - name: Start as an unprivileged user on root-owned data
+      - name: Upgrade root-owned data to the unprivileged user
         run: |
-          mkdir -p "$RUNNER_TEMP/data/most-data"
-          echo kept > "$RUNNER_TEMP/data/most-data/smoke.txt"
-          sudo chown -R root:root "$RUNNER_TEMP/data"
-          docker run -d --name smoke --network host -v "$RUNNER_TEMP/data:/data" mostbox-smoke
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:1976/api/node/status
+          node_id() {
+            curl -fsS --retry 30 --retry-delay 2 --retry-all-errors \
+              http://127.0.0.1:1976/api/node/status | jq -er .nodeId
+          }
+          data="$RUNNER_TEMP/data"
+          run="docker run -d --name smoke --network host -v $data:/data"
+
+          # Images up to 0.9.2 ran the daemon as root.
+          $run --entrypoint node mostbox-smoke server/cli.js --host 0.0.0.0
+          before="$(node_id)"
+          test "$(docker exec smoke stat -c %u /data/most-data/CORESTORE)" = 0
+          docker stop smoke && docker rm smoke
+
+          $run mostbox-smoke
+          test "$(node_id)" = "$before"
           test "$(docker exec smoke awk '/^Uid:/{print $2}' /proc/1/status)" = 1000
-          test "$(docker exec smoke stat -c %u /data/most-data/smoke.txt)" = 1000
+          test -z "$(sudo find "$data" ! -uid 1000)"
           docker restart smoke
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:1976/api/node/status
+          test "$(node_id)" = "$before"
 
       - name: Show container log
         if: failure()
