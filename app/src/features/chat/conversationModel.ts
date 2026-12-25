@@ -243,6 +243,24 @@ export function setConversationDraft(
   return { ...state, drafts }
 }
 
+/**
+ * The draft once `sent` went out: what was typed while it was being sent
+ * stays, the sent text does not, so it is not sent again.
+ */
+export function clearSentDraft(
+  state: ConversationState,
+  channel: string,
+  sent: string
+): ConversationState {
+  const draft = getConversationDraft(state, channel).trimStart()
+  if (!draft.startsWith(sent)) return state
+  return setConversationDraft(
+    state,
+    channel,
+    draft.slice(sent.length).trimStart()
+  )
+}
+
 export function markConversationRead(
   state: ConversationState,
   channel: string,

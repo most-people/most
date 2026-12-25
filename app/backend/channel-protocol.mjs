@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import b4a from 'b4a'
 import { CID } from 'multiformats/cid'
 import { shortAddress } from '../shared/format-address.mjs'
+import { normalizeItemAccounts } from './account-items.mjs'
 import { channelIdFromKey } from './channel-keys-v2.mjs'
 
 export const CHANNELS_FILE = 'mobile-channels.json'
@@ -363,6 +364,7 @@ export function normalizeChannelRecord(record = {}) {
       typeof record.lastMessageAt === 'string' ? record.lastMessageAt : '',
     remark: normalizeChannelRemark(record.remark),
     pinned: normalizeBoolean(record.pinned),
+    accounts: normalizeItemAccounts(record.accounts),
   }
 
   if (

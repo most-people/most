@@ -12,6 +12,7 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { dropSourceCopy } from '../../server/src/core/sourceCopy.js'
 import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
 import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
@@ -104,6 +105,14 @@ import {
   fileTopic,
   wantKeyFor,
 } from './cid-drive-exchange.mjs'
+import {
+  LOCAL_ACCOUNT,
+  claimItem,
+  itemSettings,
+  normalizeItemAccounts,
+  ownsItem,
+  releaseItem,
+} from './account-items.mjs'
 import {
   getInternalHoldingCleanupPaths,
   getStrayDownloadPaths,
@@ -696,6 +705,9 @@ export class MobileP2PCore {
   }
 
   getSnapshot() {
+    const channels = this.#visibleChannels()
+    const visible = new Set(channels.map(channel => channel.channelKey))
+    const account = this.#currentAccount()
     return {
       node: {
         ...this.#node,
@@ -704,17 +716,21 @@ export class MobileP2PCore {
         networkOnline: this.#swarm?.dht?.online !== false,
       },
       holdings: [
-        ...this.#holdings.map(holding => this.#toMobileHolding(holding)),
+        ...this.#visibleHoldings().map(holding =>
+          this.#toMobileHolding(holding)
+        ),
         // Account file list entries this device does not hold yet: shown
         // with localAvailable false, downloaded by CID when opened.
         ...(this.#accountSync?.addresses() || []).flatMap(address =>
           this.#syncedFiles(address)
         ),
       ],
-      transfers: this.#transfers.map(transfer => ({ ...transfer })),
-      channels: this.#channels.map(channel => this.#toMobileChannel(channel)),
-      channelMessages: this.#snapshotChannelMessages(),
-      channelPresence: this.#snapshotChannelPresence(),
+      transfers: this.#transfers
+        .filter(item => !item.account || item.account === account)
+        .map(transfer => ({ ...transfer })),
+      channels: channels.map(channel => this.#toMobileChannel(channel)),
+      channelMessages: this.#snapshotChannelMessages(visible),
+      channelPresence: this.#snapshotChannelPresence(visible),
       quickSendRevision: this.#quickSendRevision,
       logs: this.#logs.map(log => ({ ...log })),
     }
@@ -948,7 +964,9 @@ export class MobileP2PCore {
 
   listChannels() {
     this.#ensureReady()
-    return this.#channels.map(channel => this.#toMobileChannel(channel))
+    return this.#visibleChannels().map(channel =>
+      this.#toMobileChannel(channel)
+    )
   }
 
   async createChannel(input = {}) {
@@ -960,7 +978,12 @@ export class MobileP2PCore {
       channel => channel.channelKey === resolved.channelKey
     )
 
+    const account = this.#currentAccount()
     if (existing) {
+      if (!ownsItem(existing, account)) {
+        claimItem(existing, account)
+        this.#saveChannels()
+      }
       await this.#openChannelRuntime(existing)
       await this.#joinChannelDiscoveryTopics(existing)
       this.#broadcastChannelHello()
@@ -968,6 +991,7 @@ export class MobileP2PCore {
     }
 
     const channel = createChannelRecord(resolved, requestedType)
+    claimItem(channel, account)
     this.#channels.push(channel)
     await this.#openChannelRuntime(channel)
     await this.#joinChannelDiscoveryTopics(channel)
@@ -985,6 +1009,13 @@ export class MobileP2PCore {
     this.#ensureReady()
     const channel = this.#resolveChannel(input.channelName || input.name)
     const channelKey = channel.channelKey
+    if (releaseItem(channel, this.#currentAccount())) {
+      // Another account on this phone is still in the group.
+      this.#saveChannels()
+      const snapshot = this.getSnapshot()
+      this.#send('channel.left', { channelKey, snapshot })
+      return { channelKey, snapshot }
+    }
     const coresMap = this.#channelCores.get(channelKey)
     const discoveries = [
       this.#channelDiscoveries.get(channelKey),
@@ -1029,7 +1060,9 @@ export class MobileP2PCore {
   async setChannelRemark(input = {}) {
     this.#ensureReady()
     const channel = this.#resolveChannel(input.channelName || input.name)
-    channel.remark = normalizeChannelRemark(input.remark)
+    claimItem(channel, this.#currentAccount()).remark = normalizeChannelRemark(
+      input.remark
+    )
     this.#saveChannels()
     this.#emitSnapshot()
     this.#send('channel.updated', {
@@ -1042,7 +1075,7 @@ export class MobileP2PCore {
   async setChannelPinned(input = {}) {
     this.#ensureReady()
     const channel = this.#resolveChannel(input.channelName || input.name)
-    channel.pinned = input.pinned === true
+    claimItem(channel, this.#currentAccount()).pinned = input.pinned === true
     this.#saveChannels()
     this.#emitSnapshot()
     this.#send('channel.updated', {
@@ -1213,6 +1246,7 @@ export class MobileP2PCore {
     if (!this.#isChannelActive(channel.channelKey)) return message
 
     channel.lastMessageAt = new Date(message.timestamp).toISOString()
+    claimItem(channel, this.#currentAccount())
     this.#saveChannels()
     this.#cacheChannelMessages(channel.channelKey, [
       ...(this.#channelMessageCache.get(channel.channelKey) || []),
@@ -1396,6 +1430,7 @@ export class MobileP2PCore {
         (await this.#hasLocalCidContent(drive, driveKey))
       ) {
         await this.#joinCidTopic(cid)
+        this.#claimHolding(existingHolding, { fileName, source: 'downloaded' })
         const completed = this.#upsertTransfer({
           ...transfer,
           status: 'completed',
@@ -1545,6 +1580,15 @@ export class MobileP2PCore {
               })
             }
           )
+          if (!source.local) {
+            const error = await dropSourceCopy(source.drive, driveKey)
+            if (error) {
+              this.#log(
+                'warn',
+                `Failed to free the seed's copy of ${cid.slice(0, 16)}: ${error.message}`
+              )
+            }
+          }
           this.#assertDownloadActive(requestId)
           if (downloaded.cid !== cid) {
             safeRm(tempPath)
@@ -1654,7 +1698,10 @@ export class MobileP2PCore {
   async deleteHolding(input = {}) {
     this.#ensureReady()
     const { cid, driveName } = this.#getCidInfo(input.cid)
-    const existing = this.#holdings.find(holding => holding.cid === cid)
+    const account = this.#currentAccount()
+    const existing = this.#visibleHoldings().find(
+      holding => holding.cid === cid
+    )
     if (!existing) {
       // A file only in the account's list (another device has it): remove
       // the record from the list on every device, as desktop deletion does.
@@ -1683,6 +1730,14 @@ export class MobileP2PCore {
       return { cid, snapshot: this.getSnapshot() }
     }
 
+    if (releaseItem(existing, account)) {
+      // Another account on this phone still has the file: keep its content.
+      this.#saveHoldings()
+      this.#skipKeepAll(cid)
+      this.#emitSnapshot()
+      return { cid, snapshot: this.getSnapshot() }
+    }
+
     await this.#leaveCidTopic(cid)
     await this.#clearLocalCidContent(cid, driveName)
 
@@ -1697,10 +1752,7 @@ export class MobileP2PCore {
     }
 
     this.#removeHolding(cid)
-    if (this.#inAccountFileList(cid)) {
-      this.#getKeepAllSkipped().add(cid)
-      this.#saveKeepAllSkipped()
-    }
+    this.#skipKeepAll(cid)
     this.#log('info', `Deleted local holding ${cid.slice(0, 16)}`)
 
     return {
@@ -1712,14 +1764,15 @@ export class MobileP2PCore {
   async exportHolding(input = {}) {
     this.#ensureReady()
     const { cid, driveName } = this.#getCidInfo(input.cid)
-    const existing = this.#holdings.find(holding => holding.cid === cid)
+    const existing = this.#visibleHoldings().find(
+      holding => holding.cid === cid
+    )
     if (!existing) {
       throw new Error('This CID is not available in local holdings')
     }
 
-    const fileName = sanitizeFilename(
-      input.fileName || existing.fileName || cid
-    )
+    const { fileName: ownName, source } = this.#holdingView(existing)
+    const fileName = sanitizeFilename(input.fileName || ownName || cid)
     let exportPath = existing.localPath || ''
     let holding = existing
     const drive = await this.#getOrCreateDrive(driveName)
@@ -1758,6 +1811,7 @@ export class MobileP2PCore {
         fs.renameSync(tempPath, exportPath)
         holding = this.#upsertHolding({
           ...existing,
+          source,
           fileName,
           size: exported.size || existing.size,
           localPath: exportPath,
@@ -2048,10 +2102,10 @@ export class MobileP2PCore {
     }
   }
 
-  #resolveChannel(channelKeyInput) {
+  #resolveChannel(channelKeyInput, channels = this.#visibleChannels()) {
     const key = normalizeChannelKey(channelKeyInput)
     const resolvedKey = resolveChannelHandle(key)?.channelKey
-    const channel = this.#channels.find(
+    const channel = channels.find(
       item =>
         item.channelKey === key ||
         item.channelId === key ||
@@ -2066,7 +2120,8 @@ export class MobileP2PCore {
       typeof input === 'string'
         ? input
         : input.channelName || input.channel || input.name
-    return this.#resolveChannel(channelName)
+    // Presence of an account that just signed out still has to be withdrawn.
+    return this.#resolveChannel(channelName, this.#channels)
   }
 
   #isChannelActive(channelKey) {
@@ -2195,6 +2250,8 @@ export class MobileP2PCore {
             lastCoreLength = core.length
             return
           }
+          // Another account's group: no message event, so no notification.
+          if (!itemSettings(channel, this.#currentAccount())) continue
           this.#send('channel.message', {
             channel: channelKey,
             channelKey,
@@ -3548,6 +3605,7 @@ export class MobileP2PCore {
       source: record.source === 'downloaded' ? 'downloaded' : 'published',
       createdAt: record.createdAt || nowIso(),
       updatedAt: record.updatedAt || nowIso(),
+      accounts: normalizeItemAccounts(record.accounts),
     }
   }
 
@@ -3557,8 +3615,17 @@ export class MobileP2PCore {
     const now = nowIso()
     const next =
       index === -1
-        ? { ...holding, createdAt: now, updatedAt: now }
-        : { ...this.#holdings[index], ...holding, updatedAt: now }
+        ? { ...holding, createdAt: now, updatedAt: now, accounts: null }
+        : {
+            ...this.#holdings[index],
+            ...holding,
+            updatedAt: now,
+            accounts: this.#holdings[index].accounts,
+          }
+    const settings = claimItem(next, this.#currentAccount())
+    settings.fileName = next.fileName
+    settings.source = next.source
+    settings.createdAt ||= next.createdAt
 
     if (index === -1) {
       this.#holdings.unshift(next)
@@ -3580,7 +3647,23 @@ export class MobileP2PCore {
     return true
   }
 
-  #toMobileHolding(holding) {
+  /** The held file under the name and origin the current account gave it. */
+  #holdingView(holding, account = this.#currentAccount()) {
+    return { ...holding, ...itemSettings(holding, account) }
+  }
+
+  #claimHolding(holding, { fileName, source }) {
+    const account = this.#currentAccount()
+    if (ownsItem(holding, account)) return
+    const settings = claimItem(holding, account)
+    settings.fileName ||= sanitizeFilename(fileName || holding.cid)
+    settings.source ||= source === 'published' ? 'published' : 'downloaded'
+    settings.createdAt ||= nowIso()
+    this.#saveHoldings()
+  }
+
+  #toMobileHolding(record) {
+    const holding = this.#holdingView(record)
     const seedState = this.#seedStates.get(holding.cid)
     const status =
       seedState?.status ||
@@ -3601,13 +3684,14 @@ export class MobileP2PCore {
   }
 
   #toMobileChannel(channel) {
+    const settings = itemSettings(channel, this.#currentAccount())
     return {
       ...formatChannelForResponse(
         channel,
         (this.#channelPeers.get(channel.channelKey) || new Map()).size
       ),
-      remark: channel.remark || '',
-      pinned: channel.pinned === true,
+      remark: settings?.remark || '',
+      pinned: settings?.pinned === true,
     }
   }
 
@@ -3616,23 +3700,27 @@ export class MobileP2PCore {
     this.#channelMessageCache.set(channelKey, normalized)
   }
 
-  #snapshotChannelMessages() {
+  #snapshotChannelMessages(visible) {
     return Object.fromEntries(
-      [...this.#channelMessageCache.entries()].map(([channelKey, messages]) => [
-        channelKey,
-        messages.map(message => ({ ...message })),
-      ])
+      [...this.#channelMessageCache.entries()]
+        .filter(([channelKey]) => visible.has(channelKey))
+        .map(([channelKey, messages]) => [
+          channelKey,
+          messages.map(message => ({ ...message })),
+        ])
     )
   }
 
-  #snapshotChannelPresence() {
+  #snapshotChannelPresence(visible) {
     return Object.fromEntries(
-      [...this.#channelPresenceSessions.keys()].map(channelKey => [
-        channelKey,
-        this.#getChannelPresenceList(channelKey).map(presence => ({
-          ...presence,
-        })),
-      ])
+      [...this.#channelPresenceSessions.keys()]
+        .filter(channelKey => visible.has(channelKey))
+        .map(channelKey => [
+          channelKey,
+          this.#getChannelPresenceList(channelKey).map(presence => ({
+            ...presence,
+          })),
+        ])
     )
   }
 
@@ -3651,6 +3739,7 @@ export class MobileP2PCore {
       totalBytes: transfer.totalBytes ?? this.#transfers[index]?.totalBytes,
       completedBytes:
         transfer.completedBytes ?? this.#transfers[index]?.completedBytes,
+      account: this.#transfers[index]?.account ?? this.#currentAccount(),
     }
 
     if (index === -1) {
@@ -3748,6 +3837,8 @@ export class MobileP2PCore {
             message: interrupted
               ? 'Transfer interrupted by core restart; retry to continue'
               : String(record.message || ''),
+            account:
+              typeof record.account === 'string' ? record.account : undefined,
           }
         })
         .slice(0, 20)
@@ -3841,9 +3932,10 @@ export class MobileP2PCore {
   }
 
   // ---- Account sync (docs/protocol/v2/chat.md §8) ----
-  // The built-in node has one user: the signed-in identity registers its
-  // sync key here. This device publishes its groups and held files to the
-  // account log and applies groups and file records from the other devices.
+  // One account at a time is signed in on the built-in node: it registers
+  // its sync key here. This device publishes the groups and held files of
+  // that account (account-items.mjs) to the account log and applies groups
+  // and file records from the account's other devices.
   // Profile entries are kept in the log but not applied: the app has no
   // editable profile.
 
@@ -3874,14 +3966,60 @@ export class MobileP2PCore {
         }),
     })
     await this.#accountSync.start()
+    this.#assignLegacyItems()
     this.#scheduleAccountSyncReconcile()
     this.#scheduleKeepAllFiles()
+  }
+
+  /** The signed-in account, or the bucket for items without one. */
+  #currentAccount() {
+    return this.#accountSync?.addresses().at(-1) || LOCAL_ACCOUNT
+  }
+
+  #visibleChannels() {
+    const account = this.#currentAccount()
+    return this.#channels.filter(channel => itemSettings(channel, account))
+  }
+
+  #visibleHoldings() {
+    const account = this.#currentAccount()
+    return this.#holdings.filter(holding => itemSettings(holding, account))
+  }
+
+  /**
+   * Records from versions that did not store accounts: they belong to the
+   * account signed in now. Signed out there is no telling whose they are, so
+   * they stay on this phone without an account.
+   */
+  #assignLegacyItems() {
+    const account = this.#currentAccount()
+    const channels = this.#channels.filter(channel => !channel.accounts)
+    for (const channel of channels) {
+      Object.assign(claimItem(channel, account), {
+        remark: channel.remark,
+        pinned: channel.pinned,
+      })
+    }
+    const holdings = this.#holdings.filter(holding => !holding.accounts)
+    for (const holding of holdings) {
+      const { fileName, source, createdAt } = holding
+      Object.assign(claimItem(holding, account), {
+        fileName,
+        source,
+        createdAt,
+      })
+    }
+    if (channels.length > 0) this.#saveChannels()
+    if (holdings.length > 0) this.#saveHoldings()
   }
 
   async registerAccountSync(input = {}) {
     this.#ensureReady()
     await this.#accountSync.register(input.address, input.syncKey)
     const address = String(input.address).toLowerCase()
+    for (const other of this.#accountSync.addresses()) {
+      if (other !== address) await this.#accountSync.unregister(other)
+    }
     if (typeof input.keepAllFiles === 'boolean') {
       this.#accountSync.setKeepAllFiles(address, input.keepAllFiles)
     }
@@ -3920,7 +4058,7 @@ export class MobileP2PCore {
    */
   #holds(cid) {
     return (
-      this.#holdings.some(holding => holding.cid === cid) &&
+      this.#visibleHoldings().some(holding => holding.cid === cid) &&
       this.#seedStates.get(cid)?.localAvailable !== false
     )
   }
@@ -3955,7 +4093,10 @@ export class MobileP2PCore {
     const platform = input.platform === 'ios' ? 'ios' : 'android'
     let data
     if (input.cid !== undefined) {
-      const holding = this.#holdings.find(item => item.cid === input.cid)
+      const record = this.#visibleHoldings().find(
+        item => item.cid === input.cid
+      )
+      const holding = record && this.#holdingView(record, address)
       if (!holding || !this.#holds(holding.cid)) {
         throw new QuickSendError(
           'Publish the file on this device before sending it'
@@ -4181,6 +4322,13 @@ export class MobileP2PCore {
     }
   }
 
+  /** A file deleted here is not fetched again by "keep all". */
+  #skipKeepAll(cid) {
+    if (!this.#inAccountFileList(cid)) return
+    this.#getKeepAllSkipped().add(cid)
+    this.#saveKeepAllSkipped()
+  }
+
   #inAccountFileList(cid) {
     return (this.#accountSync?.addresses() || []).some(address =>
       this.#accountSync
@@ -4262,19 +4410,23 @@ export class MobileP2PCore {
   }
 
   /** Same record shapes the desktop engine publishes for channel and file. */
-  #accountSyncRecords() {
+  #accountSyncRecords(address) {
     const records = new Map()
     for (const channel of this.#channels) {
+      const settings = channel.accounts?.[address]
+      if (!settings) continue
       records.set(`channel:${channel.channelKey}`, {
         channelId: channel.channelId,
         channelKey: channel.channelKey,
         type: channel.type,
         createdAt: channel.createdAt,
-        remark: channel.remark || '',
-        pinned: channel.pinned === true,
+        remark: settings.remark || '',
+        pinned: settings.pinned === true,
       })
     }
-    for (const holding of this.#holdings) {
+    for (const record of this.#holdings) {
+      if (!ownsItem(record, address)) continue
+      const holding = this.#holdingView(record, address)
       records.set(`file:${holding.cid}`, {
         cid: holding.cid,
         fileName: holding.fileName,
@@ -4292,7 +4444,7 @@ export class MobileP2PCore {
 
   async #reconcileAccountSync(address) {
     if (!this.#accountSync?.has(address)) return
-    const records = this.#accountSyncRecords()
+    const records = this.#accountSyncRecords(address)
     const published = this.#accountSync.getPublished(address)
     let changed = false
     for (const [key, record] of records) {
@@ -4334,6 +4486,8 @@ export class MobileP2PCore {
   }
 
   async #applyAccountSyncChange({ address, changed }) {
+    // Signed out, or another account signed in, before this ran.
+    if (this.#currentAccount() !== address) return
     const localDevice = this.#accountSync?.deviceIdFor(address)
     const latest = new Map()
     for (const entry of changed) {
@@ -4355,24 +4509,32 @@ export class MobileP2PCore {
           channel => channel.channelKey === entry.id
         )
         if (entry.deleted) {
-          if (existing) await this.leaveChannel({ name: entry.id })
+          if (ownsItem(existing, address)) {
+            await this.leaveChannel({ name: entry.id })
+          }
         } else {
           const data = entry.data || {}
           const resolved = resolveChannelHandle(data.channelId)
           if (!resolved || resolved.channelKey !== entry.id) continue
-          if (!existing) {
+          if (!ownsItem(existing, address)) {
             await this.createChannel({ name: data.channelId, type: data.type })
           }
-          const channel = this.#resolveChannel(entry.id)
+          const settings = claimItem(this.#resolveChannel(entry.id), address)
           if (Object.prototype.hasOwnProperty.call(data, 'remark')) {
-            channel.remark = normalizeChannelRemark(data.remark)
+            settings.remark = normalizeChannelRemark(data.remark)
           }
           if (Object.prototype.hasOwnProperty.call(data, 'pinned')) {
-            channel.pinned = data.pinned === true
+            settings.pinned = data.pinned === true
           }
           this.#saveChannels()
         }
-      } else if (entry.kind !== 'file') {
+      } else if (entry.kind === 'file') {
+        // Already here for another account of this phone: use that copy.
+        const holding = this.#holdings.find(item => item.cid === entry.id)
+        if (holding && !entry.deleted) {
+          this.#claimHolding(holding, entry.data || {})
+        }
+      } else {
         continue
       }
       applied.push(key)
@@ -4380,7 +4542,7 @@ export class MobileP2PCore {
     if (applied.length === 0) return
     // Record what is now local so it is not published back as this device's.
     const published = this.#accountSync.getPublished(address)
-    const records = this.#accountSyncRecords()
+    const records = this.#accountSyncRecords(address)
     for (const key of applied) {
       const record = records.get(key)
       if (record) published.set(key, this.#hashAccountSyncRecord(record))
@@ -4395,7 +4557,7 @@ export class MobileP2PCore {
   /** Files in the account's list that this device does not hold. */
   #syncedFiles(address) {
     if (!address || !this.#accountSync?.has(address)) return []
-    const held = new Set(this.#holdings.map(holding => holding.cid))
+    const held = new Set(this.#visibleHoldings().map(holding => holding.cid))
     return this.#accountSync
       .list(address, { kind: 'file' })
       .filter(entry => !held.has(entry.id))

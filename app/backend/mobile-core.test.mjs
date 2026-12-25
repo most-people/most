@@ -1076,6 +1076,201 @@ describe('mobile file downloads', () => {
   })
 })
 
+describe('mobile accounts sharing one phone', () => {
+  const alice = {
+    address: `0x${'a1'.repeat(20)}`,
+    syncKey: `0x${'1a'.repeat(32)}`,
+  }
+  const bob = {
+    address: `0x${'b2'.repeat(20)}`,
+    syncKey: `0x${'2b'.repeat(32)}`,
+  }
+  const text = value => b4a.toString(b4a.from(value), 'base64')
+  const names = core => ({
+    files: core.getSnapshot().holdings.map(item => item.fileName),
+    channels: core.getSnapshot().channels.map(item => item.channelId),
+    transfers: core.getSnapshot().transfers.map(item => item.fileName),
+  })
+  const readJson = async (storagePath, name) =>
+    JSON.parse(await fs.readFile(path.join(storagePath, name), 'utf8'))
+  // What the account has published to its log, by record key.
+  const publishedKeys = async (storagePath, { address }) => {
+    const { accounts } = await readJson(storagePath, 'account-sync.json')
+    return Object.keys(accounts[address]?.published || {}).sort()
+  }
+
+  async function startCore(t, prefix) {
+    const storagePath = await fs.mkdtemp(path.join(os.tmpdir(), prefix))
+    const core = new MobileP2PCore({
+      storagePath,
+      createSwarm: createRecordingSwarmFactory([]),
+    })
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    await core.start()
+    return { core, storagePath }
+  }
+
+  it('keeps one account out of the next one on the same phone', async t => {
+    const { core, storagePath } = await startCore(t, 'mostbox-two-accounts-')
+    await core.registerAccountSync(alice)
+    await core.createChannel({ name: 'alice-family-group' })
+    await core.setChannelRemark({ name: 'alice-family-group', remark: 'Mum' })
+    const file = await core.publishFile({
+      name: 'alice.txt',
+      contentBase64: text('private to alice'),
+    })
+    await core.unregisterAccountSync(alice)
+
+    await core.registerAccountSync(bob)
+    const empty = { files: [], channels: [], transfers: [] }
+    assert.deepEqual(names(core), empty)
+    // Past the delayed reconcile as well.
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    assert.deepEqual(await publishedKeys(storagePath, bob), [])
+    assert.deepEqual(names(core), empty)
+    await assert.rejects(
+      core.getChannelMessages({ channelName: 'alice-family-group' }),
+      /does not exist/
+    )
+    await assert.rejects(
+      core.exportHolding({ cid: file.holding.cid }),
+      /not available/
+    )
+    await assert.rejects(
+      core.deleteHolding({ cid: file.holding.cid }),
+      /not available/
+    )
+
+    // Nothing of Alice's was deleted, also across a restart.
+    await core.unregisterAccountSync(bob)
+    await core.stop()
+    await core.start()
+    assert.deepEqual(names(core), empty)
+    await core.registerAccountSync(alice)
+    assert.deepEqual(names(core), {
+      files: ['alice.txt'],
+      channels: ['alice-family-group'],
+      transfers: ['alice.txt'],
+    })
+    assert.equal(core.getSnapshot().channels[0].remark, 'Mum')
+    assert.equal((await publishedKeys(storagePath, alice)).length, 2)
+  })
+
+  it('replaces the account when another one signs in directly', async t => {
+    const { core, storagePath } = await startCore(t, 'mostbox-direct-switch-')
+    await core.registerAccountSync(alice)
+    await core.createChannel({ name: 'alice-only-group' })
+    await core.registerAccountSync(bob)
+    assert.deepEqual(names(core).channels, [])
+    const { accounts } = await readJson(storagePath, 'account-sync.json')
+    assert.deepEqual(Object.keys(accounts), [bob.address])
+    assert.deepEqual(await publishedKeys(storagePath, bob), [])
+  })
+
+  it('shares one copy between accounts but not their settings', async t => {
+    const { core } = await startCore(t, 'mostbox-shared-items-')
+    await core.registerAccountSync(alice)
+    await core.createChannel({ name: 'shared-group' })
+    await core.setChannelRemark({ name: 'shared-group', remark: 'from alice' })
+    await core.setChannelPinned({ name: 'shared-group', pinned: true })
+    const file = await core.publishFile({
+      name: 'alice-name.txt',
+      contentBase64: text('the same bytes'),
+    })
+    const { cid } = file.holding
+
+    await core.registerAccountSync(bob)
+    const joined = await core.createChannel({ name: 'shared-group' })
+    assert.equal(joined.remark, '')
+    assert.equal(joined.pinned, false)
+    const got = await core.downloadLink({
+      link: `most://${cid}?filename=bob-name.txt`,
+    })
+    assert.equal(got.alreadyExists, true)
+    assert.equal(got.holding.fileName, 'bob-name.txt')
+
+    // Bob leaving and deleting must not take them from Alice.
+    await core.leaveChannel({ name: 'shared-group' })
+    await core.deleteHolding({ cid })
+    assert.deepEqual(names(core).channels, [])
+    assert.ok(
+      !core
+        .getSnapshot()
+        .holdings.some(item => item.cid === cid && item.localAvailable)
+    )
+    await core.registerAccountSync(alice)
+    const [channel] = core.getSnapshot().channels
+    assert.equal(channel.remark, 'from alice')
+    assert.equal(channel.pinned, true)
+    const [holding] = core.getSnapshot().holdings
+    assert.equal(holding.fileName, 'alice-name.txt')
+    assert.equal(holding.localAvailable, true)
+    assert.ok((await core.exportHolding({ cid })).filePath)
+  })
+
+  it('shows items made signed out without publishing them', async t => {
+    const { core, storagePath } = await startCore(t, 'mostbox-signed-out-')
+    await core.createChannel({ name: 'signed-out-group' })
+    await core.publishFile({
+      name: 'signed-out.txt',
+      contentBase64: text('made before signing in'),
+    })
+    await core.registerAccountSync(alice)
+    assert.deepEqual(names(core).files, ['signed-out.txt'])
+    assert.deepEqual(names(core).channels, ['signed-out-group'])
+    assert.deepEqual(await publishedKeys(storagePath, alice), [])
+
+    // Using the group makes it Alice's.
+    await core.setChannelRemark({ name: 'signed-out-group', remark: 'mine' })
+    await waitFor(
+      () => core.getSnapshot().channels[0].remark === 'mine',
+      'the remark'
+    )
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    const keys = await publishedKeys(storagePath, alice)
+    assert.equal(keys.length, 1)
+    assert.match(keys[0], /^channel:/)
+    await core.registerAccountSync(bob)
+    assert.deepEqual(names(core).channels, [])
+  })
+
+  it('gives records of older versions to the account signed in', async t => {
+    const { core, storagePath } = await startCore(t, 'mostbox-legacy-items-')
+    await core.registerAccountSync(alice)
+    await core.createChannel({ name: 'legacy-group' })
+    await core.publishFile({ name: 'legacy.txt', contentBase64: text('old') })
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    const before = await publishedKeys(storagePath, alice)
+    assert.equal(before.length, 2)
+    await core.stop()
+    const channels = await readJson(storagePath, CHANNELS_FILE)
+    const holdings = await readJson(storagePath, 'node-holdings.json')
+    for (const item of [...channels, ...holdings]) delete item.accounts
+    Object.assign(channels[0], { remark: 'old remark', pinned: true })
+    await fs.writeFile(
+      path.join(storagePath, CHANNELS_FILE),
+      JSON.stringify(channels)
+    )
+    await fs.writeFile(
+      path.join(storagePath, 'node-holdings.json'),
+      JSON.stringify(holdings)
+    )
+
+    await core.start()
+    const [channel] = core.getSnapshot().channels
+    assert.equal(channel.remark, 'old remark')
+    assert.equal(channel.pinned, true)
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    assert.deepEqual(await publishedKeys(storagePath, alice), before)
+    await core.registerAccountSync(bob)
+    assert.deepEqual(names(core).files, [])
+    assert.deepEqual(names(core).channels, [])
+  })
+})
+
 describe('mobile local holding deletion', () => {
   it('clears local Hyperdrive content without publishing a tombstone', async t => {
     const storagePath = await fs.mkdtemp(
