@@ -46,6 +46,11 @@ export function parseSignedManifest(
   }
 }
 
+/** True when running from the Microsoft Store (AppX/MSIX) package. */
+export function isStoreBuild(currentProcess = process) {
+  return currentProcess.windowsStore === true
+}
+
 export function getCurrentPlatform(processPlatform = process.platform) {
   return PLATFORM_BY_PROCESS[processPlatform] || null
 }

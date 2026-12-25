@@ -5,6 +5,7 @@ import {
   isAllowedExternalHost,
   isSafeExternalUrl,
   isTrustedAppUrl,
+  isReportMailUrl,
 } from './security.js'
 
 describe('desktop URL security', () => {
@@ -22,6 +23,20 @@ describe('desktop URL security', () => {
     assert.equal(isSafeExternalUrl('http://most.box/download/'), false)
     assert.equal(isSafeExternalUrl('custom-scheme://payload'), false)
     assert.equal(isSafeExternalUrl('https://user:pass@most.box/'), false)
+  })
+
+  it('opens email links to the report address only', () => {
+    assert.equal(isReportMailUrl('mailto:dev@most.box?subject=a&body=b'), true)
+    for (const url of [
+      'mailto:other@most.box?subject=a',
+      'mailto:dev@most.box,other@evil.test?subject=a',
+      'mailto:dev@most.box?cc=other@evil.test',
+      'mailto:dev@most.box?attach=C:/secret.txt',
+      'https://most.box/',
+      'file:///C:/secret.txt',
+    ]) {
+      assert.equal(isReportMailUrl(url), false, url)
+    }
   })
 
   it('matches external hosts exactly', () => {

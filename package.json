@@ -71,6 +71,7 @@
     "electron:dev": "concurrently \"npm run build\" \"wait-on out/index.html && electron .\"",
     "electron:rebuild": "electron-rebuild -f -w sodium-native",
     "electron:build:win": "npm run build && npm run electron:rebuild && electron-builder --win",
+    "electron:build:store": "npm run build && npm run electron:rebuild && electron-builder --config packaging/windows-store/electron-builder.cjs --win appx",
     "electron:build:mac": "npm run build && npm run electron:rebuild && electron-builder --mac",
     "electron:build:linux": "npm run build && npm run electron:rebuild && electron-builder --linux"
   },

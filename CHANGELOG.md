@@ -7,9 +7,17 @@ All notable changes to MostBox are documented in this file.
 ### Added
 
 - Gomoku shows a new message from the opponent while the chat is off screen: a bar with the text that jumps to the chat, and on the web page also an unread count in the tab title.
+- Web and desktop: a message from someone else in a channel can be reported, as on mobile. Report opens an email to the report address with the message; the ID of a private channel is left out.
+- Windows: a Microsoft Store (AppX) package build, `npm run electron:build:store`. The Store package leaves updates to the Store.
+- Docker: a `linux/arm64` image next to `linux/amd64`.
+
+### Fixed
+
+- Desktop: the Report button in Gomoku did nothing, because the app refused to open email links.
 
 ### Changed
 
+- Docker: the node runs as an unprivileged user (UID 1000) instead of root. On the first start after an upgrade the container hands the existing `/data` files to that user.
 - Gomoku no longer leaves its lobby announcement behind when a game starts or the player leaves. Those leftovers piled up with every search and could keep a live opponent queued for a minute or more; the search now also dials 32 players at once instead of 3.
 - Gomoku finds an opponent sooner: the search starts from the DHT nodes the app already knows and looks again every 1.5 seconds for the first 30 seconds (every 5 before).
 - Gomoku players who picked different modes can now be matched; the game uses the mode of the side that proposed it. Switching modes while searching no longer starts the search over. The lobby topic changed, so 0.9.2 and earlier are not matched with this version (draft protocol `most-gomoku/1`).

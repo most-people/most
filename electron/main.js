@@ -18,10 +18,15 @@ import {
   getCurrentPlatform,
   getReleaseManifestUrl,
   getReleaseSignatureUrl,
+  isStoreBuild,
   parseSignedManifest,
 } from './updateChecker.js'
 import { createMostDeepLinkTarget, findMostDeepLinkArg } from './deepLink.js'
-import { isSafeExternalUrl, isTrustedAppUrl } from './security.js'
+import {
+  isReportMailUrl,
+  isSafeExternalUrl,
+  isTrustedAppUrl,
+} from './security.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = 1976
@@ -90,7 +95,7 @@ function getInitialWindowUrl() {
 }
 
 function openSafeExternalUrl(url) {
-  if (!isSafeExternalUrl(url)) return false
+  if (!isSafeExternalUrl(url) && !isReportMailUrl(url)) return false
   shell.openExternal(url).catch(error => {
     console.warn('[Electron] Failed to open external URL:', error)
   })
@@ -98,6 +103,9 @@ function openSafeExternalUrl(url) {
 }
 
 function registerMostProtocolClient() {
+  // The Store package declares most:// in its manifest.
+  if (isStoreBuild()) return
+
   if (process.defaultApp && process.argv.length >= 2) {
     app.setAsDefaultProtocolClient('most', process.execPath, [
       path.resolve(process.argv[1]),
@@ -231,6 +239,8 @@ async function fetchReleaseManifest(manifestUrl) {
 }
 
 async function checkForUpdates() {
+  // The Microsoft Store delivers updates for its own package.
+  if (isStoreBuild()) return
   if (hasCheckedForUpdates) return
   hasCheckedForUpdates = true
 
