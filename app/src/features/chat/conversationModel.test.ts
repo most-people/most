@@ -13,6 +13,7 @@ import {
   getRemainingHiddenConversations,
   markConversationRead,
   setConversationDraft,
+  clearSentDraft,
   blockAuthor,
   unblockAuthor,
   withoutBlockedMessages,
@@ -104,6 +105,20 @@ test('drafts stay in their own channel and removing a sent draft keeps other dra
   assert.equal(getConversationDraft(state, 'team'), '')
   assert.equal(getConversationDraft(state, 'other'), 'Unsent in other')
   assert.equal(setConversationDraft(state, 'other', 'Unsent in other'), state)
+})
+
+test('a sent draft is removed without losing what was typed while sending', () => {
+  const draft = (value: string) =>
+    setConversationDraft(normalizeConversationState(null), 'team', value)
+  const after = (value: string, sent: string) =>
+    getConversationDraft(clearSentDraft(draft(value), 'team', sent), 'team')
+  assert.equal(after('4-04', '4-04'), '')
+  assert.equal(after('  4-04 \n', '4-04'), '')
+  assert.equal(after('4-044-05', '4-04'), '4-05')
+  assert.equal(after('Hello there', 'Hello'), 'there')
+  // Rewritten while sending: it is a new message, keep all of it.
+  assert.equal(after('Something else', 'Hello'), 'Something else')
+  assert.equal(after('', 'Hello'), '')
 })
 
 test('persisted conversation state accepts only canonical draft and read records', () => {

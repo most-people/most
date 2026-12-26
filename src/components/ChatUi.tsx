@@ -8,6 +8,7 @@ import {
   Edit2,
   FileText,
   Film,
+  Flag,
   Image as ImageIcon,
   Loader,
   MessagesSquare,
@@ -99,6 +100,7 @@ export function ChatMessageItem({
   time,
   groupedWithPrevious = false,
   groupedWithNext = false,
+  reportHref = '',
   children,
 }: {
   variant: ChatMessageVariant
@@ -113,8 +115,11 @@ export function ChatMessageItem({
   groupedWithPrevious?: boolean
   /** Same sender as the message after: the time shows on the last one. */
   groupedWithNext?: boolean
+  /** Email link that reports this message; other people's messages only. */
+  reportHref?: string
   children: ReactNode
 }) {
+  const { t } = useI18n()
   const className = [
     'chat-message',
     variant,
@@ -152,6 +157,16 @@ export function ChatMessageItem({
         {children}
         {!groupedWithNext && <span className="message-time">{time}</span>}
       </div>
+      {reportHref && (
+        <a
+          className="chat-message-report"
+          href={reportHref}
+          title={t('chat.reportMessage')}
+          aria-label={t('chat.reportMessage')}
+        >
+          <Flag size={14} />
+        </a>
+      )}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import '~/styles/download.css'
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -72,14 +73,29 @@ const PLATFORM_META = {
   },
 } as const
 
+// 0.9.2 的 dmg 未签名，首次打开会被系统拦截；之后的版本已签名并公证，不再提示。
+const UNSIGNED_MAC_VERSION = '0.9.2'
+
 const MOBILE_PLATFORMS = [
   {
     key: 'android',
     nameKey: 'download.platform.android.name',
     descKey: 'download.platform.android.desc',
     chooseDescKey: 'download.platform.android.chooseDesc',
-    store: 'Google Play',
-    storeUrl: 'https://play.google.com/store/apps/details?id=most.box',
+    choices: [
+      {
+        labelKey: 'download.platform.choice.googlePlay',
+        url: 'https://play.google.com/store/apps/details?id=most.box',
+        primary: true,
+      },
+      // url 为空表示用发布清单里的 APK。
+      { labelKey: 'download.platform.choice.apk', url: null, primary: true },
+      {
+        labelKey: 'download.platform.choice.inkboxXiaomi',
+        url: 'https://app.mi.com/details?id=most.people',
+        primary: false,
+      },
+    ],
     icon: TabletSmartphone,
   },
   {
@@ -87,8 +103,18 @@ const MOBILE_PLATFORMS = [
     nameKey: 'download.platform.ios.name',
     descKey: 'download.platform.ios.desc',
     chooseDescKey: 'download.platform.ios.chooseDesc',
-    store: 'App Store',
-    storeUrl: 'https://apps.apple.com/app/id6843857137',
+    choices: [
+      {
+        labelKey: 'download.platform.choice.appStore',
+        url: 'https://apps.apple.com/app/id6843857137',
+        primary: true,
+      },
+      {
+        labelKey: 'download.platform.choice.inkboxAppStore',
+        url: 'https://apps.apple.com/cn/app/id6850996699',
+        primary: false,
+      },
+    ],
     icon: Smartphone,
   },
 ] as const
@@ -196,15 +222,22 @@ function useDownloadOptionsController() {
     }
   }, [status])
 
-  const { assets, currentAsset, otherAssets, hasR2Assets, activeSource } =
-    getDownloadOptionsState({
-      manifest,
-      currentKey,
-      requestedSource: downloadSource,
-    })
+  const {
+    assets,
+    androidAsset,
+    currentAsset,
+    otherAssets,
+    hasR2Assets,
+    activeSource,
+  } = getDownloadOptionsState({
+    manifest,
+    currentKey,
+    requestedSource: downloadSource,
+  })
 
   return {
     activeSource,
+    androidAsset,
     assets,
     currentAsset,
     currentKey,
@@ -217,10 +250,60 @@ function useDownloadOptionsController() {
   }
 }
 
+function MobileChoiceModal({
+  platform,
+  apkUrl,
+  onClose,
+}: {
+  platform: MobilePlatform
+  apkUrl: string
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+
+  return (
+    <ModalOverlay onClose={onClose}>
+      <div className="download-arch-modal">
+        <div className="modal-header">
+          <h3>{t('download.platform.chooseApp')}</h3>
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <p>{t(platform.chooseDescKey)}</p>
+        <div className="modal-actions download-store-actions">
+          {platform.choices.map(choice => (
+            <a
+              key={choice.labelKey}
+              href={choice.url ?? apkUrl}
+              {...(choice.url
+                ? { target: '_blank', rel: 'noopener noreferrer' }
+                : {})}
+              className={
+                choice.primary ? 'btn btn-primary' : 'btn btn-secondary'
+              }
+              onClick={onClose}
+            >
+              {choice.url ? <ExternalLink size={16} /> : <Download size={16} />}
+              {t(choice.labelKey)}
+            </a>
+          ))}
+        </div>
+      </div>
+    </ModalOverlay>
+  )
+}
+
 export function ReceiverDownloadOption() {
   const { t } = useI18n()
-  const { activeSource, currentAsset, currentKey, status } =
+  const { activeSource, androidAsset, currentAsset, currentKey, status } =
     useDownloadOptionsController()
+  const [isChoosing, setIsChoosing] = useState(false)
   const mobilePlatform = MOBILE_PLATFORMS.find(
     platform => platform.key === currentKey?.split(':')[0]
   )
@@ -238,21 +321,25 @@ export function ReceiverDownloadOption() {
           </div>
         </div>
         <div className="cid-client-download-actions">
-          <a
-            href={mobilePlatform.storeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
             className="btn btn-secondary"
+            onClick={() => setIsChoosing(true)}
           >
-            <ExternalLink size={16} />
-            {t('download.platform.storeAction', {
-              store: mobilePlatform.store,
-            })}
-          </a>
+            <Download size={16} />
+            {t('download.platform.chooseApp')}
+          </button>
           <Link to="/download/" className="cid-client-other-platforms">
             {t('cid.client.install.otherPlatforms')}
           </Link>
         </div>
+        {isChoosing ? (
+          <MobileChoiceModal
+            platform={mobilePlatform}
+            apkUrl={resolveDownloadAsset(androidAsset, activeSource).url}
+            onClose={() => setIsChoosing(false)}
+          />
+        ) : null}
       </div>
     )
   }
@@ -322,6 +409,7 @@ export default function DownloadOptions() {
   const { t } = useI18n()
   const {
     activeSource,
+    androidAsset,
     assets,
     currentAsset,
     currentKey,
@@ -337,6 +425,8 @@ export default function DownloadOptions() {
   const [storePlatform, setStorePlatform] = useState<MobilePlatform | null>(
     null
   )
+
+  const showMacOpenHint = manifest?.version === UNSIGNED_MAC_VERSION
 
   const getAssetSourceLabel = (asset: DownloadAsset) =>
     resolveDownloadAsset(asset, activeSource).source === 'r2'
@@ -389,6 +479,9 @@ export default function DownloadOptions() {
                 </div>
               ) : null}
             </dl>
+            {asset.platform === 'macos' && showMacOpenHint ? (
+              <p>{t('download.platform.macOpenHint')}</p>
+            ) : null}
           </div>
         </div>
         <div className="download-current-actions">
@@ -432,8 +525,8 @@ export default function DownloadOptions() {
             className="btn btn-primary"
             onClick={() => setStorePlatform(platform)}
           >
-            <ExternalLink size={17} />
-            {t('download.platform.storeAction', { store: platform.store })}
+            <Download size={17} />
+            {t('download.platform.chooseApp')}
           </button>
         </div>
       </article>
@@ -549,48 +642,8 @@ export default function DownloadOptions() {
         <span className="download-platform-icon">
           <Icon size={28} />
         </span>
-        {platform.store}
+        {t(platform.nameKey)}
       </button>
-    )
-  }
-
-  // 大陆版「墨盒」尚未上架，先置灰占位。
-  const renderStoreModal = () => {
-    if (!storePlatform) return null
-    const close = () => setStorePlatform(null)
-
-    return (
-      <ModalOverlay onClose={close}>
-        <div className="download-arch-modal">
-          <div className="modal-header">
-            <h3>{t('download.platform.chooseApp')}</h3>
-            <button
-              type="button"
-              className="btn btn-icon"
-              aria-label={t('common.close')}
-              onClick={close}
-            >
-              <X size={18} />
-            </button>
-          </div>
-          <p>{t(storePlatform.chooseDescKey)}</p>
-          <div className="modal-actions">
-            <a
-              href={storePlatform.storeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-              onClick={close}
-            >
-              <ExternalLink size={16} />
-              MostBox
-            </a>
-            <button type="button" className="btn btn-secondary" disabled>
-              {t('download.platform.inkboxSoon')}
-            </button>
-          </div>
-        </div>
-      </ModalOverlay>
     )
   }
 
@@ -619,6 +672,11 @@ export default function DownloadOptions() {
           {archPlatform !== 'android' ? (
             <p className="download-arch-hint">
               {t(ARCH_HINT_KEYS[archPlatform])}
+            </p>
+          ) : null}
+          {archPlatform === 'macos' && showMacOpenHint ? (
+            <p className="download-arch-hint">
+              {t('download.platform.macOpenHint')}
             </p>
           ) : null}
           <div className="modal-actions">
@@ -714,7 +772,13 @@ export default function DownloadOptions() {
       ) : null}
 
       {renderArchModal()}
-      {renderStoreModal()}
+      {storePlatform ? (
+        <MobileChoiceModal
+          platform={storePlatform}
+          apkUrl={getAssetDownloadUrl(androidAsset)}
+          onClose={() => setStorePlatform(null)}
+        />
+      ) : null}
     </div>
   )
 }

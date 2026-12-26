@@ -1,0 +1,100 @@
+name: macOS build
+
+# Builds, signs, notarizes and verifies the DMGs without publishing them.
+# release.yml calls the same job, so a pre run tests the real release path.
+on:
+  push:
+    branches: [pre]
+    paths:
+      - '.github/workflows/mac-build.yml'
+      - 'packaging/mac/**'
+      - 'electron/**'
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build macOS
+    runs-on: macos-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare macOS signing
+        env:
+          MOSTBOX_MAC_CERTIFICATE_BASE64: ${{ secrets.MOSTBOX_MAC_CERTIFICATE_BASE64 }}
+          MOSTBOX_MAC_CERTIFICATE_PASSWORD: ${{ secrets.MOSTBOX_MAC_CERTIFICATE_PASSWORD }}
+          MOSTBOX_APPLE_API_KEY_BASE64: ${{ secrets.MOSTBOX_APPLE_API_KEY_BASE64 }}
+          MOSTBOX_APPLE_API_KEY_ID: ${{ secrets.MOSTBOX_APPLE_API_KEY_ID }}
+          MOSTBOX_APPLE_API_ISSUER: ${{ secrets.MOSTBOX_APPLE_API_ISSUER }}
+        run: |
+          for name in MOSTBOX_MAC_CERTIFICATE_BASE64 MOSTBOX_MAC_CERTIFICATE_PASSWORD \
+            MOSTBOX_APPLE_API_KEY_BASE64 MOSTBOX_APPLE_API_KEY_ID MOSTBOX_APPLE_API_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is required for macOS signing and notarization"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$MOSTBOX_APPLE_API_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/mostbox-notary.p8"
+
+      - name: Build macOS
+        run: npm run electron:build:mac -- --publish never --config.directories.app=. --config.forceCodeSigning=true
+        env:
+          CSC_LINK: ${{ secrets.MOSTBOX_MAC_CERTIFICATE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MOSTBOX_MAC_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ runner.temp }}/mostbox-notary.p8
+          APPLE_API_KEY_ID: ${{ secrets.MOSTBOX_APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.MOSTBOX_APPLE_API_ISSUER }}
+
+      # Checks the app inside each DMG, because that is what users install.
+      - name: Verify macOS signature and notarization
+        run: |
+          shopt -s nullglob
+          assets=(dist/*-mac-*.dmg)
+          if [ ${#assets[@]} -ne 2 ]; then
+            echo "::error::Expected 2 macOS DMGs, found ${#assets[@]}"
+            exit 1
+          fi
+          for dmg in "${assets[@]}"; do
+            echo "Checking $dmg"
+            mount_point="$(mktemp -d)"
+            hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount_point"
+            app="$mount_point/MostBox.app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+            hdiutil detach "$mount_point"
+          done
+
+      - name: Check static output
+        run: npm run check:static-output
+
+      - name: Keep the DMGs with this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-dmg
+          path: dist/*-mac-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

@@ -10,6 +10,7 @@ import {
   getReleaseManifestUrl,
   isNewerVersion,
   isSafeReleaseDownloadUrl,
+  isStoreBuild,
 } from './updateChecker.js'
 
 const manifest = {
@@ -207,5 +208,12 @@ describe('desktop update checker', () => {
     assert.equal(formatBytes(112197632), '107 MB')
     assert.equal(formatBytes(2.5 * 1024 * 1024), '2.5 MB')
     assert.equal(formatBytes(0), '')
+  })
+})
+
+describe('store build detection', () => {
+  it('is true only inside the Microsoft Store package', () => {
+    assert.equal(isStoreBuild({ windowsStore: true }), true)
+    assert.equal(isStoreBuild({}), false)
   })
 })

@@ -213,6 +213,22 @@
 
 /* Follow-up messages from the same sender sit close to the one before and
    keep the avatar column empty. */
+.chat-message-report {
+  align-self: center;
+  flex-shrink: 0;
+  display: inline-flex;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  opacity: 0.5;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text-primary);
+    opacity: 1;
+  }
+}
+
 .chat-message.grouped {
   margin-top: -12px;
 }

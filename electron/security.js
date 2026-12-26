@@ -1,3 +1,5 @@
+import { REPORT_EMAIL } from '../server/src/core/reportEmail.js'
+
 const LOCAL_APP_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 function parseUrl(value) {
@@ -28,6 +30,19 @@ export function isSafeExternalUrl(value) {
     url.hostname &&
     !url.username &&
     !url.password
+  )
+}
+
+/** The only non-https link the app opens: an email to the report address. */
+export function isReportMailUrl(value) {
+  const url = parseUrl(value)
+  return Boolean(
+    url &&
+    url.protocol === 'mailto:' &&
+    url.pathname === REPORT_EMAIL &&
+    [...url.searchParams.keys()].every(
+      key => key === 'subject' || key === 'body'
+    )
   )
 }
 

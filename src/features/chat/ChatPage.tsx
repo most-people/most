@@ -45,6 +45,7 @@ import {
 } from '~server/src/utils/api'
 import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
 import { getApiErrorMessage } from '~/lib/apiError'
+import { buildMessageReportMailto } from '~/lib/report'
 import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'
@@ -2841,6 +2842,18 @@ function ChatPageContent() {
                     time={formatMessageTime(msg.timestamp)}
                     groupedWithPrevious={groupedWithPrevious}
                     groupedWithNext={groupedWithNext}
+                    reportHref={
+                      isSelf
+                        ? undefined
+                        : buildMessageReportMailto({
+                            channel: getChannelId(activeChannel),
+                            author: msg.author,
+                            authorName: displayAuthor,
+                            timestamp: msg.timestamp,
+                            content: msg.content,
+                            attachmentLink: msg.attachment?.link,
+                          })
+                    }
                   >
                     {renderMessageBubble(msg)}
                   </ChatMessageItem>

@@ -42,7 +42,7 @@
     "test:desktop": "node --test electron/*.test.js",
     "test:frontend": "node --test src/tests/*.test.js",
     "test:large-files": "node --test scripts/large-files.test.js",
-    "test:cross-core": "node --test scripts/cross-core.test.js scripts/account-sync-cross-core.test.js scripts/quick-send-cross-core.test.js",
+    "test:cross-core": "node --test scripts/cross-core.test.js scripts/account-sync-cross-core.test.js scripts/quick-send-cross-core.test.js scripts/download-disk-use.test.js",
     "test:exit-drill": "node --test scripts/node-exit-drill.test.js",
     "test:relay": "node --test scripts/blind-relay.test.js",
     "test:conformance": "node --test scripts/conformance/conformance.test.js",
@@ -71,6 +71,7 @@
     "electron:dev": "concurrently \"npm run build\" \"wait-on out/index.html && electron .\"",
     "electron:rebuild": "electron-rebuild -f -w sodium-native",
     "electron:build:win": "npm run build && npm run electron:rebuild && electron-builder --win",
+    "electron:build:store": "npm run build && npm run electron:rebuild && electron-builder --config packaging/windows-store/electron-builder.cjs --win appx",
     "electron:build:mac": "npm run build && npm run electron:rebuild && electron-builder --mac",
     "electron:build:linux": "npm run build && npm run electron:rebuild && electron-builder --linux"
   },
@@ -216,7 +217,12 @@
         }
       ],
       "icon": "public/logo-512.png",
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "entitlements": "packaging/mac/entitlements.plist",
+      "entitlementsInherit": "packaging/mac/entitlements.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MostBox uses the microphone when you speak in a voice room."
+      }
     },
     "dmg": {
       "contents": [

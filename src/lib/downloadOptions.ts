@@ -28,6 +28,7 @@ export type DownloadManifest = {
 
 type DownloadOptionsState = {
   assets: DownloadAsset[]
+  androidAsset: DownloadAsset
   currentAsset: DownloadAsset | null
   otherAssets: DownloadAsset[]
   hasR2Assets: boolean
@@ -141,6 +142,14 @@ export const FALLBACK_DOWNLOAD_ASSETS: DownloadAsset[] = [
   },
 ]
 
+export const FALLBACK_ANDROID_ASSET: DownloadAsset = {
+  platform: 'android',
+  arch: 'universal',
+  kind: 'installer',
+  filename: 'GitHub Releases',
+  githubUrl: GITHUB_LATEST_URL,
+}
+
 export function getReleaseManifestUrl(env: {
   VITE_RELEASE_MANIFEST_URL?: string
   VITE_R2_PUBLIC_BASE_URL?: string
@@ -163,11 +172,16 @@ export function getDownloadOptionsState({
   currentKey: string | null
   requestedSource: DownloadSource
 }): DownloadOptionsState {
-  const installerAssets = manifest
-    ? (getInstallerReleaseAssets(manifest) as DownloadAsset[]).filter(
-        asset => asset.platform !== 'android'
-      )
+  const allInstallerAssets = manifest
+    ? (getInstallerReleaseAssets(manifest) as DownloadAsset[])
     : []
+  // APK 与应用商店一起放在安卓弹窗里，不进桌面安装包列表。
+  const installerAssets = allInstallerAssets.filter(
+    asset => asset.platform !== 'android'
+  )
+  const androidAsset =
+    allInstallerAssets.find(asset => asset.platform === 'android') ||
+    FALLBACK_ANDROID_ASSET
   const assets = installerAssets.length
     ? installerAssets
     : FALLBACK_DOWNLOAD_ASSETS
@@ -187,6 +201,7 @@ export function getDownloadOptionsState({
 
   return {
     assets,
+    androidAsset,
     currentAsset,
     otherAssets,
     hasR2Assets,

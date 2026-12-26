@@ -59,7 +59,7 @@ MostBox 以去中心化 P2P 频道聊天为核心。用户加入频道交换消�
 
 ### 方式一：桌面客户端（推荐）与 Android App
 
-前往 [MostBox 下载页](https://Most.Box/download) 下载 Windows、macOS、Linux 桌面端；Android 与 iOS 分别从 [Google Play](https://play.google.com/store/apps/details?id=most.box) 和 [App Store](https://apps.apple.com/app/id6843857137) 安装。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
+前往 [MostBox 下载页](https://Most.Box/download) 下载 Windows、macOS、Linux 桌面端；Android 可从 [Google Play](https://play.google.com/store/apps/details?id=most.box) 安装或在下载页下载 APK，iOS 从 [App Store](https://apps.apple.com/app/id6843857137) 安装。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
 
 ### iOS / Android
 
@@ -232,6 +232,7 @@ curl --noproxy "*" http://你的NAS地址:1976/api/node/status
 - 页面打不开：先确认 Docker 项目状态是“运行中”，再确认访问的是 NAS 的局域网 IP 加 `:1976`。
 - 镜像拉取失败：确认 NAS 能访问 `ghcr.io`，必要时只给 Docker 拉镜像配置代理；容器启动后不依赖 npm 或 apt。
 - 数据目录：文件和节点数据保存在 NAS 的 `/vol1/docker/mostbox/home`，通常位于飞牛的第一个存储空间。
+- 文件权限：0.9.2 之后的镜像以普通用户（UID 1000）运行。从旧版升级时，第一次启动会自动把数据目录改成这个用户所有，文件多时启动会慢一些。
 - 安全提醒：`--host 0.0.0.0` 是给家庭局域网使用的。不要在路由器里把 `1976` 端口直接暴露到公网；需要公网 Web 入口时，请使用 HTTPS 反向代理，并在管理台配置远程访问邀请码。
 
 ### 远程管理节点
@@ -394,7 +395,7 @@ git push origin vx.x.x
 
 1. **npm 包发布** — 发布 `most-box` 到 npm registry
 2. **Windows 打包** — 分别构建 `.exe` 安装包（x64 / arm64）并上传 Release
-3. **macOS 打包** — 构建 `.dmg` 安装包（x64 + arm64）并上传 Release
+3. **macOS 打包** — 构建 `.dmg` 安装包（x64 + arm64），用 Developer ID 签名并经 Apple 公证，核验通过后上传 Release
 4. **Linux 打包** — 构建 `.AppImage` 安装包（x64 + arm64）并上传 Release
 5. **Android 打包** — 使用固定的永久 App Signing Key 构建 Android `.apk` 和 SHA256 校验文件并上传 Release
 6. **下载镜像** — 将 Release 资产同步到 Cloudflare R2，生成 `releases/latest.json`，并在新版本校验成功后删除旧版本安装包
@@ -449,18 +450,23 @@ macOS `.dmg`、Linux `.AppImage`、Android `.apk`），不再发布 updater / bl
 
 在仓库 Settings → Secrets and variables → Actions 中添加：
 
-| Secret                              | 说明                                        |
-| ----------------------------------- | ------------------------------------------- |
-| `NPM_TOKEN`                         | npm 发布令牌（`npm token create` 生成）     |
-| `MOSTBOX_ANDROID_KEYSTORE_BASE64`   | 永久 Android App Signing Key 的 Base64 内容 |
-| `MOSTBOX_ANDROID_KEYSTORE_PASSWORD` | Android keystore 密码                       |
-| `MOSTBOX_ANDROID_KEY_ALIAS`         | Android App Signing Key alias               |
-| `MOSTBOX_ANDROID_KEY_PASSWORD`      | Android App Signing Key 密码                |
-| `R2_ACCOUNT_ID`                     | Cloudflare 账户 ID                          |
-| `R2_ACCESS_KEY_ID`                  | R2 S3 API Access Key ID                     |
-| `R2_SECRET_ACCESS_KEY`              | R2 S3 API Secret Access Key                 |
-| `R2_BUCKET`                         | 可选；默认 `most-box-releases`              |
-| `R2_PUBLIC_BASE_URL`                | 可选；默认 `https://download.most.box`      |
+| Secret                              | 说明                                                          |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `NPM_TOKEN`                         | npm 发布令牌（`npm token create` 生成）                       |
+| `MOSTBOX_ANDROID_KEYSTORE_BASE64`   | 永久 Android App Signing Key 的 Base64 内容                   |
+| `MOSTBOX_ANDROID_KEYSTORE_PASSWORD` | Android keystore 密码                                         |
+| `MOSTBOX_ANDROID_KEY_ALIAS`         | Android App Signing Key alias                                 |
+| `MOSTBOX_ANDROID_KEY_PASSWORD`      | Android App Signing Key 密码                                  |
+| `MOSTBOX_MAC_CERTIFICATE_BASE64`    | Developer ID Application 证书（`.p12`）的 Base64 内容         |
+| `MOSTBOX_MAC_CERTIFICATE_PASSWORD`  | `.p12` 密码                                                   |
+| `MOSTBOX_APPLE_API_KEY_BASE64`      | 公证用 App Store Connect 团队 API 密钥（`.p8`）的 Base64 内容 |
+| `MOSTBOX_APPLE_API_KEY_ID`          | 该 API 密钥的 Key ID                                          |
+| `MOSTBOX_APPLE_API_ISSUER`          | 该 API 密钥的 Issuer ID                                       |
+| `R2_ACCOUNT_ID`                     | Cloudflare 账户 ID                                            |
+| `R2_ACCESS_KEY_ID`                  | R2 S3 API Access Key ID                                       |
+| `R2_SECRET_ACCESS_KEY`              | R2 S3 API Secret Access Key                                   |
+| `R2_BUCKET`                         | 可选；默认 `most-box-releases`                                |
+| `R2_PUBLIC_BASE_URL`                | 可选；默认 `https://download.most.box`                        |
 
 下载页默认读取 `https://download.most.box/releases/latest.json`。部署环境可额外配置
 `VITE_R2_PUBLIC_BASE_URL` 覆盖公开域名，或直接配置

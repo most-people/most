@@ -25,6 +25,7 @@ import AppShell from '~/components/AppShell'
 import { AppTop } from '~/components/AppTop'
 import { ChatComposer } from '~/components/ChatUi'
 import { NodeCheckPending } from '~/components/NodeCheckPending'
+import { buildReportMailto } from '~/lib/report'
 import {
   buildConnectHref,
   useRequireLogin,
@@ -46,8 +47,6 @@ import {
   playMove,
 } from '~server/src/core/gomoku.js'
 
-/** Where game chat is reported (gomoku.md §6); the same address as the app. */
-const REPORT_EMAIL = 'dev@most.box'
 /** Opponent messages quoted in a report email. */
 const REPORTED_MESSAGES = 20
 
@@ -456,7 +455,7 @@ function GomokuPanel() {
     const said = (state?.messages ?? [])
       .filter(message => message.from === 'opponent')
       .slice(-REPORTED_MESSAGES)
-    const body = [
+    return buildReportMailto('MostBox report: Gomoku', [
       `Game: Gomoku (${state?.mode ?? mode})`,
       `Time: ${new Date().toISOString()}`,
       'Opponent: anonymous random match',
@@ -469,8 +468,7 @@ function GomokuPanel() {
         : ['(none)']),
       '',
       'Reason:',
-    ].join('\n')
-    return `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('MostBox report: Gomoku')}&body=${encodeURIComponent(body)}`
+    ])
   }
 
   const block = () => {

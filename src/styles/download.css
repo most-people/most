@@ -314,8 +314,14 @@
   line-height: 1.6;
 }
 
-.download-arch-modal .btn:disabled {
-  cursor: not-allowed;
+.download-store-actions {
+  flex-direction: column;
+}
+
+.download-store-actions .btn {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
 }
 
 .download-arch-modal .download-arch-hint {
