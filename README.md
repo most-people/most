@@ -395,7 +395,7 @@ git push origin vx.x.x
 
 1. **npm 包发布** — 发布 `most-box` 到 npm registry
 2. **Windows 打包** — 分别构建 `.exe` 安装包（x64 / arm64）并上传 Release
-3. **macOS 打包** — 构建 `.dmg` 安装包（x64 + arm64）并上传 Release
+3. **macOS 打包** — 构建 `.dmg` 安装包（x64 + arm64），用 Developer ID 签名并经 Apple 公证，核验通过后上传 Release
 4. **Linux 打包** — 构建 `.AppImage` 安装包（x64 + arm64）并上传 Release
 5. **Android 打包** — 使用固定的永久 App Signing Key 构建 Android `.apk` 和 SHA256 校验文件并上传 Release
 6. **下载镜像** — 将 Release 资产同步到 Cloudflare R2，生成 `releases/latest.json`，并在新版本校验成功后删除旧版本安装包
@@ -450,18 +450,23 @@ macOS `.dmg`、Linux `.AppImage`、Android `.apk`），不再发布 updater / bl
 
 在仓库 Settings → Secrets and variables → Actions 中添加：
 
-| Secret                              | 说明                                        |
-| ----------------------------------- | ------------------------------------------- |
-| `NPM_TOKEN`                         | npm 发布令牌（`npm token create` 生成）     |
-| `MOSTBOX_ANDROID_KEYSTORE_BASE64`   | 永久 Android App Signing Key 的 Base64 内容 |
-| `MOSTBOX_ANDROID_KEYSTORE_PASSWORD` | Android keystore 密码                       |
-| `MOSTBOX_ANDROID_KEY_ALIAS`         | Android App Signing Key alias               |
-| `MOSTBOX_ANDROID_KEY_PASSWORD`      | Android App Signing Key 密码                |
-| `R2_ACCOUNT_ID`                     | Cloudflare 账户 ID                          |
-| `R2_ACCESS_KEY_ID`                  | R2 S3 API Access Key ID                     |
-| `R2_SECRET_ACCESS_KEY`              | R2 S3 API Secret Access Key                 |
-| `R2_BUCKET`                         | 可选；默认 `most-box-releases`              |
-| `R2_PUBLIC_BASE_URL`                | 可选；默认 `https://download.most.box`      |
+| Secret                              | 说明                                                          |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `NPM_TOKEN`                         | npm 发布令牌（`npm token create` 生成）                       |
+| `MOSTBOX_ANDROID_KEYSTORE_BASE64`   | 永久 Android App Signing Key 的 Base64 内容                   |
+| `MOSTBOX_ANDROID_KEYSTORE_PASSWORD` | Android keystore 密码                                         |
+| `MOSTBOX_ANDROID_KEY_ALIAS`         | Android App Signing Key alias                                 |
+| `MOSTBOX_ANDROID_KEY_PASSWORD`      | Android App Signing Key 密码                                  |
+| `MOSTBOX_MAC_CERTIFICATE_BASE64`    | Developer ID Application 证书（`.p12`）的 Base64 内容         |
+| `MOSTBOX_MAC_CERTIFICATE_PASSWORD`  | `.p12` 密码                                                   |
+| `MOSTBOX_APPLE_API_KEY_BASE64`      | 公证用 App Store Connect 团队 API 密钥（`.p8`）的 Base64 内容 |
+| `MOSTBOX_APPLE_API_KEY_ID`          | 该 API 密钥的 Key ID                                          |
+| `MOSTBOX_APPLE_API_ISSUER`          | 该 API 密钥的 Issuer ID                                       |
+| `R2_ACCOUNT_ID`                     | Cloudflare 账户 ID                                            |
+| `R2_ACCESS_KEY_ID`                  | R2 S3 API Access Key ID                                       |
+| `R2_SECRET_ACCESS_KEY`              | R2 S3 API Secret Access Key                                   |
+| `R2_BUCKET`                         | 可选；默认 `most-box-releases`                                |
+| `R2_PUBLIC_BASE_URL`                | 可选；默认 `https://download.most.box`                        |
 
 下载页默认读取 `https://download.most.box/releases/latest.json`。部署环境可额外配置
 `VITE_R2_PUBLIC_BASE_URL` 覆盖公开域名，或直接配置
