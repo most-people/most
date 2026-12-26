@@ -43,7 +43,7 @@ import {
   getRemoteInviteExport,
   getRemoteUrlExport,
 } from '~server/src/utils/api'
-import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
+import { buildChannelShareLink } from '~/lib/shareLink'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMessageReportMailto } from '~/lib/report'
 import { buildMostLink } from '~server/src/core/mostLink.js'
@@ -125,7 +125,6 @@ import {
   CHANNEL_ID_MIN_LENGTH,
   CHANNEL_ID_REGEX,
   buildChatSharePath,
-  buildChatShareUrl,
   createRandomChannelId,
   isChannelCredential,
   parseChatChannelInput,
@@ -181,37 +180,28 @@ function randomUuid() {
 }
 
 /**
- * The channel link to share. Connected to a chosen remote node, it also
- * carries that node and its invite, so a friend without a node connects and
- * lands in the channel from one link. A local node is reachable only from
- * this device, so then the link is the channel alone.
+ * Only a chosen remote node goes into the link: a local node is reachable
+ * only from this device.
  */
 function getChannelShareLink(channelId: string, hasBackend: boolean | null) {
   if (typeof window === 'undefined') {
-    return { url: buildChatSharePath(channelId), includesNode: false }
+    return buildChannelShareLink({
+      channelId,
+      pageOrigin: '',
+      remoteNode: null,
+    })
   }
   const remoteUrl = getRemoteUrlExport().trim().replace(/\/+$/, '')
   const connectedUrl = getBackendUrlExport().trim().replace(/\/+$/, '')
-  if (hasBackend !== true || !remoteUrl || remoteUrl !== connectedUrl) {
-    return {
-      url: buildChatShareUrl(channelId, window.location.origin),
-      includesNode: false,
-    }
-  }
-  // The link opens this same web app; the node goes in the fragment. Only a
-  // page not served over http(s), with no address to share, uses the node.
-  const base = /^https?:$/.test(window.location.protocol)
-    ? window.location.origin
-    : nodeInviteBase(window.location.origin, connectedUrl)
-  return {
-    url: buildNodeInviteLink({
-      base,
-      node: connectedUrl,
-      invite: getRemoteInviteExport(),
-      to: buildChatSharePath(channelId),
-    }),
-    includesNode: true,
-  }
+  const usesRemoteNode =
+    hasBackend === true && !!remoteUrl && remoteUrl === connectedUrl
+  return buildChannelShareLink({
+    channelId,
+    pageOrigin: window.location.origin,
+    remoteNode: usesRemoteNode
+      ? { url: connectedUrl, invite: getRemoteInviteExport() }
+      : null,
+  })
 }
 
 function ChatPageContent() {

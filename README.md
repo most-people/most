@@ -114,7 +114,7 @@ npm run server
 
 ### 浏览器来源白名单
 
-daemon 默认允许 `https://most.box`、`https://pre.most.box`，以及 `localhost` 和 `127.0.0.1` 的 HTTP 开发来源（端口 `2020`、`2021`）和 daemon 自身端口的本地来源；与请求 Host 完全匹配的同源页面也可访问。其他部署域名可在启动 daemon 时通过 `MOSTBOX_ALLOWED_ORIGINS` 追加，保留默认来源，多个来源用英文逗号分隔。每项填写完整的来源（协议、域名和可选端口），不带路径，不使用通配符。
+daemon 默认允许 `https://most.box`，以及 `localhost` 和 `127.0.0.1` 的 HTTP 开发来源（端口 `2020`、`2021`）和 daemon 自身端口的本地来源；与请求 Host 完全匹配的同源页面也可访问。其他部署域名（包括预览站 `https://pre.most.box`）可在启动 daemon 时通过 `MOSTBOX_ALLOWED_ORIGINS` 追加，保留默认来源，多个来源用英文逗号分隔。每项填写完整的来源（协议、域名和可选端口），不带路径，不使用通配符。
 
 PowerShell：
 
@@ -332,7 +332,7 @@ MostBox 没有备份文件，也没有云端副本：登录同一账号的设备
 
 - 可以生成 16 字节、26 位小写 base32 频道 ID
 - 也可以输入 3-30 位字母、数字、下划线或连字符组成的自定义 ID；ID 不区分大小写并统一转为小写
-- 分享链接固定为 `/chat/#<channelId>`，打开链接会自动加入频道
+- 分享链接固定为 `https://most.box/chat/#<channelId>`，与当前打开的页面地址无关，打开链接会自动加入频道；连接的是 https 远程节点时，链接改为 `https://most.box/connect/#…` 并附带该节点和邀请码；http 远程节点仍用当前页面或节点地址，因为浏览器不允许 https 页面访问它
 - 房间备注只保存在本地用于展示，不参与频道发现
 - 消息通过 P2P Channel 明文复制，附件仍按 `most://` CID 下载和校验
 
@@ -343,7 +343,7 @@ MostBox 没有备份文件，也没有云端副本：登录同一账号的设备
 1. 打开 `/chat/`，点击「加入聊天」
 2. 弹窗会自动生成新的高熵 ID；也可输入已有聊天 ID/分享链接，或点击随机按钮重新生成
 3. 点击「加入」；已有 ID 会加入对应聊天，新随机 ID 会创建聊天
-4. 在聊天设置中复制 `/chat/#<channelId>` 分享链接
+4. 在聊天设置中复制 `https://most.box/chat/#<channelId>` 分享链接
 5. 开始发送文本、附件或加入语音
 
 ### 如何在其他设备上下载文件？
@@ -474,7 +474,7 @@ macOS `.dmg`、Linux `.AppImage`、Android `.apk`），不再发布 updater / bl
 `VITE_R2_PUBLIC_BASE_URL` 覆盖公开域名，或直接配置
 `VITE_RELEASE_MANIFEST_URL` 指向指定的 `latest.json`。清单不可用时的回退下载页可用
 `VITE_RELEASE_FALLBACK_URL` 替换（默认本项目 GitHub Releases）；网页分享链接
-`/cid/<cid>` 的站点可用 `VITE_CID_SHARE_ORIGIN` 替换（默认 `https://most.box`）。
+`/cid/<cid>` 和聊天分享链接的站点可用 `VITE_CID_SHARE_ORIGIN` 替换（默认 `https://most.box`）。
 语音打洞的 STUN 服务器可用 `VITE_STUN_URLS`（逗号分隔，默认公共 `stun:stun.l.google.com:19302`）替换。第三方自行发行时用这些变量换成自己的站点，不依赖官方域名。
 
 ## 社区

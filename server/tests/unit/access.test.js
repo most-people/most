@@ -28,12 +28,12 @@ describe('HTTP access boundary', () => {
       'http://localhost:2021',
       'http://127.0.0.1:2021',
       'https://most.box',
-      'https://pre.most.box',
     ]) {
       assert.equal(isAllowedRequestOrigin(origin, origins), true)
     }
     for (const origin of [
       'https://example.com',
+      'https://pre.most.box',
       'http://localhost:8082',
       'https://most.box.attacker.example',
       'https://pre.most.box.attacker.example',
@@ -41,7 +41,10 @@ describe('HTTP access boundary', () => {
     ]) {
       assert.equal(isAllowedRequestOrigin(origin, origins), false)
     }
-    const configuredOrigins = getAllowedOrigins(1976, 'https://web.example.com')
+    const configuredOrigins = getAllowedOrigins(
+      1976,
+      'https://pre.most.box,https://web.example.com'
+    )
     for (const origin of [
       'https://most.box',
       'https://pre.most.box',
@@ -49,6 +52,13 @@ describe('HTTP access boundary', () => {
     ]) {
       assert.equal(isAllowedRequestOrigin(origin, configuredOrigins), true)
     }
+    assert.equal(
+      isAllowedRequestOrigin(
+        'https://pre.most.box.attacker.example',
+        configuredOrigins
+      ),
+      false
+    )
   })
   it('requires both a loopback socket and a loopback Host header', () => {
     assert.strictEqual(

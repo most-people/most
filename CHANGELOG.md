@@ -4,6 +4,14 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Nodes no longer accept the preview site pre.most.box by default; most.box still works. To use the preview site with a node, add `https://pre.most.box` to `MOSTBOX_ALLOWED_ORIGINS` and restart the node.
+
+### Fixed
+
+- Chat: Copy link in the channel settings gives a most.box link instead of the address of the open page, such as localhost, which others could not open. Links that carry an http node keep their previous address, because an https page cannot reach it.
+
 ## [0.9.3] - 2026-12-26
 
 ### Added
