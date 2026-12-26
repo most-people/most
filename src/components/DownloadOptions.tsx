@@ -226,6 +226,7 @@ function useDownloadOptionsController() {
     assets,
     androidAsset,
     currentAsset,
+    currentChoices,
     otherAssets,
     hasR2Assets,
     activeSource,
@@ -240,6 +241,7 @@ function useDownloadOptionsController() {
     androidAsset,
     assets,
     currentAsset,
+    currentChoices,
     currentKey,
     hasR2Assets,
     isDetectionReady,
@@ -301,8 +303,14 @@ function MobileChoiceModal({
 
 export function ReceiverDownloadOption() {
   const { t } = useI18n()
-  const { activeSource, androidAsset, currentAsset, currentKey, status } =
-    useDownloadOptionsController()
+  const {
+    activeSource,
+    androidAsset,
+    currentAsset,
+    currentChoices,
+    currentKey,
+    status,
+  } = useDownloadOptionsController()
   const [isChoosing, setIsChoosing] = useState(false)
   const mobilePlatform = MOBILE_PLATFORMS.find(
     platform => platform.key === currentKey?.split(':')[0]
@@ -349,6 +357,43 @@ export function ReceiverDownloadOption() {
       <div className="cid-client-download is-loading" role="status">
         <Loader2 className="cid-spin-icon" size={18} />
         <span>{t('cid.client.install.loading')}</span>
+      </div>
+    )
+  }
+
+  if (currentChoices.length) {
+    const { platform } = currentChoices[0]
+    const meta = PLATFORM_META[platform]
+    const Icon = meta.icon
+
+    return (
+      <div className="cid-client-download">
+        <div className="cid-client-download-copy">
+          <Icon size={22} />
+          <div>
+            <strong>
+              {t('download.platform.chooseArch', { platform: meta.name })}
+            </strong>
+            {platform !== 'android' ? (
+              <span>{t(ARCH_HINT_KEYS[platform])}</span>
+            ) : null}
+          </div>
+        </div>
+        <div className="cid-client-download-actions">
+          {currentChoices.map(asset => (
+            <a
+              key={getReleaseAssetKey(asset)}
+              href={resolveDownloadAsset(asset, activeSource).url}
+              className="btn btn-secondary"
+            >
+              <Download size={16} />
+              {getArchLabel(asset, t)}
+            </a>
+          ))}
+          <Link to="/download/" className="cid-client-other-platforms">
+            {t('cid.client.install.otherPlatforms')}
+          </Link>
+        </div>
       </div>
     )
   }
@@ -412,6 +457,7 @@ export default function DownloadOptions() {
     androidAsset,
     assets,
     currentAsset,
+    currentChoices,
     currentKey,
     hasR2Assets,
     isDetectionReady,
@@ -489,6 +535,52 @@ export default function DownloadOptions() {
             <Download size={17} />
             {t('download.platform.action', { ext: meta.ext })}
           </a>
+        </div>
+      </article>
+    )
+  }
+
+  const renderCurrentChoices = (choices: DownloadAsset[]) => {
+    const { platform } = choices[0]
+    const meta = PLATFORM_META[platform]
+    const Icon = meta.icon
+
+    return (
+      <article className="download-current-card">
+        <div className="download-current-main">
+          <div className="download-current-icon">
+            <Icon size={34} />
+          </div>
+          <div className="download-current-copy">
+            <div className="download-current-labels">
+              <span className="download-current-kicker">
+                <CheckCircle2 size={14} />
+                {t('download.platform.currentSystem')}
+              </span>
+            </div>
+            <div className="download-current-heading">
+              <h3>{meta.name}</h3>
+            </div>
+            <p>{t(meta.descKey)}</p>
+            {platform !== 'android' ? (
+              <p>{t(ARCH_HINT_KEYS[platform])}</p>
+            ) : null}
+            {platform === 'macos' && showMacOpenHint ? (
+              <p>{t('download.platform.macOpenHint')}</p>
+            ) : null}
+          </div>
+        </div>
+        <div className="download-current-actions">
+          {choices.map(asset => (
+            <a
+              key={getReleaseAssetKey(asset)}
+              href={getAssetDownloadUrl(asset)}
+              className="btn btn-primary"
+            >
+              <Download size={17} />
+              {getArchLabel(asset, t)}
+            </a>
+          ))}
         </div>
       </article>
     )
@@ -583,7 +675,9 @@ export default function DownloadOptions() {
 
   const currentPlatformKey = currentKey?.split(':')[0]
   const desktopGroups = groupByPlatform(assets).filter(
-    group => group[0].platform !== currentPlatformKey || group.length > 1
+    group =>
+      group[0].platform !== currentPlatformKey ||
+      (group.length > 1 && !currentChoices.length)
   )
   const mobileTiles = MOBILE_PLATFORMS.filter(
     platform => platform.key !== currentPlatformKey
@@ -749,6 +843,13 @@ export default function DownloadOptions() {
           aria-label={t('download.platform.currentSystem')}
         >
           {renderCurrentAsset(currentAsset)}
+        </div>
+      ) : currentChoices.length ? (
+        <div
+          className="download-current-platform"
+          aria-label={t('download.platform.currentSystem')}
+        >
+          {renderCurrentChoices(currentChoices)}
         </div>
       ) : isDetectionReady ? (
         <div
