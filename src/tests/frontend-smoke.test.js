@@ -1051,6 +1051,8 @@ describe('frontend smoke checks', () => {
           arch: 'universal',
           kind: 'installer',
           filename: 'MostBox.apk',
+          size: 2048,
+          cid: 'bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku',
           githubUrl:
             'https://github.com/most-people/most/releases/download/v0.4.0/MostBox.apk',
         },
@@ -1063,6 +1065,15 @@ describe('frontend smoke checks', () => {
     })
     assert.equal(androidState.currentAsset, null)
     assert.ok(androidState.assets.every(asset => asset.platform !== 'android'))
+    assert.equal(androidState.androidAsset.filename, 'MostBox.apk')
+    assert.equal(
+      getDownloadOptionsState({
+        manifest: null,
+        currentKey: 'android:universal',
+        requestedSource: 'r2',
+      }).androidAsset.githubUrl,
+      'https://github.com/most-people/most/releases/latest'
+    )
   })
 
   it('keeps desktop, npm, and Docker deployment methods on the download page', () => {

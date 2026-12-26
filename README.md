@@ -59,7 +59,7 @@ MostBox 以去中心化 P2P 频道聊天为核心。用户加入频道交换消�
 
 ### 方式一：桌面客户端（推荐）与 Android App
 
-前往 [MostBox 下载页](https://Most.Box/download) 下载 Windows、macOS、Linux 桌面端；Android 与 iOS 分别从 [Google Play](https://play.google.com/store/apps/details?id=most.box) 和 [App Store](https://apps.apple.com/app/id6843857137) 安装。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
+前往 [MostBox 下载页](https://Most.Box/download) 下载 Windows、macOS、Linux 桌面端；Android 可从 [Google Play](https://play.google.com/store/apps/details?id=most.box) 安装或在下载页下载 APK，iOS 从 [App Store](https://apps.apple.com/app/id6843857137) 安装。桌面端与 Android 全功能开发版提供完整 MostBox 工具箱：文件发布、`most://` 链接接收、CID 校验、持续做种、频道聊天和 Web3 工具，并可按需连接远程 MostBox 节点。
 
 ### iOS / Android
 

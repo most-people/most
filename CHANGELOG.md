@@ -8,6 +8,7 @@ All notable changes to MostBox are documented in this file.
 
 - Gomoku shows a new message from the opponent while the chat is off screen: a bar with the text that jumps to the chat, and on the web page also an unread count in the tab title.
 - Web and desktop: a message from someone else in a channel can be reported, as on mobile. Report opens an email to the report address with the message; the ID of a private channel is left out.
+- Download page: the Android APK can be downloaded directly, and 墨盒 (InkBox) links to the App Store in mainland China and the Xiaomi store. The macOS and Node.js requirements now match the current builds (macOS 13, Node.js 24).
 - Windows: a Microsoft Store (AppX) package build, `npm run electron:build:store`. The Store package leaves updates to the Store.
 
 ### Changed
