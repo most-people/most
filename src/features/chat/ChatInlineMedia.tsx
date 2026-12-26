@@ -73,7 +73,7 @@ function useLocalMediaUrl(
   return url
 }
 
-function VoiceClip({ src }: { src: string }) {
+export function VoiceClip({ src }: { src: string }) {
   const { t } = useI18n()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [playing, setPlaying] = useState(false)

@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Web and desktop: record a voice message of up to a minute with the microphone button next to the message input, listen to it, then send or discard it.
+
 ### Changed
 
 - Nodes no longer accept the preview site pre.most.box by default; most.box still works. To use the preview site with a node, add `https://pre.most.box` to `MOSTBOX_ALLOWED_ORIGINS` and restart the node.

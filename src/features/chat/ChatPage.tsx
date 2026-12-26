@@ -78,6 +78,7 @@ import {
 import { selectLocalizedTag } from '~/lib/localizedTag'
 import { isChannelMemberJoinedSystemMessage } from '~/lib/channelMessages.js'
 import { useGlobalVoiceRoom } from '~/features/chat/GlobalVoiceRoom'
+import { VoiceMessageRecorder } from '~/features/chat/VoiceMessageRecorder'
 import { ChatRestoringIndicator } from '~/features/chat/ChatRestoringIndicator'
 import {
   ChatInlineMedia,
@@ -347,6 +348,15 @@ function ChatPageContent() {
   const isBackendReady = hasBackend === true
   const { t, compareStrings, formatDate, formatMessageTime, locale } = useI18n()
   const voiceRoom = useGlobalVoiceRoom()
+  // Channel a voice message is being recorded in; leaving it drops the message.
+  const [voiceMessageChannelKey, setVoiceMessageChannelKey] = useState('')
+  const activeChannelKeyForVoice = activeChannel
+    ? getChannelKey(activeChannel)
+    : ''
+  useEffect(
+    () => setVoiceMessageChannelKey(''),
+    [activeChannelKeyForVoice, userIdentity?.address]
+  )
 
   const showApiError = useCallback(
     async (err: unknown, fallback: string) => {
@@ -1962,14 +1972,16 @@ function ChatPageContent() {
     return `${CHAT_FILE_ROOT}/${channelName}/${fileName}`
   }
 
+  /** Resolves to whether every file was published and sent. */
   async function handleSelectAttachmentFiles(files: FileList | File[] | null) {
-    if (!files || files.length === 0 || !activeChannel) return
-    if (!requireLogin()) return
-    if (!requireBackendReady()) return
-    if (isPublishingAttachment) return
+    if (!files || files.length === 0 || !activeChannel) return false
+    if (!requireLogin()) return false
+    if (!requireBackendReady()) return false
+    if (isPublishingAttachment) return false
 
     setIsPublishingAttachment(true)
     let activePublishFileName = ''
+    let allSent = true
     try {
       const publishPolicy = await fileApi.getNodePolicy().catch(() => null)
       for (const file of Array.from(files)) {
@@ -1981,6 +1993,7 @@ function ChatPageContent() {
         )
         if (limitMessage) {
           addToast(limitMessage, 'error')
+          allSent = false
           continue
         }
 
@@ -1999,9 +2012,10 @@ function ChatPageContent() {
           mimeType: file.type || undefined,
           size: file.size,
         }
-        await sendChannelMessage(link, attachment)
+        if (!(await sendChannelMessage(link, attachment))) allSent = false
       }
     } catch (err) {
+      allSent = false
       addToast(
         await getPublishFileErrorMessage(
           err,
@@ -2014,6 +2028,18 @@ function ChatPageContent() {
     } finally {
       setIsPublishingAttachment(false)
     }
+    return allSent
+  }
+
+  function handleRecordVoiceMessage() {
+    if (!activeChannel || isPublishingAttachment) return
+    if (!requireLogin()) return
+    if (!requireBackendReady()) return
+    if (voiceRoom.joined) {
+      addToast(t('chat.voiceMessage.inCall'), 'info')
+      return
+    }
+    setVoiceMessageChannelKey(getChannelKey(activeChannel))
   }
 
   async function handleOpenAttachment(attachment: ChannelAttachment) {
@@ -2877,6 +2903,19 @@ function ChatPageContent() {
             onSelectAttachmentFiles={files => {
               void handleSelectAttachmentFiles(files)
             }}
+            onRecordVoiceMessage={handleRecordVoiceMessage}
+            voiceRecorder={
+              voiceMessageChannelKey &&
+              voiceMessageChannelKey === getChannelKey(activeChannel) ? (
+                <VoiceMessageRecorder
+                  key={voiceMessageChannelKey}
+                  interrupted={voiceRoom.joined}
+                  onSend={file => handleSelectAttachmentFiles([file])}
+                  onError={key => addToast(t(key), 'error')}
+                  onClose={() => setVoiceMessageChannelKey('')}
+                />
+              ) : null
+            }
           />
         </>
       ) : (

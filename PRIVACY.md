@@ -81,9 +81,9 @@ session. Other channel subscribers do not receive it.
 ## Optional photos and voice messages
 
 Camera and microphone access is requested only when the user chooses to take a
-photo or record a voice message. Users can choose existing photos through the
+photo, record a voice message or join a voice room. Users can choose existing photos through the
 system picker without granting access to their entire photo library. Voice
-recording stops when the app leaves the foreground. Recorded voice messages can
+recording in the mobile app stops when the app leaves the foreground. Recorded voice messages can
 be reviewed or cancelled before sending; cancelled recordings are removed from
 the app's recording cache.
 

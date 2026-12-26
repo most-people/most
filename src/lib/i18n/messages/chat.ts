@@ -106,6 +106,22 @@ export const zhCNChatMessages = {
   'chat.voiceClip.play': '播放语音',
   'chat.voiceClip.pause': '暂停语音',
   'chat.voiceClip.failed': '语音无法播放',
+  'chat.voiceMessage.record': '录制语音消息',
+  'chat.voiceMessage.preparing': '正在打开麦克风…',
+  'chat.voiceMessage.recording': '正在录音',
+  'chat.voiceMessage.stop': '停止并试听',
+  'chat.voiceMessage.discard': '放弃录音',
+  'chat.voiceMessage.send': '发送语音',
+  'chat.voiceMessage.formatNote':
+    '这个浏览器的录音格式在 iPhone 上可能无法播放',
+  'chat.voiceMessage.inCall': '正在语音通话，离开后才能录制语音消息',
+  'chat.voiceMessage.insecure':
+    '浏览器只在 https 或本机地址上允许使用麦克风，请换用 https 地址或桌面版',
+  'chat.voiceMessage.unsupported': '这个浏览器不支持录音',
+  'chat.voiceMessage.denied': '没有麦克风权限，请在浏览器或系统设置中允许',
+  'chat.voiceMessage.noMicrophone': '没有找到麦克风',
+  'chat.voiceMessage.tooShort': '录音太短，请重新录制',
+  'chat.voiceMessage.failed': '录音失败，请重试',
   'chat.details.linkIncludesNode':
     '链接里带着你当前的节点和邀请码，朋友打开就会连上这个节点并进群。拿到链接的人都能连接这个节点，只发给信任的人。',
   'chat.error.messages': '无法读取聊天消息',
@@ -237,6 +253,22 @@ export const zhTWChatMessages = {
   'chat.voiceClip.play': '播放語音',
   'chat.voiceClip.pause': '暫停語音',
   'chat.voiceClip.failed': '語音無法播放',
+  'chat.voiceMessage.record': '錄製語音訊息',
+  'chat.voiceMessage.preparing': '正在開啟麥克風…',
+  'chat.voiceMessage.recording': '正在錄音',
+  'chat.voiceMessage.stop': '停止並試聽',
+  'chat.voiceMessage.discard': '放棄錄音',
+  'chat.voiceMessage.send': '傳送語音',
+  'chat.voiceMessage.formatNote':
+    '這個瀏覽器的錄音格式在 iPhone 上可能無法播放',
+  'chat.voiceMessage.inCall': '正在語音通話，離開後才能錄製語音訊息',
+  'chat.voiceMessage.insecure':
+    '瀏覽器只在 https 或本機位址上允許使用麥克風，請改用 https 位址或桌面版',
+  'chat.voiceMessage.unsupported': '這個瀏覽器不支援錄音',
+  'chat.voiceMessage.denied': '沒有麥克風權限，請在瀏覽器或系統設定中允許',
+  'chat.voiceMessage.noMicrophone': '找不到麥克風',
+  'chat.voiceMessage.tooShort': '錄音太短，請重新錄製',
+  'chat.voiceMessage.failed': '錄音失敗，請重試',
   'chat.details.linkIncludesNode':
     '連結裡帶著你目前的節點和邀請碼，朋友打開就會連上這個節點並進群。拿到連結的人都能連線這個節點，只發給信任的人。',
   'chat.error.messages': '無法讀取聊天訊息',
@@ -370,6 +402,24 @@ export const enChatMessages = {
   'chat.voiceClip.play': 'Play voice message',
   'chat.voiceClip.pause': 'Pause voice message',
   'chat.voiceClip.failed': 'This voice message cannot be played',
+  'chat.voiceMessage.record': 'Record a voice message',
+  'chat.voiceMessage.preparing': 'Opening the microphone…',
+  'chat.voiceMessage.recording': 'Recording',
+  'chat.voiceMessage.stop': 'Stop and review',
+  'chat.voiceMessage.discard': 'Discard recording',
+  'chat.voiceMessage.send': 'Send voice message',
+  'chat.voiceMessage.formatNote':
+    'This browser records in a format an iPhone may not play',
+  'chat.voiceMessage.inCall':
+    'Leave the voice call before recording a voice message',
+  'chat.voiceMessage.insecure':
+    'Browsers allow the microphone only over https or on this computer. Use an https address or the desktop app',
+  'chat.voiceMessage.unsupported': 'This browser cannot record audio',
+  'chat.voiceMessage.denied':
+    'Microphone access is blocked. Allow it in the browser or system settings',
+  'chat.voiceMessage.noMicrophone': 'No microphone was found',
+  'chat.voiceMessage.tooShort': 'The recording is too short. Please try again',
+  'chat.voiceMessage.failed': 'Recording failed. Please try again',
   'chat.details.linkIncludesNode':
     'The link carries your current node and its invite code, so a friend who opens it connects to this node and joins the channel. Anyone with the link can connect to this node: share it only with people you trust.',
   'chat.error.messages': 'Failed to read chat messages',
