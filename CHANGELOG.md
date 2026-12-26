@@ -4,6 +4,8 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-26
+
 ### Added
 
 - Gomoku shows a new message from the opponent while the chat is off screen: a bar with the text that jumps to the chat, and on the web page also an unread count in the tab title.
@@ -13,6 +15,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Changed
 
+- macOS: the DMG apps are signed with Developer ID and notarized by Apple, so macOS no longer blocks the first launch. The apps are also smaller, without native files for other platforms.
 - Docker: the node runs as an unprivileged user (UID 1000) instead of root. On the first start after an upgrade the container hands the existing `/data` files to that user.
 - Gomoku no longer leaves its lobby announcement behind when a game starts or the player leaves. Those leftovers piled up with every search and could keep a live opponent queued for a minute or more; the search now also dials 32 players at once instead of 3.
 - Gomoku finds an opponent sooner: the search starts from the DHT nodes the app already knows and looks again every 1.5 seconds for the first 30 seconds (every 5 before).
@@ -21,6 +24,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- macOS: voice rooms declare microphone use, which the signed app needs to ask for permission.
 - Desktop: the Report button in Gomoku did nothing, because the app refused to open email links.
 - Android and iOS: signing in to another account on the same phone no longer adds the previous account's groups and files to the new account, nor syncs them to its other devices. Each account sees and syncs only its own groups, files and transfer history; the previous account's data stays on the phone and is back when it signs in again. Items made signed out stay on the phone and are synced only once an account uses them. Records already merged by earlier versions are not separated.
 - A downloaded file is stored once instead of twice: the copy read from the other device is removed as soon as the file is verified. Space taken by files downloaded with earlier versions is not given back.
