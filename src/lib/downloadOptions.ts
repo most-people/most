@@ -30,6 +30,7 @@ type DownloadOptionsState = {
   assets: DownloadAsset[]
   androidAsset: DownloadAsset
   currentAsset: DownloadAsset | null
+  currentChoices: DownloadAsset[]
   otherAssets: DownloadAsset[]
   hasR2Assets: boolean
   activeSource: DownloadSource
@@ -92,7 +93,10 @@ export function detectDownloadPlatformKey({
   if (/windows|win32|win64/.test(preferredPlatform)) {
     return `windows:${arch}`
   }
-  if (/mac|darwin/.test(preferredPlatform)) return `macos:${arch}`
+  // Apple 芯片的 Mac 上浏览器也自称 Intel，没有 ARM 标识时不能当作 x64。
+  if (/mac|darwin/.test(preferredPlatform)) {
+    return isArm ? 'macos:arm64' : 'macos:unknown'
+  }
   if (/linux/.test(preferredPlatform)) return `linux:${arch}`
   return null
 }
@@ -189,6 +193,14 @@ export function getDownloadOptionsState({
   const activeSource = requestedSource === 'r2' && hasR2Assets ? 'r2' : 'github'
   const currentAsset =
     assets.find(asset => getReleaseAssetKey(asset) === currentKey) || null
+  // 认出系统但认不准芯片时，列出该系统的安装包让用户自己选。
+  const [currentPlatform, currentArch] = currentKey?.split(':') ?? []
+  const currentChoices =
+    currentArch === 'unknown'
+      ? assets
+          .filter(asset => asset.platform === currentPlatform)
+          .sort((a, b) => a.arch.localeCompare(b.arch))
+      : []
   const otherAssets = currentAsset
     ? assets.filter(asset => getReleaseAssetKey(asset) !== currentKey)
     : assets
@@ -203,6 +215,7 @@ export function getDownloadOptionsState({
     assets,
     androidAsset,
     currentAsset,
+    currentChoices,
     otherAssets,
     hasR2Assets,
     activeSource,
