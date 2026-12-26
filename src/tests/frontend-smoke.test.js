@@ -1021,6 +1021,41 @@ describe('frontend smoke checks', () => {
       detectDownloadPlatformKey({ userAgentDataPlatform: 'macOS arm64' }),
       'macos:arm64'
     )
+    // Safari 与 Chrome 在 Apple 芯片的 Mac 上也报告 Intel，不能据此推荐 x64。
+    for (const input of [
+      {
+        navigatorPlatform: 'MacIntel',
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+      },
+      {
+        userAgentDataPlatform: 'macOS',
+        navigatorPlatform: 'MacIntel',
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+      },
+    ]) {
+      assert.equal(detectDownloadPlatformKey(input), 'macos:unknown')
+    }
+    const macState = getDownloadOptionsState({
+      manifest: null,
+      currentKey: 'macos:unknown',
+      requestedSource: 'r2',
+    })
+    assert.equal(macState.currentAsset, null)
+    assert.equal(macState.currentDownload, null)
+    assert.deepEqual(
+      macState.currentChoices.map(asset => `${asset.platform}:${asset.arch}`),
+      ['macos:arm64', 'macos:x64']
+    )
+    assert.deepEqual(
+      getDownloadOptionsState({
+        manifest,
+        currentKey: 'windows:x64',
+        requestedSource: 'r2',
+      }).currentChoices,
+      []
+    )
 
     assert.deepEqual(
       getDownloadOptionsState({
