@@ -64,7 +64,8 @@ export function AboutMostBox({
               PRODUCT_PROFILE.features.chat ? 'me.aboutChat' : 'me.aboutFiles'
             )}
           </Text>
-          {PRODUCT_PROFILE.appFilingNumber ? (
+          {/* The filing covers the native app only, not the web build. */}
+          {PRODUCT_PROFILE.appFilingNumber && Platform.OS !== 'web' ? (
             <Pressable
               accessibilityRole="link"
               onPress={() => {

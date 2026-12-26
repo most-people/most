@@ -55,6 +55,8 @@ npm run build:web
 
 Web 导出固定写入 `web-dist/`，不会覆盖 `dist/` 下的 Android、iOS 构建产物。生产环境由 Cloudflare Pages 直接连接 `most-people/most` 仓库，production branch 为 `pre`，Root directory 应为 `app`（后台若仍为旧值 `mobile`，需手工修改，仓库变更不会自动同步），Build command 为 `npm run build:web`，Build output directory 为 `web-dist`。推送到 `pre` 后 Pages 自动发布到 `app.most.box`，不需要 Cloudflare API Token。
 
+墨盒网页版用同一份代码、按 `inkbox` 配置构建：`npm run build:web:mohe`，输出到 `web-dist-mohe`，由另一个 Cloudflare Pages 项目从 `pre` 发布到 `https://mohe.most.box`（Root directory 同为 `app`）。它仍须连接 MostBox 节点，节点要在 `MOSTBOX_ALLOWED_ORIGINS` 追加 `https://mohe.most.box`；墨盒的 APP 备案号只用于 APP，网页不显示。
+
 ## 内部 APK
 
 当前配置最低支持 Android 10（API 29）。`build-apk.mjs` 会调用 `build-bare-android.mjs`，按 API 29 重编译 Bare Kit 运行库；不能直接沿用上游预编译库推断兼容性。已有 arm64 Android 10 真机记录见[验证状态](../docs/validation-status.md)，升级 Bare Kit 或更换构建方式后需复测最低系统。

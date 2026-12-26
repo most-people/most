@@ -46,6 +46,7 @@ app/app.bundle.js
 app/appBundle.android.js
 app/appBundle.ios.js
 app/web-dist/
+app/web-dist-mohe/
 
 # macOS
 *.dmg

@@ -375,6 +375,8 @@ npx most-box@latest
 
 Expo Web 生产入口由 Cloudflare Pages 直接连接 `most-people/most` 仓库：production branch 为 `pre`，Root directory 应设置为 `app`，Build command 为 `npm run build:web`，Build output directory 为 `web-dist`。若 Pages 后台仍使用旧值 `mobile`，需先改为 `app`；仓库修改不会自动同步后台配置。推送到 `pre` 后由 Pages 自动构建并发布到 `https://app.most.box`，不使用 GitHub Actions 或 Cloudflare API Token。
 
+墨盒网页版用同一份代码、按 `inkbox` 配置构建：`npm run build:web:mohe`，输出到 `web-dist-mohe`，由另一个 Cloudflare Pages 项目从 `pre` 发布到 `https://mohe.most.box`（Root directory 同为 `app`）。它仍须连接 MostBox 节点，节点要在 `MOSTBOX_ALLOWED_ORIGINS` 追加 `https://mohe.most.box`；墨盒的 APP 备案号只用于 APP，网页不显示。
+
 ### Code signing policy
 
 MostBox 的 Windows 发布签名按 [代码签名政策](CODE_SIGNING_POLICY.md) 管理。项目正在申请 SignPath Foundation 开源代码签名；只有带有有效 Authenticode 签名的产物才会标记为已签名。Free code signing provided by SignPath.io, certificate by SignPath Foundation.

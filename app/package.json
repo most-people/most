@@ -19,6 +19,7 @@
     "build:store": "node scripts/build-apk.mjs --store-apk",
     "build:play": "node scripts/build-apk.mjs --aab",
     "build:web": "expo export --platform web --output-dir web-dist",
+    "build:web:mohe": "node scripts/build-web-mohe.mjs",
     "bundle:android": "node scripts/bundle-bare.mjs --platform android",
     "bundle:ios": "node scripts/bundle-bare.mjs --platform ios",
     "preflight:ios": "npm run bundle:ios && node scripts/check-ios-release.mjs",

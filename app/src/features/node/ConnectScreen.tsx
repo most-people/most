@@ -21,7 +21,7 @@ import type {
   MobileCoreSnapshot,
   MostBoxMobileClient,
 } from '../../mobileCore/types'
-import { SUPPORT_URL } from '../../privacy/legalUrls'
+import { PRODUCT_PROFILE } from '../../product/productProfile'
 import {
   MostButton,
   MostTextInput,
@@ -42,7 +42,8 @@ type ConnectScreenProps = {
   onOpenUrl: (url: string) => void
 }
 
-const DOWNLOAD_URL = new URL('/download/', SUPPORT_URL).toString()
+// Nodes are always MostBox, whichever product this build is.
+const DOWNLOAD_URL = 'https://most.box/download/'
 
 export function formatNodeHost(value: string) {
   try {
@@ -149,7 +150,13 @@ export function ConnectScreen({
             <Text accessibilityRole="header" style={styles.heroTitle}>
               {t('connect.title')}
             </Text>
-            <Text style={styles.heroDesc}>{t('connect.desc')}</Text>
+            <Text style={styles.heroDesc}>
+              {t(
+                PRODUCT_PROFILE.features.chat
+                  ? 'connect.desc'
+                  : 'connect.descFiles'
+              )}
+            </Text>
           </View>
         ) : null}
 
@@ -291,7 +298,13 @@ export function ConnectScreen({
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('connect.guide.title')}</Text>
-          <Text style={styles.fieldHint}>{t('connect.guide.desc')}</Text>
+          <Text style={styles.fieldHint}>
+            {t(
+              PRODUCT_PROFILE.features.chat
+                ? 'connect.guide.desc'
+                : 'connect.guide.descFiles'
+            )}
+          </Text>
           {guide.map(({ Icon, title, desc, action }) => (
             <View key={title} style={styles.guideItem}>
               <Icon size={18} color={theme.colors.accent} />

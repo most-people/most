@@ -29,14 +29,15 @@ export function getRootTabPath(tab: RootTab) {
 
 export function getRootTabFromPathname(
   pathname: string,
-  fallback: RootTab = 'chat'
+  fallback: RootTab = 'chat',
+  chatEnabled = true
 ): RootTab {
   pathname = normalizeWebPath(pathname)
   if (pathname === '/connect' || pathname === '/login') return 'node'
   if (pathname === WEB_TAB_PATHS.files) return 'files'
   if (pathname === WEB_TAB_PATHS.explore) return 'explore'
   if (pathname === WEB_TAB_PATHS.node || pathname === '/transfer') return 'node'
-  if (pathname === WEB_TAB_PATHS.chat) return 'chat'
+  if (chatEnabled && pathname === WEB_TAB_PATHS.chat) return 'chat'
   return fallback
 }
 

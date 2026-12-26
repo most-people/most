@@ -22,6 +22,12 @@ test('web root tabs use singular paths', () => {
   assert.equal(getRootTabFromPathname('/'), 'chat')
 })
 
+test('a product without chat opens its default tab for /chat', () => {
+  assert.equal(getRootTabFromPathname('/chat', 'files', false), 'files')
+  assert.equal(getRootTabFromPathname('/chat/', 'files', false), 'files')
+  assert.equal(getRootTabFromPathname('/explore', 'files', false), 'explore')
+})
+
 test('connect and login pages live under the Me tab', () => {
   for (const path of ['/connect', '/connect/', '/login', '/login/']) {
     assert.equal(getRootTabFromPathname(path), 'node')

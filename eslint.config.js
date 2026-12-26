@@ -12,6 +12,7 @@ export default [
       '.tanstack/tmp/**',
       'app/appBundle.*.js',
       'app/web-dist/**',
+      'app/web-dist-mohe/**',
       'node_modules/**',
     ],
   },

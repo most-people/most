@@ -179,7 +179,11 @@ function isChatDetailRoute() {
 
 function getInitialRootTab(fallback: RootTab) {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return fallback
-  return getRootTabFromPathname(window.location.pathname, fallback)
+  return getRootTabFromPathname(
+    window.location.pathname,
+    fallback,
+    PRODUCT_PROFILE.features.chat
+  )
 }
 
 function updateWebRoute(
@@ -482,7 +486,8 @@ function MostBoxApp() {
     const onRouteChange = () => {
       const nextTab = getRootTabFromPathname(
         window.location.pathname,
-        defaultRootTab
+        defaultRootTab,
+        PRODUCT_PROFILE.features.chat
       )
       setActiveTab(nextTab)
       setNodeView(
@@ -497,7 +502,8 @@ function MostBoxApp() {
     window.addEventListener('popstate', onRouteChange)
     window.addEventListener('most-route-change', onRouteChange)
     if (
-      window.location.pathname !== '/chat' &&
+      (window.location.pathname !== '/chat' ||
+        !PRODUCT_PROFILE.features.chat) &&
       window.location.pathname !== '/file' &&
       window.location.pathname !== '/transfer' &&
       window.location.pathname !== '/explore' &&
