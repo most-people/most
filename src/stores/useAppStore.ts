@@ -30,6 +30,16 @@ interface ToastItem {
   type: string
 }
 
+/** A file being saved from the node to this device by the browser. */
+export interface LocalSave {
+  id: number
+  cid: string
+  fileName: string
+  loadedBytes: number
+  totalBytes: number
+  cancel: () => void
+}
+
 interface AppState {
   // Backend
   hasBackend: boolean | null
@@ -44,6 +54,11 @@ interface AppState {
   toasts: ToastItem[]
   addToast: (message: string, type?: string) => void
   removeToast: (id: number) => void
+
+  // Files being saved to this device
+  localSaves: LocalSave[]
+  setLocalSave: (save: LocalSave) => void
+  removeLocalSave: (id: number) => void
 
   // Background CID downloads
   downloadTasks: ActiveDownloadTask[]
@@ -149,6 +164,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   removeToast: id => {
     set(state => ({
       toasts: state.toasts.filter(t => t.id !== id),
+    }))
+  },
+
+  localSaves: [],
+  setLocalSave: save => {
+    set(state => ({
+      localSaves: state.localSaves.some(item => item.id === save.id)
+        ? state.localSaves.map(item => (item.id === save.id ? save : item))
+        : [...state.localSaves, save],
+    }))
+  },
+  removeLocalSave: id => {
+    set(state => ({
+      localSaves: state.localSaves.filter(item => item.id !== id),
     }))
   },
 

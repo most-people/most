@@ -97,7 +97,7 @@ import {
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
 import { shortAddress } from '~/lib/format'
 import { buildProfileBody, isChannelId, signChatBody } from '~/lib/chatSigning'
-import { saveFileToLocal } from '~/lib/saveLocalFile'
+import { saveFileWithProgress } from '~/lib/saveFileWithProgress'
 import {
   applyHistoricalChannelMentionUnreadState,
   applyIncomingChannelMentionUnreadState,
@@ -1653,7 +1653,7 @@ function ChatPageContent() {
     if (!requireBackendReady()) return
 
     try {
-      const result = await saveFileToLocal({
+      const result = await saveFileWithProgress({
         cid: item.cid,
         fileName: item.fileName,
         getFileDownloadUrl: fileApi.getFileDownloadUrl,

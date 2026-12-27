@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   Loader2,
+  Save,
   X,
 } from 'lucide-react'
 
@@ -19,7 +20,7 @@ import {
   type DownloadTaskOutcome,
 } from '~/lib/downloadTasks'
 import { buildCidSharePath } from '~/lib/shareLink'
-import { useAppStore } from '~/stores/useAppStore'
+import { useAppStore, type LocalSave } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { getAuthenticatedWebSocketUrl } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
@@ -37,7 +38,7 @@ export default function GlobalDownloadTasks() {
   return (
     <>
       <DownloadTaskSync />
-      <DownloadTaskTray />
+      <TransferTray />
     </>
   )
 }
@@ -186,6 +187,62 @@ function DownloadTaskSync() {
   return null
 }
 
+function TransferTray() {
+  const hasTasks = useAppStore(state => state.downloadTasks.length > 0)
+  const saves = useAppStore(state => state.localSaves)
+
+  if (!hasTasks && saves.length === 0) return null
+
+  return (
+    <div className="global-download-tray">
+      <DownloadTaskTray />
+      {saves.map(save => (
+        <LocalSaveItem key={save.id} save={save} />
+      ))}
+    </div>
+  )
+}
+
+function LocalSaveItem({ save }: { save: LocalSave }) {
+  const { t } = useI18n()
+  const { fileName, loadedBytes, totalBytes } = save
+  const label =
+    totalBytes > 0
+      ? `${formatBytes(loadedBytes)} / ${formatBytes(totalBytes)}`
+      : formatBytes(loadedBytes)
+
+  return (
+    <article className="global-download-item global-save-item ui-glass-surface ui-glass-surface-elevated">
+      <div className="global-download-item-heading">
+        <Save size={16} />
+        <span translate="no">{fileName}</span>
+        <strong>{t('app.saving')}</strong>
+      </div>
+      <div className="global-download-progress-row">
+        <progress
+          className="ui-progress"
+          value={totalBytes > 0 ? loadedBytes : undefined}
+          max={totalBytes || 1}
+          aria-label={t('app.savingFile', { fileName })}
+          aria-valuetext={label}
+        />
+        <span>{label}</span>
+      </div>
+      <div className="global-download-actions">
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={save.cancel}
+          aria-label={t('app.cancelSavingFile', { fileName })}
+        >
+          <CircleStop size={15} />
+          <span>{t('common.cancel')}</span>
+        </button>
+      </div>
+    </article>
+  )
+}
+
 function DownloadTaskTray() {
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -243,7 +300,7 @@ function DownloadTaskTray() {
   }
 
   return (
-    <div className="global-download-tray">
+    <>
       <button
         ref={toggleRef}
         type="button"
@@ -351,7 +408,7 @@ function DownloadTaskTray() {
           </div>
         </section>
       )}
-    </div>
+    </>
   )
 }
 

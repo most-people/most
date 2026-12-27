@@ -25,6 +25,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- Web and desktop: Save as no longer fails in Chrome and Edge when a file takes more than about 5 seconds to transfer. It now asks where to save first, writes the file as it arrives, and shows progress with a Cancel button.
 - Web and desktop chat no longer jumps to the latest message while you are reading older ones.
 - Voice calls no longer drop a member whose clock is more than 45 seconds behind.
 - Chat: Copy link in the channel settings gives a most.box link instead of the address of the open page, such as localhost, which others could not open. Links that carry an http node keep their previous address, because an https page cannot reach it.
