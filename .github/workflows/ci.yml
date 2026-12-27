@@ -39,6 +39,38 @@ jobs:
       - name: Run desktop tests
         run: npm run test:desktop
 
+  crash-consistency:
+    name: Crash consistency
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Android package dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Run desktop crash tests
+        run: npm run test:crash
+
+      - name: Run mobile core crash tests
+        if: ${{ !cancelled() }}
+        run: npm run test:crash:mobile
+
   build:
     name: Build
     runs-on: ubuntu-latest
