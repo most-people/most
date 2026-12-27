@@ -94,10 +94,23 @@ export const PERMISSIONS_BY_EXCLUDED_PACKAGE = {
     'android.permission.MODIFY_AUDIO_SETTINGS',
     'android.permission.RECORD_AUDIO',
   ],
+  'most-voice-call': [
+    'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+    'android.permission.MODIFY_AUDIO_SETTINGS',
+  ],
   'most-background': [
     'android.permission.FOREGROUND_SERVICE',
     'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
   ],
+}
+
+// Merged in by react-native-webrtc; sync-native-android.mjs removes it.
+export function verifyNoScreenCapture(xmltree) {
+  const service = parseManifestComponents(xmltree).find(component =>
+    component.name?.endsWith('.MediaProjectionService')
+  )
+  if (service)
+    throw new Error(`APK declares a screen capture service: ${service.name}`)
 }
 
 export function parseUsesPermissions(xmltree) {

@@ -60,8 +60,12 @@ describe('Android native project synchronization', () => {
       )
     )
     const manifest =
-      '<manifest><uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><application/></manifest>'
+      '<manifest><uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><application></application></manifest>'
     const result = applyAndroidManifestPolicy(manifest, inkbox)
+    assert.doesNotMatch(result, /MODIFY_AUDIO_SETTINGS"\/>/)
+    assert.match(result, /FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/)
+    assert.match(result, /MediaProjectionService" tools:node="remove"/)
+    assert.equal(applyAndroidManifestPolicy(result, inkbox), result)
     assert.match(result, /CAMERA" tools:node="remove"/)
     assert.match(result, /RECORD_AUDIO" tools:node="remove"/)
     assert.match(result, /POST_NOTIFICATIONS" tools:node="remove"/)

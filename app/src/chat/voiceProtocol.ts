@@ -1,6 +1,10 @@
-import type { MobileIdentity } from '../mobileCore/types'
+import type {
+  ChannelVoiceListener,
+  MobileIdentity,
+  SendChannelMessageInput,
+} from '../mobileCore/types'
 import { createClientMessageId } from './chatProtocol'
-import { isChannelId, signChatBody } from './chatSigning'
+import { isChannelId, signChatBody, type SignedEnvelope } from './chatSigning'
 
 export type VoiceEventName = 'join' | 'state' | 'heartbeat' | 'leave' | 'signal'
 
@@ -66,18 +70,20 @@ export function createVoiceSessionId(random = Math.random) {
   return `voice-${Date.now()}-${Math.floor(random() * 0xffffffff).toString(36)}`
 }
 
-export function buildVoiceEventFrame(
+type VoiceEventInput = {
+  identity: MobileIdentity
+  sessionId: string
+  profile?: VoiceProfile
+  micMuted?: boolean
+  targetSessionId?: string
+  signal?: VoiceSignal
+}
+
+function signVoiceEvent(
   channel: string,
   event: VoiceEventName,
-  input: {
-    identity: MobileIdentity
-    sessionId: string
-    profile?: VoiceProfile
-    micMuted?: boolean
-    targetSessionId?: string
-    signal?: VoiceSignal
-  }
-) {
+  input: VoiceEventInput
+): SignedEnvelope {
   const normalizedChannel = string(channel)
   const sessionId = string(input.sessionId)
   if (!normalizedChannel) throw new Error('channel is required')
@@ -105,12 +111,18 @@ export function buildVoiceEventFrame(
       : {}),
     ...(input.signal ? { signal: input.signal } : {}),
   }
+  return signChatBody(body, input.identity)
+}
+
+export function buildVoiceEventFrame(
+  channel: string,
+  event: VoiceEventName,
+  input: VoiceEventInput
+) {
+  const signed = signVoiceEvent(channel, event, input)
   return JSON.stringify({
     event: `channel:voice:${event}`,
-    data: {
-      channel: normalizedChannel,
-      signed: signChatBody(body, input.identity),
-    },
+    data: { channel: signed.body.channelId, signed },
   })
 }
 
@@ -128,10 +140,17 @@ export function parseVoiceWebSocketMessage(raw: string): VoiceEvent | null {
     !outerEvent.startsWith('channel:voice:')
   )
     return null
-  const data = record(outer.data)
+  return parseVoiceEvent({
+    event: outerEvent.slice('channel:voice:'.length),
+    ...record(outer.data),
+  })
+}
+
+/** Reads an event as a node reports it, over /ws or the app bridge. */
+export function parseVoiceEvent(value: unknown): VoiceEvent | null {
+  const data = record(value)
   const channel = string(data.channelKey || data.channel || data.channelId)
-  const event = (string(data.event) ||
-    outerEvent.slice('channel:voice:'.length)) as VoiceEventName
+  const event = string(data.event) as VoiceEventName
   const sessionId = string(data.sessionId)
   if (event === 'signal' && data.transport !== 'webrtc1') return null
   if (!channel || !sessionId || !EVENT_NAMES.has(event)) return null
@@ -142,7 +161,10 @@ export function parseVoiceWebSocketMessage(raw: string): VoiceEvent | null {
   const signal = SIGNAL_TYPES.has(signalType)
     ? {
         type: signalType,
-        ...(string(signalRecord.sdp) ? { sdp: string(signalRecord.sdp) } : {}),
+        // SDP is passed on unchanged: without its last line break it is invalid.
+        ...(typeof signalRecord.sdp === 'string' && signalRecord.sdp
+          ? { sdp: signalRecord.sdp }
+          : {}),
         ...(signalRecord.candidate && typeof signalRecord.candidate === 'object'
           ? { candidate: record(signalRecord.candidate) }
           : {}),
@@ -221,7 +243,8 @@ export function reduceVoiceEvent(
         ? event.micMuted
         : current?.micMuted || false,
     joinedAt: current?.joinedAt || event.timestamp,
-    lastSeen: event.timestamp,
+    // Our own clock: a peer whose clock is behind must not look stale.
+    lastSeen: Date.now(),
     local: false,
   }
   return {
@@ -257,15 +280,139 @@ export function createVoiceRoomState(
   }
 }
 
-export type VoiceWebSocketSessionOptions = {
-  baseUrl: string
-  invite: string
+/** Participants not heard from for this long are gone (voice.md §5). */
+export const VOICE_STALE_MS = 45_000
+const VOICE_HEARTBEAT_MS = 15_000
+const VOICE_RECONNECT_MS = 3_000
+
+export function pruneVoiceRoom(
+  state: VoiceRoomState,
+  now = Date.now()
+): VoiceRoomState {
+  const entries = Object.entries(state.participants)
+  const live = entries.filter(
+    ([, item]) => item.local || now - item.lastSeen <= VOICE_STALE_MS
+  )
+  return live.length === entries.length
+    ? state
+    : { ...state, participants: Object.fromEntries(live) }
+}
+
+type VoiceSessionOptions = {
   identity: MobileIdentity | null
   channel: string
   sessionId?: string
   profile?: VoiceProfile
-  webSocketFactory?: (url: string) => VoiceSocket
   onEvent?: (event: VoiceEvent) => void
+}
+
+/** One participant's signaling. The audio itself is in useVoiceCall. */
+export abstract class VoiceSession<
+  Options extends VoiceSessionOptions = VoiceSessionOptions,
+> {
+  protected options: Options
+  protected channelId = ''
+  #joined = false
+  #muted = false
+  #heartbeatAt = 0
+  #reconnectAt = 0
+  readonly sessionId: string
+
+  constructor(options: Options) {
+    this.options = options
+    if (isChannelId(options.channel)) this.channelId = options.channel
+    this.sessionId = options.sessionId || createVoiceSessionId()
+  }
+
+  abstract get connected(): boolean
+  abstract connect(): Promise<void>
+  protected abstract transmit(
+    event: VoiceEventName,
+    input: VoiceEventInput
+  ): void
+  protected abstract disconnect(): void
+
+  async join() {
+    if (!this.options.identity) throw new Error('Sign in to join a voice room')
+    await this.connect()
+    this.#joined = true
+    this.#heartbeatAt = Date.now()
+    this.send('join')
+  }
+
+  /** Called about once a second: heartbeats, and signaling that dropped. */
+  tick(now = Date.now()) {
+    if (!this.#joined) return
+    if (!this.connected) {
+      if (now - this.#reconnectAt < VOICE_RECONNECT_MS) return
+      this.#reconnectAt = now
+      void this.connect().catch(() => {})
+    } else if (now - this.#heartbeatAt >= VOICE_HEARTBEAT_MS) {
+      this.#heartbeatAt = now
+      this.heartbeat()
+    }
+  }
+
+  setMuted(muted: boolean) {
+    this.#muted = muted
+    this.announce()
+  }
+
+  /** Tells participants who just joined that this one is here. */
+  announce() {
+    if (this.#joined) this.send('state')
+  }
+
+  heartbeat() {
+    if (this.#joined) this.send('heartbeat')
+  }
+
+  sendSignal(targetSessionId: string, signal: VoiceSignal) {
+    if (!targetSessionId || !signal) return
+    this.send('signal', { targetSessionId, signal })
+  }
+
+  leave() {
+    if (this.#joined) this.send('leave')
+    this.#joined = false
+    this.#muted = false
+  }
+
+  close() {
+    this.leave()
+    this.disconnect()
+  }
+
+  /** The node knows this connection and channel now. */
+  protected ready() {
+    if (this.#joined) this.send('join')
+  }
+
+  protected receive(event: VoiceEvent | null) {
+    if (event && event.channel === this.channelId)
+      this.options.onEvent?.({ ...event, channel: this.options.channel })
+  }
+
+  protected send(
+    event: VoiceEventName,
+    extra: { targetSessionId?: string; signal?: VoiceSignal } = {}
+  ) {
+    const { identity, profile } = this.options
+    if (!this.connected || !identity || !this.channelId) return
+    this.transmit(event, {
+      identity,
+      sessionId: this.sessionId,
+      profile,
+      micMuted: this.#muted,
+      ...extra,
+    })
+  }
+}
+
+export type VoiceWebSocketSessionOptions = VoiceSessionOptions & {
+  baseUrl: string
+  invite: string
+  webSocketFactory?: (url: string) => VoiceSocket
 }
 
 export type VoiceSocket = {
@@ -280,20 +427,11 @@ export type VoiceSocket = {
 
 const OPEN = 1
 
-/** Voice signaling transport. Audio capture/playback is provided by a future native adapter. */
-export class VoiceWebSocketSession {
-  #options: VoiceWebSocketSessionOptions
+/** Signaling through a remote node's /ws. */
+export class VoiceWebSocketSession extends VoiceSession<VoiceWebSocketSessionOptions> {
   #socket: VoiceSocket | null = null
-  #joined = false
-  #muted = false
-  #channelId = ''
-  readonly sessionId: string
-
-  constructor(options: VoiceWebSocketSessionOptions) {
-    this.#options = options
-    if (isChannelId(options.channel)) this.#channelId = options.channel
-    this.sessionId = options.sessionId || createVoiceSessionId()
-  }
+  #connecting: Promise<void> | null = null
+  #closed = false
 
   get connected() {
     return this.#socket?.readyState === OPEN
@@ -301,11 +439,19 @@ export class VoiceWebSocketSession {
 
   async connect() {
     if (this.connected) return
+    this.#connecting ||= this.#open().finally(() => {
+      this.#connecting = null
+    })
+    await this.#connecting
+  }
+
+  async #open() {
     const { buildAuthenticatedWebSocketUrl } =
       await import('../remoteNode/protocol')
-    const url = await buildAuthenticatedWebSocketUrl(this.#options)
+    const url = await buildAuthenticatedWebSocketUrl(this.options)
+    if (this.#closed) throw new Error('Voice session is closed')
     const factory =
-      this.#options.webSocketFactory ||
+      this.options.webSocketFactory ||
       (value => new WebSocket(value) as unknown as VoiceSocket)
     await new Promise<void>((resolve, reject) => {
       const socket = factory(url)
@@ -316,32 +462,31 @@ export class VoiceWebSocketSession {
         socket.send(
           JSON.stringify({
             event: 'channel:subscribe',
-            data: { channel: this.#options.channel },
+            data: { channel: this.options.channel },
           })
         )
-        if (this.#joined) this.#send('join')
+        this.ready()
         resolve()
       }
       socket.onmessage = event => {
         if (this.#socket !== socket) return
+        const raw = String(event.data)
         try {
-          const ack = JSON.parse(String(event.data))
+          const ack = JSON.parse(raw)
           if (
             ack.event === 'channel:subscribed' &&
-            ack.data?.channel === this.#options.channel &&
+            ack.data?.channel === this.options.channel &&
             isChannelId(ack.data?.channelKey)
           ) {
-            const pendingJoin = !this.#channelId && this.#joined
-            this.#channelId = ack.data.channelKey
-            if (pendingJoin) this.#send('join')
+            const first = !this.channelId
+            this.channelId = ack.data.channelKey
+            if (first) this.ready()
             return
           }
         } catch {
           return
         }
-        const parsed = parseVoiceWebSocketMessage(String(event.data))
-        if (parsed && parsed.channel === this.#channelId)
-          this.#options.onEvent?.({ ...parsed, channel: this.#options.channel })
+        this.receive(parseVoiceWebSocketMessage(raw))
       }
       socket.onerror = () => {
         if (!settled) {
@@ -359,58 +504,56 @@ export class VoiceWebSocketSession {
     })
   }
 
-  async join() {
-    if (!this.#options.identity) throw new Error('Sign in to join a voice room')
-    await this.connect()
-    this.#joined = true
-    this.#send('join')
+  protected transmit(event: VoiceEventName, input: VoiceEventInput) {
+    this.#socket?.send(buildVoiceEventFrame(this.channelId, event, input))
   }
 
-  setMuted(muted: boolean) {
-    this.#muted = muted
-    if (this.#joined) this.#send('state')
-  }
-
-  heartbeat() {
-    if (this.#joined) this.#send('heartbeat')
-  }
-
-  sendSignal(targetSessionId: string, signal: VoiceSignal) {
-    if (!targetSessionId || !signal) return
-    this.#send('signal', { targetSessionId, signal })
-  }
-
-  leave() {
-    if (this.#joined) this.#send('leave')
-    this.#joined = false
-  }
-
-  close() {
-    this.leave()
+  protected disconnect() {
+    this.#closed = true
     const socket = this.#socket
     this.#socket = null
     socket?.close()
   }
+}
 
-  #send(
-    event: VoiceEventName,
-    extra: { targetSessionId?: string; signal?: VoiceSignal } = {}
-  ) {
-    if (
-      !this.connected ||
-      !this.#socket ||
-      !this.#options.identity ||
-      !this.#channelId
+export type VoiceNodeSessionOptions = VoiceSessionOptions & {
+  resolveChannelId: (channel: string) => Promise<string>
+  sendVoice: (input: SendChannelMessageInput) => Promise<void>
+  subscribeVoice: (listener: ChannelVoiceListener) => () => void
+}
+
+/** Signaling through the node built into the app. */
+export class VoiceNodeSession extends VoiceSession<VoiceNodeSessionOptions> {
+  #unsubscribe: (() => void) | null = null
+  #closed = false
+
+  get connected() {
+    return this.#unsubscribe !== null
+  }
+
+  async connect() {
+    const channelId = await this.options.resolveChannelId(this.options.channel)
+    if (this.#closed) throw new Error('Voice session is closed')
+    if (this.connected) return
+    this.channelId = channelId
+    this.#unsubscribe = this.options.subscribeVoice(event =>
+      this.receive(parseVoiceEvent(event))
     )
-      return
-    this.#socket.send(
-      buildVoiceEventFrame(this.#channelId, event, {
-        identity: this.#options.identity,
-        sessionId: this.sessionId,
-        profile: this.#options.profile,
-        micMuted: this.#muted,
-        ...extra,
+  }
+
+  protected transmit(event: VoiceEventName, input: VoiceEventInput) {
+    // A lost event is made up for by the next heartbeat or ICE retry.
+    void this.options
+      .sendVoice({
+        channelName: this.channelId,
+        signed: signVoiceEvent(this.channelId, event, input),
       })
-    )
+      .catch(() => {})
+  }
+
+  protected disconnect() {
+    this.#closed = true
+    this.#unsubscribe?.()
+    this.#unsubscribe = null
   }
 }

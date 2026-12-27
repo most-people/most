@@ -13,6 +13,12 @@ import {
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
 import { dropSourceCopy } from '../../server/src/core/sourceCopy.js'
+import {
+  VoiceRoutes,
+  checkVoiceFrame,
+  voiceEvent,
+  voiceFrame,
+} from '../../server/src/core/voiceRouting.js'
 import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
 import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
@@ -633,6 +639,7 @@ export class MobileP2PCore {
   #channelPresenceSessions = new Map()
   #channelPresenceProfiles = new Map()
   #channelPresenceSweepTimer = null
+  #voiceRoutes = new VoiceRoutes()
   #channelPresenceTimeoutMs
   #channelPresenceSweepMs
   #holdings = []
@@ -897,6 +904,7 @@ export class MobileP2PCore {
     this.#node = { ...this.#node, status: 'stopping' }
     this.#emitSnapshot()
     this.#clearChannelPresenceRuntime()
+    this.#voiceRoutes.clear()
     this.leaveGomoku()
 
     clearTimeout(this.#accountSyncTimer)
@@ -1310,6 +1318,45 @@ export class MobileP2PCore {
 
   leaveChannelPresence(input = {}) {
     return this.#acceptLocalPresence(input, 'offline')
+  }
+
+  // Voice signaling (docs/protocol/v2/voice.md). The app signs the frame; this
+  // node checks it, broadcasts it one hop, or sends it to the target session.
+  sendChannelVoice(input = {}) {
+    this.#ensureReady()
+    const channel = this.#resolvePresenceChannel(input)
+    const frame = voiceFrame(JSON.parse(JSON.stringify(input.signed || {})))
+    const error = checkVoiceFrame(verifySignedEnvelope, frame, {
+      channelId: channel.channelKey,
+    })
+    if (error) throw new Error(error)
+    return this.#routeVoice(frame, 'local')
+  }
+
+  /** The source is 'local' for the app, otherwise the peer's stream. */
+  #routeVoice(frame, source) {
+    const route = this.#voiceRoutes.accept(frame, source)
+    if (!route) return false
+    if (route.broadcast) {
+      if (source === 'local') {
+        for (const stream of [...this.#channelStreams.keys()]) {
+          this.#sendChannelFrame(stream, frame)
+        }
+      } else this.#send('channel.voice', { event: voiceEvent(frame) })
+    } else if (route.target === 'local') {
+      this.#send('channel.voice', { event: voiceEvent(frame) })
+    } else if (source === 'local') {
+      this.#sendChannelFrame(route.target, frame)
+    }
+    return true
+  }
+
+  #processChannelVoiceMessage(stream, msg) {
+    const channelId = msg.body?.channelId
+    if (!channelId || !this.#isChannelAllowedForStream(stream, channelId))
+      return
+    if (!checkVoiceFrame(verifySignedEnvelope, msg, { channelId }))
+      this.#routeVoice(msg, stream)
   }
 
   async publishFile(input = {}, requestId = createId('publish')) {
@@ -2519,6 +2566,7 @@ export class MobileP2PCore {
   }
 
   #removeChannelStream(stream) {
+    this.#voiceRoutes.clearSource(stream)
     this.#channelStreams.delete(stream)
   }
 
@@ -2572,7 +2620,7 @@ export class MobileP2PCore {
     }
   }
 
-  #sendChannelPresence(stream, frame) {
+  #sendChannelFrame(stream, frame) {
     if (!stream || stream.destroyed || stream.writableEnded) {
       this.#removeChannelStream(stream)
       return false
@@ -2592,14 +2640,14 @@ export class MobileP2PCore {
     this.#pruneStaleChannelPresence()
     for (const sessions of this.#channelPresenceSessions.values()) {
       for (const session of sessions.values()) {
-        if (session.frame) this.#sendChannelPresence(stream, session.frame)
+        if (session.frame) this.#sendChannelFrame(stream, session.frame)
       }
     }
   }
 
   #broadcastChannelPresence(event) {
     for (const stream of [...this.#channelStreams.keys()]) {
-      this.#sendChannelPresence(stream, event)
+      this.#sendChannelFrame(stream, event)
     }
   }
 
@@ -3210,6 +3258,10 @@ export class MobileP2PCore {
               message,
               presenceSourceId
             )
+            continue
+          }
+          if (message.type === 'channel-voice') {
+            this.#processChannelVoiceMessage(stream, message)
             continue
           }
           const peerId = await this.#processChannelHelloMessage(stream, message)

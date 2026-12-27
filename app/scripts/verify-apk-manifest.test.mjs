@@ -7,6 +7,7 @@ import {
   parseUsesPermissions,
   verifyExcludedPackagePermissions,
   verifyNoAutoStartComponents,
+  verifyNoScreenCapture,
 } from './verify-apk-manifest.mjs'
 
 const attr = (name, indent) =>
@@ -110,6 +111,27 @@ const permissionManifest = [
   '      E: activity (line=60)',
   attr('most.people.MainActivity', 8),
 ].join('\n')
+
+it('rejects the screen capture service of react-native-webrtc', () => {
+  const service = name =>
+    [
+      '    E: application (line=20)',
+      '      E: service (line=30)',
+      attr(name, 8),
+    ].join('\n')
+  assert.throws(
+    () =>
+      verifyNoScreenCapture(
+        service('com.oney.WebRTCModule.MediaProjectionService')
+      ),
+    /screen capture/
+  )
+  assert.doesNotThrow(() =>
+    verifyNoScreenCapture(
+      service('expo.modules.mostvoicecall.VoiceCallService')
+    )
+  )
+})
 
 describe('excluded module permissions', () => {
   it('reads only uses-permission names', () => {

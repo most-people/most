@@ -18,6 +18,7 @@ import type {
   MobileChannelMessage,
   SendChannelMessageInput,
   ChannelPresenceInput,
+  ChannelVoiceListener,
   RemoteNodeConfig,
   ShareFolderInput,
   QuickSendInput,
@@ -437,6 +438,17 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   async sendChannelPresence(input: ChannelPresenceInput) {
     await this.#active.sendChannelPresence?.(input)
+  }
+
+  // Voice signaling through the built-in node; a remote node uses /ws instead.
+  async sendChannelVoice(input: SendChannelMessageInput) {
+    if (!this.#active.sendChannelVoice)
+      throw new Error('Voice signaling unavailable')
+    await this.#active.sendChannelVoice(input)
+  }
+
+  subscribeChannelVoice(listener: ChannelVoiceListener) {
+    return this.#active.subscribeChannelVoice?.(listener) || (() => {})
   }
 
   sendChannelMessage(

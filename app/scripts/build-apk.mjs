@@ -14,6 +14,7 @@ import {
   dumpApkManifest,
   verifyExcludedPackagePermissions,
   verifyNoAutoStartComponents,
+  verifyNoScreenCapture,
 } from './verify-apk-manifest.mjs'
 import { ensureBareAndroidRuntime } from './build-bare-android.mjs'
 
@@ -328,14 +329,19 @@ if (!fs.existsSync(packageSource)) {
   )
 }
 verifySignedReleasePackage(packageSource)
-if (!buildAppBundle && autolinkingExclude.length > 0) {
-  console.log('[android] verifying APK has no auto-start or push components...')
+if (!buildAppBundle) {
   const manifest = dumpApkManifest(packageSource)
-  verifyNoAutoStartComponents(manifest)
-  console.log(
-    '[android] verifying APK has no permissions of excluded modules...'
-  )
-  verifyExcludedPackagePermissions(manifest, autolinkingExclude)
+  verifyNoScreenCapture(manifest)
+  if (autolinkingExclude.length > 0) {
+    console.log(
+      '[android] verifying APK has no auto-start or push components...'
+    )
+    verifyNoAutoStartComponents(manifest)
+    console.log(
+      '[android] verifying APK has no permissions of excluded modules...'
+    )
+    verifyExcludedPackagePermissions(manifest, autolinkingExclude)
+  }
 }
 
 fs.mkdirSync(outputDir, { recursive: true })

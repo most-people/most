@@ -16,7 +16,7 @@ MostBox 的 iOS / Android 全功能开发版和共享 Bare Worklet P2P 核心，
 - 文本和语音在当前页面内失败重试复用发送标识；本机和远程节点按频道、作者与标识去重。语音发送失败保留试听，已发布的录音重试时复用附件。应用重启后仍恢复草稿，但当前不持久化界面的未确认发送标识。
 - “我”中可开启新消息静音提醒，点击通知进入对应频道。提醒由本机收到的消息触发，不注册云端推送 token；应用关闭或被系统暂停时不能保证及时提醒。通知不展示消息正文或附件内容。
 - “关于 MostBox”可查看版本、当前能力边界，以及隐私政策、使用条款和问题反馈入口。
-- 移动端只同步通话的加入、离开和静音等信令，不提供原生实时通话；实时通话请用 Web 或桌面端。
+- 群内可以语音通话，本机节点和远程节点都能用。通话不响铃，成员打开群后加入；声音在设备之间直连，没有中继，接不通时提示“无法直连”。Android 切到后台时由麦克风前台服务保持通话。构建变量 `EXPO_PUBLIC_STUN_URLS` 可换 STUN 服务器，逗号分隔。墨盒关闭此功能。
 - Expo Web 使用平台专用入口连接用户已有的 MostBox daemon；浏览器不运行 Bare Worklet，本机 P2P 传输由远程 daemon 完成。
 - 原生移动端提供聊天、语音消息、账号身份、远程节点、文件、传输和 P2P 诊断等完整 MostBox 能力；广告、付费和公开内容目录不属于当前产品功能。
 - 应用安装包、脚本和可执行文件照常发布与下载。商店版（Play AAB、`build:store`、iOS）接收这类文件时与微信一致在文件名后加 `.1`（如 `setup.apk.1`），系统不会直接安装或执行；CID、校验和做种不受影响。直装包（`build`、`build:release`、`build:emulator`）由构建脚本设置 `EXPO_PUBLIC_MOST_DISTRIBUTION=direct`，不加后缀；未设置时按商店版处理。
@@ -158,7 +158,7 @@ npm run build:store
 
 构建脚本的默认文件名仍为 `mostbox-android-<version>-store-release.apk`，应先核对实际包名、显示名和签名，再按发行目标另行归档，避免用文件名判断产品配置。
 
-不带通知模块的发行版（墨盒）在 APK 构建结束时会检查最终 manifest：只要存在接收开机、重启或覆盖安装广播（`BOOT_COMPLETED`、`REBOOT`、`MY_PACKAGE_REPLACED` 等）的组件，或者存在 `expo.modules.notifications`、Firebase 推送组件，构建就会失败。应用商店的隐私检测会把这类组件判为「频繁自启动和关联启动」。关闭语音（`features.voice: false`）或后台做种（`features.backgroundSeeding: false`）的发行版，构建时还会排除 `expo-audio` 或本地模块 `most-background`，最终 APK 若仍声明它们的权限（`MODIFY_AUDIO_SETTINGS`、`RECORD_AUDIO`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`）同样构建失败；语音代码在运行时解析 `expo-audio`，模块缺席时不显示播放器、录音直接报错。商店包必须通过上述 `npm run build:*` 入口构建，不要手动 `expo prebuild` 后直接跑 Gradle；手动构建的包可以用 `node scripts/verify-apk-manifest.mjs <apk>` 单独检查。
+不带通知模块的发行版（墨盒）在 APK 构建结束时会检查最终 manifest：只要存在接收开机、重启或覆盖安装广播（`BOOT_COMPLETED`、`REBOOT`、`MY_PACKAGE_REPLACED` 等）的组件，或者存在 `expo.modules.notifications`、Firebase 推送组件，构建就会失败。应用商店的隐私检测会把这类组件判为「频繁自启动和关联启动」。关闭语音（`features.voice: false`）或后台做种（`features.backgroundSeeding: false`）的发行版，构建时还会排除 `expo-audio`、`react-native-webrtc` 和本地模块 `most-voice-call`，或本地模块 `most-background`，最终 APK 若仍声明它们的权限（`MODIFY_AUDIO_SETTINGS`、`RECORD_AUDIO`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`、`FOREGROUND_SERVICE_MICROPHONE`）同样构建失败；所有 APK 都不得包含 `react-native-webrtc` 自带的录屏服务；语音代码在运行时解析 `expo-audio` 与 `react-native-webrtc`，模块缺席时不显示播放器、录音直接报错。商店包必须通过上述 `npm run build:*` 入口构建，不要手动 `expo prebuild` 后直接跑 Gradle；手动构建的包可以用 `node scripts/verify-apk-manifest.mjs <apk>` 单独检查。
 
 ## 验收
 

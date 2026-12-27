@@ -71,6 +71,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-svg": "15.15.4",
     "react-native-web": "~0.21.0",
+    "react-native-webrtc": "155.0.2",
     "sodium-native": "^5.2.2",
     "tweetnacl": "^1.0.3"
   },

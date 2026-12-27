@@ -16,6 +16,8 @@ test('inkbox excludes notification, voice and background modules', () => {
   assert.deepEqual(resolveAutolinkingExclude(inkboxProfile), [
     'expo-notifications',
     'expo-audio',
+    'react-native-webrtc',
+    'most-voice-call',
     'most-background',
   ])
 })

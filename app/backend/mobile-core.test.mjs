@@ -32,6 +32,7 @@ import {
   signMessage,
   signedInput,
   signPresence,
+  signVoice,
   signProfile,
   defaultWallet,
 } from './signed-message.test-helper.mjs'
@@ -1523,6 +1524,130 @@ describe('mobile channel presence', () => {
       core.getSnapshot().channelPresence[channel.channelKey]?.length || 0,
       0
     )
+  })
+
+  it('checks, routes and delivers voice signaling', async t => {
+    const storagePath = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'mostbox-mobile-voice-')
+    )
+    const swarms = []
+    const events = []
+    const core = new MobileP2PCore({
+      storagePath,
+      createSwarm: createRecordingSwarmFactory(swarms),
+      send: (type, payload) => {
+        if (type === 'channel.voice') events.push(payload.event)
+      },
+    })
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    await core.start()
+    const channel = await core.createChannel({
+      name: 'android-voice',
+      discover: false,
+    })
+    const channelId = channel.channelKey
+    const chatSwarm = swarms[1]
+    const connect = async (byte, authorized = true) => {
+      const stream = new RecordingStream()
+      const peerInfo = channelPeerInfo(channel.channelId, byte)
+      chatSwarm.emit('connection', stream, peerInfo)
+      if (authorized)
+        await proveChannelKnowledge({
+          stream,
+          peerInfo,
+          chatSwarm,
+          channelIds: [channel.channelId],
+        })
+      return {
+        stream,
+        voice: () => parseStreamWrites(stream, 'channel-voice'),
+        send: async signed => {
+          const frame = { v: 2, type: 'channel-voice', ...signed }
+          stream.emit('data', b4a.from(JSON.stringify(frame) + '\n'))
+          await waitForTick()
+        },
+      }
+    }
+    const [alice, bob] = [await connect(0x71), await connect(0x72)]
+    const stranger = await connect(0x73, false)
+    const wallet = remotePresenceWallet
+    const say = async (event, sessionId, fields) =>
+      core.sendChannelVoice({
+        channelName: channelId,
+        signed: await signVoice(channelId, event, sessionId, fields),
+      })
+    const directed = (targetSessionId, type = 'offer') => ({
+      targetSessionId,
+      transport: 'webrtc1',
+      signal: { type, sdp: 'v=0' },
+    })
+
+    // A local join reaches every peer that proved the channel, one hop.
+    assert.equal(await say('join', 'mine', { micMuted: false }), true)
+    assert.equal(alice.voice().length, 1)
+    assert.equal(bob.voice().length, 1)
+    assert.equal(stranger.voice().length, 0)
+    assert.deepEqual(events, [])
+
+    // A remote join reaches the app only.
+    const join = await signVoice(channelId, 'join', 'theirs', {
+      wallet,
+      displayName: 'Alice',
+    })
+    await alice.send(join)
+    assert.equal(events.length, 1)
+    assert.equal(events[0].sessionId, 'theirs')
+    assert.equal(events[0].sender.address, wallet.address.toLowerCase())
+    assert.equal(bob.voice().length, 1)
+
+    // Signals go to the target's connection only; unknown targets are dropped.
+    assert.equal(await say('signal', 'mine', directed('theirs')), true)
+    assert.equal(alice.voice().length, 2)
+    assert.equal(bob.voice().length, 1)
+    assert.equal(await say('signal', 'mine', directed('nobody')), false)
+    assert.equal(alice.voice().length, 2)
+    await alice.send(
+      await signVoice(channelId, 'signal', 'theirs', {
+        wallet,
+        ...directed('mine', 'answer'),
+      })
+    )
+    assert.equal(events.at(-1).signal.type, 'answer')
+
+    // Unsigned, altered, stale, foreign-channel and unauthorized frames, and
+    // another connection taking over a live session, change nothing.
+    const count = events.length
+    const other = await signVoice(channelId, 'join', 'other', { wallet })
+    await bob.send({ body: other.body })
+    await bob.send({ ...other, body: { ...other.body, micMuted: true } })
+    await bob.send(
+      await signVoice(channelId, 'join', 'other', {
+        wallet,
+        createdAt: Date.now() - 3 * 60 * 1000,
+      })
+    )
+    await bob.send(
+      await signVoice('ab'.repeat(32), 'join', 'other', { wallet })
+    )
+    await stranger.send(other)
+    await bob.send(join)
+    await bob.send(await signVoice(channelId, 'leave', 'theirs', { wallet }))
+    assert.equal(events.length, count)
+    await assert.rejects(async () =>
+      core.sendChannelVoice({
+        channelName: channelId,
+        signed: { ...other, sig: join.sig },
+      })
+    )
+
+    // Once the connection closes its session has no route.
+    alice.stream.emit('close')
+    assert.equal(await say('signal', 'mine', directed('theirs')), false)
+    await bob.send(join)
+    assert.equal(events.length, count + 1)
   })
 
   it('sends the session frame first and requires signed presence from peers that list no features', async t => {

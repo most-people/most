@@ -78,11 +78,18 @@ or changes microphone state. Connection setup data (SDP and ICE, which may
 include IP addresses) passes through the participating nodes to the target
 session. Other channel subscribers do not receive it.
 
+Call audio goes directly between the participants' devices, encrypted by
+WebRTC, and is not recorded. Participants can therefore see each other's IP
+address. To find a direct path, each device asks a STUN server for its public
+address, by default `stun.l.google.com` run by Google, which sees that IP
+address. In the Android app a call continues in the background with a visible
+notification, and the microphone is released when the call ends.
+
 ## Optional photos and voice messages
 
 Camera and microphone access is requested only when the user chooses to take a
 photo, record a voice message or join a voice room. Users can choose existing photos through the
-system picker without granting access to their entire photo library. Voice
+system picker without granting access to their entire photo library. Voice message
 recording in the mobile app stops when the app leaves the foreground. Recorded voice messages can
 be reviewed or cancelled before sending; cancelled recordings are removed from
 the app's recording cache.

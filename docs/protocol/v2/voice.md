@@ -1,6 +1,6 @@
 # 语音信令
 
-语音只在 Web 与桌面端提供，客户端以 WebRTC 传输音频；节点存取并转发已签名信令，不中转媒体。频道授权见 [聊天](chat.md) §3，签名见 [用户签名](signatures.md)。
+Web、桌面端与移动 App 提供语音，客户端以 WebRTC 传输音频；节点存取并转发已签名信令，不中转媒体。频道授权见 [聊天](chat.md) §3，签名见 [用户签名](signatures.md)。
 
 ## 1. 路径
 
@@ -9,9 +9,11 @@
 客户端 ◀──────────────── WebRTC 音频 ──────────────────▶ 对端客户端
 ```
 
+移动 App 使用内置节点时，客户端与节点在同一应用内，信令经应用内桥接而不是 WebSocket；连接远程节点时与 Web 相同。
+
 ## 2. 范围
 
-每个事件必须由发起者设备签名。加入等状态按频道广播一跳，signal 仅按目标会话转发；节点不解析 signal 的媒体协议字段，客户端用 transport 识别。移动核心忽略语音帧，移动 App 不发起或加入通话。
+每个事件必须由发起者设备签名。加入等状态按频道广播一跳，signal 仅按目标会话转发；节点不解析 signal 的媒体协议字段，客户端用 transport 识别。移动核心与桌面节点执行相同的验签与转发。不提供语音的发行版可以忽略语音帧，不影响同一连接上的其他帧。
 
 ## 3. 帧
 
@@ -59,13 +61,11 @@ sig = Ed25519.sign(deviceSecretKey, label("chat/voice") ‖ canonical(body))
 
 节点收到本机客户端或对端的已验证语音帧后：
 
-1. 记录 `(channelId, sessionId) → 来源`：来源是某条聊天 swarm 连接，或本机的 WebSocket 客户端。记录随 leave、45 秒无事件或来源连接关闭清除。活动会话只能由原来源连接、同一账号和同一签名设备更新，不能被另一条连接或设备抢占。
+1. 记录 `(channelId, sessionId) → 来源`：来源是某条聊天 swarm 连接，或本机客户端（WebSocket 连接或应用内桥接）。记录随 leave、45 秒无事件或来源连接关闭清除。活动会话只能由原来源连接、同一账号和同一签名设备更新，不能被另一条连接或设备抢占。
 2. `event !== "signal"`：本机客户端发起时送给本频道已授权连接和本机订阅者；来自 peer 时只送本机订阅者，不继续转给其他 peer。
 3. `event === "signal"`：只发给 `targetSessionId` 的记录来源；没有记录时丢弃，不广播。
 
 客户端先交换 join/state，让目标路由可知，再建立媒体连接。
-
-移动核心收到 channel-voice 时不记录来源、不回应，也不影响同一连接上的其他帧。
 
 ## 5. `webrtc1` 客户端约定
 
@@ -76,14 +76,17 @@ sig = Ed25519.sign(deviceSecretKey, label("chat/voice") ‖ canonical(body))
 
 以上由客户端校验，节点只验完整签名、路由条件与大小，不逐字段校验 SDP/ICE。
 
-- 会话 ID 为 `voice-<毫秒>-<随机 base36>`，当前 Web 页面创建时生成。
+- 会话 ID 为 `voice-<毫秒>-<随机 base36>`，由客户端在打开页面或频道时生成。
 - 发 join 加入，micMuted 初始为 false；已加入者收到他人 join 后回 state。静音变化发送 state。
 - 每 15 秒 heartbeat；45 秒无事件则视为离开并关闭媒体连接。主动离开签发 leave。
 - 两个 sessionId 按 JavaScript 字符串比较，较小者创建 offer，另一方收到后回 answer。
 - 每个本地 ICE 候选定向发给对端；setRemoteDescription 之前收到的候选先缓存。
-- 当前 Web 使用 `stun:stun.l.google.com:19302`，没有 TURN；这是客户端配置，不是协议必需。对称 NAT 之间媒体可能失败，不能用聊天连通代替语音可用性验收。
+- 30 秒仍未接通时，界面显示“无法直连”；连接此后仍可能接通。
+- 媒体断开约 3 秒或失败后，由 offer 方发送带 iceRestart 的新 offer，另一方照常回 answer；10 秒未收到 answer 时重发。不支持重启的旧 offer 方不会自动恢复。
+- 新 offer 的证书指纹与现有连接不同，说明对端已重建连接，另一方关闭旧连接后重新应答。
+- 当前客户端使用 `stun:stun.l.google.com:19302`，没有 TURN；这是客户端配置，不是协议必需。对称 NAT 之间媒体可能失败，不能用聊天连通代替语音可用性验收。
 
-客户端见 `src/hooks/useVoiceRoom.ts`；节点验签与路由见 `server/src/core/channelSignedVoice.js`。HTTP/WebSocket 输出可以采用 UI 投影，聊天 swarm 始终传原签名 body。
+连接逻辑见 `server/src/core/voicePeers.js`，由 `src/hooks/useVoiceRoom.ts`（Web、桌面）与 `app/src/features/chat/useVoiceCall.ts`（移动 App）共用；节点验签与路由见 `server/src/core/voiceRouting.js`，由桌面节点与移动核心共用。HTTP/WebSocket 输出可以采用 UI 投影，聊天 swarm 始终传原签名 body。
 
 ## 6. 剩余可见信息
 

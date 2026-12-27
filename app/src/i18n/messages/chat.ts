@@ -442,9 +442,9 @@ export const chatMessages = {
     en: 'Hang up',
   },
   'chat.voiceMute': {
-    'zh-CN': '切换静音',
-    'zh-TW': '切換靜音',
-    en: 'Toggle mute',
+    'zh-CN': '静音',
+    'zh-TW': '靜音',
+    en: 'Mute',
   },
   'chat.voiceUnmute': {
     'zh-CN': '取消静音',
@@ -458,20 +458,82 @@ export const chatMessages = {
   },
   'chat.voiceHint': {
     'zh-CN':
-      '此通话入口仅同步参与者状态，尚未传输实时音频。可以使用聊天中的按住说话发送语音消息。',
+      '通话不会响铃，成员需要打开这个群加入。语音在设备之间直接传输，对方可以看到你的 IP 地址。',
     'zh-TW':
-      '此通話入口僅同步參與者狀態，尚未傳輸即時音訊。可以使用聊天中的按住說話傳送語音訊息。',
-    en: 'This call view only syncs participant state; live audio is not connected yet. Use Hold to talk in the chat to send voice messages.',
+      '通話不會響鈴，成員需要打開這個群加入。語音在裝置之間直接傳輸，對方可以看到你的 IP 位址。',
+    en: 'Calls do not ring: members open this channel to join. Audio goes directly between devices, so the others can see your IP address.',
+  },
+  'chat.voiceNoDirect': {
+    'zh-CN':
+      '有成员无法直连：你们的网络之间建立不了直接连接，语音没有中继可用。可以换一个网络（例如 Wi-Fi 和移动数据互换）再试。',
+    'zh-TW':
+      '有成員無法直連：你們的網路之間建立不了直接連線，語音沒有中繼可用。可以換一個網路（例如 Wi-Fi 和行動數據互換）再試。',
+    en: 'Some members cannot be reached directly: no direct path between your networks was found, and calls have no relay. Try another network, for example mobile data instead of Wi-Fi.',
+  },
+  'chat.voiceInterrupted': {
+    'zh-CN': '来电或其他应用正在使用声音，通话已暂停收发。',
+    'zh-TW': '來電或其他應用程式正在使用聲音，通話已暫停收發。',
+    en: 'A phone call or another app is using the audio, so this call is paused.',
+  },
+  'chat.voiceResume': {
+    'zh-CN': '恢复通话',
+    'zh-TW': '恢復通話',
+    en: 'Resume',
+  },
+  'chat.voiceActive': {
+    'zh-CN': '{count} 人正在语音通话，点击加入',
+    'zh-TW': '{count} 人正在語音通話，點擊加入',
+    en: 'Voice call in progress ({count}). Tap to join',
+  },
+  'chat.voiceYou': { 'zh-CN': '我', 'zh-TW': '我', en: 'You' },
+  'chat.voiceConnected': {
+    'zh-CN': '已连接',
+    'zh-TW': '已連線',
+    en: 'Connected',
+  },
+  'chat.voiceReconnecting': {
+    'zh-CN': '正在重新连接',
+    'zh-TW': '正在重新連線',
+    en: 'Reconnecting',
+  },
+  'chat.voiceNotDirect': {
+    'zh-CN': '无法直连',
+    'zh-TW': '無法直連',
+    en: 'No direct connection',
+  },
+  'chat.voiceSpeaker': {
+    'zh-CN': '扬声器',
+    'zh-TW': '揚聲器',
+    en: 'Speaker',
+  },
+  'chat.voiceEarpiece': { 'zh-CN': '听筒', 'zh-TW': '聽筒', en: 'Earpiece' },
+  'chat.voiceHeadset': { 'zh-CN': '耳机', 'zh-TW': '耳機', en: 'Headset' },
+  'chat.voiceNotification': {
+    'zh-CN': '麦克风正在使用，点击返回 MostBox',
+    'zh-TW': '麥克風正在使用，點擊返回 MostBox',
+    en: 'The microphone is in use. Tap to return to MostBox',
+  },
+  'chat.voiceLeaveConfirm': {
+    'zh-CN': '离开这个群会挂断通话。',
+    'zh-TW': '離開這個群會掛斷通話。',
+    en: 'Leaving this channel ends the call.',
+  },
+  'chat.voiceMicrophoneDenied': {
+    'zh-CN':
+      '无法使用麦克风。请在系统设置中允许 MostBox 使用麦克风，然后重试。',
+    'zh-TW':
+      '無法使用麥克風。請在系統設定中允許 MostBox 使用麥克風，然後重試。',
+    en: 'The microphone is unavailable. Allow MostBox to use it in system settings, then try again.',
+  },
+  'chat.voiceUnsupported': {
+    'zh-CN': '这个版本不支持语音通话',
+    'zh-TW': '這個版本不支援語音通話',
+    en: 'This version does not support voice calls',
   },
   'chat.voiceFailed': {
-    'zh-CN': '语音连接失败',
-    'zh-TW': '語音連線失敗',
-    en: 'Could not connect to voice signaling',
-  },
-  'chat.voiceRequiresRemote': {
-    'zh-CN': '语音通话需要连接远程节点',
-    'zh-TW': '語音通話需要連線遠端節點',
-    en: 'Voice calls require a remote node',
+    'zh-CN': '无法加入语音通话，请重试',
+    'zh-TW': '無法加入語音通話，請重試',
+    en: 'Could not join the voice call. Try again',
   },
   'chat.switchToVoice': {
     'zh-CN': '切换到按住说话',
