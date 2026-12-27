@@ -119,6 +119,12 @@ export type MobileChannelMessage = {
   authorName: string
   avatar?: string
   content: string
+  mentions?: Array<{
+    address: string
+    label: string
+    start: number
+    end: number
+  }>
   timestamp: number
   attachment?: MobileChannelAttachment
 }

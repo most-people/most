@@ -49,6 +49,15 @@ import {
   Smile,
   X,
 } from 'lucide-react-native'
+import {
+  getDraftMentions,
+  getMentionSuggestions,
+  getMentionTargets,
+  getMessageParts,
+  insertMention,
+  type MentionTarget,
+} from './mentionModel'
+import { getMentionTrigger } from '../../../../server/src/core/chatMentions.js'
 import { parseChatChannelInput } from '../../../../server/src/core/chatRoom.js'
 import {
   ChatApiClient,
@@ -60,6 +69,7 @@ import {
   mergeChatMessages,
   normalizeChatChannel,
   type ChatAttachment,
+  type ChatMention,
   type ChatMessage,
 } from '../../chat/chatProtocol'
 import {
@@ -72,6 +82,7 @@ import { ChatWebSocketSession } from '../../chat/chatWebSocket'
 import type {
   MobileCoreSnapshot,
   MobileIdentity,
+  MobileMemberProfile,
   MobileChannelMessage,
   SendChannelMessageInput,
   MostBoxMobileCore,
@@ -322,6 +333,12 @@ export function ChatScreen({
   const [draftHeight, setDraftHeight] = useState(42)
   const [draftWidth, setDraftWidth] = useState(0)
   const draftInputRef = useRef<TextInput>(null)
+  const pendingCaretRef = useRef<number | null>(null)
+  const [draftCaret, setDraftCaret] = useState(0)
+  const [memberProfiles, setMemberProfiles] = useState<{
+    channel: string
+    items: MobileMemberProfile[]
+  }>({ channel: '', items: [] })
   const styles = chatStyles(theme, draftHeight)
   const { alert, toast } = useFeedback()
   const bridge = client as ChatBridge
@@ -1312,7 +1329,10 @@ export function ChatScreen({
         : { content, clientMessageId: createClientMessageId() }
     textAttemptsRef.current.set(targetChannel, attempt)
     try {
-      const message = await sendSigned(targetChannel, attempt, { content })
+      const message = await sendSigned(targetChannel, attempt, {
+        content,
+        mentions: getDraftMentions(content, mentionTargets),
+      })
       if (!message) throw new Error(t('chat.sendFailed'))
       if (scopeRef.current !== scope) return
       if (textAttemptsRef.current.get(targetChannel) === attempt)
@@ -1407,6 +1427,67 @@ export function ChatScreen({
     setDraftHeight(height)
   }, [draft, draftWidth, composerMode, channel])
 
+  const mentionTargets = useMemo(
+    () =>
+      getMentionTargets(
+        memberProfiles.channel === channel ? memberProfiles.items : [],
+        visibleMessages,
+        ownAddress,
+        conversation.state.blocked
+      ),
+    [
+      memberProfiles,
+      channel,
+      visibleMessages,
+      ownAddress,
+      conversation.state.blocked,
+    ]
+  )
+  const mentionSuggestions =
+    composerMode === 'keyboard' && !emojiOpen
+      ? getMentionSuggestions(draft, draftCaret, mentionTargets)
+      : []
+  const isTypingMention = Boolean(getMentionTrigger(draft, draftCaret))
+
+  // Names come from the channel's profiles; read them when a mention starts.
+  useEffect(() => {
+    if (!isTypingMention || !channel) return
+    let current = true
+    const load = async () => {
+      const channelId = await resolveChannelId(channel)
+      const items = localMode
+        ? await bridge.getChannelMemberProfiles?.(channelId)
+        : await api?.getChannelMemberProfiles(channelId)
+      if (current && items) setMemberProfiles({ channel, items })
+    }
+    // Authors of the loaded messages can still be mentioned without them.
+    void load().catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [isTypingMention, channel, localMode, api, bridge, resolveChannelId])
+
+  const pickMention = (target: MentionTarget) => {
+    const picked = insertMention(draft, draftCaret, target)
+    setDraft(picked.content)
+    setDraftCaret(picked.caret)
+    pendingCaretRef.current = picked.caret
+  }
+
+  // The caret can only move once the input holds the new text.
+  useEffect(() => {
+    const caret = pendingCaretRef.current
+    if (caret === null) return
+    pendingCaretRef.current = null
+    const input = draftInputRef.current
+    if (Platform.OS === 'web')
+      (input as unknown as HTMLTextAreaElement | null)?.setSelectionRange(
+        caret,
+        caret
+      )
+    else input?.setSelection(caret, caret)
+  }, [draft])
+
   const appendEmoji = (emoji: string) => {
     setDraft(`${draft}${emoji}`)
   }
@@ -1499,7 +1580,11 @@ export function ChatScreen({
   const sendSigned = async (
     targetChannel: string,
     attempt: { clientMessageId: string; signed?: SignedEnvelope },
-    fields: { content: string; attachment?: ChatAttachment }
+    fields: {
+      content: string
+      attachment?: ChatAttachment
+      mentions?: ChatMention[]
+    }
   ) => {
     if (!identity) throw new Error(t('chat.signInRequired'))
     if (!attempt.signed) {
@@ -1510,6 +1595,7 @@ export function ChatScreen({
         content: fields.content,
         authorName: identity.username,
         attachment: fields.attachment,
+        mentions: fields.mentions,
       })
       attempt.signed = signChatBody(body, identity)
     }
@@ -1677,6 +1763,11 @@ export function ChatScreen({
                         {channelDisplayName(item)}
                       </Text>
                       <Text numberOfLines={1} style={styles.channelPreview}>
+                        {item.mentioned ? (
+                          <Text style={styles.draftLabel}>
+                            {t('chat.mentionedLabel')}
+                          </Text>
+                        ) : null}
                         {item.draft.trim() ? (
                           <>
                             <Text style={styles.draftLabel}>
@@ -2032,7 +2123,25 @@ export function ChatScreen({
                                 mine ? styles.messageMineText : null,
                               ]}
                             >
-                              {item.content}
+                              {getMessageParts(item).map((part, partIndex) =>
+                                part.address ? (
+                                  <Text
+                                    key={partIndex}
+                                    style={
+                                      mine
+                                        ? styles.mentionMine
+                                        : part.address ===
+                                            ownAddress.toLowerCase()
+                                          ? styles.mentionSelf
+                                          : styles.mention
+                                    }
+                                  >
+                                    {part.text}
+                                  </Text>
+                                ) : (
+                                  part.text
+                                )
+                              )}
                             </Text>
                           )}
                         </Pressable>
@@ -2064,6 +2173,32 @@ export function ChatScreen({
               >
                 {t('chat.jumpToLatest')}
               </MostButton>
+            ) : null}
+            {mentionSuggestions.length ? (
+              <ScrollView
+                style={styles.mentionList}
+                keyboardShouldPersistTaps="always"
+              >
+                {mentionSuggestions.map(target => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('chat.mentionMember', {
+                      name: target.label,
+                    })}
+                    key={target.address}
+                    onPress={() => pickMention(target)}
+                    style={styles.mentionOption}
+                  >
+                    <ChatAvatar
+                      address={target.address}
+                      avatar={target.avatar}
+                    />
+                    <Text numberOfLines={1} style={styles.mentionName}>
+                      {target.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             ) : null}
             <View style={styles.composer}>
               <Pressable
@@ -2103,6 +2238,9 @@ export function ChatScreen({
                   }}
                   value={draft}
                   onChangeText={setDraft}
+                  onSelectionChange={event =>
+                    setDraftCaret(event.nativeEvent.selection.end)
+                  }
                   onFocus={() => {
                     setEmojiOpen(false)
                     jumpToLatest()
@@ -2821,6 +2959,24 @@ function chatStyles(
       marginTop: 8,
       marginBottom: 18,
     },
+    mention: { color: colors.accent },
+    mentionSelf: { color: colors.accent, fontWeight: '700' },
+    mentionMine: { fontWeight: '700' },
+    mentionList: {
+      borderTopColor: colors.border,
+      borderTopWidth: 1,
+      flexGrow: 0,
+      maxHeight: 216,
+    },
+    mentionOption: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 10,
+      minHeight: 48,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+    },
+    mentionName: { color: colors.text, flex: 1, fontSize: 15 },
     composer: {
       alignItems: 'flex-end',
       borderTopColor: colors.border,

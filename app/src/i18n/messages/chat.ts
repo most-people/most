@@ -284,6 +284,16 @@ export const chatMessages = {
     'zh-TW': '沒有找到符合的聊天',
     en: 'No matching conversations',
   },
+  'chat.mentionedLabel': {
+    'zh-CN': '[有人@我] ',
+    'zh-TW': '[有人@我] ',
+    en: '[Mentioned you] ',
+  },
+  'chat.mentionMember': {
+    'zh-CN': '提及 {name}',
+    'zh-TW': '提及 {name}',
+    en: 'Mention {name}',
+  },
   'chat.draftLabel': { 'zh-CN': '[草稿] ', 'zh-TW': '[草稿] ', en: '[Draft] ' },
   'chat.yesterday': { 'zh-CN': '昨天', 'zh-TW': '昨天', en: 'Yesterday' },
   'chat.unreadCount': {

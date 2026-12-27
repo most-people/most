@@ -125,7 +125,7 @@ import {
   insertMentionIntoDraft,
   messageMentionsAddress,
   updateMentionDraft,
-} from '~/lib/chatMentions.js'
+} from '~server/src/core/chatMentions.js'
 import {
   fileApi,
   getPublishFileErrorMessage,
