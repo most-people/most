@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { VoicePeers, voiceIceServers } from '~server/src/core/voicePeers.js'
 import { getAuthenticatedWebSocketUrl } from '~server/src/utils/api'
 import { signChatBody } from '~/lib/chatSigning'
 import { useUserStore } from '~/stores/userStore'
 
 const VOICE_HEARTBEAT_MS = 15000
 const VOICE_STALE_MS = 45000
+const VOICE_RECONNECT_MS = 3000
 const viteEnv = (
   import.meta as ImportMeta & {
     readonly env?: Record<string, string | undefined>
@@ -13,19 +15,14 @@ const viteEnv = (
 
 // 语音打洞用的 STUN 服务器（长期方案阶段 3.5）。构建时可用 VITE_STUN_URLS
 // 换成自己运行的服务器，逗号分隔；默认使用公共 STUN。
-const STUN_URLS = (viteEnv?.VITE_STUN_URLS || 'stun:stun.l.google.com:19302')
-  .split(',')
-  .map(url => url.trim())
-  .filter(url => /^stuns?:/.test(url))
-
 const RTC_CONFIGURATION: RTCConfiguration = {
-  iceServers: STUN_URLS.length > 0 ? [{ urls: STUN_URLS }] : [],
+  iceServers: voiceIceServers(viteEnv?.VITE_STUN_URLS),
 }
 
 type VoiceEventName = 'join' | 'state' | 'heartbeat' | 'leave' | 'signal'
 type VoiceSignalType = 'offer' | 'answer' | 'candidate'
 type VoiceConnectionState =
-  'new' | 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed'
+  'new' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
 const VOICE_WS_EVENTS: Record<VoiceEventName, string> = {
   join: 'channel:voice:join',
@@ -114,8 +111,7 @@ export function useVoiceRoom({
   const joinedRef = useRef(false)
   const micMutedRef = useRef(false)
   const localStreamRef = useRef<MediaStream | null>(null)
-  const peersRef = useRef(new Map<string, RTCPeerConnection>())
-  const pendingCandidatesRef = useRef(new Map<string, RTCIceCandidateInit[]>())
+  const peersRef = useRef<VoicePeers | null>(null)
   const profileRef = useRef(profile)
 
   const [joined, setJoined] = useState(false)
@@ -196,25 +192,18 @@ export function useVoiceRoom({
   )
 
   const closePeer = useCallback((sessionId: string) => {
-    const peer = peersRef.current.get(sessionId)
-    if (peer) {
-      peer.close()
-      peersRef.current.delete(sessionId)
-    }
-    pendingCandidatesRef.current.delete(sessionId)
+    peersRef.current?.close(sessionId)
   }, [])
 
   useEffect(() => {
     setError('')
     setParticipantsBySession({})
-    pendingCandidatesRef.current.clear()
   }, [channelName])
 
   useEffect(() => {
     if (enabled && isReady && channelName) return
     setError('')
     setParticipantsBySession({})
-    pendingCandidatesRef.current.clear()
   }, [channelName, enabled, isReady])
 
   const sendSignal = useCallback(
@@ -224,67 +213,25 @@ export function useVoiceRoom({
     [sendVoiceEvent]
   )
 
-  const ensurePeer = useCallback(
-    (participant: VoiceParticipant, createOffer: boolean) => {
-      const existing = peersRef.current.get(participant.sessionId)
-      if (existing) return existing
-
-      const peer = new RTCPeerConnection(RTC_CONFIGURATION)
-      peersRef.current.set(participant.sessionId, peer)
-
-      localStreamRef.current?.getTracks().forEach(track => {
-        const stream = localStreamRef.current
-        if (stream) peer.addTrack(track, stream)
-      })
-
-      peer.onicecandidate = event => {
-        if (!event.candidate) return
-        sendSignal(participant.sessionId, {
-          type: 'candidate',
-          candidate: event.candidate.toJSON(),
-        })
-      }
-
-      peer.ontrack = event => {
-        const [stream] = event.streams
-        if (!stream) return
-        updateParticipant(participant.sessionId, previous => ({
-          ...(previous || participant),
-          stream,
-          lastSeen: Date.now(),
-        }))
-      }
-
-      peer.onconnectionstatechange = () => {
-        updateParticipant(participant.sessionId, previous => {
-          if (!previous) return null
-          return {
-            ...previous,
-            connectionState: peer.connectionState as VoiceConnectionState,
-            lastSeen: Date.now(),
-          }
-        })
-      }
-
-      if (createOffer) {
-        void peer
-          .createOffer()
-          .then(offer => peer.setLocalDescription(offer))
-          .then(() => {
-            if (!peer.localDescription) return
-            sendSignal(participant.sessionId, {
-              type: 'offer',
-              sdp: peer.localDescription.sdp,
-            })
-          })
-          .catch(err =>
-            setError(err instanceof Error ? err.message : String(err))
-          )
-      }
-
-      return peer
-    },
-    [sendSignal, updateParticipant]
+  // One set of connections per join; leaving closes them all.
+  const createPeers = useCallback(
+    (stream: MediaStream) =>
+      new VoicePeers({
+        localSessionId,
+        stream,
+        createPeer: () => new RTCPeerConnection(RTC_CONFIGURATION),
+        sendSignal,
+        onError: err => console.warn('Voice connection:', err),
+        onStream: (sessionId, remote) =>
+          updateParticipant(sessionId, previous =>
+            previous ? { ...previous, stream: remote } : null
+          ),
+        onState: (sessionId, connectionState) =>
+          updateParticipant(sessionId, previous =>
+            previous ? { ...previous, connectionState } : null
+          ),
+      }),
+    [localSessionId, sendSignal, updateParticipant]
   )
 
   const upsertRemoteParticipant = useCallback(
@@ -298,7 +245,8 @@ export function useVoiceRoom({
         return null
       }
 
-      const now = Number(event.timestamp) || Date.now()
+      // Our own clock: a peer whose clock is behind must not look stale.
+      const now = Date.now()
       const participant: VoiceParticipant = {
         sessionId,
         address: event.sender.address,
@@ -336,52 +284,6 @@ export function useVoiceRoom({
     [localSessionId, updateParticipant]
   )
 
-  const handleSignal = useCallback(
-    async (event: ChannelVoiceEvent, participant: VoiceParticipant) => {
-      if (event.targetSessionId !== localSessionId || !event.signal) return
-      const peer = ensurePeer(participant, false)
-
-      if (event.signal.type === 'offer' && event.signal.sdp) {
-        await peer.setRemoteDescription({
-          type: 'offer',
-          sdp: event.signal.sdp,
-        })
-        const answer = await peer.createAnswer()
-        await peer.setLocalDescription(answer)
-        if (peer.localDescription) {
-          sendSignal(participant.sessionId, {
-            type: 'answer',
-            sdp: peer.localDescription.sdp,
-          })
-        }
-      } else if (event.signal.type === 'answer' && event.signal.sdp) {
-        await peer.setRemoteDescription({
-          type: 'answer',
-          sdp: event.signal.sdp,
-        })
-      } else if (event.signal.type === 'candidate' && event.signal.candidate) {
-        if (!peer.remoteDescription) {
-          const pending =
-            pendingCandidatesRef.current.get(participant.sessionId) || []
-          pending.push(event.signal.candidate)
-          pendingCandidatesRef.current.set(participant.sessionId, pending)
-          return
-        }
-        await peer.addIceCandidate(event.signal.candidate)
-      }
-
-      if (peer.remoteDescription) {
-        const pending =
-          pendingCandidatesRef.current.get(participant.sessionId) || []
-        pendingCandidatesRef.current.delete(participant.sessionId)
-        for (const candidate of pending) {
-          await peer.addIceCandidate(candidate).catch(() => {})
-        }
-      }
-    },
-    [ensurePeer, localSessionId, sendSignal]
-  )
-
   const handleVoiceEvent = useCallback(
     (rawEvent: ChannelVoiceEvent) => {
       const event = rawEvent
@@ -403,25 +305,15 @@ export function useVoiceRoom({
         sendVoiceEvent('state')
       }
 
-      if (
-        joinedRef.current &&
-        event.event !== 'signal' &&
-        localSessionId < participant.sessionId
-      ) {
-        ensurePeer(participant, true)
-      }
-
-      if (event.event === 'signal') {
-        void handleSignal(event, participant).catch(err =>
-          setError(err instanceof Error ? err.message : String(err))
-        )
+      if (event.event !== 'signal') {
+        peersRef.current?.connect(participant.sessionId)
+      } else if (event.targetSessionId === localSessionId && event.signal) {
+        void peersRef.current?.handleSignal(participant.sessionId, event.signal)
       }
     },
     [
       channelName,
       closePeer,
-      ensurePeer,
-      handleSignal,
       localSessionId,
       sendVoiceEvent,
       updateParticipant,
@@ -440,17 +332,21 @@ export function useVoiceRoom({
     setMicMuted(false)
     localStreamRef.current?.getTracks().forEach(track => track.stop())
     localStreamRef.current = null
-    for (const sessionId of [...peersRef.current.keys()]) {
-      closePeer(sessionId)
-    }
+    peersRef.current?.closeAll()
+    peersRef.current = null
     setParticipantsBySession(prev => {
       const next: Record<string, VoiceParticipant> = {}
       for (const participant of Object.values(prev)) {
-        if (!participant.local) next[participant.sessionId] = participant
+        if (participant.local) continue
+        next[participant.sessionId] = {
+          ...participant,
+          connectionState: 'new',
+          stream: undefined,
+        }
       }
       return next
     })
-  }, [closePeer, sendVoiceEvent])
+  }, [sendVoiceEvent])
 
   const join = useCallback(async () => {
     if (!enabled || !isReady || !channelName || joinedRef.current || joining) {
@@ -467,6 +363,7 @@ export function useVoiceRoom({
         },
       })
       localStreamRef.current = stream
+      peersRef.current = createPeers(stream)
       joinedRef.current = true
       micMutedRef.current = false
       setMicMuted(false)
@@ -493,6 +390,7 @@ export function useVoiceRoom({
     }
   }, [
     channelName,
+    createPeers,
     enabled,
     isReady,
     joining,
@@ -525,13 +423,22 @@ export function useVoiceRoom({
   useEffect(() => {
     if (!enabled || !isReady || !channelName) return
     let closed = false
+    let timer: number | undefined
+
+    // Signaling has to survive a dropped connection, or a call that changes
+    // networks could not be repaired.
+    const reconnect = () => {
+      if (!closed) timer = window.setTimeout(connect, VOICE_RECONNECT_MS)
+    }
 
     async function connect() {
-      const ws = new WebSocket(await getAuthenticatedWebSocketUrl('/ws'))
-      if (closed) {
-        ws.close()
+      const url = await getAuthenticatedWebSocketUrl('/ws').catch(() => '')
+      if (closed) return
+      if (!url) {
+        reconnect()
         return
       }
+      const ws = new WebSocket(url)
       ws.onopen = () => {
         ws.send(
           JSON.stringify({
@@ -551,7 +458,9 @@ export function useVoiceRoom({
       }
       ws.onerror = () => ws.close()
       ws.onclose = () => {
-        if (wsRef.current === ws) wsRef.current = null
+        if (wsRef.current !== ws) return
+        wsRef.current = null
+        reconnect()
       }
       wsRef.current = ws
     }
@@ -559,6 +468,7 @@ export function useVoiceRoom({
     void connect()
     return () => {
       closed = true
+      window.clearTimeout(timer)
       leave()
       wsRef.current?.close()
       wsRef.current = null
@@ -568,11 +478,20 @@ export function useVoiceRoom({
   useEffect(() => {
     if (!joined) return
     participants.forEach(participant => {
-      if (!participant.local && localSessionId < participant.sessionId) {
-        ensurePeer(participant, true)
-      }
+      if (!participant.local) peersRef.current?.connect(participant.sessionId)
     })
-  }, [ensurePeer, joined, localSessionId, participants])
+  }, [joined, participants])
+
+  useEffect(() => {
+    if (!joined) return
+    const timer = window.setInterval(() => peersRef.current?.tick(), 1000)
+    const onOnline = () => peersRef.current?.restart()
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [joined])
 
   useEffect(() => {
     if (!joined) return

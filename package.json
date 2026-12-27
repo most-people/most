@@ -221,7 +221,7 @@
       "entitlements": "packaging/mac/entitlements.plist",
       "entitlementsInherit": "packaging/mac/entitlements.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "MostBox uses the microphone when you speak in a voice room."
+        "NSMicrophoneUsageDescription": "MostBox uses the microphone when you speak in a voice room or record a voice message."
       }
     },
     "dmg": {

@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useMediaQuery } from '@mantine/hooks'
 import { useNavigate } from '@tanstack/react-router'
 import {
@@ -43,7 +50,7 @@ import {
   getRemoteInviteExport,
   getRemoteUrlExport,
 } from '~server/src/utils/api'
-import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
+import { buildChannelShareLink } from '~/lib/shareLink'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { buildMessageReportMailto } from '~/lib/report'
 import { buildMostLink } from '~server/src/core/mostLink.js'
@@ -76,8 +83,12 @@ import {
   getUserPresenceProfile,
 } from '~/lib/userProfile'
 import { selectLocalizedTag } from '~/lib/localizedTag'
-import { isChannelMemberJoinedSystemMessage } from '~/lib/channelMessages.js'
+import {
+  getChannelMessageKey,
+  isChannelMemberJoinedSystemMessage,
+} from '~/lib/channelMessages.js'
 import { useGlobalVoiceRoom } from '~/features/chat/GlobalVoiceRoom'
+import { VoiceMessageRecorder } from '~/features/chat/VoiceMessageRecorder'
 import { ChatRestoringIndicator } from '~/features/chat/ChatRestoringIndicator'
 import {
   ChatInlineMedia,
@@ -101,6 +112,17 @@ import {
   readStoredChannelLastReadAt,
   writeStoredChannelLastReadAt,
 } from '~/lib/chatUnread.js'
+import {
+  getChatDraftStorageKey,
+  getDraftAfterSend,
+  readStoredChatDrafts,
+  setChatDraft,
+  storeChatDraft,
+} from '~/lib/chatDrafts.js'
+import {
+  shouldNotifyChatMessage,
+  showChatNotification,
+} from '~/lib/chatNotifications.js'
 import { isChannelFolded, splitFoldedChannels } from '~/lib/chatFold.js'
 import {
   createBurstDebounce,
@@ -114,7 +136,7 @@ import {
   insertMentionIntoDraft,
   messageMentionsAddress,
   updateMentionDraft,
-} from '~/lib/chatMentions.js'
+} from '~server/src/core/chatMentions.js'
 import {
   fileApi,
   getPublishFileErrorMessage,
@@ -125,11 +147,10 @@ import {
   CHANNEL_ID_MIN_LENGTH,
   CHANNEL_ID_REGEX,
   buildChatSharePath,
-  buildChatShareUrl,
   createRandomChannelId,
   isChannelCredential,
   parseChatChannelInput,
-} from '~/lib/chatRoom.js'
+} from '~server/src/core/chatRoom.js'
 import {
   CHAT_FILE_ROOT,
   dedupeChannels,
@@ -181,37 +202,28 @@ function randomUuid() {
 }
 
 /**
- * The channel link to share. Connected to a chosen remote node, it also
- * carries that node and its invite, so a friend without a node connects and
- * lands in the channel from one link. A local node is reachable only from
- * this device, so then the link is the channel alone.
+ * Only a chosen remote node goes into the link: a local node is reachable
+ * only from this device.
  */
 function getChannelShareLink(channelId: string, hasBackend: boolean | null) {
   if (typeof window === 'undefined') {
-    return { url: buildChatSharePath(channelId), includesNode: false }
+    return buildChannelShareLink({
+      channelId,
+      pageOrigin: '',
+      remoteNode: null,
+    })
   }
   const remoteUrl = getRemoteUrlExport().trim().replace(/\/+$/, '')
   const connectedUrl = getBackendUrlExport().trim().replace(/\/+$/, '')
-  if (hasBackend !== true || !remoteUrl || remoteUrl !== connectedUrl) {
-    return {
-      url: buildChatShareUrl(channelId, window.location.origin),
-      includesNode: false,
-    }
-  }
-  // The link opens this same web app; the node goes in the fragment. Only a
-  // page not served over http(s), with no address to share, uses the node.
-  const base = /^https?:$/.test(window.location.protocol)
-    ? window.location.origin
-    : nodeInviteBase(window.location.origin, connectedUrl)
-  return {
-    url: buildNodeInviteLink({
-      base,
-      node: connectedUrl,
-      invite: getRemoteInviteExport(),
-      to: buildChatSharePath(channelId),
-    }),
-    includesNode: true,
-  }
+  const usesRemoteNode =
+    hasBackend === true && !!remoteUrl && remoteUrl === connectedUrl
+  return buildChannelShareLink({
+    channelId,
+    pageOrigin: window.location.origin,
+    remoteNode: usesRemoteNode
+      ? { url: connectedUrl, invite: getRemoteInviteExport() }
+      : null,
+  })
 }
 
 function ChatPageContent() {
@@ -235,7 +247,10 @@ function ChatPageContent() {
   const [channelListView, setChannelListView] = useState<'main' | 'folded'>(
     'main'
   )
-  const [channelInput, setChannelInput] = useState('')
+  const [channelDrafts, setChannelDrafts] = useState<Record<string, string>>({})
+  const channelDraftsRef = useRef(channelDrafts)
+  const notifySinceRef = useRef(Date.now())
+  const openNotifiedChannelRef = useRef<(channelKey: string) => void>(() => {})
   const [channelMentions, setChannelMentions] = useState<ChannelMention[]>([])
   const [composerSelection, setComposerSelection] = useState<ComposerSelection>(
     { start: 0, end: 0 }
@@ -306,6 +321,7 @@ function ChatPageContent() {
         ? inviteFallbackLogo
         : ''
 
+  const channelMessagesRef = useRef<HTMLDivElement>(null)
   const channelMessagesEndRef = useRef<HTMLDivElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const channelComposerInputRef = useRef<HTMLTextAreaElement>(null)
@@ -357,6 +373,15 @@ function ChatPageContent() {
   const isBackendReady = hasBackend === true
   const { t, compareStrings, formatDate, formatMessageTime, locale } = useI18n()
   const voiceRoom = useGlobalVoiceRoom()
+  // Channel a voice message is being recorded in; leaving it drops the message.
+  const [voiceMessageChannelKey, setVoiceMessageChannelKey] = useState('')
+  const activeChannelKeyForVoice = activeChannel
+    ? getChannelKey(activeChannel)
+    : ''
+  useEffect(
+    () => setVoiceMessageChannelKey(''),
+    [activeChannelKeyForVoice, userIdentity?.address]
+  )
 
   const showApiError = useCallback(
     async (err: unknown, fallback: string) => {
@@ -369,6 +394,34 @@ function ChatPageContent() {
     () => getChatReadStorageKey(userIdentity?.address),
     [userIdentity?.address]
   )
+
+  const draftStorageKey = useMemo(
+    () => getChatDraftStorageKey(userIdentity?.address),
+    [userIdentity?.address]
+  )
+
+  useEffect(() => {
+    channelDraftsRef.current = readStoredChatDrafts(draftStorageKey)
+    setChannelDrafts(channelDraftsRef.current)
+  }, [draftStorageKey])
+
+  // A notification can be clicked after leaving the chat page.
+  useEffect(
+    () => () => {
+      openNotifiedChannelRef.current = () => void navigate({ href: '/chat/' })
+    },
+    [navigate]
+  )
+
+  function updateChannelDraft(channelKey: string, draft: string) {
+    channelDraftsRef.current = setChatDraft(
+      channelDraftsRef.current,
+      channelKey,
+      draft
+    )
+    setChannelDrafts(channelDraftsRef.current)
+    storeChatDraft(draftStorageKey, channelKey, draft)
+  }
 
   useEffect(() => {
     mentionUnreadScanKeysRef.current.clear()
@@ -575,6 +628,30 @@ function ChatPageContent() {
               })
             }
           }
+          if (
+            shouldNotifyChatMessage({
+              message,
+              userAddress: userIdentity?.address,
+              since: notifySinceRef.current,
+              focused: !document.hidden && document.hasFocus(),
+            })
+          ) {
+            const channel = channels.find(
+              item => getChannelKey(item) === channelKey
+            )
+            if (channel) {
+              showChatNotification({
+                title: `MostBox · ${getChannelTitle(channel)}`,
+                body: t(
+                  messageMentionsAddress(message, userIdentity?.address)
+                    ? 'chat.notification.mentionBody'
+                    : 'chat.notification.body'
+                ),
+                tag: channelKey,
+                onOpen: () => openNotifiedChannelRef.current(channelKey),
+              })
+            }
+          }
           setChannelLastReadAt(prev => {
             const result = applyIncomingChannelMessageReadState(prev, {
               channelName: channelKey,
@@ -707,6 +784,7 @@ function ChatPageContent() {
     [channels]
   )
   const activeChannelKey = getChannelKey(activeChannel)
+  const channelInput = channelDrafts[activeChannelKey] || ''
   const presenceProfile = useMemo(() => {
     if (!userIdentity) return {}
     return {
@@ -729,6 +807,9 @@ function ChatPageContent() {
 
   const {
     clearMessages: clearChannelMessages,
+    hasOlderMessages,
+    isLoadingOlder,
+    loadOlderMessages,
     messages: channelMessages,
     sendMessage: sendSharedChannelMessage,
     syncedChannelName: syncedChannelMessagesName,
@@ -1311,8 +1392,44 @@ function ChatPageContent() {
 
   // Jump straight to the latest message when a chat opens; a smooth scroll
   // over the whole history gets cut short while the layout is still settling.
-  // New messages in the open chat still scroll smoothly.
+  // New messages in the open chat still scroll smoothly, unless the reader has
+  // scrolled up to older ones.
   const lastScrolledChannelKeyRef = useRef('')
+  const lastShownMessageKeyRef = useRef('')
+  const lastScrollTopRef = useRef(0)
+  const isFollowingLatestRef = useRef(true)
+  // Distance from the bottom to keep when older messages are added on top.
+  const keepBottomDistanceRef = useRef<number | null>(null)
+
+  function handleChannelMessagesScroll(event: React.UIEvent<HTMLDivElement>) {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
+    if (scrollHeight - scrollTop - clientHeight < 80) {
+      isFollowingLatestRef.current = true
+    } else if (scrollTop < lastScrollTopRef.current) {
+      isFollowingLatestRef.current = false
+    }
+    lastScrollTopRef.current = scrollTop
+  }
+
+  async function handleLoadOlderMessages() {
+    try {
+      await loadOlderMessages(() => {
+        const list = channelMessagesRef.current
+        if (list)
+          keepBottomDistanceRef.current = list.scrollHeight - list.scrollTop
+      })
+    } catch (err) {
+      await showApiError(err, t('chat.error.messages'))
+    }
+  }
+
+  useLayoutEffect(() => {
+    const list = channelMessagesRef.current
+    const distance = keepBottomDistanceRef.current
+    keepBottomDistanceRef.current = null
+    if (list && distance !== null) list.scrollTop = list.scrollHeight - distance
+  }, [channelMessages])
+
   useEffect(() => {
     const channelKey = activeChannel ? getChannelKey(activeChannel) : ''
     const isNewChannel = channelKey !== lastScrolledChannelKeyRef.current
@@ -1320,6 +1437,17 @@ function ChatPageContent() {
     // they are on screen.
     if (channelMessages.length > 0)
       lastScrolledChannelKeyRef.current = channelKey
+    const lastMessage = channelMessages.at(-1)
+    const lastMessageKey = lastMessage ? getChannelMessageKey(lastMessage) : ''
+    const isNewMessage = lastMessageKey !== lastShownMessageKeyRef.current
+    lastShownMessageKeyRef.current = lastMessageKey
+    if (!isNewChannel) {
+      const isOwn =
+        lastMessage?.author?.toLowerCase() ===
+        userIdentity?.address.toLowerCase()
+      if (!isNewMessage || !(isOwn || isFollowingLatestRef.current)) return
+    }
+    isFollowingLatestRef.current = true
     channelMessagesEndRef.current?.scrollIntoView({
       behavior: isNewChannel ? 'auto' : 'smooth',
     })
@@ -1444,7 +1572,6 @@ function ChatPageContent() {
     setRequestedChannelName(getRequestedChannelNameFromLocation())
     setChannelToRename(null)
     clearChannelMessages()
-    setChannelInput('')
     setMyPeerId('')
     setShowChannelDetail(false)
     setPreviewItem(null)
@@ -1698,6 +1825,7 @@ function ChatPageContent() {
     setIsLeavingChannel(true)
     try {
       await channelApi.leaveChannel(channelKey)
+      updateChannelDraft(channelKey, '')
       if (getChannelKey(activeChannel) === channelKey) {
         setActiveChannel(null)
         setRequestedChannelName('')
@@ -1766,6 +1894,11 @@ function ChatPageContent() {
         nextFolded ? t('chat.error.fold') : t('chat.error.unfold')
       )
     }
+  }
+
+  openNotifiedChannelRef.current = channelKey => {
+    const channel = channels.find(item => getChannelKey(item) === channelKey)
+    if (channel) void handleOpenChannel(channel)
   }
 
   async function handleOpenChannelId(
@@ -1948,6 +2081,7 @@ function ChatPageContent() {
       composerMentionTargets
     ) as MentionDraft
     if (!completed.content) return
+    const channelKey = activeChannelKey
     isSendingChannelMessageRef.current = true
     setIsSendingChannelMessage(true)
     try {
@@ -1957,7 +2091,12 @@ function ChatPageContent() {
         completed.mentions
       )
       if (!sent) return
-      setChannelInput('')
+      const rest = getDraftAfterSend(
+        channelDraftsRef.current[channelKey],
+        completed.content
+      )
+      updateChannelDraft(channelKey, rest || '')
+      if (activeChannelNameRef.current !== channelKey) return
       setChannelMentions([])
       setComposerSelection({ start: 0, end: 0 })
       setDismissedMentionTriggerKey('')
@@ -1972,14 +2111,16 @@ function ChatPageContent() {
     return `${CHAT_FILE_ROOT}/${channelName}/${fileName}`
   }
 
+  /** Resolves to whether every file was published and sent. */
   async function handleSelectAttachmentFiles(files: FileList | File[] | null) {
-    if (!files || files.length === 0 || !activeChannel) return
-    if (!requireLogin()) return
-    if (!requireBackendReady()) return
-    if (isPublishingAttachment) return
+    if (!files || files.length === 0 || !activeChannel) return false
+    if (!requireLogin()) return false
+    if (!requireBackendReady()) return false
+    if (isPublishingAttachment) return false
 
     setIsPublishingAttachment(true)
     let activePublishFileName = ''
+    let allSent = true
     try {
       const publishPolicy = await fileApi.getNodePolicy().catch(() => null)
       for (const file of Array.from(files)) {
@@ -1991,6 +2132,7 @@ function ChatPageContent() {
         )
         if (limitMessage) {
           addToast(limitMessage, 'error')
+          allSent = false
           continue
         }
 
@@ -2009,9 +2151,10 @@ function ChatPageContent() {
           mimeType: file.type || undefined,
           size: file.size,
         }
-        await sendChannelMessage(link, attachment)
+        if (!(await sendChannelMessage(link, attachment))) allSent = false
       }
     } catch (err) {
+      allSent = false
       addToast(
         await getPublishFileErrorMessage(
           err,
@@ -2024,6 +2167,18 @@ function ChatPageContent() {
     } finally {
       setIsPublishingAttachment(false)
     }
+    return allSent
+  }
+
+  function handleRecordVoiceMessage() {
+    if (!activeChannel || isPublishingAttachment) return
+    if (!requireLogin()) return
+    if (!requireBackendReady()) return
+    if (voiceRoom.joined) {
+      addToast(t('chat.voiceMessage.inCall'), 'info')
+      return
+    }
+    setVoiceMessageChannelKey(getChannelKey(activeChannel))
   }
 
   async function handleOpenAttachment(attachment: ChannelAttachment) {
@@ -2205,7 +2360,7 @@ function ChatPageContent() {
       { content: channelInput, mentions: channelMentions },
       value
     ) as MentionDraft
-    setChannelInput(draft.content)
+    updateChannelDraft(activeChannelKey, draft.content)
     setChannelMentions(draft.mentions)
     setComposerSelection({ start: selectionStart, end: selectionEnd })
     setDismissedMentionTriggerKey('')
@@ -2241,7 +2396,7 @@ function ChatPageContent() {
       mentionTrigger.start,
       mentionTrigger.end
     ) as { draft: MentionDraft; caret: number }
-    setChannelInput(result.draft.content)
+    updateChannelDraft(activeChannelKey, result.draft.content)
     setChannelMentions(result.draft.mentions)
     setDismissedMentionTriggerKey('')
     setMentionSelectedIndex(-1)
@@ -2705,6 +2860,11 @@ function ChatPageContent() {
                   mentionPreview={formatChannelMentionPreviewText(
                     channelMentionUnreadPreview[getChannelKey(channel)]
                   )}
+                  draft={
+                    getChannelKey(channel) === activeChannelKey
+                      ? ''
+                      : channelDrafts[getChannelKey(channel)]
+                  }
                   title={getChannelTitle(channel)}
                   menuClassName={stActionMenuClassName}
                   onSelect={() => {
@@ -2774,7 +2934,23 @@ function ChatPageContent() {
               <ChevronRight size={18} />
             </button>
           )}
-          <div className="chat-messages">
+          <div
+            className="chat-messages"
+            ref={channelMessagesRef}
+            onScroll={handleChannelMessagesScroll}
+          >
+            {hasOlderMessages && channelMessages.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm chat-load-older"
+                disabled={isLoadingOlder}
+                onClick={() => void handleLoadOlderMessages()}
+              >
+                {isLoadingOlder
+                  ? t('chat.history.loading')
+                  : t('chat.history.loadOlder')}
+              </button>
+            )}
             {channelMessages.length === 0 ? (
               <div className="ui-empty-state chat-messages-empty">
                 <div className="ui-empty-icon empty-icon">
@@ -2887,6 +3063,19 @@ function ChatPageContent() {
             onSelectAttachmentFiles={files => {
               void handleSelectAttachmentFiles(files)
             }}
+            onRecordVoiceMessage={handleRecordVoiceMessage}
+            voiceRecorder={
+              voiceMessageChannelKey &&
+              voiceMessageChannelKey === getChannelKey(activeChannel) ? (
+                <VoiceMessageRecorder
+                  key={voiceMessageChannelKey}
+                  interrupted={voiceRoom.joined}
+                  onSend={file => handleSelectAttachmentFiles([file])}
+                  onError={key => addToast(t(key), 'error')}
+                  onClose={() => setVoiceMessageChannelKey('')}
+                />
+              ) : null
+            }
           />
         </>
       ) : (

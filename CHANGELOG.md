@@ -4,6 +4,27 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Web and desktop: record a voice message of up to a minute with the microphone button next to the message input, listen to it, then send or discard it.
+- Android: live voice calls in a channel, with other phones and with the web and desktop apps, also without a remote node. Calls do not ring; members open the channel to join. They continue in the background, pause for a phone call, and can use the speaker, earpiece or a headset. Audio is direct between devices, so some network pairs cannot connect, and the app then says so.
+- Voice calls reconnect by themselves after a dropout or a network change.
+- Web and desktop chat: Load earlier messages at the top of a channel pages back through the whole history. Before, only the latest 100 messages could be read.
+- Web and desktop: unsent text is kept for each chat on this device until you sign out, and system notifications for new messages can be turned on in Profile (off by default, without message text).
+- Mobile: channel info lists the members and shows who is online, chats can be pinned from the chat list, and joining a channel offers a random private ID.
+- Mobile: type @ in a channel to mention a member. Mentions are highlighted, and a chat with an unread mention of you is marked in the list. Phones previously showed mentions from the web and desktop apps as plain text.
+- Mobile: a channel share link can be pasted into Create or join a channel, including links that carry a node; the app joins the channel on its current node.
+
+### Changed
+
+- Nodes no longer accept the preview site pre.most.box by default; most.box still works. To use the preview site with a node, add `https://pre.most.box` to `MOSTBOX_ALLOWED_ORIGINS` and restart the node.
+
+### Fixed
+
+- Web and desktop chat no longer jumps to the latest message while you are reading older ones.
+- Voice calls no longer drop a member whose clock is more than 45 seconds behind.
+- Chat: Copy link in the channel settings gives a most.box link instead of the address of the open page, such as localhost, which others could not open. Links that carry an http node keep their previous address, because an https page cannot reach it.
+
 ## [0.9.3] - 2026-12-26
 
 ### Added

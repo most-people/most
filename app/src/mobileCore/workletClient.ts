@@ -24,6 +24,7 @@ import type {
   MobileMemberProfile,
   SendChannelMessageInput,
   ChannelPresenceInput,
+  ChannelVoiceListener,
   MobileLogEntry,
   MobileTransfer,
   MostBoxMobileCore,
@@ -236,6 +237,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
   #worklet: Worklet | null = null
   #listeners = new Set<CoreListener>()
   #gomokuListeners = new Set<GomokuListener>()
+  #voiceListeners = new Set<ChannelVoiceListener>()
   #pending = new Map<string, PendingRequest>()
   #readBuffer = ''
   #snapshot: MobileCoreSnapshot
@@ -592,6 +594,24 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     )
   }
 
+  async sendChannelVoice({ channelName, signed }: SendChannelMessageInput) {
+    if (!this.#worklet || this.#snapshot.node.status !== 'ready')
+      throw new Error('P2P core is not ready')
+    await this.#request(
+      COMMANDS.CHANNEL_VOICE_SEND,
+      { channelName, signed },
+      [EVENTS.CHANNEL_VOICE_SENT],
+      10000
+    )
+  }
+
+  subscribeChannelVoice(listener: ChannelVoiceListener) {
+    this.#voiceListeners.add(listener)
+    return () => {
+      this.#voiceListeners.delete(listener)
+    }
+  }
+
   async sendChannelMessage(
     input: SendChannelMessageInput
   ): Promise<MobileChannelMessage> {
@@ -775,6 +795,11 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
           listener(state as GomokuState)
         }
       }
+    }
+
+    if (event.type === EVENTS.CHANNEL_VOICE) {
+      const voice = asRecord(event.payload).event
+      for (const listener of this.#voiceListeners) listener(voice)
     }
 
     if (event.type === EVENTS.ERROR) {

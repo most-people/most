@@ -8,7 +8,8 @@ import {
   isChannelCredential,
   normalizeChatChannelId,
   parseChatChannelInput,
-} from '../lib/chatRoom.js'
+} from '../../server/src/core/chatRoom.js'
+import { buildNodeInviteLink } from '../lib/nodeInviteLink.ts'
 
 test('creates a 52-character private channel credential from 32 random bytes', () => {
   let requestedLength = 0
@@ -41,6 +42,21 @@ test('normalizes case when building and parsing chat share links', () => {
     'room_123'
   )
   assert.equal(parseChatChannelInput('Room_123'), 'room_123')
+  assert.equal(
+    parseChatChannelInput(
+      buildNodeInviteLink({
+        base: 'https://most.example',
+        node: 'https://node.example',
+        invite: 'code',
+        to: buildChatSharePath('room_123'),
+      })
+    ),
+    'room_123'
+  )
+  assert.equal(
+    parseChatChannelInput('https://most.example/connect/#node=a&to=/files/'),
+    ''
+  )
   assert.equal(
     parseChatChannelInput('https://most.example/files/#room_123'),
     ''

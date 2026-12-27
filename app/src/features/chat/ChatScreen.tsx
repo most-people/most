@@ -31,7 +31,9 @@ import {
   ArrowLeft,
   Camera,
   Image as ImageIcon,
+  Ear,
   FileText,
+  Headphones,
   Volume2,
   Keyboard as KeyboardIcon,
   MessageCircle,
@@ -48,6 +50,22 @@ import {
   X,
 } from 'lucide-react-native'
 import {
+  getDraftMentions,
+  getMentionSuggestions,
+  getMentionTargets,
+  getMessageParts,
+  insertMention,
+  type MentionTarget,
+} from './mentionModel'
+import { getMentionTrigger } from '../../../../server/src/core/chatMentions.js'
+import { getRandomValues } from 'expo-crypto'
+import { getChannelMembers, withDistinctLabels } from './memberModel'
+import {
+  createRandomChannelId,
+  isChannelCredential,
+  parseChatChannelInput,
+} from '../../../../server/src/core/chatRoom.js'
+import {
   ChatApiClient,
   createClientMessageId,
   getChatErrorMessage,
@@ -57,6 +75,7 @@ import {
   mergeChatMessages,
   normalizeChatChannel,
   type ChatAttachment,
+  type ChatMention,
   type ChatMessage,
 } from '../../chat/chatProtocol'
 import {
@@ -66,15 +85,11 @@ import {
   type SignedEnvelope,
 } from '../../chat/chatSigning'
 import { ChatWebSocketSession } from '../../chat/chatWebSocket'
-import {
-  createVoiceRoomState,
-  VoiceWebSocketSession,
-  reduceVoiceEvent,
-  type VoiceRoomState,
-} from '../../chat/voiceProtocol'
 import type {
   MobileCoreSnapshot,
   MobileIdentity,
+  MobileChannelPresence,
+  MobileMemberProfile,
   MobileChannelMessage,
   SendChannelMessageInput,
   MostBoxMobileCore,
@@ -127,9 +142,17 @@ import { VoiceMessageRecorder } from './VoiceMessageRecorder'
 import { VoiceAudioPlayer } from './VoiceAudioPlayer'
 import type { VoiceRecording } from './voiceRecordingSession'
 import { useChatNotifications } from './useChatNotifications'
+import { useVoiceCall } from './useVoiceCall'
 import { ChannelShareSheet } from './ChannelShareSheet'
 import { DeviceCertNotice } from '../../ui/DeviceCertNotice'
 import { ChatAvatar } from './ChatAvatar'
+
+const VOICE_CONNECTION_LABELS = {
+  connecting: 'chat.voiceConnecting',
+  connected: 'chat.voiceConnected',
+  reconnecting: 'chat.voiceReconnecting',
+  failed: 'chat.voiceNotDirect',
+} as const
 
 /** Only the newest messages receive on their own, not the whole history. */
 const AUTO_RECEIVE_RECENT = 50
@@ -291,6 +314,8 @@ export type ChatScreenProps = {
   onSaveAttachment: (holding: MobileHolding) => void | Promise<void>
 }
 
+const MEMBER_REFRESH_MS = 10_000
+
 export function ChatScreen({
   client,
   snapshot,
@@ -317,6 +342,14 @@ export function ChatScreen({
   const [draftHeight, setDraftHeight] = useState(42)
   const [draftWidth, setDraftWidth] = useState(0)
   const draftInputRef = useRef<TextInput>(null)
+  const pendingCaretRef = useRef<number | null>(null)
+  const [draftCaret, setDraftCaret] = useState(0)
+  const [memberProfiles, setMemberProfiles] = useState<{
+    channel: string
+    items: MobileMemberProfile[]
+    presence: MobileChannelPresence[]
+    failed: boolean
+  }>({ channel: '', items: [], presence: [], failed: false })
   const styles = chatStyles(theme, draftHeight)
   const { alert, toast } = useFeedback()
   const bridge = client as ChatBridge
@@ -335,7 +368,6 @@ export function ChatScreen({
     [endpoint, invite, identity]
   )
   const socketRef = useRef<ChatWebSocketSession | null>(null)
-  const voiceSessionRef = useRef<VoiceWebSocketSession | null>(null)
   const lastOpenChannelTokenRef = useRef<number | null>(null)
   const lastJoinRequestRef = useRef(0)
   const loadRequestRef = useRef(0)
@@ -359,6 +391,7 @@ export function ChatScreen({
   } | null>(null)
   const channelIdsRef = useRef(new Map<string, string>())
   const [channelInput, setChannelInput] = useState('')
+  const [randomIdFailed, setRandomIdFailed] = useState(false)
   const [joinSheetOpen, setJoinSheetOpen] = useState(false)
   const [shareRequest, setShareRequest] = useState<{
     scope: string
@@ -383,11 +416,6 @@ export function ChatScreen({
   const [sending, setSending] = useState(false)
   const [channelPeers, setChannelPeers] = useState<number | null>(null)
   const [peerMap, setPeerMap] = useState<Record<string, number>>({})
-  const [voiceState, setVoiceState] = useState<VoiceRoomState | null>(null)
-  const [voiceJoined, setVoiceJoined] = useState(false)
-  const [voiceMuted, setVoiceMuted] = useState(false)
-  const [voiceConnecting, setVoiceConnecting] = useState(false)
-  const [voiceError, setVoiceError] = useState('')
   const [callSheetOpen, setCallSheetOpen] = useState(false)
   const [actionSheetOpen, setActionSheetOpen] = useState(false)
   // iOS：弹层关闭动画未结束就弹出系统相册/相机会失败且 Promise 不返回，
@@ -821,6 +849,31 @@ export function ChatScreen({
     }
   }
 
+  const togglePinned = async (name: string, pinned: boolean) => {
+    try {
+      if (localMode) {
+        if (!bridge.setChannelPinned)
+          throw new Error(t('contacts.actionUnavailable'))
+        await bridge.setChannelPinned({ channelName: name, pinned })
+      } else {
+        if (!api) throw new Error(t('contacts.actionUnavailable'))
+        await api.setChannelPinned(name, pinned)
+      }
+      setChannels(current =>
+        current.map(item => (item.name === name ? { ...item, pinned } : item))
+      )
+    } catch (error) {
+      toast(
+        getChatErrorMessage(
+          error,
+          t('contacts.actionUnavailable'),
+          t('chat.requestTimedOut')
+        ),
+        'error'
+      )
+    }
+  }
+
   const showConversationMenu = (name: string) => {
     const current = channels.find(item => item.name === name)
     alert(
@@ -831,6 +884,14 @@ export function ChatScreen({
           text: t('chat.channelInfo'),
           onPress: () => setShareRequest({ scope: conversationScope, name }),
         },
+        ...(current
+          ? [
+              {
+                text: t(current.pinned ? 'contacts.unpin' : 'contacts.pin'),
+                onPress: () => void togglePinned(name, !current.pinned),
+              },
+            ]
+          : []),
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('common.delete'),
@@ -865,61 +926,6 @@ export function ChatScreen({
       window.removeEventListener('most-route-change', onRouteChange)
     }
   }, [channel, onDetailChange])
-
-  useEffect(
-    () => () => {
-      voiceSessionRef.current?.close()
-    },
-    []
-  )
-
-  useEffect(() => {
-    voiceSessionRef.current?.close()
-    voiceSessionRef.current = null
-    setVoiceJoined(false)
-    setVoiceMuted(false)
-    setVoiceConnecting(false)
-    setVoiceError('')
-    if (!channel || localMode || !endpoint) {
-      setVoiceState(null)
-      return
-    }
-    const session = new VoiceWebSocketSession({
-      baseUrl: endpoint,
-      invite,
-      identity,
-      channel,
-      profile: identity?.username ? { displayName: identity.username } : {},
-      onEvent: event => {
-        setVoiceState(current =>
-          reduceVoiceEvent(
-            current || createVoiceRoomState(channel),
-            event,
-            session.sessionId
-          )
-        )
-      },
-    })
-    voiceSessionRef.current = session
-    setVoiceState(
-      createVoiceRoomState(channel, session.sessionId, identity?.address, {
-        displayName: identity?.username,
-      })
-    )
-    return () => {
-      session.close()
-      if (voiceSessionRef.current === session) voiceSessionRef.current = null
-    }
-  }, [channel, endpoint, identity, invite, localMode])
-
-  useEffect(() => {
-    if (!voiceJoined) return
-    const timer = setInterval(
-      () => voiceSessionRef.current?.heartbeat(),
-      10_000
-    )
-    return () => clearInterval(timer)
-  }, [voiceJoined])
 
   useEffect(() => {
     if (snapshot.node.status !== 'ready') return
@@ -1044,8 +1050,9 @@ export function ChatScreen({
   )
 
   const joinChannel = async () => {
-    const name = normalizeChatChannel(channelInput)
-    if (!name || (!api && !localMode)) return
+    if (!api && !localMode) return
+    const name = parseChatChannelInput(channelInput)
+    if (!name) return
     setLoading(true)
     const scope = conversationScope
     try {
@@ -1137,14 +1144,50 @@ export function ChatScreen({
     void loadChannel(routeChannel)
   }, [chatOpen, channel, channels.length, loadChannel])
 
+  const resolveChannelId = useCallback(
+    async (name: string) => {
+      if (isChannelId(name)) return name
+      const cached = channelIdsRef.current.get(name)
+      if (cached) return cached
+      const items = (await (localMode
+        ? bridge.listChannels?.()
+        : api?.listChannels())) as Array<Record<string, unknown>> | undefined
+      const wanted = normalizeChatChannel(name)
+      const item = (items || []).find(
+        value =>
+          normalizeChatChannel(String(value.name || value.channelId || '')) ===
+          wanted
+      )
+      const channelKey = String(item?.channelKey || '')
+      if (!isChannelId(channelKey)) throw new Error(t('chat.sendFailed'))
+      channelIdsRef.current.set(name, channelKey)
+      return channelKey
+    },
+    [localMode, bridge, api, t]
+  )
+
+  const currentChannel = channels.find(item => item.name === channel)
+  const channelTitle = currentChannel
+    ? channelDisplayName(currentChannel)
+    : `#${channel}`
+
+  const call = useVoiceCall({
+    channel,
+    identity,
+    localMode,
+    endpoint,
+    invite,
+    client,
+    resolveChannelId,
+  })
+
   const closeChannel = () => {
     loadRequestRef.current += 1
     selectedChannelRef.current = ''
     conversation.flush()
     Keyboard.dismiss()
     setLoading(false)
-    voiceSessionRef.current?.leave()
-    setVoiceJoined(false)
+    call.leave()
     setCallSheetOpen(false)
     setActionSheetOpen(false)
     setEmojiOpen(false)
@@ -1153,6 +1196,22 @@ export function ChatScreen({
     setChatOpen(false)
     onDetailChange?.(false)
     updateChatRoute()
+  }
+
+  // Closing the channel ends its call, so ask before doing that.
+  const leaveChannel = () => {
+    if (!call.joined) {
+      closeChannel()
+      return
+    }
+    alert(t('chat.voiceRoom'), t('chat.voiceLeaveConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('chat.voiceLeave'),
+        style: 'destructive',
+        onPress: closeChannel,
+      },
+    ])
   }
 
   useEffect(() => {
@@ -1280,12 +1339,12 @@ export function ChatScreen({
       'hardwareBackPress',
       () => {
         if (emojiOpen) setEmojiOpen(false)
-        else closeChannel()
+        else leaveChannel()
         return true
       }
     )
     return () => subscription.remove()
-  }, [active, chatOpen, emojiOpen, conversation.flush])
+  }, [active, chatOpen, emojiOpen, conversation.flush, call.joined])
 
   const blockWhenOffline = () => {
     if (snapshot.node.status === 'ready') return false
@@ -1315,7 +1374,10 @@ export function ChatScreen({
         : { content, clientMessageId: createClientMessageId() }
     textAttemptsRef.current.set(targetChannel, attempt)
     try {
-      const message = await sendSigned(targetChannel, attempt, { content })
+      const message = await sendSigned(targetChannel, attempt, {
+        content,
+        mentions: getDraftMentions(content, mentionTargets),
+      })
       if (!message) throw new Error(t('chat.sendFailed'))
       if (scopeRef.current !== scope) return
       if (textAttemptsRef.current.get(targetChannel) === attempt)
@@ -1393,62 +1455,6 @@ export function ChatScreen({
     }
   }
 
-  const toggleVoice = async () => {
-    const session = voiceSessionRef.current
-    if (!session || !channel) return
-    setVoiceError('')
-    if (voiceJoined) {
-      session.leave()
-      setVoiceJoined(false)
-      setVoiceMuted(false)
-      setVoiceState(
-        createVoiceRoomState(channel, session.sessionId, identity?.address, {
-          displayName: identity?.username,
-        })
-      )
-      return
-    }
-    setVoiceConnecting(true)
-    try {
-      await session.join()
-      setVoiceJoined(true)
-    } catch (error) {
-      setVoiceError(
-        error instanceof Error ? error.message : t('chat.voiceFailed')
-      )
-    } finally {
-      setVoiceConnecting(false)
-    }
-  }
-
-  const toggleVoiceMute = () => {
-    const next = !voiceMuted
-    setVoiceMuted(next)
-    voiceSessionRef.current?.setMuted(next)
-    setVoiceState(current => {
-      if (!current || !voiceSessionRef.current) return current
-      const participant =
-        current.participants[voiceSessionRef.current.sessionId]
-      if (!participant) return current
-      return {
-        ...current,
-        participants: {
-          ...current.participants,
-          [participant.sessionId]: { ...participant, micMuted: next },
-        },
-      }
-    })
-  }
-
-  const startVoiceCall = () => {
-    if (localMode) {
-      setCallSheetOpen(false)
-      toast(t('chat.voiceRequiresRemote'), 'info')
-      return
-    }
-    void toggleVoice()
-  }
-
   const toggleComposerMode = () => {
     setEmojiOpen(false)
     if (composerMode === 'keyboard') Keyboard.dismiss()
@@ -1466,6 +1472,112 @@ export function ChatScreen({
     setDraftHeight(height)
   }, [draft, draftWidth, composerMode, channel])
 
+  const mentionTargets = useMemo(
+    () =>
+      getMentionTargets(
+        memberProfiles.channel === channel ? memberProfiles.items : [],
+        visibleMessages,
+        ownAddress,
+        conversation.state.blocked
+      ),
+    [
+      memberProfiles,
+      channel,
+      visibleMessages,
+      ownAddress,
+      conversation.state.blocked,
+    ]
+  )
+  const mentionSuggestions =
+    composerMode === 'keyboard' && !emojiOpen
+      ? getMentionSuggestions(draft, draftCaret, mentionTargets)
+      : []
+  const isTypingMention = Boolean(getMentionTrigger(draft, draftCaret))
+
+  // Names come from the channel's profiles: read when a mention starts, and
+  // kept current, with who is online, while the member list is shown.
+  const sharingName = active ? sharingChannel?.name || '' : ''
+  const membersOf = sharingName || (isTypingMention ? channel : '')
+  useEffect(() => {
+    if (!membersOf) return
+    let current = true
+    const load = async () => {
+      try {
+        const channelId = await resolveChannelId(membersOf)
+        const [items, presence] = await Promise.all([
+          localMode
+            ? bridge.getChannelMemberProfiles?.(channelId)
+            : api?.getChannelMemberProfiles(channelId),
+          // The built-in node keeps presence in the snapshot.
+          localMode || !sharingName ? [] : api?.getChannelPresence(channelId),
+        ])
+        if (current)
+          setMemberProfiles({
+            channel: membersOf,
+            items: items || [],
+            presence: presence || [],
+            failed: false,
+          })
+      } catch {
+        // Authors of the loaded messages are still listed.
+        if (current)
+          setMemberProfiles(previous =>
+            previous.channel === membersOf
+              ? { ...previous, failed: true }
+              : { channel: membersOf, items: [], presence: [], failed: true }
+          )
+      }
+    }
+    void load()
+    const timer = sharingName
+      ? setInterval(() => void load(), MEMBER_REFRESH_MS)
+      : undefined
+    return () => {
+      current = false
+      clearInterval(timer)
+    }
+  }, [membersOf, sharingName, localMode, api, bridge, resolveChannelId])
+
+  const sharingMembers = sharingChannel
+    ? withDistinctLabels(
+        getChannelMembers(
+          memberProfiles.channel === sharingChannel.name
+            ? memberProfiles.items
+            : [],
+          mergeChatMessages(
+            channelMessages[sharingChannel.name] || [],
+            channel === sharingChannel.name ? visibleMessages : []
+          ),
+          localMode
+            ? snapshot.channelPresence?.[sharingChannel.name]
+            : memberProfiles.channel === sharingChannel.name
+              ? memberProfiles.presence
+              : []
+        )
+      )
+    : []
+
+  const pickMention = (target: MentionTarget) => {
+    const picked = insertMention(draft, draftCaret, target)
+    setDraft(picked.content)
+    setDraftCaret(picked.caret)
+    pendingCaretRef.current = picked.caret
+  }
+
+  // The caret can only move once the input holds the new text.
+  useEffect(() => {
+    const caret = pendingCaretRef.current
+    if (caret === null) return
+    pendingCaretRef.current = null
+    const input = draftInputRef.current
+    if (Platform.OS === 'web')
+      (input as unknown as HTMLTextAreaElement | null)?.setSelectionRange(
+        caret,
+        caret
+      )
+    else input?.setSelection(caret, caret)
+  }, [draft])
+
   const appendEmoji = (emoji: string) => {
     setDraft(`${draft}${emoji}`)
   }
@@ -1480,28 +1592,6 @@ export function ChatScreen({
     ])
     return true
   }
-
-  const resolveChannelId = useCallback(
-    async (name: string) => {
-      if (isChannelId(name)) return name
-      const cached = channelIdsRef.current.get(name)
-      if (cached) return cached
-      const items = (await (localMode
-        ? bridge.listChannels?.()
-        : api?.listChannels())) as Array<Record<string, unknown>> | undefined
-      const wanted = normalizeChatChannel(name)
-      const item = (items || []).find(
-        value =>
-          normalizeChatChannel(String(value.name || value.channelId || '')) ===
-          wanted
-      )
-      const channelKey = String(item?.channelKey || '')
-      if (!isChannelId(channelKey)) throw new Error(t('chat.sendFailed'))
-      channelIdsRef.current.set(name, channelKey)
-      return channelKey
-    },
-    [localMode, bridge, api, t]
-  )
 
   useEffect(() => {
     if (
@@ -1580,7 +1670,11 @@ export function ChatScreen({
   const sendSigned = async (
     targetChannel: string,
     attempt: { clientMessageId: string; signed?: SignedEnvelope },
-    fields: { content: string; attachment?: ChatAttachment }
+    fields: {
+      content: string
+      attachment?: ChatAttachment
+      mentions?: ChatMention[]
+    }
   ) => {
     if (!identity) throw new Error(t('chat.signInRequired'))
     if (!attempt.signed) {
@@ -1591,6 +1685,7 @@ export function ChatScreen({
         content: fields.content,
         authorName: identity.username,
         attachment: fields.attachment,
+        mentions: fields.mentions,
       })
       attempt.signed = signChatBody(body, identity)
     }
@@ -1758,6 +1853,11 @@ export function ChatScreen({
                         {channelDisplayName(item)}
                       </Text>
                       <Text numberOfLines={1} style={styles.channelPreview}>
+                        {item.mentioned ? (
+                          <Text style={styles.draftLabel}>
+                            {t('chat.mentionedLabel')}
+                          </Text>
+                        ) : null}
                         {item.draft.trim() ? (
                           <>
                             <Text style={styles.draftLabel}>
@@ -1817,16 +1917,13 @@ export function ChatScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('chat.back')}
-              onPress={closeChannel}
+              onPress={leaveChannel}
               style={styles.backButton}
             >
               <ArrowLeft size={20} color={theme.colors.text} />
             </Pressable>
             <Text numberOfLines={1} style={styles.detailTitle}>
-              {(() => {
-                const current = channels.find(item => item.name === channel)
-                return current ? channelDisplayName(current) : `#${channel}`
-              })()}
+              {channelTitle}
             </Text>
             {channel ? (
               <View style={styles.detailActions}>
@@ -1852,28 +1949,19 @@ export function ChatScreen({
               {t('chat.signInRequired')}
             </MostButton>
           ) : null}
-          {voiceJoined ? (
+          {call.joined || call.participants.length > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('chat.voiceReturn')}
               onPress={() => setCallSheetOpen(true)}
               style={styles.voiceBanner}
             >
               <PhoneCall size={16} color={theme.colors.accent} />
               <Text style={styles.voiceBannerText}>
-                {t('chat.voiceReturn')}
+                {call.joined
+                  ? t('chat.voiceReturn')
+                  : t('chat.voiceActive', { count: call.participants.length })}
               </Text>
             </Pressable>
-          ) : null}
-          {voiceError ? (
-            <Text
-              style={[
-                styles.voiceError,
-                chatOpen ? styles.detailVoiceError : null,
-              ]}
-            >
-              {voiceError}
-            </Text>
           ) : null}
           <View
             style={[
@@ -2042,6 +2130,7 @@ export function ChatScreen({
                                   active &&
                                   foreground &&
                                   !voiceRecordingActive &&
+                                  !call.joined &&
                                   (!playingMessageKey ||
                                     playingMessageKey ===
                                       getChatMessageKey(item))
@@ -2124,7 +2213,25 @@ export function ChatScreen({
                                 mine ? styles.messageMineText : null,
                               ]}
                             >
-                              {item.content}
+                              {getMessageParts(item).map((part, partIndex) =>
+                                part.address ? (
+                                  <Text
+                                    key={partIndex}
+                                    style={
+                                      mine
+                                        ? styles.mentionMine
+                                        : part.address ===
+                                            ownAddress.toLowerCase()
+                                          ? styles.mentionSelf
+                                          : styles.mention
+                                    }
+                                  >
+                                    {part.text}
+                                  </Text>
+                                ) : (
+                                  part.text
+                                )
+                              )}
                             </Text>
                           )}
                         </Pressable>
@@ -2156,6 +2263,32 @@ export function ChatScreen({
               >
                 {t('chat.jumpToLatest')}
               </MostButton>
+            ) : null}
+            {mentionSuggestions.length ? (
+              <ScrollView
+                style={styles.mentionList}
+                keyboardShouldPersistTaps="always"
+              >
+                {mentionSuggestions.map(target => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('chat.mentionMember', {
+                      name: target.label,
+                    })}
+                    key={target.address}
+                    onPress={() => pickMention(target)}
+                    style={styles.mentionOption}
+                  >
+                    <ChatAvatar
+                      address={target.address}
+                      avatar={target.avatar}
+                    />
+                    <Text numberOfLines={1} style={styles.mentionName}>
+                      {target.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             ) : null}
             <View style={styles.composer}>
               <Pressable
@@ -2195,6 +2328,9 @@ export function ChatScreen({
                   }}
                   value={draft}
                   onChangeText={setDraft}
+                  onSelectionChange={event =>
+                    setDraftCaret(event.nativeEvent.selection.end)
+                  }
                   onFocus={() => {
                     setEmojiOpen(false)
                     jumpToLatest()
@@ -2228,7 +2364,7 @@ export function ChatScreen({
                 <VoiceMessageRecorder
                   key={`${conversationScope}:${channel}`}
                   active={active && foreground}
-                  disabled={sending || loading || !channel}
+                  disabled={sending || loading || !channel || call.joined}
                   onSend={sendVoiceMessage}
                   onActivityChange={setVoiceRecordingActive}
                 />
@@ -2328,7 +2464,7 @@ export function ChatScreen({
             <SafeAreaView style={styles.voiceScreen}>
               <View style={styles.voiceHeader}>
                 <Text style={styles.voiceTitle}>
-                  {t('chat.voiceRoom')} · #{channel}
+                  {t('chat.voiceRoom')} · {channelTitle}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -2339,14 +2475,18 @@ export function ChatScreen({
                   <Minimize2 size={22} color={theme.colors.text} />
                 </Pressable>
               </View>
-              <Text style={styles.voiceHint}>{t('chat.voiceHint')}</Text>
-              {voiceError ? (
-                <Text style={styles.voiceError}>{voiceError}</Text>
+              {call.error ? (
+                <Text style={styles.voiceError}>{call.error}</Text>
               ) : null}
+              <Text style={styles.voiceHint}>
+                {call.interrupted
+                  ? t('chat.voiceInterrupted')
+                  : call.participants.some(item => item.connection === 'failed')
+                    ? t('chat.voiceNoDirect')
+                    : t('chat.voiceHint')}
+              </Text>
               <FlatList
-                data={Object.values(voiceState?.participants || {}).filter(
-                  participant => voiceJoined || !participant.local
-                )}
+                data={call.participants}
                 keyExtractor={participant => participant.sessionId}
                 contentContainerStyle={styles.voiceMembers}
                 ListEmptyComponent={
@@ -2357,9 +2497,28 @@ export function ChatScreen({
                     <View style={styles.voiceAvatar}>
                       <UserRound size={28} color={theme.colors.accent} />
                     </View>
-                    <Text style={styles.voiceMemberName}>
-                      {item.displayName || item.address}
-                    </Text>
+                    <View style={styles.voiceMemberText}>
+                      <Text style={styles.voiceMemberName}>
+                        {item.displayName || item.address}
+                      </Text>
+                      {call.joined ? (
+                        <Text
+                          style={
+                            item.connection === 'failed'
+                              ? styles.voiceError
+                              : styles.voiceMemberStatus
+                          }
+                        >
+                          {item.local
+                            ? t('chat.voiceYou')
+                            : t(
+                                VOICE_CONNECTION_LABELS[
+                                  item.connection || 'connecting'
+                                ]
+                              )}
+                        </Text>
+                      ) : null}
+                    </View>
                     {item.micMuted ? (
                       <MicOff size={20} color={theme.colors.warning} />
                     ) : (
@@ -2369,26 +2528,52 @@ export function ChatScreen({
                 )}
               />
               <View style={styles.voiceControls}>
-                {voiceJoined ? (
+                {call.joined ? (
                   <>
                     <MostButton
                       icon={
-                        voiceMuted ? (
+                        call.muted || call.interrupted ? (
                           <MicOff size={22} color={theme.colors.text} />
                         ) : (
                           <Mic size={22} color={theme.colors.text} />
                         )
                       }
-                      onPress={toggleVoiceMute}
+                      onPress={call.toggleMute}
                     >
-                      {voiceMuted ? t('chat.voiceUnmute') : t('chat.voiceMute')}
+                      {call.interrupted
+                        ? t('chat.voiceResume')
+                        : call.muted
+                          ? t('chat.voiceUnmute')
+                          : t('chat.voiceMute')}
                     </MostButton>
+                    {call.canChooseSpeaker ? (
+                      <MostButton
+                        icon={
+                          call.speaker ? (
+                            <Volume2 size={22} color={theme.colors.text} />
+                          ) : call.headset ? (
+                            <Headphones size={22} color={theme.colors.text} />
+                          ) : (
+                            <Ear size={22} color={theme.colors.text} />
+                          )
+                        }
+                        onPress={call.toggleSpeaker}
+                      >
+                        {t(
+                          call.speaker
+                            ? 'chat.voiceSpeaker'
+                            : call.headset
+                              ? 'chat.voiceHeadset'
+                              : 'chat.voiceEarpiece'
+                        )}
+                      </MostButton>
+                    ) : null}
                     <MostButton
                       icon={
                         <PhoneOff size={22} color={theme.colors.onAccent} />
                       }
                       onPress={() => {
-                        void toggleVoice()
+                        call.leave()
                         setCallSheetOpen(false)
                       }}
                       variant="danger"
@@ -2398,12 +2583,12 @@ export function ChatScreen({
                   </>
                 ) : (
                   <MostButton
-                    disabled={voiceConnecting}
+                    disabled={call.connecting}
                     icon={<PhoneCall size={22} color={theme.colors.onAccent} />}
-                    onPress={startVoiceCall}
+                    onPress={() => void call.join()}
                     variant="primary"
                   >
-                    {voiceConnecting
+                    {call.connecting
                       ? t('chat.voiceConnecting')
                       : t('chat.voiceJoin')}
                   </MostButton>
@@ -2437,8 +2622,8 @@ export function ChatScreen({
                     accessibilityRole="button"
                     accessibilityLabel={t('chat.voiceRoom')}
                     onPress={() => {
-                      setActionSheetOpen(false)
-                      alert(t('chat.voiceRoom'), t('chat.voiceHint'))
+                      if (requireSignIn()) setActionSheetOpen(false)
+                      else runAfterSheetClose(() => setCallSheetOpen(true))
                     }}
                     style={({ pressed }) => [
                       styles.actionOption,
@@ -2550,9 +2735,38 @@ export function ChatScreen({
               <Text style={styles.emptyBody}>
                 {t('chat.channelPlaceholder')}
               </Text>
+            ) : !parseChatChannelInput(channelInput) ? (
+              <Text accessibilityRole="alert" style={styles.emptyBody}>
+                {t('chat.invalidChannelLink')}
+              </Text>
+            ) : null}
+            {isChannelCredential(channelInput) ? (
+              <Text style={styles.emptyBody}>{t('chat.randomIdHint')}</Text>
+            ) : null}
+            {randomIdFailed ? (
+              <Text accessibilityRole="alert" style={styles.emptyBody}>
+                {t('chat.randomIdFailed')}
+              </Text>
             ) : null}
             <MostButton
-              disabled={loading || !conversation.ready || !channelInput.trim()}
+              disabled={loading}
+              onPress={() => {
+                try {
+                  setChannelInput(createRandomChannelId(getRandomValues))
+                  setRandomIdFailed(false)
+                } catch {
+                  setRandomIdFailed(true)
+                }
+              }}
+            >
+              {t('chat.randomId')}
+            </MostButton>
+            <MostButton
+              disabled={
+                loading ||
+                !conversation.ready ||
+                !parseChatChannelInput(channelInput)
+              }
               onPress={() => void joinChannel()}
               variant="primary"
             >
@@ -2573,6 +2787,12 @@ export function ChatScreen({
         <ChannelShareSheet
           key={`${conversationScope}:${sharingChannel.name}`}
           channel={sharingChannel}
+          members={sharingMembers}
+          membersFailed={
+            memberProfiles.channel === sharingChannel.name &&
+            memberProfiles.failed
+          }
+          ownAddress={ownAddress}
           blockedUsers={Object.entries(blockedAuthors).map(
             ([author, name]) => ({ author, name })
           )}
@@ -2856,6 +3076,24 @@ function chatStyles(
       marginTop: 8,
       marginBottom: 18,
     },
+    mention: { color: colors.accent },
+    mentionSelf: { color: colors.accent, fontWeight: '700' },
+    mentionMine: { fontWeight: '700' },
+    mentionList: {
+      borderTopColor: colors.border,
+      borderTopWidth: 1,
+      flexGrow: 0,
+      maxHeight: 216,
+    },
+    mentionOption: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 10,
+      minHeight: 48,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+    },
+    mentionName: { color: colors.text, flex: 1, fontSize: 15 },
     composer: {
       alignItems: 'flex-end',
       borderTopColor: colors.border,
@@ -2971,11 +3209,14 @@ function chatStyles(
       borderRadius: radii.large,
       padding: 18,
     },
-    voiceMemberName: { flex: 1, color: colors.text, fontSize: 16 },
+    voiceMemberText: { flex: 1, gap: 4 },
+    voiceMemberName: { color: colors.text, fontSize: 16 },
+    voiceMemberStatus: { color: colors.textSecondary, fontSize: 12 },
     voiceControls: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'center',
-      gap: 24,
+      gap: 12,
       paddingVertical: 32,
     },
     voiceBanner: {

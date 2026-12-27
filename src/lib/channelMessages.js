@@ -28,6 +28,25 @@ export function getChannelMessageKey(message) {
   )
 }
 
+/**
+ * The newest page of a channel, plus every older page down to `oldest`, the
+ * timestamp the reader had already paged back to. Re-reading the whole range
+ * also picks up messages that arrived late, in the middle of it.
+ */
+export async function readChannelHistoryRange(fetchPage, oldest = null) {
+  let page = await fetchPage()
+  let messages = page.messages
+  while (
+    oldest !== null &&
+    page.nextCursor &&
+    Number(page.messages[0]?.timestamp) > oldest
+  ) {
+    page = await fetchPage(page.nextCursor)
+    messages = [...page.messages, ...messages]
+  }
+  return { messages, nextCursor: page.nextCursor || null }
+}
+
 export function dedupeChannelMessages(messages) {
   const seen = new Set()
   return messages.filter(message => {

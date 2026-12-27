@@ -14,6 +14,7 @@ import {
   MessagesSquare,
   Mic,
   MoreHorizontal,
+  Phone,
   Pin,
   PinOff,
   Plus,
@@ -178,6 +179,7 @@ export function ChatChannelNavItem({
   unread = false,
   mentionUnread = false,
   mentionPreview = '',
+  draft = '',
   title,
   menuClassName,
   onSelect,
@@ -192,6 +194,7 @@ export function ChatChannelNavItem({
   unread?: boolean
   mentionUnread?: boolean
   mentionPreview?: string
+  draft?: string
   title: string
   menuClassName?: string
   onSelect?: () => void
@@ -255,6 +258,16 @@ export function ChatChannelNavItem({
                 {mentionPreview}
               </span>
             )}
+          </span>
+        )}
+        {!mentionUnread && draft.trim() && (
+          <span className="chat-channel-subtitle">
+            <span className="chat-channel-mention-label">
+              [{t('chat.draftTag')}]
+            </span>
+            <span className="chat-channel-preview" translate="no">
+              {draft}
+            </span>
           </span>
         )}
       </span>
@@ -443,6 +456,8 @@ export function ChatComposer({
   onSend,
   onOpenVoiceRoom,
   onSelectAttachmentFiles,
+  onRecordVoiceMessage,
+  voiceRecorder,
 }: {
   message: string
   placeholder: string
@@ -471,6 +486,10 @@ export function ChatComposer({
   onSend: () => void
   onOpenVoiceRoom?: () => void
   onSelectAttachmentFiles?: (files: File[] | null) => void
+  /** Shows the microphone button. */
+  onRecordVoiceMessage?: () => void
+  /** Takes the place of the input while a voice message is recorded. */
+  voiceRecorder?: ReactNode
 }) {
   const { t } = useI18n()
   const toolsDisabled = disabled || isPublishingAttachment
@@ -504,6 +523,10 @@ export function ChatComposer({
     input.click()
   }
 
+  if (voiceRecorder) {
+    return <div className="chat-input-area">{voiceRecorder}</div>
+  }
+
   return (
     <div className="chat-input-area">
       {showAttachments && (
@@ -535,7 +558,7 @@ export function ChatComposer({
                     {
                       key: VOICE_MENU_OPTION.key,
                       label: t(VOICE_MENU_OPTION.labelKey),
-                      icon: <Mic size={16} />,
+                      icon: <Phone size={16} />,
                       onSelect: () => onOpenVoiceRoom?.(),
                     },
                   ]
@@ -598,6 +621,18 @@ export function ChatComposer({
         }}
         onKeyDown={handleKeyDown}
       />
+      {onRecordVoiceMessage && (
+        <button
+          type="button"
+          className="btn btn-circle chat-tool-btn"
+          onClick={onRecordVoiceMessage}
+          disabled={toolsDisabled}
+          aria-label={t('chat.voiceMessage.record')}
+          title={t('chat.voiceMessage.record')}
+        >
+          <Mic size={18} />
+        </button>
+      )}
       <button
         type="button"
         className={

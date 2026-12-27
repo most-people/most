@@ -26,7 +26,7 @@ import {
   shouldConnectChatJoinInviteNode,
 } from '~/lib/chatJoinRemote'
 import { getChatJoinTestInvite } from '~/lib/chatJoinTestData.js'
-import { buildChatSharePath } from '~/lib/chatRoom.js'
+import { buildChatSharePath } from '~server/src/core/chatRoom.js'
 
 const CHANNEL_REMARK_MAX_LENGTH = 50
 

@@ -19,6 +19,8 @@ const productId =
     ? 'inkbox'
     : 'most'
 const profile = profiles[productId]
+// 后台音频只用于语音通话。
+const { UIBackgroundModes, ...infoPlist } = baseConfig.ios.infoPlist
 
 export default {
   expo: {
@@ -50,6 +52,7 @@ export default {
           ? [
               'android.permission.RECORD_AUDIO',
               'android.permission.MODIFY_AUDIO_SETTINGS',
+              'android.permission.FOREGROUND_SERVICE_MICROPHONE',
             ]
           : []),
         ...(!profile.features.backgroundSeeding
@@ -70,6 +73,9 @@ export default {
     ios: {
       ...baseConfig.ios,
       bundleIdentifier: profile.iosBundleIdentifier,
+      infoPlist: profile.features.voice
+        ? { ...infoPlist, UIBackgroundModes }
+        : infoPlist,
     },
     extra: {
       ...baseConfig.extra,

@@ -3,6 +3,7 @@
 // whether an entry is shown depends only on the signature and the shared
 // readableBodyError, so both cores show the same messages.
 import { canonicalJson } from '../shared/canonical-json.mjs'
+import { normalizeChannelMentionList } from '../../server/src/core/channelMessage.js'
 import { readableBodyError } from '../shared/chat-signing.mjs'
 import { normalizeChannelAttachment } from './channel-protocol.mjs'
 import { verifySignedEnvelope } from './chat-signatures-v2.mjs'
@@ -29,6 +30,20 @@ function attachmentOf(body) {
     : undefined
 }
 
+/** Mentions in normal form, null when there are none, undefined when invalid. */
+function mentionsOf(body) {
+  if (!Object.hasOwn(body, 'mentions')) return null
+  try {
+    const mentions = normalizeChannelMentionList(body.mentions, body.content, {
+      strict: true,
+      attachment: Object.hasOwn(body, 'attachment') ? body.attachment : null,
+    })
+    return sameJson(mentions, body.mentions) ? mentions : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function isSignedEntry(entry) {
   return entry?.type === SIGNED_ENTRY_TYPE && entry?.v === 2
 }
@@ -43,6 +58,7 @@ export function signedMessageError(envelope, { channelId } = {}) {
   if (error) return error
   if (body.content !== body.content.trim()) return 'content must be trimmed'
   if (attachmentOf(body) === undefined) return 'invalid attachment'
+  if (mentionsOf(body) === undefined) return 'invalid mentions'
   return ''
 }
 
@@ -61,6 +77,7 @@ export function readSignedMessageEntry(entry, channelId) {
   const authorName =
     typeof body.authorName === 'string' ? body.authorName.trim() : ''
   const attachment = attachmentOf(body)
+  const mentions = mentionsOf(body)
   // Same normal form as the desktop reader; a noncanonical avatar is hidden.
   const avatar =
     typeof body.avatar === 'string' &&
@@ -78,6 +95,7 @@ export function readSignedMessageEntry(entry, channelId) {
     clientMessageId: body.id,
     ...(avatar ? { avatar } : {}),
     ...(attachment ? { attachment } : {}),
+    ...(mentions?.length ? { mentions } : {}),
   }
 }
 

@@ -34,6 +34,48 @@ export const chatMessages = {
     'zh-TW': '給頻道取個備註，只有你看得到',
     en: 'A remark only you can see',
   },
+  'chat.members': {
+    'zh-CN': '成员（{count}）',
+    'zh-TW': '成員（{count}）',
+    en: 'Members ({count})',
+  },
+  'chat.members.empty': {
+    'zh-CN': '还没有看到其他成员',
+    'zh-TW': '還沒有看到其他成員',
+    en: 'No members seen yet',
+  },
+  'chat.members.failed': {
+    'zh-CN': '成员资料读取失败，名单可能不完整',
+    'zh-TW': '成員資料讀取失敗，名單可能不完整',
+    en: 'Could not read member profiles; the list may be incomplete',
+  },
+  'chat.members.you': {
+    'zh-CN': '我',
+    'zh-TW': '我',
+    en: 'You',
+  },
+  'chat.members.online': {
+    'zh-CN': '在线',
+    'zh-TW': '線上',
+    en: 'Online',
+  },
+  'chat.randomId': {
+    'zh-CN': '生成随机 ID',
+    'zh-TW': '產生隨機 ID',
+    en: 'Generate a random ID',
+  },
+  'chat.randomIdHint': {
+    'zh-CN':
+      '随机 ID：只有拿到它的人能加入。进入后可在频道信息里复制，发给朋友。',
+    'zh-TW':
+      '隨機 ID：只有拿到它的人能加入。進入後可在頻道資訊裡複製，傳給朋友。',
+    en: 'Random ID: only people who have it can join. Copy it from Channel info to share it with friends.',
+  },
+  'chat.randomIdFailed': {
+    'zh-CN': '无法生成安全的随机 ID',
+    'zh-TW': '無法產生安全的隨機 ID',
+    en: 'Could not generate a secure random ID',
+  },
   'chat.copyChannelName': {
     'zh-CN': '复制频道',
     'zh-TW': '複製頻道',
@@ -176,10 +218,10 @@ export const chatMessages = {
   },
   'chat.joinChannelHint': {
     'zh-CN':
-      '输入频道名称即可加入。朋友使用相同名称时，在线节点之间会同步消息。',
+      '输入频道名称，或粘贴频道 ID、分享链接即可加入。朋友使用相同名称时，在线节点之间会同步消息。',
     'zh-TW':
-      '輸入頻道名稱即可加入。朋友使用相同名稱時，線上節點之間會同步訊息。',
-    en: 'Enter a channel name to join. Online peers using the same name will sync messages.',
+      '輸入頻道名稱，或貼上頻道 ID、分享連結即可加入。朋友使用相同名稱時，線上節點之間會同步訊息。',
+    en: 'Enter a channel name, or paste a channel ID or share link, to join. Online peers using the same name will sync messages.',
   },
   'chat.sendOffline': {
     'zh-CN': '节点未连接，消息未发送。草稿已保留，连接恢复后再点发送。',
@@ -284,6 +326,16 @@ export const chatMessages = {
     'zh-TW': '沒有找到符合的聊天',
     en: 'No matching conversations',
   },
+  'chat.mentionedLabel': {
+    'zh-CN': '[有人@我] ',
+    'zh-TW': '[有人@我] ',
+    en: '[Mentioned you] ',
+  },
+  'chat.mentionMember': {
+    'zh-CN': '提及 {name}',
+    'zh-TW': '提及 {name}',
+    en: 'Mention {name}',
+  },
   'chat.draftLabel': { 'zh-CN': '[草稿] ', 'zh-TW': '[草稿] ', en: '[Draft] ' },
   'chat.yesterday': { 'zh-CN': '昨天', 'zh-TW': '昨天', en: 'Yesterday' },
   'chat.unreadCount': {
@@ -317,9 +369,14 @@ export const chatMessages = {
     en: 'Chat messages require a signed node identity.',
   },
   'chat.channelPlaceholder': {
-    'zh-CN': '输入频道名称',
-    'zh-TW': '輸入頻道名稱',
-    en: 'Channel name',
+    'zh-CN': '频道名称、ID 或分享链接',
+    'zh-TW': '頻道名稱、ID 或分享連結',
+    en: 'Channel name, ID or share link',
+  },
+  'chat.invalidChannelLink': {
+    'zh-CN': '这不是有效的群分享链接',
+    'zh-TW': '這不是有效的群分享連結',
+    en: 'This is not a valid channel share link',
   },
   'chat.join': { 'zh-CN': '加入', 'zh-TW': '加入', en: 'Join' },
   'chat.back': {
@@ -442,9 +499,9 @@ export const chatMessages = {
     en: 'Hang up',
   },
   'chat.voiceMute': {
-    'zh-CN': '切换静音',
-    'zh-TW': '切換靜音',
-    en: 'Toggle mute',
+    'zh-CN': '静音',
+    'zh-TW': '靜音',
+    en: 'Mute',
   },
   'chat.voiceUnmute': {
     'zh-CN': '取消静音',
@@ -458,20 +515,82 @@ export const chatMessages = {
   },
   'chat.voiceHint': {
     'zh-CN':
-      '此通话入口仅同步参与者状态，尚未传输实时音频。可以使用聊天中的按住说话发送语音消息。',
+      '通话不会响铃，成员需要打开这个群加入。语音在设备之间直接传输，对方可以看到你的 IP 地址。',
     'zh-TW':
-      '此通話入口僅同步參與者狀態，尚未傳輸即時音訊。可以使用聊天中的按住說話傳送語音訊息。',
-    en: 'This call view only syncs participant state; live audio is not connected yet. Use Hold to talk in the chat to send voice messages.',
+      '通話不會響鈴，成員需要打開這個群加入。語音在裝置之間直接傳輸，對方可以看到你的 IP 位址。',
+    en: 'Calls do not ring: members open this channel to join. Audio goes directly between devices, so the others can see your IP address.',
+  },
+  'chat.voiceNoDirect': {
+    'zh-CN':
+      '有成员无法直连：你们的网络之间建立不了直接连接，语音没有中继可用。可以换一个网络（例如 Wi-Fi 和移动数据互换）再试。',
+    'zh-TW':
+      '有成員無法直連：你們的網路之間建立不了直接連線，語音沒有中繼可用。可以換一個網路（例如 Wi-Fi 和行動數據互換）再試。',
+    en: 'Some members cannot be reached directly: no direct path between your networks was found, and calls have no relay. Try another network, for example mobile data instead of Wi-Fi.',
+  },
+  'chat.voiceInterrupted': {
+    'zh-CN': '来电或其他应用正在使用声音，通话已暂停收发。',
+    'zh-TW': '來電或其他應用程式正在使用聲音，通話已暫停收發。',
+    en: 'A phone call or another app is using the audio, so this call is paused.',
+  },
+  'chat.voiceResume': {
+    'zh-CN': '恢复通话',
+    'zh-TW': '恢復通話',
+    en: 'Resume',
+  },
+  'chat.voiceActive': {
+    'zh-CN': '{count} 人正在语音通话，点击加入',
+    'zh-TW': '{count} 人正在語音通話，點擊加入',
+    en: 'Voice call in progress ({count}). Tap to join',
+  },
+  'chat.voiceYou': { 'zh-CN': '我', 'zh-TW': '我', en: 'You' },
+  'chat.voiceConnected': {
+    'zh-CN': '已连接',
+    'zh-TW': '已連線',
+    en: 'Connected',
+  },
+  'chat.voiceReconnecting': {
+    'zh-CN': '正在重新连接',
+    'zh-TW': '正在重新連線',
+    en: 'Reconnecting',
+  },
+  'chat.voiceNotDirect': {
+    'zh-CN': '无法直连',
+    'zh-TW': '無法直連',
+    en: 'No direct connection',
+  },
+  'chat.voiceSpeaker': {
+    'zh-CN': '扬声器',
+    'zh-TW': '揚聲器',
+    en: 'Speaker',
+  },
+  'chat.voiceEarpiece': { 'zh-CN': '听筒', 'zh-TW': '聽筒', en: 'Earpiece' },
+  'chat.voiceHeadset': { 'zh-CN': '耳机', 'zh-TW': '耳機', en: 'Headset' },
+  'chat.voiceNotification': {
+    'zh-CN': '麦克风正在使用，点击返回 MostBox',
+    'zh-TW': '麥克風正在使用，點擊返回 MostBox',
+    en: 'The microphone is in use. Tap to return to MostBox',
+  },
+  'chat.voiceLeaveConfirm': {
+    'zh-CN': '离开这个群会挂断通话。',
+    'zh-TW': '離開這個群會掛斷通話。',
+    en: 'Leaving this channel ends the call.',
+  },
+  'chat.voiceMicrophoneDenied': {
+    'zh-CN':
+      '无法使用麦克风。请在系统设置中允许 MostBox 使用麦克风，然后重试。',
+    'zh-TW':
+      '無法使用麥克風。請在系統設定中允許 MostBox 使用麥克風，然後重試。',
+    en: 'The microphone is unavailable. Allow MostBox to use it in system settings, then try again.',
+  },
+  'chat.voiceUnsupported': {
+    'zh-CN': '这个版本不支持语音通话',
+    'zh-TW': '這個版本不支援語音通話',
+    en: 'This version does not support voice calls',
   },
   'chat.voiceFailed': {
-    'zh-CN': '语音连接失败',
-    'zh-TW': '語音連線失敗',
-    en: 'Could not connect to voice signaling',
-  },
-  'chat.voiceRequiresRemote': {
-    'zh-CN': '语音通话需要连接远程节点',
-    'zh-TW': '語音通話需要連線遠端節點',
-    en: 'Voice calls require a remote node',
+    'zh-CN': '无法加入语音通话，请重试',
+    'zh-TW': '無法加入語音通話，請重試',
+    en: 'Could not join the voice call. Try again',
   },
   'chat.switchToVoice': {
     'zh-CN': '切换到按住说话',

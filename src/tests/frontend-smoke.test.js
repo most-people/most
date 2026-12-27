@@ -54,7 +54,7 @@ const SOURCE_PATHS = {
   chat: 'src/features/chat/ChatPage.tsx',
   chatPageModel: 'src/features/chat/chatPageModel.ts',
   chatJoin: 'src/features/chat/ChatJoinPage.tsx',
-  chatRoom: 'src/lib/chatRoom.js',
+  chatRoom: 'server/src/core/chatRoom.js',
   inputModal: 'src/components/ui/InputModal.tsx',
   featurePortal: 'src/components/FeaturePortal.tsx',
   hooks: 'src/hooks/index.ts',
@@ -328,6 +328,58 @@ describe('frontend smoke checks', () => {
       readSource(SOURCE_PATHS.legacyAppRoute),
       /redirect\(\{ to: '\/file\/' \}\)/
     )
+  })
+
+  it('shares channels on most.box instead of the address of this page', async () => {
+    const { buildChannelShareLink } = await importBundledSource(
+      'src/lib/shareLink.ts'
+    )
+    const { parseChatChannelInput } = await importBundledSource(
+      'server/src/core/chatRoom.js'
+    )
+    const { parseNodeInviteHash } = await importBundledSource(
+      'src/lib/nodeInviteLink.ts'
+    )
+    const share = (pageOrigin, nodeUrl) =>
+      buildChannelShareLink({
+        channelId: 'xxxz',
+        pageOrigin,
+        remoteNode: nodeUrl ? { url: nodeUrl, invite: 'code' } : null,
+      })
+
+    for (const origin of [
+      'http://localhost:2020',
+      'http://192.168.1.5:1976',
+      'file://',
+      'null',
+    ]) {
+      const link = share(origin)
+      assert.deepEqual(link, {
+        url: 'https://most.box/chat/#xxxz',
+        includesNode: false,
+      })
+      assert.equal(parseChatChannelInput(link.url), 'xxxz')
+
+      const remote = share(origin, 'https://node.example')
+      assert.equal(remote.includesNode, true)
+      assert.ok(remote.url.startsWith('https://most.box/connect/#'))
+      assert.deepEqual(parseNodeInviteHash(new URL(remote.url).hash), {
+        node: 'https://node.example',
+        invite: 'code',
+        to: '/chat/#xxxz',
+      })
+    }
+
+    // An https page cannot reach an http node, so the link stays off most.box.
+    const node = 'http://192.168.1.5:1976'
+    for (const [origin, base] of [
+      ['http://192.168.1.9:2020', 'http://192.168.1.9:2020'],
+      ['file://', node],
+    ]) {
+      const link = share(origin, node)
+      assert.equal(link.includesNode, true)
+      assert.ok(link.url.startsWith(`${base}/connect/#`), link.url)
+    }
   })
 
   it('keeps native and web CID share links compatible with desktop deep links', async () => {

@@ -11,6 +11,9 @@ import {
   createVoiceRoomState,
   parseVoiceWebSocketMessage,
   reduceVoiceEvent,
+  parseVoiceEvent,
+  pruneVoiceRoom,
+  VoiceNodeSession,
   VoiceWebSocketSession,
   type VoiceSocket,
 } from './voiceProtocol'
@@ -133,4 +136,84 @@ test('voice session subscribes, joins, updates state and leaves', async () => {
     ]
   )
   session.close()
+})
+
+test('the built-in node session answers its own channel and cleans up', async () => {
+  const sent: Array<Record<string, unknown>> = []
+  let listener: ((event: unknown) => void) | undefined
+  let subscriptions = 0
+  const received: string[] = []
+  const session = new VoiceNodeSession({
+    identity: await voiceIdentity(),
+    channel: 'room',
+    sessionId: 'voice-local',
+    resolveChannelId: async () => channel,
+    sendVoice: async input => {
+      assert.equal(input.channelName, channel)
+      sent.push(input.signed.body)
+    },
+    subscribeVoice: next => {
+      subscriptions += 1
+      listener = next
+      return () => {
+        subscriptions -= 1
+      }
+    },
+    onEvent: event => received.push(`${event.channel}:${event.event}`),
+  })
+  await session.connect()
+  assert.equal(sent.length, 0)
+  await session.join()
+  await session.connect()
+  assert.equal(subscriptions, 1)
+  const event = {
+    event: 'join',
+    channelId: channel,
+    sessionId: 'voice-remote',
+    sender: { address: `0x${'b'.repeat(40)}` },
+  }
+  listener?.(event)
+  listener?.({ ...event, channelId: 'cd'.repeat(32) })
+  listener?.({ ...event, event: 'signal', transport: 'other' })
+  assert.deepEqual(received, ['room:join'])
+  assert.equal(
+    parseVoiceEvent({
+      ...event,
+      event: 'signal',
+      transport: 'webrtc1',
+      signal: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' },
+    })?.signal?.sdp,
+    'v=0\r\ns=-\r\n'
+  )
+  const now = Date.now()
+  session.tick(now + 14_000)
+  session.tick(now + 15_100)
+  session.tick(now + 16_000)
+  session.close()
+  assert.deepEqual(
+    sent.map(body => body.event),
+    ['join', 'heartbeat', 'leave']
+  )
+  assert.equal(subscriptions, 0)
+  await assert.rejects(session.connect())
+})
+
+test('drops participants that went silent, by the local clock', async () => {
+  const state = reduceVoiceEvent(
+    createVoiceRoomState('room', 'voice-local', '0xa'),
+    {
+      channel: 'room',
+      event: 'join',
+      sessionId: 'voice-remote',
+      sender: { address: '0xb' },
+      // This peer's clock is a minute behind.
+      timestamp: Date.now() - 60_000,
+    },
+    'voice-local'
+  )
+  assert.equal(pruneVoiceRoom(state), state)
+  assert.deepEqual(
+    Object.keys(pruneVoiceRoom(state, Date.now() + 46_000).participants),
+    ['voice-local']
+  )
 })

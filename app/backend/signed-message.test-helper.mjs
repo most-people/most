@@ -80,6 +80,20 @@ export function signPresence(
   return signEvent(channelId, wallet, { kind: 'presence', status, ...fields })
 }
 
+export function signVoice(
+  channelId,
+  event,
+  sessionId,
+  { wallet = defaultWallet, ...fields } = {}
+) {
+  return signEvent(channelId, wallet, {
+    kind: 'voice',
+    event,
+    sessionId,
+    ...fields,
+  })
+}
+
 async function signEvent(channelId, wallet, fields) {
   const device = await deviceFor(wallet)
   const body = {

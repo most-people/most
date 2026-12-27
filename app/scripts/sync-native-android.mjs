@@ -349,9 +349,16 @@ export function resolveAndroidManifestPolicy(
       ...new Set([
         ...(androidConfig.blockedPermissions || []),
         'android.permission.RECORD_AUDIO',
+        // 同一个 android/ 目录先编译过 MostBox 时会残留。
+        'android.permission.MODIFY_AUDIO_SETTINGS',
+        'android.permission.FOREGROUND_SERVICE_MICROPHONE',
       ]),
     ]
   }
+  // react-native-webrtc declares a screen capture service that calls never use.
+  androidConfig.blockedServices = [
+    'com.oney.WebRTCModule.MediaProjectionService',
+  ]
   if (!profile.features.chat) {
     androidConfig.permissions = (androidConfig.permissions || []).filter(
       permission =>
@@ -441,6 +448,14 @@ export function applyAndroidManifestPolicy(androidManifest, androidConfig) {
         `$1\n${removalDeclaration}`
       )
     }
+  }
+
+  for (const service of androidConfig.blockedServices || []) {
+    if (nextAndroidManifest.includes(service)) continue
+    nextAndroidManifest = nextAndroidManifest.replace(
+      /(<application\b[^>]*>)/,
+      `$1\n    <service android:name="${service}" tools:node="remove"/>`
+    )
   }
 
   if (typeof androidConfig.allowBackup === 'boolean') {

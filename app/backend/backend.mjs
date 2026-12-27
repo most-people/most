@@ -341,6 +341,12 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.CHANNEL_VOICE_SEND) {
+      const delivered = getCore().sendChannelVoice(payload)
+      send(EVENTS.CHANNEL_VOICE_SENT, { delivered }, requestId)
+      return
+    }
+
     if (command.type === COMMANDS.LOG_LIST) {
       send(EVENTS.SNAPSHOT, getCore().getSnapshot(), requestId)
       return

@@ -21,12 +21,17 @@ import {
 } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import { channelShareText, type JoinedChannel } from './conversationModel'
+import type { ChannelMember } from './memberModel'
+import { ChatAvatar } from './ChatAvatar'
 import { FeedbackModalHost } from '../../ui/feedback'
 
 const COPIED_RESET_MS = 2000
 
 type ChannelShareSheetProps = {
   channel: JoinedChannel
+  members: ChannelMember[]
+  membersFailed: boolean
+  ownAddress: string
   blockedUsers: Array<{ author: string; name: string }>
   onUnblock: (author: string) => void
   onSaveRemark: (remark: string) => Promise<void>
@@ -35,6 +40,9 @@ type ChannelShareSheetProps = {
 
 export function ChannelShareSheet({
   channel,
+  members,
+  membersFailed,
+  ownAddress,
   blockedUsers,
   onUnblock,
   onSaveRemark,
@@ -111,7 +119,7 @@ export function ChannelShareSheet({
                 {t('chat.channelInfo.channelId')}
               </Text>
               <View style={styles.nameRow}>
-                <Text selectable numberOfLines={2} style={styles.name}>
+                <Text selectable style={styles.name}>
                   {name}
                 </Text>
                 <Pressable
@@ -174,6 +182,44 @@ export function ChannelShareSheet({
                   {remarkError}
                 </Text>
               ) : null}
+
+              <Text style={styles.sectionLabel}>
+                {t('chat.members', { count: members.length })}
+              </Text>
+              {membersFailed ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {t('chat.members.failed')}
+                </Text>
+              ) : null}
+              {members.length ? (
+                <ScrollView
+                  nestedScrollEnabled
+                  style={styles.members}
+                  contentContainerStyle={styles.blockedList}
+                >
+                  {members.map(member => (
+                    <View key={member.address} style={styles.blockedRow}>
+                      <ChatAvatar
+                        address={member.address}
+                        avatar={member.avatar}
+                      />
+                      <Text numberOfLines={1} style={styles.blockedName}>
+                        {member.label}
+                        {member.address === ownAddress.toLowerCase()
+                          ? ` (${t('chat.members.you')})`
+                          : ''}
+                      </Text>
+                      {member.online ? (
+                        <Text style={styles.online}>
+                          {t('chat.members.online')}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </ScrollView>
+              ) : (
+                <Text style={styles.hint}>{t('chat.members.empty')}</Text>
+              )}
 
               {blockedUsers.length ? (
                 <>
@@ -243,6 +289,8 @@ function createStyles(colors: ReturnType<typeof useMostBoxTheme>['colors']) {
     remarkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     remarkInput: { flex: 1 },
     error: { color: colors.danger, fontSize: 13, marginTop: 6 },
+    members: { maxHeight: 260 },
+    online: { color: colors.accent, fontSize: 13 },
     blockedList: { gap: 8 },
     blockedRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     blockedName: { flex: 1, color: colors.text, fontSize: 15 },

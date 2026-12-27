@@ -1,4 +1,4 @@
-import { normalizeVisibleChatLabel } from '../../server/src/utils/chatLabels.js'
+import { normalizeVisibleChatLabel } from '../utils/chatLabels.js'
 
 const WALLET_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/
 

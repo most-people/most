@@ -1,4 +1,4 @@
-import { messageMentionsAddress } from './chatMentions.js'
+import { messageMentionsAddress } from '../../server/src/core/chatMentions.js'
 
 const CHAT_READ_STORAGE_PREFIX = 'mostbox.chat.lastReadAt'
 

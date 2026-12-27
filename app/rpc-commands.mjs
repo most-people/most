@@ -21,6 +21,7 @@ export const COMMANDS = Object.freeze({
   CHANNEL_PRESENCE_JOIN: 'channel.presence.join',
   CHANNEL_PRESENCE_HEARTBEAT: 'channel.presence.heartbeat',
   CHANNEL_PRESENCE_LEAVE: 'channel.presence.leave',
+  CHANNEL_VOICE_SEND: 'channel.voice.send',
   LOG_LIST: 'log.list',
   DEV_SCRYPT_BENCHMARK: 'dev.scrypt.benchmark',
   IDENTITY_DERIVE: 'identity.derive',
@@ -59,6 +60,8 @@ export const EVENTS = Object.freeze({
   CHANNEL_UPDATED: 'channel.updated',
   CHANNEL_STATUS: 'channel.status',
   CHANNEL_PRESENCE: 'channel.presence',
+  CHANNEL_VOICE: 'channel.voice',
+  CHANNEL_VOICE_SENT: 'channel.voice.sent',
   ACCOUNT_SYNC_STATE: 'account.sync.state',
   QUICK_SEND_RESULT: 'quickSend.result',
   /** Reply to a gomoku command, and pushed on every Gomoku state change. */

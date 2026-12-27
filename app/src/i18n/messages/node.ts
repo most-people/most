@@ -590,6 +590,11 @@ export const nodeMessages = {
       '聊天和傳檔案都要透過一台 MostBox 節點。網頁版需要連接已有的節點。',
     en: 'Chat and file sharing run through a MostBox node. The web app connects to an existing node.',
   },
+  'connect.descFiles': {
+    'zh-CN': '传文件要通过一台 MostBox 节点。网页版需要连接已有的节点。',
+    'zh-TW': '傳檔案要透過一台 MostBox 節點。網頁版需要連接已有的節點。',
+    en: 'File sharing runs through a MostBox node. The web app connects to an existing node.',
+  },
   'connect.status.connected': {
     'zh-CN': '已连接到',
     'zh-TW': '已連接到',
@@ -656,6 +661,11 @@ export const nodeMessages = {
     'zh-TW':
       '節點是替你在 P2P 網路裡收發訊息和檔案的裝置。可以用下面任一方式取得：',
     en: 'A node is the device that sends and receives messages and files for you on the P2P network. Get one in any of these ways:',
+  },
+  'connect.guide.descFiles': {
+    'zh-CN': '节点是替你在 P2P 网络里收发文件的设备。可以用下面任一方式获得：',
+    'zh-TW': '節點是替你在 P2P 網路裡收發檔案的裝置。可以用下面任一方式取得：',
+    en: 'A node is the device that sends and receives files for you on the P2P network. Get one in any of these ways:',
   },
   'connect.guide.friendTitle': {
     'zh-CN': '向朋友要',

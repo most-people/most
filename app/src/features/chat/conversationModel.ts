@@ -1,3 +1,4 @@
+import { messageMentionsAddress } from '../../../../server/src/core/chatMentions.js'
 import {
   getChatMessageTimestamp,
   isOwnChatMessage,
@@ -285,6 +286,8 @@ export type ConversationSummary = JoinedChannel & {
   lastMessage?: ChatMessage
   lastMessageAt: number
   unread: number
+  /** An unread message mentions the user. */
+  mentioned: boolean
 }
 
 export function getConversationSummaries(
@@ -308,19 +311,23 @@ export function getConversationSummaries(
       const lastRead = Object.hasOwn(state.readAt, channel.name)
         ? state.readAt[channel.name]
         : null
+      const unread =
+        lastRead === null
+          ? []
+          : history.filter(
+              message =>
+                !isOwnChatMessage(message, ownAddress) &&
+                getChatMessageTimestamp(message) > lastRead
+            )
       return {
         ...channel,
         draft: getConversationDraft(state, channel.name),
         lastMessage,
         lastMessageAt: lastMessage ? getChatMessageTimestamp(lastMessage) : 0,
-        unread:
-          lastRead === null
-            ? 0
-            : history.filter(
-                message =>
-                  !isOwnChatMessage(message, ownAddress) &&
-                  getChatMessageTimestamp(message) > lastRead
-              ).length,
+        unread: unread.length,
+        mentioned: unread.some(message =>
+          messageMentionsAddress(message, ownAddress)
+        ),
       }
     })
     .filter(

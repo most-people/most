@@ -10,6 +10,7 @@ config.watchFolders = Array.from(
   new Set([
     ...(config.watchFolders || []),
     path.resolve(__dirname, '../server/src/core'),
+    path.resolve(__dirname, '../server/src/utils'),
   ])
 )
 

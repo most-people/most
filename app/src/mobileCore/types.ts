@@ -119,6 +119,12 @@ export type MobileChannelMessage = {
   authorName: string
   avatar?: string
   content: string
+  mentions?: Array<{
+    address: string
+    label: string
+    start: number
+    end: number
+  }>
   timestamp: number
   attachment?: MobileChannelAttachment
 }
@@ -296,6 +302,8 @@ export type SendChannelMessageInput = {
     sig: string
   }
 }
+/** The voiceEvent projection of server/src/core/voiceRouting.js. */
+export type ChannelVoiceListener = (event: unknown) => void
 export type ChannelPresenceInput = SendChannelMessageInput & {
   action: 'join' | 'leave' | 'heartbeat'
 }
@@ -331,6 +339,8 @@ export type MostBoxMobileCore = {
     options?: { limit?: number; offset?: number }
   ) => Promise<MobileChannelMessage[]>
   sendChannelPresence?: (input: ChannelPresenceInput) => Promise<void>
+  sendChannelVoice?: (input: SendChannelMessageInput) => Promise<void>
+  subscribeChannelVoice?: (listener: ChannelVoiceListener) => () => void
   getChannelMemberProfiles?: (
     channelName: string
   ) => Promise<MobileMemberProfile[]>

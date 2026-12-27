@@ -14,6 +14,7 @@ import {
 import {
   dedupeChannelMessages,
   getChannelMessageKey,
+  readChannelHistoryRange,
 } from '~/lib/channelMessages.js'
 import { getUserMessageIdentity } from '~/lib/userProfile'
 import {
@@ -82,6 +83,20 @@ function sortMessagesForDisplay(items: ChannelMessage[]) {
     .map(item => item.message)
 }
 
+interface LoadedHistory {
+  name: string
+  /** Where the next older page starts; null when nothing older is known. */
+  cursor: string | null
+  /** Timestamp the reader paged back to; null while only on the newest page. */
+  oldest: number | null
+  /** Reads of one channel run one after another, so pages cannot overlap. */
+  queue: Promise<unknown>
+}
+
+function createLoadedHistory(name = ''): LoadedHistory {
+  return { name, cursor: null, oldest: null, queue: Promise.resolve() }
+}
+
 function createPresenceSessionId() {
   return `presence-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
@@ -122,6 +137,8 @@ export function useChannelMessages({
   const [messages, setMessages] = useState<ChannelMessage[]>([])
   const [connected, setConnected] = useState(false)
   const [syncedChannelName, setSyncedChannelName] = useState('')
+  const [hasOlderMessages, setHasOlderMessages] = useState(false)
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const extraSubscribedChannelNamesKey = useMemo(
     () => getChannelSubscriptionKey(extraSubscribedChannelNames),
     [extraSubscribedChannelNames]
@@ -129,6 +146,7 @@ export function useChannelMessages({
 
   const wsRef = useRef<WebSocket | null>(null)
   const channelNameRef = useRef(channelName)
+  const historyRef = useRef(createLoadedHistory())
   const extraSubscribedChannelNamesRef = useRef(extraSubscribedChannelNames)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttemptRef = useRef(0)
@@ -304,11 +322,27 @@ export function useChannelMessages({
       name = channelNameRef.current,
       options: { replace?: boolean } = {}
     ) => {
-      if (!name || !isReady) return []
-      try {
-        const result = filterMessages(
-          await channelApi.getChannelMessages(name, limit)
+      if (!name || !isReady || name !== channelNameRef.current) return []
+      if (historyRef.current.name !== name) {
+        historyRef.current = createLoadedHistory(name)
+        setHasOlderMessages(false)
+        setIsLoadingOlder(false)
+      }
+      const history = historyRef.current
+      const read = history.queue.then(() =>
+        readChannelHistoryRange(
+          (before?: string) =>
+            channelApi.getChannelHistory(name, limit, before),
+          history.oldest
         )
+      )
+      history.queue = read.catch(() => {})
+      try {
+        const range = await read
+        const result = filterMessages(range.messages)
+        if (historyRef.current !== history) return result
+        history.cursor = range.nextCursor
+        setHasOlderMessages(Boolean(range.nextCursor))
         setMessages(prev =>
           options.replace
             ? sortMessagesForDisplay(dedupeChannelMessages(result))
@@ -319,6 +353,7 @@ export function useChannelMessages({
         }
         return result
       } catch (err) {
+        if (historyRef.current !== history) return []
         if (options.replace) {
           setMessages([])
           if (channelNameRef.current === name) {
@@ -330,6 +365,37 @@ export function useChannelMessages({
       }
     },
     [filterMessages, isReady, limit, mergeMessages]
+  )
+
+  /** Reads the page before the loaded ones; `beforeApply` runs just before
+   * it is shown, so the view can keep the reader's place. */
+  const loadOlderMessages = useCallback(
+    async (beforeApply?: () => void) => {
+      const history = historyRef.current
+      if (!history.name || !history.cursor) return
+      setIsLoadingOlder(true)
+      const read = history.queue.then(() =>
+        history.cursor
+          ? channelApi.getChannelHistory(history.name, limit, history.cursor)
+          : null
+      )
+      // Applied inside the queue: a sync that follows must see the new range.
+      const applied = read.then(page => {
+        if (!page || historyRef.current !== history) return
+        history.cursor = page.nextCursor
+        history.oldest = page.messages[0]?.timestamp ?? history.oldest
+        beforeApply?.()
+        setMessages(prev => mergeMessages(prev, page.messages, false))
+        setHasOlderMessages(Boolean(page.nextCursor))
+      })
+      history.queue = applied.catch(() => {})
+      try {
+        await applied
+      } finally {
+        if (historyRef.current === history) setIsLoadingOlder(false)
+      }
+    },
+    [limit, mergeMessages]
   )
 
   useEffect(() => {
@@ -352,6 +418,9 @@ export function useChannelMessages({
   ])
 
   const clearMessages = useCallback(() => {
+    historyRef.current = createLoadedHistory()
+    setHasOlderMessages(false)
+    setIsLoadingOlder(false)
     setMessages([])
     setSyncedChannelName('')
   }, [])
@@ -619,6 +688,9 @@ export function useChannelMessages({
   return {
     clearMessages,
     connected,
+    hasOlderMessages,
+    isLoadingOlder,
+    loadOlderMessages,
     messages,
     sendMessage,
     setMessages,

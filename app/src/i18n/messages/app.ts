@@ -18,10 +18,10 @@ export const appMessages = {
   },
   'app.privacy.bodyWeb': {
     'zh-CN':
-      '使用前请阅读并同意隐私政策和使用条款。Web 版只连接你指定的 {brand} 节点，不在浏览器中运行 P2P 核心或做种。远程节点会处理文件操作、账号签名和建立连接所需的网络元数据。',
+      '使用前请阅读并同意隐私政策和使用条款。Web 版只连接你指定的 MostBox 节点，不在浏览器中运行 P2P 核心或做种。远程节点会处理文件操作、账号签名和建立连接所需的网络元数据。',
     'zh-TW':
-      '使用前請閱讀並同意隱私政策和使用條款。Web 版只連線你指定的 {brand} 節點，不在瀏覽器中執行 P2P 核心或做種。遠端節點會處理檔案操作、帳號簽章和建立連線所需的網路中繼資料。',
-    en: 'Before using {brand}, read and accept the Privacy Policy and Terms of Use. The Web app only connects to the {brand} node you choose; it does not run the P2P core or seed files in your browser. The remote node processes file operations, account signatures, and the network metadata needed to establish connections.',
+      '使用前請閱讀並同意隱私政策和使用條款。Web 版只連線你指定的 MostBox 節點，不在瀏覽器中執行 P2P 核心或做種。遠端節點會處理檔案操作、帳號簽章和建立連線所需的網路中繼資料。',
+    en: 'Before using {brand}, read and accept the Privacy Policy and Terms of Use. The Web app only connects to the MostBox node you choose; it does not run the P2P core or seed files in your browser. The remote node processes file operations, account signatures, and the network metadata needed to establish connections.',
   },
   'app.privacy.openPrivacy': {
     'zh-CN': '查看隐私政策',

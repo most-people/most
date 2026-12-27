@@ -8,7 +8,7 @@ import {
   insertMentionIntoDraft,
   messageMentionsAddress,
   updateMentionDraft,
-} from '../lib/chatMentions.js'
+} from '../../server/src/core/chatMentions.js'
 
 describe('chat mention drafts', () => {
   it('detects mention triggers only at token starts', () => {
