@@ -1,6 +1,10 @@
 import { CID } from 'multiformats/cid'
 import type { SignedEnvelope } from './chatSigning'
-import type { MobileIdentity, MobileMemberProfile } from '../mobileCore/types'
+import type {
+  MobileChannelPresence,
+  MobileIdentity,
+  MobileMemberProfile,
+} from '../mobileCore/types'
 import { buildRemoteApiUrl, buildRemoteHeaders } from '../remoteNode/protocol'
 import { parseMostLink } from '../mobileCore/protocol'
 
@@ -388,6 +392,20 @@ export class ChatApiClient {
       throw new Error('Invalid member profiles response')
     }
     return members
+  }
+
+  async getChannelPresence(channel: string): Promise<MobileChannelPresence[]> {
+    const presence = await this.#request(
+      'GET',
+      `/api/channels/${encodeURIComponent(channel)}/presence`
+    )
+    if (
+      !Array.isArray(presence) ||
+      !presence.every(item => typeof item?.address === 'string')
+    ) {
+      throw new Error('Invalid channel presence response')
+    }
+    return presence
   }
 
   async updateChannelMemberProfile(channel: string, signed: SignedEnvelope) {

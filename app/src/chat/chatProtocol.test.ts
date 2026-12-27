@@ -407,6 +407,26 @@ test('channel management targets the canonical key through the signed remote tra
   }
 })
 
+test('channel presence is read from the node and a malformed list is refused', async () => {
+  let body: unknown = [{ address: '0x1', online: true }]
+  const urls: string[] = []
+  const client = new ChatApiClient({
+    baseUrl: 'https://node.example',
+    invite: '',
+    identity: null,
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      urls.push(String(input))
+      return new Response(JSON.stringify(body), { status: 200 })
+    }) as typeof fetch,
+  })
+  assert.deepEqual(await client.getChannelPresence('room:key'), body)
+  assert.deepEqual(urls, [
+    'https://node.example/api/channels/room%3Akey/presence',
+  ])
+  body = [{ online: true }]
+  await assert.rejects(client.getChannelPresence('room'), /Invalid/)
+})
+
 test('channel management propagates server rejection', async () => {
   const client = new ChatApiClient({
     baseUrl: 'https://node.example',

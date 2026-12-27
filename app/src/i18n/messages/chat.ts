@@ -34,6 +34,48 @@ export const chatMessages = {
     'zh-TW': '給頻道取個備註，只有你看得到',
     en: 'A remark only you can see',
   },
+  'chat.members': {
+    'zh-CN': '成员（{count}）',
+    'zh-TW': '成員（{count}）',
+    en: 'Members ({count})',
+  },
+  'chat.members.empty': {
+    'zh-CN': '还没有看到其他成员',
+    'zh-TW': '還沒有看到其他成員',
+    en: 'No members seen yet',
+  },
+  'chat.members.failed': {
+    'zh-CN': '成员资料读取失败，名单可能不完整',
+    'zh-TW': '成員資料讀取失敗，名單可能不完整',
+    en: 'Could not read member profiles; the list may be incomplete',
+  },
+  'chat.members.you': {
+    'zh-CN': '我',
+    'zh-TW': '我',
+    en: 'You',
+  },
+  'chat.members.online': {
+    'zh-CN': '在线',
+    'zh-TW': '線上',
+    en: 'Online',
+  },
+  'chat.randomId': {
+    'zh-CN': '生成随机 ID',
+    'zh-TW': '產生隨機 ID',
+    en: 'Generate a random ID',
+  },
+  'chat.randomIdHint': {
+    'zh-CN':
+      '随机 ID：只有拿到它的人能加入。进入后可在频道信息里复制，发给朋友。',
+    'zh-TW':
+      '隨機 ID：只有拿到它的人能加入。進入後可在頻道資訊裡複製，傳給朋友。',
+    en: 'Random ID: only people who have it can join. Copy it from Channel info to share it with friends.',
+  },
+  'chat.randomIdFailed': {
+    'zh-CN': '无法生成安全的随机 ID',
+    'zh-TW': '無法產生安全的隨機 ID',
+    en: 'Could not generate a secure random ID',
+  },
   'chat.copyChannelName': {
     'zh-CN': '复制频道',
     'zh-TW': '複製頻道',

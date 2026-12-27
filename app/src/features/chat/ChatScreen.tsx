@@ -58,7 +58,13 @@ import {
   type MentionTarget,
 } from './mentionModel'
 import { getMentionTrigger } from '../../../../server/src/core/chatMentions.js'
-import { parseChatChannelInput } from '../../../../server/src/core/chatRoom.js'
+import { getRandomValues } from 'expo-crypto'
+import { getChannelMembers, withDistinctLabels } from './memberModel'
+import {
+  createRandomChannelId,
+  isChannelCredential,
+  parseChatChannelInput,
+} from '../../../../server/src/core/chatRoom.js'
 import {
   ChatApiClient,
   createClientMessageId,
@@ -82,6 +88,7 @@ import { ChatWebSocketSession } from '../../chat/chatWebSocket'
 import type {
   MobileCoreSnapshot,
   MobileIdentity,
+  MobileChannelPresence,
   MobileMemberProfile,
   MobileChannelMessage,
   SendChannelMessageInput,
@@ -307,6 +314,8 @@ export type ChatScreenProps = {
   onSaveAttachment: (holding: MobileHolding) => void | Promise<void>
 }
 
+const MEMBER_REFRESH_MS = 10_000
+
 export function ChatScreen({
   client,
   snapshot,
@@ -338,7 +347,9 @@ export function ChatScreen({
   const [memberProfiles, setMemberProfiles] = useState<{
     channel: string
     items: MobileMemberProfile[]
-  }>({ channel: '', items: [] })
+    presence: MobileChannelPresence[]
+    failed: boolean
+  }>({ channel: '', items: [], presence: [], failed: false })
   const styles = chatStyles(theme, draftHeight)
   const { alert, toast } = useFeedback()
   const bridge = client as ChatBridge
@@ -380,6 +391,7 @@ export function ChatScreen({
   } | null>(null)
   const channelIdsRef = useRef(new Map<string, string>())
   const [channelInput, setChannelInput] = useState('')
+  const [randomIdFailed, setRandomIdFailed] = useState(false)
   const [joinSheetOpen, setJoinSheetOpen] = useState(false)
   const [shareRequest, setShareRequest] = useState<{
     scope: string
@@ -837,6 +849,31 @@ export function ChatScreen({
     }
   }
 
+  const togglePinned = async (name: string, pinned: boolean) => {
+    try {
+      if (localMode) {
+        if (!bridge.setChannelPinned)
+          throw new Error(t('contacts.actionUnavailable'))
+        await bridge.setChannelPinned({ channelName: name, pinned })
+      } else {
+        if (!api) throw new Error(t('contacts.actionUnavailable'))
+        await api.setChannelPinned(name, pinned)
+      }
+      setChannels(current =>
+        current.map(item => (item.name === name ? { ...item, pinned } : item))
+      )
+    } catch (error) {
+      toast(
+        getChatErrorMessage(
+          error,
+          t('contacts.actionUnavailable'),
+          t('chat.requestTimedOut')
+        ),
+        'error'
+      )
+    }
+  }
+
   const showConversationMenu = (name: string) => {
     const current = channels.find(item => item.name === name)
     alert(
@@ -847,6 +884,14 @@ export function ChatScreen({
           text: t('chat.channelInfo'),
           onPress: () => setShareRequest({ scope: conversationScope, name }),
         },
+        ...(current
+          ? [
+              {
+                text: t(current.pinned ? 'contacts.unpin' : 'contacts.pin'),
+                onPress: () => void togglePinned(name, !current.pinned),
+              },
+            ]
+          : []),
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('common.delete'),
@@ -1449,23 +1494,68 @@ export function ChatScreen({
       : []
   const isTypingMention = Boolean(getMentionTrigger(draft, draftCaret))
 
-  // Names come from the channel's profiles; read them when a mention starts.
+  // Names come from the channel's profiles: read when a mention starts, and
+  // kept current, with who is online, while the member list is shown.
+  const sharingName = active ? sharingChannel?.name || '' : ''
+  const membersOf = sharingName || (isTypingMention ? channel : '')
   useEffect(() => {
-    if (!isTypingMention || !channel) return
+    if (!membersOf) return
     let current = true
     const load = async () => {
-      const channelId = await resolveChannelId(channel)
-      const items = localMode
-        ? await bridge.getChannelMemberProfiles?.(channelId)
-        : await api?.getChannelMemberProfiles(channelId)
-      if (current && items) setMemberProfiles({ channel, items })
+      try {
+        const channelId = await resolveChannelId(membersOf)
+        const [items, presence] = await Promise.all([
+          localMode
+            ? bridge.getChannelMemberProfiles?.(channelId)
+            : api?.getChannelMemberProfiles(channelId),
+          // The built-in node keeps presence in the snapshot.
+          localMode || !sharingName ? [] : api?.getChannelPresence(channelId),
+        ])
+        if (current)
+          setMemberProfiles({
+            channel: membersOf,
+            items: items || [],
+            presence: presence || [],
+            failed: false,
+          })
+      } catch {
+        // Authors of the loaded messages are still listed.
+        if (current)
+          setMemberProfiles(previous =>
+            previous.channel === membersOf
+              ? { ...previous, failed: true }
+              : { channel: membersOf, items: [], presence: [], failed: true }
+          )
+      }
     }
-    // Authors of the loaded messages can still be mentioned without them.
-    void load().catch(() => {})
+    void load()
+    const timer = sharingName
+      ? setInterval(() => void load(), MEMBER_REFRESH_MS)
+      : undefined
     return () => {
       current = false
+      clearInterval(timer)
     }
-  }, [isTypingMention, channel, localMode, api, bridge, resolveChannelId])
+  }, [membersOf, sharingName, localMode, api, bridge, resolveChannelId])
+
+  const sharingMembers = sharingChannel
+    ? withDistinctLabels(
+        getChannelMembers(
+          memberProfiles.channel === sharingChannel.name
+            ? memberProfiles.items
+            : [],
+          mergeChatMessages(
+            channelMessages[sharingChannel.name] || [],
+            channel === sharingChannel.name ? visibleMessages : []
+          ),
+          localMode
+            ? snapshot.channelPresence?.[sharingChannel.name]
+            : memberProfiles.channel === sharingChannel.name
+              ? memberProfiles.presence
+              : []
+        )
+      )
+    : []
 
   const pickMention = (target: MentionTarget) => {
     const picked = insertMention(draft, draftCaret, target)
@@ -2650,6 +2740,27 @@ export function ChatScreen({
                 {t('chat.invalidChannelLink')}
               </Text>
             ) : null}
+            {isChannelCredential(channelInput) ? (
+              <Text style={styles.emptyBody}>{t('chat.randomIdHint')}</Text>
+            ) : null}
+            {randomIdFailed ? (
+              <Text accessibilityRole="alert" style={styles.emptyBody}>
+                {t('chat.randomIdFailed')}
+              </Text>
+            ) : null}
+            <MostButton
+              disabled={loading}
+              onPress={() => {
+                try {
+                  setChannelInput(createRandomChannelId(getRandomValues))
+                  setRandomIdFailed(false)
+                } catch {
+                  setRandomIdFailed(true)
+                }
+              }}
+            >
+              {t('chat.randomId')}
+            </MostButton>
             <MostButton
               disabled={
                 loading ||
@@ -2676,6 +2787,12 @@ export function ChatScreen({
         <ChannelShareSheet
           key={`${conversationScope}:${sharingChannel.name}`}
           channel={sharingChannel}
+          members={sharingMembers}
+          membersFailed={
+            memberProfiles.channel === sharingChannel.name &&
+            memberProfiles.failed
+          }
+          ownAddress={ownAddress}
           blockedUsers={Object.entries(blockedAuthors).map(
             ([author, name]) => ({ author, name })
           )}

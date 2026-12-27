@@ -6,6 +6,7 @@ import {
 } from '../../../../server/src/core/chatMentions.js'
 import type { ChatMention, ChatMessage } from '../../chat/chatProtocol'
 import type { MobileMemberProfile } from '../../mobileCore/types'
+import { getChannelMembers, withDistinctLabels } from './memberModel'
 
 /** A node refuses a message with more mentions than this. */
 const MAX_MENTIONS = 20
@@ -24,46 +25,11 @@ export function getMentionTargets(
   ownAddress: string,
   blocked: Record<string, string>
 ): MentionTarget[] {
-  const members = new Map<string, { name: string; avatar?: string }>()
-  for (const message of messages) {
-    if (message.type === 'system') continue
-    members.set(message.author.toLowerCase(), {
-      name: message.authorName,
-      avatar: message.avatar,
-    })
-  }
-  for (const profile of profiles) {
-    const address = profile.address.toLowerCase()
-    const known = members.get(address)
-    members.set(address, {
-      name: profile.displayName || known?.name || '',
-      avatar: profile.avatar || known?.avatar,
-    })
-  }
-  const targets = [...members]
-    .filter(
-      ([address]) =>
-        /^0x[0-9a-f]{40}$/.test(address) &&
-        address !== ownAddress.toLowerCase() &&
-        !Object.hasOwn(blocked, address)
+  return withDistinctLabels(
+    getChannelMembers(profiles, messages).filter(
+      ({ address }) =>
+        address !== ownAddress.toLowerCase() && !Object.hasOwn(blocked, address)
     )
-    .map(([address, { name, avatar }]) => ({
-      address,
-      avatar,
-      label:
-        name.trim().replace(/#[a-f0-9]{4}$/i, '') ||
-        `${address.slice(0, 6)}...${address.slice(-4)}`,
-    }))
-  const counts = new Map<string, number>()
-  for (const { label } of targets)
-    counts.set(label.toLowerCase(), (counts.get(label.toLowerCase()) || 0) + 1)
-  return targets.map(target =>
-    counts.get(target.label.toLowerCase())! > 1
-      ? {
-          ...target,
-          label: `${target.label}#${target.address.slice(-4).toUpperCase()}`,
-        }
-      : target
   )
 }
 
