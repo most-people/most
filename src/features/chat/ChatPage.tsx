@@ -112,6 +112,17 @@ import {
   readStoredChannelLastReadAt,
   writeStoredChannelLastReadAt,
 } from '~/lib/chatUnread.js'
+import {
+  getChatDraftStorageKey,
+  getDraftAfterSend,
+  readStoredChatDrafts,
+  setChatDraft,
+  storeChatDraft,
+} from '~/lib/chatDrafts.js'
+import {
+  shouldNotifyChatMessage,
+  showChatNotification,
+} from '~/lib/chatNotifications.js'
 import { isChannelFolded, splitFoldedChannels } from '~/lib/chatFold.js'
 import {
   createBurstDebounce,
@@ -236,7 +247,10 @@ function ChatPageContent() {
   const [channelListView, setChannelListView] = useState<'main' | 'folded'>(
     'main'
   )
-  const [channelInput, setChannelInput] = useState('')
+  const [channelDrafts, setChannelDrafts] = useState<Record<string, string>>({})
+  const channelDraftsRef = useRef(channelDrafts)
+  const notifySinceRef = useRef(Date.now())
+  const openNotifiedChannelRef = useRef<(channelKey: string) => void>(() => {})
   const [channelMentions, setChannelMentions] = useState<ChannelMention[]>([])
   const [composerSelection, setComposerSelection] = useState<ComposerSelection>(
     { start: 0, end: 0 }
@@ -380,6 +394,34 @@ function ChatPageContent() {
     () => getChatReadStorageKey(userIdentity?.address),
     [userIdentity?.address]
   )
+
+  const draftStorageKey = useMemo(
+    () => getChatDraftStorageKey(userIdentity?.address),
+    [userIdentity?.address]
+  )
+
+  useEffect(() => {
+    channelDraftsRef.current = readStoredChatDrafts(draftStorageKey)
+    setChannelDrafts(channelDraftsRef.current)
+  }, [draftStorageKey])
+
+  // A notification can be clicked after leaving the chat page.
+  useEffect(
+    () => () => {
+      openNotifiedChannelRef.current = () => void navigate({ href: '/chat/' })
+    },
+    [navigate]
+  )
+
+  function updateChannelDraft(channelKey: string, draft: string) {
+    channelDraftsRef.current = setChatDraft(
+      channelDraftsRef.current,
+      channelKey,
+      draft
+    )
+    setChannelDrafts(channelDraftsRef.current)
+    storeChatDraft(draftStorageKey, channelKey, draft)
+  }
 
   useEffect(() => {
     mentionUnreadScanKeysRef.current.clear()
@@ -586,6 +628,30 @@ function ChatPageContent() {
               })
             }
           }
+          if (
+            shouldNotifyChatMessage({
+              message,
+              userAddress: userIdentity?.address,
+              since: notifySinceRef.current,
+              focused: !document.hidden && document.hasFocus(),
+            })
+          ) {
+            const channel = channels.find(
+              item => getChannelKey(item) === channelKey
+            )
+            if (channel) {
+              showChatNotification({
+                title: `MostBox · ${getChannelTitle(channel)}`,
+                body: t(
+                  messageMentionsAddress(message, userIdentity?.address)
+                    ? 'chat.notification.mentionBody'
+                    : 'chat.notification.body'
+                ),
+                tag: channelKey,
+                onOpen: () => openNotifiedChannelRef.current(channelKey),
+              })
+            }
+          }
           setChannelLastReadAt(prev => {
             const result = applyIncomingChannelMessageReadState(prev, {
               channelName: channelKey,
@@ -718,6 +784,7 @@ function ChatPageContent() {
     [channels]
   )
   const activeChannelKey = getChannelKey(activeChannel)
+  const channelInput = channelDrafts[activeChannelKey] || ''
   const presenceProfile = useMemo(() => {
     if (!userIdentity) return {}
     return {
@@ -1505,7 +1572,6 @@ function ChatPageContent() {
     setRequestedChannelName(getRequestedChannelNameFromLocation())
     setChannelToRename(null)
     clearChannelMessages()
-    setChannelInput('')
     setMyPeerId('')
     setShowChannelDetail(false)
     setPreviewItem(null)
@@ -1759,6 +1825,7 @@ function ChatPageContent() {
     setIsLeavingChannel(true)
     try {
       await channelApi.leaveChannel(channelKey)
+      updateChannelDraft(channelKey, '')
       if (getChannelKey(activeChannel) === channelKey) {
         setActiveChannel(null)
         setRequestedChannelName('')
@@ -1827,6 +1894,11 @@ function ChatPageContent() {
         nextFolded ? t('chat.error.fold') : t('chat.error.unfold')
       )
     }
+  }
+
+  openNotifiedChannelRef.current = channelKey => {
+    const channel = channels.find(item => getChannelKey(item) === channelKey)
+    if (channel) void handleOpenChannel(channel)
   }
 
   async function handleOpenChannelId(
@@ -2009,6 +2081,7 @@ function ChatPageContent() {
       composerMentionTargets
     ) as MentionDraft
     if (!completed.content) return
+    const channelKey = activeChannelKey
     isSendingChannelMessageRef.current = true
     setIsSendingChannelMessage(true)
     try {
@@ -2018,7 +2091,12 @@ function ChatPageContent() {
         completed.mentions
       )
       if (!sent) return
-      setChannelInput('')
+      const rest = getDraftAfterSend(
+        channelDraftsRef.current[channelKey],
+        completed.content
+      )
+      updateChannelDraft(channelKey, rest || '')
+      if (activeChannelNameRef.current !== channelKey) return
       setChannelMentions([])
       setComposerSelection({ start: 0, end: 0 })
       setDismissedMentionTriggerKey('')
@@ -2282,7 +2360,7 @@ function ChatPageContent() {
       { content: channelInput, mentions: channelMentions },
       value
     ) as MentionDraft
-    setChannelInput(draft.content)
+    updateChannelDraft(activeChannelKey, draft.content)
     setChannelMentions(draft.mentions)
     setComposerSelection({ start: selectionStart, end: selectionEnd })
     setDismissedMentionTriggerKey('')
@@ -2318,7 +2396,7 @@ function ChatPageContent() {
       mentionTrigger.start,
       mentionTrigger.end
     ) as { draft: MentionDraft; caret: number }
-    setChannelInput(result.draft.content)
+    updateChannelDraft(activeChannelKey, result.draft.content)
     setChannelMentions(result.draft.mentions)
     setDismissedMentionTriggerKey('')
     setMentionSelectedIndex(-1)
@@ -2782,6 +2860,11 @@ function ChatPageContent() {
                   mentionPreview={formatChannelMentionPreviewText(
                     channelMentionUnreadPreview[getChannelKey(channel)]
                   )}
+                  draft={
+                    getChannelKey(channel) === activeChannelKey
+                      ? ''
+                      : channelDrafts[getChannelKey(channel)]
+                  }
                   title={getChannelTitle(channel)}
                   menuClassName={stActionMenuClassName}
                   onSelect={() => {

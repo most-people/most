@@ -1,6 +1,7 @@
 import { LOCALES, localeNames, useI18n, type MessageKey } from '~/lib/i18n'
 import type { AppearancePreference } from '~/lib/appearance'
 import { useAppStore } from '~/stores/useAppStore'
+import { ProfileNotificationSetting } from '~/features/profile/ProfileNotificationSetting'
 import { ProfileCollapsible } from '~/features/profile/ProfileCollapsible'
 
 const APPEARANCE_OPTIONS: Array<{
@@ -90,6 +91,7 @@ export function ProfileAppearanceSettings() {
           </div>
         </div>
       </div>
+      <ProfileNotificationSetting />
     </ProfileCollapsible>
   )
 }

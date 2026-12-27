@@ -179,6 +179,7 @@ export function ChatChannelNavItem({
   unread = false,
   mentionUnread = false,
   mentionPreview = '',
+  draft = '',
   title,
   menuClassName,
   onSelect,
@@ -193,6 +194,7 @@ export function ChatChannelNavItem({
   unread?: boolean
   mentionUnread?: boolean
   mentionPreview?: string
+  draft?: string
   title: string
   menuClassName?: string
   onSelect?: () => void
@@ -256,6 +258,16 @@ export function ChatChannelNavItem({
                 {mentionPreview}
               </span>
             )}
+          </span>
+        )}
+        {!mentionUnread && draft.trim() && (
+          <span className="chat-channel-subtitle">
+            <span className="chat-channel-mention-label">
+              [{t('chat.draftTag')}]
+            </span>
+            <span className="chat-channel-preview" translate="no">
+              {draft}
+            </span>
           </span>
         )}
       </span>

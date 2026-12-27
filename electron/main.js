@@ -4,6 +4,7 @@ import {
   Menu,
   Tray,
   dialog,
+  ipcMain,
   nativeImage,
   shell,
 } from 'electron'
@@ -311,6 +312,14 @@ if (!gotSingleInstanceLock) {
     openMostDeepLink(url)
   })
 
+  // Windows shows notifications under the installed shortcut's app ID; the
+  // Store package has its own.
+  if (process.platform === 'win32' && app.isPackaged && !isStoreBuild()) {
+    app.setAppUserModelId('com.mostbox.app')
+  }
+  ipcMain.on('show-window', event => {
+    if (event.sender === mainWindow?.webContents) showMainWindow()
+  })
   app.whenReady().then(async () => {
     try {
       await startServer()

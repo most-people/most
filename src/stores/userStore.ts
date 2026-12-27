@@ -20,6 +20,7 @@ import {
 } from '~server/src/utils/chatIdentity.js'
 import type { ChatJoinInvitePayload } from '~/lib/chatJoinInvite'
 import type { MessageKey } from '~/lib/i18n'
+import { clearStoredChatDrafts } from '~/lib/chatDrafts.js'
 import { clearRecentCustomAvatar } from '~/lib/recentCustomAvatar'
 import { unregisterAccountSync } from '~/lib/accountSync'
 import { normalizeLocalizedTag, type LocalizedTag } from '~/lib/localizedTag'
@@ -342,6 +343,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     // while the identity can still sign the request. Best effort: a node
     // that cannot be reached must not keep the user signed in.
     if (get().identity) await unregisterAccountSync().catch(() => {})
+    clearStoredChatDrafts(get().identity?.address)
     clearIdentity()
     clearRecentCustomAvatar()
     settleUnlock(null)

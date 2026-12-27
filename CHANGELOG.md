@@ -10,6 +10,7 @@ All notable changes to MostBox are documented in this file.
 - Android: live voice calls in a channel, with other phones and with the web and desktop apps, also without a remote node. Calls do not ring; members open the channel to join. They continue in the background, pause for a phone call, and can use the speaker, earpiece or a headset. Audio is direct between devices, so some network pairs cannot connect, and the app then says so.
 - Voice calls reconnect by themselves after a dropout or a network change.
 - Web and desktop chat: Load earlier messages at the top of a channel pages back through the whole history. Before, only the latest 100 messages could be read.
+- Web and desktop: unsent text is kept for each chat on this device until you sign out, and system notifications for new messages can be turned on in Profile (off by default, without message text).
 - Mobile: channel info lists the members and shows who is online, chats can be pinned from the chat list, and joining a channel offers a random private ID.
 - Mobile: type @ in a channel to mention a member. Mentions are highlighted, and a chat with an unread mention of you is marked in the list. Phones previously showed mentions from the web and desktop apps as plain text.
 - Mobile: a channel share link can be pasted into Create or join a channel, including links that carry a node; the app joins the channel on its current node.

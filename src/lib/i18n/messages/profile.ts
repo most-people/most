@@ -4,6 +4,13 @@ export const zhCNProfileMessages = {
   'profile.signedOut.title': '请先登录',
   'profile.signedOut.desc': '登录后管理头像、名称和身份信息。',
   'profile.section.system': '系统',
+  'profile.notifications': '新消息通知',
+  'profile.notifications.desc':
+    '窗口在后台时，用系统通知提醒新消息，不显示消息内容。需要保持聊天页打开。',
+  'profile.notifications.blocked':
+    '通知已被浏览器或系统禁止，请先在那里允许 MostBox 发送通知。',
+  'profile.notifications.enabled': '新消息通知已开启',
+  'profile.notifications.failed': '无法显示系统通知',
   'profile.section.theme': '主题',
   'profile.label.language': '语言',
   'profile.section.advanced': '高级',
@@ -54,6 +61,13 @@ export const zhTWProfileMessages = {
   'profile.signedOut.title': '請先登入',
   'profile.signedOut.desc': '登入後管理頭像、名稱和身份資訊。',
   'profile.section.system': '系統',
+  'profile.notifications': '新訊息通知',
+  'profile.notifications.desc':
+    '視窗在背景時，用系統通知提醒新訊息，不顯示訊息內容。需要保持聊天頁開啟。',
+  'profile.notifications.blocked':
+    '通知已被瀏覽器或系統封鎖，請先在那裡允許 MostBox 傳送通知。',
+  'profile.notifications.enabled': '新訊息通知已開啟',
+  'profile.notifications.failed': '無法顯示系統通知',
   'profile.section.theme': '主題',
   'profile.label.language': '語言',
   'profile.section.advanced': '進階',
@@ -105,6 +119,13 @@ export const enProfileMessages = {
   'profile.signedOut.title': 'Sign in first',
   'profile.signedOut.desc': 'Sign in to manage your profile.',
   'profile.section.system': 'System',
+  'profile.notifications': 'Message notifications',
+  'profile.notifications.desc':
+    'Show a system notification for new messages while the window is in the background, without the message text. Keep the chat page open.',
+  'profile.notifications.blocked':
+    'Notifications are blocked by the browser or system. Allow them for MostBox there first.',
+  'profile.notifications.enabled': 'Message notifications are on',
+  'profile.notifications.failed': 'Could not show a system notification',
   'profile.section.theme': 'Theme',
   'profile.label.language': 'Language',
   'profile.section.advanced': 'Advanced',

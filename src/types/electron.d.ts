@@ -5,6 +5,7 @@ declare global {
     electronAPI?: {
       platform?: string
       isElectron?: boolean
+      showWindow?: () => void
     }
   }
 }

@@ -1,4 +1,7 @@
 export const zhCNChatMessages = {
+  'chat.draftTag': '草稿',
+  'chat.notification.body': '有新消息，点击查看',
+  'chat.notification.mentionBody': '有人@你，点击查看',
   'chat.unread': '有新消息',
   'chat.yesterday': '昨天',
   'chat.mentionUnreadTag': '有人@我',
@@ -148,6 +151,9 @@ export const zhCNChatMessages = {
 } as const
 
 export const zhTWChatMessages = {
+  'chat.draftTag': '草稿',
+  'chat.notification.body': '有新訊息，點擊查看',
+  'chat.notification.mentionBody': '有人@你，點擊查看',
   'chat.unread': '有新訊息',
   'chat.yesterday': '昨天',
   'chat.mentionUnreadTag': '有人@我',
@@ -297,6 +303,9 @@ export const zhTWChatMessages = {
 } as const
 
 export const enChatMessages = {
+  'chat.draftTag': 'Draft',
+  'chat.notification.body': 'New messages. Click to read.',
+  'chat.notification.mentionBody': 'Someone mentioned you. Click to read.',
   'chat.unread': 'New messages',
   'chat.yesterday': 'Yesterday',
   'chat.mentionUnreadTag': '有人@我',
