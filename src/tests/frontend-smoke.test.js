@@ -509,9 +509,10 @@ describe('frontend smoke checks', () => {
     assert.match(cidSource, /className="cid-receiver-start/)
     assert.match(
       cidSource,
-      /className="btn btn-primary cid-connect-remote-btn"/
+      /className="btn btn-secondary cid-connect-remote-btn"/
     )
     assert.match(cidSource, /onClick=\{openConnectPage\}/)
+    assert.match(cidSource, /<a href=\{mostLink\}/)
     assert.match(cidSource, /remote\.title\.connect/)
     assert.doesNotMatch(cidSource, /cid\.handoff\.action/)
     assert.match(cidSource, /const isDesktopClient = useIsDesktopClient\(\)/)

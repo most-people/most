@@ -16,6 +16,7 @@ import {
   type MessageKey,
 } from '~/lib/i18n/messages'
 import { formatMessageTime } from '~/lib/messageTime'
+import { resolveSystemLocale } from '~server/src/core/systemLocale.js'
 
 type TranslationParams = Record<string, string | number>
 
@@ -93,10 +94,12 @@ function formatLocalizedTime(locale: Locale, formattedTime: string) {
 export function readStoredLocale() {
   if (typeof window === 'undefined') return DEFAULT_LOCALE
   try {
-    return normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY))
+    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY)
+    if (isLocale(stored)) return stored
   } catch {
-    return DEFAULT_LOCALE
+    // Storage is blocked: follow the browser language below.
   }
+  return resolveSystemLocale(window.navigator.languages)
 }
 
 function persistLocale(locale: Locale) {

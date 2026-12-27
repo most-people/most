@@ -69,13 +69,6 @@
   border-radius: var(--radius-md);
 }
 
-.cid-receiver-start-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 20px;
-  align-items: center;
-}
-
 .cid-receiver-start-copy {
   display: grid;
   gap: 6px;
@@ -93,17 +86,13 @@
   line-height: 1.55;
 }
 
-.cid-receiver-start-actions {
-  min-width: 174px;
-  display: grid;
-  gap: 8px;
-}
-
-.cid-connect-remote-btn {
-  width: 100%;
-  justify-content: center;
-  min-height: 44px;
-  white-space: nowrap;
+.cid-receiver-installed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .cid-client-download {
@@ -785,17 +774,12 @@
     padding: 18px;
   }
 
-  .cid-receiver-start-main,
   .cid-client-download {
     grid-template-columns: 1fr;
     align-items: stretch;
   }
 
-  .cid-receiver-start-actions {
-    width: 100%;
-  }
-
-  .cid-connect-remote-btn,
+  .cid-receiver-installed .btn,
   .cid-client-download-actions .btn,
   .cid-client-download.is-unsupported > .btn {
     width: 100%;

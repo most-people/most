@@ -27,6 +27,7 @@ import NotFoundPage from '~/features/system/NotFoundPage'
 import AppGlobals from '~/components/AppGlobals'
 import { GlobalVoiceRoomProvider } from '~/features/chat/GlobalVoiceRoom'
 import { I18nProvider, translateMessage } from '~/lib/i18n'
+import { resolveSystemLocale } from '~server/src/core/systemLocale.js'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -84,7 +85,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
                 document.documentElement.setAttribute('data-theme-preference', theme);
                 var locale = localStorage.getItem('mostbox.locale');
                 var supportedLocales = ['zh-CN', 'zh-TW', 'en'];
-                var normalizedLocale = supportedLocales.indexOf(locale) >= 0 ? locale : 'zh-CN';
+                var normalizedLocale = supportedLocales.indexOf(locale) >= 0 ? locale : (${resolveSystemLocale.toString()})(navigator.languages);
                 document.documentElement.setAttribute('lang', normalizedLocale);
                 document.documentElement.setAttribute('data-locale', normalizedLocale);
               })();

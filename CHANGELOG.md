@@ -17,6 +17,9 @@ All notable changes to MostBox are documented in this file.
 
 ### Changed
 
+- Web, desktop and mobile: the interface follows the system language on first use (Simplified Chinese, Traditional Chinese, otherwise English) instead of always starting in Chinese. A language you have chosen is kept.
+- Web: the page behind a shared file link now explains why the app is needed, makes the download the main button, and can open the file in an installed MostBox.
+- Web and desktop: the sign-in page explains that new users make up their own username and password, without an email.
 - Nodes no longer accept the preview site pre.most.box by default; most.box still works. To use the preview site with a node, add `https://pre.most.box` to `MOSTBOX_ALLOWED_ORIGINS` and restart the node.
 
 ### Fixed

@@ -331,7 +331,7 @@ export function ReceiverDownloadOption() {
         <div className="cid-client-download-actions">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-primary"
             onClick={() => setIsChoosing(true)}
           >
             <Download size={16} />
@@ -384,7 +384,7 @@ export function ReceiverDownloadOption() {
             <a
               key={getReleaseAssetKey(asset)}
               href={resolveDownloadAsset(asset, activeSource).url}
-              className="btn btn-secondary"
+              className="btn btn-primary"
             >
               <Download size={16} />
               {getArchLabel(asset, t)}
@@ -438,7 +438,7 @@ export function ReceiverDownloadOption() {
         </div>
       </div>
       <div className="cid-client-download-actions">
-        <a href={resolvedAsset.url} className="btn btn-secondary">
+        <a href={resolvedAsset.url} className="btn btn-primary">
           <Download size={16} />
           {t('cid.client.install.action', { platform: meta.name })}
         </a>
