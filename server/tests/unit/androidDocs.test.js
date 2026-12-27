@@ -12,6 +12,7 @@ function readJson(relativePath) {
 
 const androidDocs = [
   ['README.md', '../../../README.md'],
+  ['README.zh-CN.md', '../../../README.zh-CN.md'],
   ['app/README.md', '../../../app/README.md'],
   ['docs/mobile-android-alpha.md', '../../../docs/mobile-android-alpha.md'],
 ]

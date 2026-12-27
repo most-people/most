@@ -6,7 +6,7 @@ MostBox 是社区维护的开源项目，不提供永久存储或在线种子保
 
 请先查看：
 
-- [README](README.md)：安装、使用方式和产品边界
+- [README](README.zh-CN.md)：安装、使用方式和产品边界
 - [验收指南](docs/acceptance.md)：发布、下载、CID 校验和接力做种的完整步骤
 - [Android Alpha 验收](docs/mobile-android-alpha.md)：Android 当前支持范围
 

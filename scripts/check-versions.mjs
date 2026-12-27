@@ -55,6 +55,14 @@ const versions = new Map([
       'Docker image version'
     ),
   ],
+  [
+    'README.zh-CN.md',
+    readMatch(
+      'README.zh-CN.md',
+      /image:\s+ghcr\.io\/most-people\/most-box:([^\s]+)/,
+      'Docker image version'
+    ),
+  ],
 ])
 
 if (fs.existsSync(nativeIosInfoPlistPath)) {
