@@ -13,7 +13,7 @@ import { getApiErrorMessage } from '~/lib/apiError'
 import { fileApi } from '~/lib/fileApi'
 import { formatBytes } from '~/lib/format'
 import { useI18n, type MessageKey } from '~/lib/i18n'
-import { saveFileToLocal } from '~/lib/saveLocalFile'
+import { saveFileWithProgress } from '~/lib/saveFileWithProgress'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import {
@@ -187,7 +187,7 @@ function SendTimeline() {
 
   const save = async (item: QuickSendItem) => {
     try {
-      await saveFileToLocal({
+      await saveFileWithProgress({
         cid: item.cid || '',
         fileName: item.fileName || '',
         getFileDownloadUrl: fileApi.getFileDownloadUrl,

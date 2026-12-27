@@ -57,7 +57,7 @@ import {
 import { getFileSubtype, isDocxFile } from '~/lib/filePreview'
 import { useI18n } from '~/lib/i18n'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
-import { saveFileToLocal } from '~/lib/saveLocalFile'
+import { saveFileWithProgress } from '~/lib/saveFileWithProgress'
 import {
   buildMostShareLink,
   buildCidSharePath,
@@ -497,7 +497,7 @@ function FilesPageContent() {
       return
     }
     try {
-      const result = await saveFileToLocal({
+      const result = await saveFileWithProgress({
         cid: file.cid,
         fileName: file.fileName,
         getFileDownloadUrl: fileApi.getFileDownloadUrl,

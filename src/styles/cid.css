@@ -573,6 +573,12 @@
   width: min(360px, calc(100vw - 36px));
 }
 
+/* Chat files are saved from the preview (z-index 200): keep the progress and
+   Cancel in view above it. */
+.global-download-tray:has(.global-save-item) {
+  z-index: 210;
+}
+
 .global-download-panel {
   width: 100%;
   max-height: min(520px, calc(100dvh - 110px));
@@ -625,6 +631,13 @@
 
 .global-download-item:last-child {
   border-bottom: 0;
+}
+
+.global-save-item,
+.global-save-item:last-child {
+  width: 100%;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
 }
 
 .global-download-item-heading {
