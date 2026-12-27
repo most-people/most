@@ -31,7 +31,7 @@ import {
   parseMostLink,
   buildMostLink,
 } from './core/cid.js'
-import { dropSourceCopy } from './core/sourceCopy.js'
+import { freeDriveEntry, storedBytesExcept } from './core/driveSpace.js'
 import { ACCOUNT_HELLO_TYPE, AccountSync } from './node/accountSync.js'
 import {
   compareChannelHistoryEntries,
@@ -1826,7 +1826,11 @@ export class MostBoxEngine extends EventEmitter {
                 await calculateCid(tempPath)
               const downloadedCidString = downloadedCid.toString()
               if (!source.local) {
-                const error = await dropSourceCopy(sourceDrive, entry.key)
+                const error = await freeDriveEntry(
+                  sourceDrive,
+                  entry.key,
+                  storedBytesExcept(this.#holdings, cidString)
+                )
                 if (error) {
                   console.warn(
                     `[MostBox] Failed to free the seed's copy of ${cidString}: ${error.message}`
@@ -6468,7 +6472,16 @@ export class MostBoxEngine extends EventEmitter {
     try {
       const drive = await this.#getOrCreateDrive(driveName)
       // Hyperdrive metadata is replicated; del() would publish a tombstone to peers.
-      await drive.clear('/' + cid)
+      const error = await freeDriveEntry(
+        drive,
+        '/' + cid,
+        storedBytesExcept(this.#holdings, cid)
+      )
+      if (error) {
+        console.warn(
+          `[MostBox] Failed to free the space of ${cid}: ${error.message}`
+        )
+      }
     } catch {
       // Content may not exist locally.
     }

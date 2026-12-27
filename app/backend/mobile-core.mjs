@@ -12,7 +12,10 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
-import { dropSourceCopy } from '../../server/src/core/sourceCopy.js'
+import {
+  freeDriveEntry,
+  storedBytesExcept,
+} from '../../server/src/core/driveSpace.js'
 import {
   VoiceRoutes,
   checkVoiceFrame,
@@ -1628,7 +1631,11 @@ export class MobileP2PCore {
             }
           )
           if (!source.local) {
-            const error = await dropSourceCopy(source.drive, driveKey)
+            const error = await freeDriveEntry(
+              source.drive,
+              driveKey,
+              storedBytesExcept(this.#holdings, cid)
+            )
             if (error) {
               this.#log(
                 'warn',
@@ -3498,7 +3505,17 @@ export class MobileP2PCore {
     try {
       const drive = await this.#getOrCreateDrive(driveName)
       // Hyperdrive metadata is replicated; del() would publish a tombstone to peers.
-      await drive.clear(`/${cid}`)
+      const error = await freeDriveEntry(
+        drive,
+        `/${cid}`,
+        storedBytesExcept(this.#holdings, cid)
+      )
+      if (error) {
+        this.#log(
+          'warn',
+          `Failed to free the space of ${cid.slice(0, 16)}: ${error.message}`
+        )
+      }
     } catch {
       // Content may not exist locally.
     }
