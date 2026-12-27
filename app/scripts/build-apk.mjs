@@ -13,6 +13,7 @@ import { verifyApkSigningIdentity } from './verify-apk-signature.mjs'
 import {
   dumpApkManifest,
   verifyExcludedPackagePermissions,
+  verifyLinkedPackagePermissions,
   verifyNoAutoStartComponents,
   verifyNoScreenCapture,
 } from './verify-apk-manifest.mjs'
@@ -332,6 +333,7 @@ verifySignedReleasePackage(packageSource)
 if (!buildAppBundle) {
   const manifest = dumpApkManifest(packageSource)
   verifyNoScreenCapture(manifest)
+  verifyLinkedPackagePermissions(manifest, autolinkingExclude)
   if (autolinkingExclude.length > 0) {
     console.log(
       '[android] verifying APK has no auto-start or push components...'

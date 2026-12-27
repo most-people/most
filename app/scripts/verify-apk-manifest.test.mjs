@@ -6,6 +6,7 @@ import {
   parseManifestComponents,
   parseUsesPermissions,
   verifyExcludedPackagePermissions,
+  verifyLinkedPackagePermissions,
   verifyNoAutoStartComponents,
   verifyNoScreenCapture,
 } from './verify-apk-manifest.mjs'
@@ -150,6 +151,20 @@ describe('excluded module permissions', () => {
           'most-background',
         ]),
       /MODIFY_AUDIO_SETTINGS \(expo-audio is excluded\)[\s\S]*FOREGROUND_SERVICE_DATA_SYNC \(most-background is excluded\)/
+    )
+  })
+
+  it('rejects a linked module without its permissions', () => {
+    const calls = ['expo-audio', 'most-voice-call']
+    assert.throws(
+      () => verifyLinkedPackagePermissions(permissionManifest, calls),
+      /FOREGROUND_SERVICE \(needed by most-background\)/
+    )
+    assert.doesNotThrow(() =>
+      verifyLinkedPackagePermissions(permissionManifest, [
+        ...calls,
+        'most-background',
+      ])
     )
   })
 

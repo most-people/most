@@ -38,10 +38,10 @@ export const coreMessages = {
   },
   'me.aboutChatBoundary': {
     'zh-CN':
-      '当前聊天使用 P2P 频道，支持照片和语音消息。实时语音通话尚未提供；不承诺端到端加密或永久在线。',
+      '当前聊天使用 P2P 频道，支持照片、语音消息和实时语音通话；不承诺端到端加密或永久在线。',
     'zh-TW':
-      '目前聊天使用 P2P 頻道，支援照片和語音訊息。即時語音通話尚未提供；不承諾端對端加密或永久在線。',
-    en: 'Chat uses P2P channels with photo and voice messages. Live voice calls are not available. End-to-end encryption and permanent availability are not promised.',
+      '目前聊天使用 P2P 頻道，支援照片、語音訊息和即時語音通話；不承諾端對端加密或永久在線。',
+    en: 'Chat uses P2P channels with photos, voice messages and live voice calls. End-to-end encryption and permanent availability are not promised.',
   },
   'me.aboutMobileBackground': {
     'zh-CN':
