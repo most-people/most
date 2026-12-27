@@ -938,11 +938,19 @@ describe('mobile file downloads', () => {
       await core.start()
       return core
     }
-    // A device that has run before.
+    // The first start writes an empty list: nothing is saved yet.
     await (await startCore()).stop()
+    const list = path.join(storagePath, 'node-holdings.json')
+    assert.equal(await fs.readFile(list, 'utf8'), '[]')
     const saved = path.join(storagePath, 'downloads', 'saved.bin')
     await fs.mkdir(path.dirname(saved), { recursive: true })
     await fs.writeFile(saved, 'a file the user received')
+
+    // A lost list stays missing rather than being replaced by an empty one.
+    await fs.rm(list)
+    await (await startCore()).stop()
+    assert.equal(await fs.readFile(saved, 'utf8'), 'a file the user received')
+    await assert.rejects(fs.stat(list), { code: 'ENOENT' })
 
     // A torn write: the list exists but does not parse.
     await fs.writeFile(path.join(storagePath, 'node-holdings.json'), '[{"ci')

@@ -3925,10 +3925,13 @@ export class MobileP2PCore {
     let names = []
     try {
       names = fs.readdirSync(this.#downloadPath)
-    } catch {
+    } catch (err) {
+      if (err.code !== 'ENOENT') return
+    }
+    if (names.length === 0) {
+      this.#createHoldingsList()
       return
     }
-    if (names.length === 0) return
     // Only with a holdings list read in full: a missing or unreadable one
     // would make every saved file look stray, and data is never removed
     // silently.
@@ -3947,6 +3950,19 @@ export class MobileP2PCore {
         'info',
         `Removed unrecorded download ${path.basename(strayPath)}`
       )
+    }
+  }
+
+  // A new install has no holdings list until its first file is saved. Write
+  // an empty one while there are no downloads to lose, so that a list missing
+  // later means it was lost, and a first download cut off by a crash is
+  // recognized as stray.
+  #createHoldingsList() {
+    if (fs.existsSync(path.join(this.#storagePath, HOLDINGS_FILE))) return
+    try {
+      this.#saveHoldings()
+    } catch (err) {
+      this.#log('warn', `Failed to create the holdings list: ${err.message}`)
     }
   }
 
