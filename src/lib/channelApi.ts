@@ -89,6 +89,12 @@ interface SendMessageResult {
   message: ChannelMessage
 }
 
+export interface ChannelHistoryPage {
+  messages: ChannelMessage[]
+  /** Reads the page before this one; null when there is nothing older. */
+  nextCursor: string | null
+}
+
 interface GetChannelsOptions {
   type?: string
 }
@@ -165,6 +171,15 @@ export const channelApi = {
     return api
       .get<ChannelMessage[]>(
         `/api/channels/${encodeURIComponent(name)}/messages?limit=${limit}&offset=${offset}`
+      )
+      .json()
+  },
+
+  getChannelHistory(name: string, limit = 100, before = '') {
+    const cursor = before ? `&before=${encodeURIComponent(before)}` : ''
+    return api
+      .get<ChannelHistoryPage>(
+        `/api/channels/${encodeURIComponent(name)}/history?limit=${limit}${cursor}`
       )
       .json()
   },

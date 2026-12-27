@@ -3,7 +3,10 @@ import { getFileSubtype, type FileSubtype } from '~/lib/filePreview'
 import { shortAddress } from '~/lib/format'
 import { messageMentionsAddress } from '~/lib/chatMentions.js'
 import type { MemberTag } from '~/lib/localizedTag'
-import { getChannelIdFromHash, isChannelCredential } from '~/lib/chatRoom.js'
+import {
+  getChannelIdFromHash,
+  isChannelCredential,
+} from '~server/src/core/chatRoom.js'
 
 export const CHAT_FILE_ROOT = 'chat-file'
 

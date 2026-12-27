@@ -1,5 +1,8 @@
 import { parseMostLink } from '~server/src/core/mostLink.js'
-import { buildChatSharePath, buildChatShareUrl } from '~/lib/chatRoom.js'
+import {
+  buildChatSharePath,
+  buildChatShareUrl,
+} from '~server/src/core/chatRoom.js'
 import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
 
 const viteEnv = (

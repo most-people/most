@@ -176,10 +176,10 @@ export const chatMessages = {
   },
   'chat.joinChannelHint': {
     'zh-CN':
-      '输入频道名称即可加入。朋友使用相同名称时，在线节点之间会同步消息。',
+      '输入频道名称，或粘贴频道 ID、分享链接即可加入。朋友使用相同名称时，在线节点之间会同步消息。',
     'zh-TW':
-      '輸入頻道名稱即可加入。朋友使用相同名稱時，線上節點之間會同步訊息。',
-    en: 'Enter a channel name to join. Online peers using the same name will sync messages.',
+      '輸入頻道名稱，或貼上頻道 ID、分享連結即可加入。朋友使用相同名稱時，線上節點之間會同步訊息。',
+    en: 'Enter a channel name, or paste a channel ID or share link, to join. Online peers using the same name will sync messages.',
   },
   'chat.sendOffline': {
     'zh-CN': '节点未连接，消息未发送。草稿已保留，连接恢复后再点发送。',
@@ -317,9 +317,14 @@ export const chatMessages = {
     en: 'Chat messages require a signed node identity.',
   },
   'chat.channelPlaceholder': {
-    'zh-CN': '输入频道名称',
-    'zh-TW': '輸入頻道名稱',
-    en: 'Channel name',
+    'zh-CN': '频道名称、ID 或分享链接',
+    'zh-TW': '頻道名稱、ID 或分享連結',
+    en: 'Channel name, ID or share link',
+  },
+  'chat.invalidChannelLink': {
+    'zh-CN': '这不是有效的群分享链接',
+    'zh-TW': '這不是有效的群分享連結',
+    en: 'This is not a valid channel share link',
   },
   'chat.join': { 'zh-CN': '加入', 'zh-TW': '加入', en: 'Join' },
   'chat.back': {

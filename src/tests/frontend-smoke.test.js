@@ -54,7 +54,7 @@ const SOURCE_PATHS = {
   chat: 'src/features/chat/ChatPage.tsx',
   chatPageModel: 'src/features/chat/chatPageModel.ts',
   chatJoin: 'src/features/chat/ChatJoinPage.tsx',
-  chatRoom: 'src/lib/chatRoom.js',
+  chatRoom: 'server/src/core/chatRoom.js',
   inputModal: 'src/components/ui/InputModal.tsx',
   featurePortal: 'src/components/FeaturePortal.tsx',
   hooks: 'src/hooks/index.ts',
@@ -335,7 +335,7 @@ describe('frontend smoke checks', () => {
       'src/lib/shareLink.ts'
     )
     const { parseChatChannelInput } = await importBundledSource(
-      'src/lib/chatRoom.js'
+      'server/src/core/chatRoom.js'
     )
     const { parseNodeInviteHash } = await importBundledSource(
       'src/lib/nodeInviteLink.ts'

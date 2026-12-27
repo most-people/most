@@ -1,5 +1,5 @@
 import { REPORT_EMAIL } from '../../server/src/core/reportEmail.js'
-import { isChannelCredential } from './chatRoom.js'
+import { isChannelCredential } from '../../server/src/core/chatRoom.js'
 
 export function buildReportMailto(subject, lines) {
   return `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`

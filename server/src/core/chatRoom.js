@@ -68,6 +68,14 @@ export function parseChatChannelInput(value, baseUrl = 'http://localhost') {
     try {
       const url = new URL(input, baseUrl)
       const pathname = url.pathname.replace(/\/+$/, '')
+      // A node invite link that opens a chat (nodeInviteLink.ts). Only the chat
+      // is taken; this does not switch nodes.
+      if (pathname === '/connect') {
+        const target = new URLSearchParams(url.hash.slice(1)).get('to') || ''
+        return target.startsWith('/chat/#')
+          ? getChannelIdFromHash(target.slice('/chat/'.length))
+          : ''
+      }
       if (pathname !== '/chat') return ''
       return getChannelIdFromHash(url.hash)
     } catch {

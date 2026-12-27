@@ -9,6 +9,8 @@ All notable changes to MostBox are documented in this file.
 - Web and desktop: record a voice message of up to a minute with the microphone button next to the message input, listen to it, then send or discard it.
 - Android: live voice calls in a channel, with other phones and with the web and desktop apps, also without a remote node. Calls do not ring; members open the channel to join. They continue in the background, pause for a phone call, and can use the speaker, earpiece or a headset. Audio is direct between devices, so some network pairs cannot connect, and the app then says so.
 - Voice calls reconnect by themselves after a dropout or a network change.
+- Web and desktop chat: Load earlier messages at the top of a channel pages back through the whole history. Before, only the latest 100 messages could be read.
+- Mobile: a channel share link can be pasted into Create or join a channel, including links that carry a node; the app joins the channel on its current node.
 
 ### Changed
 
@@ -16,6 +18,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- Web and desktop chat no longer jumps to the latest message while you are reading older ones.
 - Voice calls no longer drop a member whose clock is more than 45 seconds behind.
 - Chat: Copy link in the channel settings gives a most.box link instead of the address of the open page, such as localhost, which others could not open. Links that carry an http node keep their previous address, because an https page cannot reach it.
 

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import b4a from 'b4a'
 import c from 'compact-encoding'
 import Hyperswarm from 'hyperswarm'
-import { createRandomChannelId } from '../../../src/lib/chatRoom.js'
+import { createRandomChannelId } from '../../src/core/chatRoom.js'
 import { chatSwarmSeed, fileSwarmSeed } from '../../src/core/swarmKeys.js'
 import {
   buildMostLink,

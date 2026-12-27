@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useMediaQuery } from '@mantine/hooks'
 import { useNavigate } from '@tanstack/react-router'
 import {
@@ -76,7 +83,10 @@ import {
   getUserPresenceProfile,
 } from '~/lib/userProfile'
 import { selectLocalizedTag } from '~/lib/localizedTag'
-import { isChannelMemberJoinedSystemMessage } from '~/lib/channelMessages.js'
+import {
+  getChannelMessageKey,
+  isChannelMemberJoinedSystemMessage,
+} from '~/lib/channelMessages.js'
 import { useGlobalVoiceRoom } from '~/features/chat/GlobalVoiceRoom'
 import { VoiceMessageRecorder } from '~/features/chat/VoiceMessageRecorder'
 import { ChatRestoringIndicator } from '~/features/chat/ChatRestoringIndicator'
@@ -129,7 +139,7 @@ import {
   createRandomChannelId,
   isChannelCredential,
   parseChatChannelInput,
-} from '~/lib/chatRoom.js'
+} from '~server/src/core/chatRoom.js'
 import {
   CHAT_FILE_ROOT,
   dedupeChannels,
@@ -297,6 +307,7 @@ function ChatPageContent() {
         ? inviteFallbackLogo
         : ''
 
+  const channelMessagesRef = useRef<HTMLDivElement>(null)
   const channelMessagesEndRef = useRef<HTMLDivElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const channelComposerInputRef = useRef<HTMLTextAreaElement>(null)
@@ -729,6 +740,9 @@ function ChatPageContent() {
 
   const {
     clearMessages: clearChannelMessages,
+    hasOlderMessages,
+    isLoadingOlder,
+    loadOlderMessages,
     messages: channelMessages,
     sendMessage: sendSharedChannelMessage,
     syncedChannelName: syncedChannelMessagesName,
@@ -1311,8 +1325,44 @@ function ChatPageContent() {
 
   // Jump straight to the latest message when a chat opens; a smooth scroll
   // over the whole history gets cut short while the layout is still settling.
-  // New messages in the open chat still scroll smoothly.
+  // New messages in the open chat still scroll smoothly, unless the reader has
+  // scrolled up to older ones.
   const lastScrolledChannelKeyRef = useRef('')
+  const lastShownMessageKeyRef = useRef('')
+  const lastScrollTopRef = useRef(0)
+  const isFollowingLatestRef = useRef(true)
+  // Distance from the bottom to keep when older messages are added on top.
+  const keepBottomDistanceRef = useRef<number | null>(null)
+
+  function handleChannelMessagesScroll(event: React.UIEvent<HTMLDivElement>) {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
+    if (scrollHeight - scrollTop - clientHeight < 80) {
+      isFollowingLatestRef.current = true
+    } else if (scrollTop < lastScrollTopRef.current) {
+      isFollowingLatestRef.current = false
+    }
+    lastScrollTopRef.current = scrollTop
+  }
+
+  async function handleLoadOlderMessages() {
+    try {
+      await loadOlderMessages(() => {
+        const list = channelMessagesRef.current
+        if (list)
+          keepBottomDistanceRef.current = list.scrollHeight - list.scrollTop
+      })
+    } catch (err) {
+      await showApiError(err, t('chat.error.messages'))
+    }
+  }
+
+  useLayoutEffect(() => {
+    const list = channelMessagesRef.current
+    const distance = keepBottomDistanceRef.current
+    keepBottomDistanceRef.current = null
+    if (list && distance !== null) list.scrollTop = list.scrollHeight - distance
+  }, [channelMessages])
+
   useEffect(() => {
     const channelKey = activeChannel ? getChannelKey(activeChannel) : ''
     const isNewChannel = channelKey !== lastScrolledChannelKeyRef.current
@@ -1320,6 +1370,17 @@ function ChatPageContent() {
     // they are on screen.
     if (channelMessages.length > 0)
       lastScrolledChannelKeyRef.current = channelKey
+    const lastMessage = channelMessages.at(-1)
+    const lastMessageKey = lastMessage ? getChannelMessageKey(lastMessage) : ''
+    const isNewMessage = lastMessageKey !== lastShownMessageKeyRef.current
+    lastShownMessageKeyRef.current = lastMessageKey
+    if (!isNewChannel) {
+      const isOwn =
+        lastMessage?.author?.toLowerCase() ===
+        userIdentity?.address.toLowerCase()
+      if (!isNewMessage || !(isOwn || isFollowingLatestRef.current)) return
+    }
+    isFollowingLatestRef.current = true
     channelMessagesEndRef.current?.scrollIntoView({
       behavior: isNewChannel ? 'auto' : 'smooth',
     })
@@ -2790,7 +2851,23 @@ function ChatPageContent() {
               <ChevronRight size={18} />
             </button>
           )}
-          <div className="chat-messages">
+          <div
+            className="chat-messages"
+            ref={channelMessagesRef}
+            onScroll={handleChannelMessagesScroll}
+          >
+            {hasOlderMessages && channelMessages.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm chat-load-older"
+                disabled={isLoadingOlder}
+                onClick={() => void handleLoadOlderMessages()}
+              >
+                {isLoadingOlder
+                  ? t('chat.history.loading')
+                  : t('chat.history.loadOlder')}
+              </button>
+            )}
             {channelMessages.length === 0 ? (
               <div className="ui-empty-state chat-messages-empty">
                 <div className="ui-empty-icon empty-icon">

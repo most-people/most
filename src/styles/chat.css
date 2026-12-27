@@ -30,6 +30,11 @@
   background: transparent;
 }
 
+.chat-load-older {
+  align-self: center;
+  flex-shrink: 0;
+}
+
 .chat-messages-empty {
   flex: 1;
 

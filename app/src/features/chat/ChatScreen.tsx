@@ -49,6 +49,7 @@ import {
   Smile,
   X,
 } from 'lucide-react-native'
+import { parseChatChannelInput } from '../../../../server/src/core/chatRoom.js'
 import {
   ChatApiClient,
   createClientMessageId,
@@ -987,8 +988,9 @@ export function ChatScreen({
   )
 
   const joinChannel = async () => {
-    const name = normalizeChatChannel(channelInput)
-    if (!name || (!api && !localMode)) return
+    if (!api && !localMode) return
+    const name = parseChatChannelInput(channelInput)
+    if (!name) return
     setLoading(true)
     const scope = conversationScope
     try {
@@ -2505,9 +2507,17 @@ export function ChatScreen({
               <Text style={styles.emptyBody}>
                 {t('chat.channelPlaceholder')}
               </Text>
+            ) : !parseChatChannelInput(channelInput) ? (
+              <Text accessibilityRole="alert" style={styles.emptyBody}>
+                {t('chat.invalidChannelLink')}
+              </Text>
             ) : null}
             <MostButton
-              disabled={loading || !conversation.ready || !channelInput.trim()}
+              disabled={
+                loading ||
+                !conversation.ready ||
+                !parseChatChannelInput(channelInput)
+              }
               onPress={() => void joinChannel()}
               variant="primary"
             >
