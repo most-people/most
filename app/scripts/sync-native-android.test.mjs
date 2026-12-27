@@ -69,6 +69,25 @@ describe('Android native project synchronization', () => {
     assert.match(result, /CAMERA" tools:node="remove"/)
     assert.match(result, /RECORD_AUDIO" tools:node="remove"/)
     assert.match(result, /POST_NOTIFICATIONS" tools:node="remove"/)
+
+    // Building MostBox next in the same directory drops those removals.
+    const mostNext = resolveAndroidManifestPolicy(
+      {
+        android: {
+          permissions: ['RECORD_AUDIO'],
+          blockedPermissions: ['android.permission.VIBRATE'],
+        },
+      },
+      resolveProductProfile('most')
+    )
+    const switched = applyAndroidManifestPolicy(result, mostNext)
+    assert.doesNotMatch(
+      switched,
+      /(MODIFY_AUDIO_SETTINGS|FOREGROUND_SERVICE_MICROPHONE|CAMERA)" tools:node="remove"/
+    )
+    assert.match(switched, /RECORD_AUDIO"\/>/)
+    assert.match(switched, /VIBRATE" tools:node="remove"/)
+    assert.equal(applyAndroidManifestPolicy(switched, mostNext), switched)
   })
   it('resolves shared Most and 墨盒 build profiles', () => {
     assert.equal(resolveProductProfile('most').appName, 'MostBox')

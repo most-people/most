@@ -405,6 +405,16 @@ export function applyAndroidManifestPolicy(androidManifest, androidConfig) {
     ? androidConfig.blockedPermissions
     : []
 
+  // The same android/ directory may have built another product before. Its
+  // removals would silently strip permissions that native modules need here.
+  nextAndroidManifest = nextAndroidManifest.replace(
+    /\s*<uses-permission\s+[^>]*tools:node=["']remove["'][^>]*\/>/g,
+    declaration => {
+      const name = declaration.match(/android:name=["']([^"']+)["']/)?.[1]
+      return blockedPermissions.includes(name) ? declaration : ''
+    }
+  )
+
   for (const permission of androidConfig.permissions || []) {
     const name = String(permission).includes('.')
       ? String(permission)
@@ -412,14 +422,6 @@ export function applyAndroidManifestPolicy(androidManifest, androidConfig) {
     if (blockedPermissions.includes(name)) continue
     const escaped = escapeRegExp(name)
     // Existing projects are synchronized without running Expo prebuild again.
-    // A newly enabled permission must replace an earlier removal declaration.
-    nextAndroidManifest = nextAndroidManifest.replace(
-      new RegExp(
-        `\\s*<uses-permission\\s+[^>]*android:name=["']${escaped}["'][^>]*tools:node=["']remove["'][^>]*/>`,
-        'g'
-      ),
-      ''
-    )
     if (
       !new RegExp(
         `<uses-permission\\s+[^>]*android:name=["']${escaped}["']`

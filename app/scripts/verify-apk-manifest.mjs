@@ -146,6 +146,24 @@ export function verifyExcludedPackagePermissions(xmltree, excludedPackages) {
   }
 }
 
+// The opposite mistake: a module is linked but its permission was stripped,
+// so for example calls run without the loudspeaker.
+export function verifyLinkedPackagePermissions(xmltree, excludedPackages) {
+  const declared = new Set(parseUsesPermissions(xmltree))
+  const missing = Object.entries(PERMISSIONS_BY_EXCLUDED_PACKAGE)
+    .filter(([pkg]) => !excludedPackages.includes(pkg))
+    .flatMap(([pkg, permissions]) =>
+      permissions
+        .filter(permission => !declared.has(permission))
+        .map(permission => `${permission} (needed by ${pkg})`)
+    )
+  if (missing.length > 0) {
+    throw new Error(
+      `APK lacks permissions of linked modules:\n  - ${missing.join('\n  - ')}`
+    )
+  }
+}
+
 export function resolveAapt() {
   const executable = process.platform === 'win32' ? 'aapt.exe' : 'aapt'
   const sdkRoots = [

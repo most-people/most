@@ -26,7 +26,7 @@ export type VoiceMedia = {
   createPeer: () => WebRTC.RTCPeerConnection
 }
 
-/** Android only: background microphone, audio focus and speaker choice. */
+/** Speaker and headset choice; on Android also background microphone and audio focus. */
 export const voiceCallService =
   requireOptionalNativeModule<VoiceCallModule>('MostVoiceCall')
 
