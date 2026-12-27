@@ -5,10 +5,12 @@ export const zhCNCidMessages = {
   'cid.transfer.kicker': 'MostBox Transfer',
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
-    '用 MostBox 检查在线种子、下载并校验 CID；完成后你的节点会默认继续做种。',
-  'cid.client.title': '在 MostBox 中接收此文件',
+    '有人用 MostBox 给你分享了这个文件。它直接从其他在线设备传给你，不经过网盘。',
+  'cid.client.title': '安装 MostBox 接收文件',
   'cid.client.desc':
-    '本页会自动连接正在运行的桌面客户端；也可手动连接已有远程节点，继续处理同一 CID。开始下载前仍需你确认。',
+    '浏览器不能直接连接对方的设备，所以需要安装应用，免费且不需要邮箱。装好后回到本页，点“用 MostBox 打开”。下载后你的设备会继续把文件传给其他人，参与传输的设备能看到你的 IP 地址。',
+  'cid.client.installed': '已经装好了？',
+  'cid.client.openAction': '用 MostBox 打开',
   'cid.client.install.loading': '正在识别当前设备和可用安装包…',
   'cid.client.install.detected': '已匹配当前设备',
   'cid.client.install.action': '下载 {platform} 客户端',
@@ -17,11 +19,11 @@ export const zhCNCidMessages = {
   'cid.client.install.unsupportedDesc':
     'iPhone 和 iPad 客户端尚未开放，请在受支持的设备上打开此链接。',
   'cid.process.step.open.title': '打开链接',
-  'cid.process.step.open.desc': '网页链接或 most:// 都指向同一 CID。',
+  'cid.process.step.open.desc': '网页链接和 App 链接指向同一个文件。',
   'cid.process.step.check.title': '检查种子',
-  'cid.process.step.check.desc': '确认在线 peer 和本机做种库。',
+  'cid.process.step.check.desc': '查找哪些在线设备有这个文件。',
   'cid.process.step.verify.title': '下载校验',
-  'cid.process.step.verify.desc': '重算 CID，匹配后才保存。',
+  'cid.process.step.verify.desc': '核对内容，和分享的一致才保存。',
   'cid.process.step.addLocal.title': '添加入库',
   'cid.process.step.addLocal.desc': '本机已有完整内容，只登记到文件库。',
   'cid.process.step.seed.title': '继续做种',
@@ -47,13 +49,12 @@ export const zhCNCidMessages = {
   'cid.label.alreadyLocal': '本机已有',
   'cid.label.loginRequired': '需要登录',
   'cid.label.backendMissing': '节点未连接',
-  'cid.label.clientRequired': '正在连接接收节点',
+  'cid.label.clientRequired': '等待 MostBox',
   'cid.label.waitingBackend': '等待节点',
   'cid.label.error': '检测未通过',
   'cid.status.waitingBackend': '正在等待本地节点状态。',
   'cid.status.backendMissing': '没有连接到 MostBox 本地节点。',
-  'cid.status.clientRequired':
-    '正在查找本机客户端；连接成功后会继续检查在线种子。也可手动连接远程节点。',
+  'cid.status.clientRequired': '安装并打开 MostBox 后即可继续接收。',
   'cid.status.loginRequired': '请先登录本地身份，然后再检查这个 CID。',
   'cid.status.checking':
     '正在查找在线种子并确认本机做种库可写，剩余 {seconds} 秒。',
@@ -134,10 +135,12 @@ export const zhTWCidMessages = {
   'cid.transfer.kicker': 'MostBox Transfer',
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
-    '用 MostBox 檢查線上種子、下載並校驗 CID；完成後你的節點會預設繼續做種。',
-  'cid.client.title': '在 MostBox 中接收此檔案',
+    '有人用 MostBox 分享了這個檔案給你。它直接從其他線上裝置傳給你，不經過雲端硬碟。',
+  'cid.client.title': '安裝 MostBox 接收檔案',
   'cid.client.desc':
-    '本頁會自動連線正在執行的桌面用戶端；也可手動連線已有遠端節點，繼續處理同一 CID。開始下載前仍需你確認。',
+    '瀏覽器不能直接連線對方的裝置，所以需要安裝應用程式，免費且不需要電子郵件。裝好後回到本頁，點「用 MostBox 開啟」。下載後你的裝置會繼續把檔案傳給其他人，參與傳輸的裝置能看到你的 IP 位址。',
+  'cid.client.installed': '已經裝好了？',
+  'cid.client.openAction': '用 MostBox 開啟',
   'cid.client.install.loading': '正在識別目前裝置和可用安裝包…',
   'cid.client.install.detected': '已匹配目前裝置',
   'cid.client.install.action': '下載 {platform} 用戶端',
@@ -146,11 +149,11 @@ export const zhTWCidMessages = {
   'cid.client.install.unsupportedDesc':
     'iPhone 和 iPad 用戶端尚未開放，請在受支援的裝置上開啟此連結。',
   'cid.process.step.open.title': '開啟連結',
-  'cid.process.step.open.desc': '網頁連結或 most:// 都指向同一 CID。',
+  'cid.process.step.open.desc': '網頁連結和 App 連結指向同一個檔案。',
   'cid.process.step.check.title': '檢查種子',
-  'cid.process.step.check.desc': '確認線上 peer 和本機做種庫。',
+  'cid.process.step.check.desc': '尋找哪些線上裝置有這個檔案。',
   'cid.process.step.verify.title': '下載校驗',
-  'cid.process.step.verify.desc': '重算 CID，匹配後才儲存。',
+  'cid.process.step.verify.desc': '核對內容，和分享的一致才儲存。',
   'cid.process.step.addLocal.title': '加入檔案庫',
   'cid.process.step.addLocal.desc': '本機已有完整內容，只登記到檔案庫。',
   'cid.process.step.seed.title': '繼續做種',
@@ -176,13 +179,12 @@ export const zhTWCidMessages = {
   'cid.label.alreadyLocal': '本機已有',
   'cid.label.loginRequired': '需要登入',
   'cid.label.backendMissing': '節點未連線',
-  'cid.label.clientRequired': '正在連線接收節點',
+  'cid.label.clientRequired': '等待 MostBox',
   'cid.label.waitingBackend': '等待節點',
   'cid.label.error': '檢測未通過',
   'cid.status.waitingBackend': '正在等待本機節點狀態。',
   'cid.status.backendMissing': '沒有連線到 MostBox 本機節點。',
-  'cid.status.clientRequired':
-    '正在尋找本機用戶端；連線成功後會繼續檢查線上種子。也可手動連線遠端節點。',
+  'cid.status.clientRequired': '安裝並開啟 MostBox 後即可繼續接收。',
   'cid.status.loginRequired': '請先登入本機身份，然後再檢查這個 CID。',
   'cid.status.checking':
     '正在尋找線上種子並確認本機做種庫可寫，剩餘 {seconds} 秒。',
@@ -264,10 +266,12 @@ export const enCidMessages = {
   'cid.transfer.kicker': 'MostBox Transfer',
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
-    'Use MostBox to find online seeders, download, and verify the CID. Your node keeps seeding by default when complete.',
-  'cid.client.title': 'Receive this file in MostBox',
+    'Someone shared this file with you using MostBox. It comes straight from other online devices, not from a cloud drive.',
+  'cid.client.title': 'Get MostBox to receive this file',
   'cid.client.desc':
-    'This page automatically connects to a running desktop client. You can also connect an existing remote node to continue with the same CID. You still confirm before downloading.',
+    "A browser can't connect to the sender's device directly, so you need the app. It's free and needs no email. Once installed, come back to this page and choose 'Open in MostBox'. After downloading, your device keeps sharing the file with others, and devices taking part can see your IP address.",
+  'cid.client.installed': 'Already installed?',
+  'cid.client.openAction': 'Open in MostBox',
   'cid.client.install.loading':
     'Detecting this device and available installers…',
   'cid.client.install.detected': 'Matched to this device',
@@ -278,13 +282,12 @@ export const enCidMessages = {
     'The iPhone and iPad client is not available yet. Open this link on a supported device.',
   'cid.process.step.open.title': 'Open link',
   'cid.process.step.open.desc':
-    'The web link and most:// link point to the same CID.',
+    'The web link and the app link lead to the same file.',
   'cid.process.step.check.title': 'Check seeders',
-  'cid.process.step.check.desc':
-    'Confirm online peers and the local seeding store.',
+  'cid.process.step.check.desc': 'Find online devices that have this file.',
   'cid.process.step.verify.title': 'Download and verify',
   'cid.process.step.verify.desc':
-    'Recompute the CID and save only when it matches.',
+    'Check the content and save it only if it matches what was shared.',
   'cid.process.step.addLocal.title': 'Add to library',
   'cid.process.step.addLocal.desc':
     'The complete content is already local; only register it in the file library.',
@@ -313,13 +316,12 @@ export const enCidMessages = {
   'cid.label.alreadyLocal': 'Already local',
   'cid.label.loginRequired': 'Login required',
   'cid.label.backendMissing': 'Node disconnected',
-  'cid.label.clientRequired': 'Connecting a receiver node',
+  'cid.label.clientRequired': 'Waiting for MostBox',
   'cid.label.waitingBackend': 'Waiting for node',
   'cid.label.error': 'Check failed',
   'cid.status.waitingBackend': 'Waiting for the local node status.',
   'cid.status.backendMissing': 'No MostBox local node is connected.',
-  'cid.status.clientRequired':
-    'Looking for a local client. Once connected, online seed checks continue. You can also connect a remote node manually.',
+  'cid.status.clientRequired': 'Install and open MostBox to continue.',
   'cid.status.loginRequired':
     'Sign in with a local identity before checking this CID.',
   'cid.status.checking':

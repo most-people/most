@@ -32,12 +32,12 @@ import {
 } from '../../ui/theme'
 import {
   getDownloadByteProgress,
+  getNextTransferView,
   getTransferActions,
   getTransferQueueSummary,
 } from './transferModel'
-import type { TransferRuntimeStatus } from './transferModel'
+import type { TransferRuntimeStatus, TransferView } from './transferModel'
 
-type TransferView = 'active' | 'completed' | 'failed'
 type ProgressWidthName = `progressWidth${number}`
 type ProgressWidthStyles = Record<ProgressWidthName, ViewStyle>
 
@@ -109,9 +109,15 @@ export function TransfersScreen({
     }
   }, [reselectToken])
 
+  const previousTransfersRef = useRef(transfersSnapshot)
   useEffect(() => {
-    if (active.length) setView('active')
-  }, [active.length])
+    const nextView = getNextTransferView(
+      previousTransfersRef.current,
+      transfersSnapshot
+    )
+    previousTransfersRef.current = transfersSnapshot
+    if (nextView) setView(nextView)
+  }, [transfersSnapshot])
 
   const transfers =
     view === 'active' ? active : view === 'failed' ? failed : completed

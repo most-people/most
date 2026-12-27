@@ -24,6 +24,7 @@ import {
   translateMessage,
   type TranslationParams,
 } from './translate'
+import { getSystemLocale } from './systemLocale'
 
 type I18nContextValue = {
   locale: Locale
@@ -55,20 +56,20 @@ async function readStoredLocale() {
   if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
     try {
       const value = localStorage.getItem(WEB_LOCALE_KEY)
-      return isLocale(value) ? value : DEFAULT_LOCALE
+      return isLocale(value) ? value : getSystemLocale()
     } catch {
-      return DEFAULT_LOCALE
+      return getSystemLocale()
     }
   }
-  if (!localePreferencePath) return DEFAULT_LOCALE
+  if (!localePreferencePath) return getSystemLocale()
   try {
     const value = await FileSystem.readAsStringAsync(localePreferencePath, {
       encoding: FileSystem.EncodingType.UTF8,
     })
     const normalized = value.trim()
-    return isLocale(normalized) ? normalized : DEFAULT_LOCALE
+    return isLocale(normalized) ? normalized : getSystemLocale()
   } catch {
-    return DEFAULT_LOCALE
+    return getSystemLocale()
   }
 }
 
@@ -92,7 +93,7 @@ async function persistLocale(locale: Locale) {
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE)
+  const [locale, setLocaleState] = useState<Locale>(getSystemLocale)
 
   useEffect(() => {
     let active = true

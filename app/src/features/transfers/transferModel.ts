@@ -96,6 +96,32 @@ const ACTIVE_TRANSFER_STATUSES = new Set<MobileTransfer['status']>([
   'waitingCore',
 ])
 
+export type TransferView = 'active' | 'completed' | 'failed'
+
+/**
+ * The list to show after the queue changed, or null to leave the user's choice.
+ * Once nothing is running, follow the transfer that just ended. Compares
+ * records rather than counts, because the history is capped.
+ */
+export function getNextTransferView(
+  previous: MobileTransfer[],
+  next: MobileTransfer[]
+): TransferView | null {
+  const isActive = (transfer: MobileTransfer) =>
+    ACTIVE_TRANSFER_STATUSES.has(transfer.status)
+  const activeCount = next.filter(isActive).length
+  if (activeCount) {
+    return activeCount === previous.filter(isActive).length ? null : 'active'
+  }
+
+  const ended = next.find(transfer => {
+    const before = previous.find(item => item.id === transfer.id)
+    return !before || isActive(before)
+  })
+  if (!ended) return null
+  return ended.status === 'failed' ? 'failed' : 'completed'
+}
+
 export function getDownloadByteProgress(transfer: MobileTransfer) {
   const { totalBytes, completedBytes } = transfer
   if (

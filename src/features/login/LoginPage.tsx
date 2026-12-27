@@ -60,6 +60,7 @@ export default function LoginPage() {
           }}
         >
           <h1 className="access-page-title">{t('login.title')}</h1>
+          <p className="access-page-hint">{t('login.hint')}</p>
           <div className="login-modal-body">
             <SafeImage
               className="login-avatar-preview"

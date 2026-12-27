@@ -1,6 +1,8 @@
 export const zhCNIdentityMessages = {
   'login.title': '登录',
   'login.meta.title': '登录 | MostBox',
+  'login.hint':
+    '第一次用？自己取一个用户名和密码就行，不需要邮箱或手机号。密码忘了无法找回，请记好。',
   'login.username.placeholder': '用户名',
   'login.password.placeholder': '密码',
   'login.preview': '下一步',
@@ -32,6 +34,8 @@ export const zhCNIdentityMessages = {
 export const zhTWIdentityMessages = {
   'login.title': '登入',
   'login.meta.title': '登入 | MostBox',
+  'login.hint':
+    '第一次用？自己取一個使用者名稱和密碼就行，不需要電子郵件或手機號碼。密碼忘了無法找回，請記好。',
   'login.username.placeholder': '使用者名稱',
   'login.password.placeholder': '密碼',
   'login.preview': '下一步',
@@ -63,6 +67,8 @@ export const zhTWIdentityMessages = {
 export const enIdentityMessages = {
   'login.title': 'Sign in',
   'login.meta.title': 'Sign in | MostBox',
+  'login.hint':
+    "New here? Just make up a username and password. No email or phone number needed. A forgotten password can't be recovered, so keep it safe.",
   'login.username.placeholder': 'Username',
   'login.password.placeholder': 'Password',
   'login.preview': 'Next',

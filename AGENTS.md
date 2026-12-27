@@ -18,7 +18,7 @@ Web3 工具箱和以太坊钱包是独立工具，不参与聊天、文件传输
 
 ## 文档入口
 
-当前事实来源是代码、`README.md` 和 `docs/`（入口 `docs/README.md`）。
+当前事实来源是代码、`README.md`（英文首页）、`README.zh-CN.md`（完整中文说明）和 `docs/`（入口 `docs/README.md`）。
 
 | 需求                         | 阅读                                                             |
 | ---------------------------- | ---------------------------------------------------------------- |
@@ -29,7 +29,7 @@ Web3 工具箱和以太坊钱包是独立工具，不参与聊天、文件传输
 | 公共协议目标、独立实现与交接 | `docs/decentralization-plan.md`、`docs/protocol/README.md`       |
 | 客户端与发行范围             | `docs/roadmap.md`                                                |
 | Android / iOS                | `docs/mobile-android-alpha.md`、`docs/mobile-ios-feasibility.md` |
-| 发版流程与版本同步           | `README.md` 的 CI/CD 小节（发版前必读）                          |
+| 发版流程与版本同步           | `README.zh-CN.md` 的 CI/CD 小节（发版前必读）                    |
 
 官网、上架、备案与公司资质在私有仓库 `most-people/most.people`（本机通常为同级目录）。本仓库公开：不要复制公司证件、账号 ID、联系电话、订单号或审核往来，只引用文档路径。
 

@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   FileText,
   FolderInput,
   FolderOpen,
@@ -895,24 +896,30 @@ export default function CidPage() {
               className="cid-receiver-start ui-glass-surface ui-glass-surface-elevated"
               aria-labelledby="cid-client-title"
             >
-              <div className="cid-receiver-start-main">
-                <div className="cid-receiver-start-copy">
-                  <h2 id="cid-client-title">{t('cid.client.title')}</h2>
-                  <p>{t('cid.client.desc')}</p>
-                </div>
-                <div className="cid-receiver-start-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary cid-connect-remote-btn"
-                    onClick={openConnectPage}
-                  >
-                    <Server size={17} />
-                    {t('remote.title.connect')}
-                  </button>
-                </div>
+              <div className="cid-receiver-start-copy">
+                <h2 id="cid-client-title">{t('cid.client.title')}</h2>
+                <p>{t('cid.client.desc')}</p>
               </div>
 
               <ReceiverDownloadOption />
+
+              <div className="cid-receiver-installed">
+                <span>{t('cid.client.installed')}</span>
+                {!validationMessage && (
+                  <a href={mostLink} className="btn btn-secondary">
+                    <ExternalLink size={16} />
+                    {t('cid.client.openAction')}
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary cid-connect-remote-btn"
+                  onClick={openConnectPage}
+                >
+                  <Server size={16} />
+                  {t('remote.title.connect')}
+                </button>
+              </div>
             </section>
           )}
 
