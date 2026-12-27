@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   getDownloadByteProgress,
+  getNextTransferView,
   getTransferActions,
   getTransferQueueSummary,
   getTransferRuntimePolicy,
@@ -198,4 +199,48 @@ test('android foreground service is opt-in and explicit', () => {
     requiresForegroundService: true,
     transport: 'android-foreground-service',
   })
+})
+
+test('the transfer view follows the download that just ended', () => {
+  const at = (id: string, status: MobileTransfer['status']) => ({
+    ...transfer(status),
+    id,
+  })
+  const history = Array.from({ length: 20 }, (_, i) => at(`h${i}`, 'completed'))
+
+  // A new download starts, runs, then ends; the history stays at 20 records.
+  assert.equal(
+    getNextTransferView(history, [at('a', 'running'), ...history]),
+    'active'
+  )
+  assert.equal(
+    getNextTransferView([at('a', 'queued')], [at('a', 'running')]),
+    null
+  )
+  assert.equal(
+    getNextTransferView(
+      [at('a', 'running'), ...history],
+      [at('a', 'completed'), ...history.slice(0, 19)]
+    ),
+    'completed'
+  )
+  assert.equal(
+    getNextTransferView([at('a', 'running')], [at('a', 'failed')]),
+    'failed'
+  )
+  // Ended before the page saw it running.
+  assert.equal(
+    getNextTransferView(history, [at('b', 'completed'), ...history]),
+    'completed'
+  )
+  // Another one is still running; a cancelled record is gone; nothing changed.
+  assert.equal(
+    getNextTransferView(
+      [at('a', 'running'), at('b', 'running')],
+      [at('b', 'running'), at('a', 'completed')]
+    ),
+    'active'
+  )
+  assert.equal(getNextTransferView([at('a', 'running')], []), null)
+  assert.equal(getNextTransferView(history, history), null)
 })

@@ -1046,6 +1046,7 @@ function MostBoxApp() {
     setDownloadIntent(null)
     setDownloadLinkError('')
     setOpenDownloadAfterComplete(false)
+    openTransfers()
     try {
       await core.downloadLink({ link: intent.link })
       const holding = core
