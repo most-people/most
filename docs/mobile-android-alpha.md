@@ -86,6 +86,14 @@ node scripts/android-real-p2p-seed.mjs --handoff-check
 - Expo Web 在 Pixel 7 模拟下，`bsk click` 点 RN-web 按钮常无反应：先 `bsk focus @ref`，再 `bsk press Enter --ref @ref`；输入框里的 Enter 只会换行。
 - `bsk` 会话默认 5 分钟空闲后停止，长时间等待后需重新 `session start`。
 
+## 已知问题：蜂窝网络冷启动后打开链接慢
+
+2026-12-28 在 Redmi M2007J3SC / 电信 5G 上，应用未运行时点开链接，到连上种子的用时：`3742d534` 修复前 4 次为 18–31 秒，修复后 6 次为 11–39 秒。样本小、波动大，看不出改善。作为参照，iPhone 16 在 Wi-Fi 下（与种子同一局域网）6 次为 2.4–3.6 秒。
+
+时间主要花在打洞：hyperdht 6.37.0 的 `randomPunchInterval` 默认让两次随机打洞至少间隔 20 秒。没有试过缩短这个间隔。
+
+2026-12-28 负责人决定不急着修，未另开 issue。以后处理时：改动前后在同一蜂窝网络下交替测试，每种至少 30 次，并确认 Wi-Fi 下没有变慢。[验证状态](validation-status.md)中 2026-12-07 前后的蜂窝记录列有试过并撤回的做法，先看再动手。
+
 ## 单轮记录
 
 记录日期、Git 提交、包名、版本与构建号、APK 文件名及 SHA-256、签名证书指纹、设备型号/系统/ABI、网络/充电/息屏状态、测试 CID、原发布者退出确认、verifier 结果、重启/导出结果以及证据路径。只更新[验证状态](validation-status.md)中有证据的结论，商店发行前另测最终候选包。
