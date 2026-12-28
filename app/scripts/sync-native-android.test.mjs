@@ -10,6 +10,7 @@ import {
   applyKotlinPackageDeclaration,
   applyPlayReleaseSigningConfig,
   applySplashColorsXml,
+  applyLinkMainActivity,
   applySplashMainActivity,
   applySplashStringsXml,
   applySplashStylesXml,
@@ -468,6 +469,36 @@ class MainActivity : ReactActivity() {
       /SplashScreenManager\.registerOnActivity\(this\)\n\s+super\.onCreate\(null\)/
     )
     assert.equal(applySplashMainActivity(result), result)
+  })
+})
+
+describe('Android links', () => {
+  it('drops a replayed link and keeps a new one, idempotently', () => {
+    const mainActivity = `package most.box
+
+import android.os.Build
+import android.os.Bundle
+
+class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
+
+  override fun getMainComponentName(): String = "main"
+}
+`
+    const result = applyLinkMainActivity(mainActivity)
+    assert.match(result, /import android\.content\.Intent\nimport android\.os/)
+    assert.match(
+      result,
+      /intent = Intent\(Intent\.ACTION_MAIN\)\n {4}\}\n {4}super\.onCreate\(null\)\n {2}\}/
+    )
+    assert.match(
+      result,
+      /onNewIntent\(intent: Intent\) \{\n {4}setIntent\(intent\)\n {4}super\.onNewIntent\(intent\)\n {2}\}/
+    )
+    assert.equal(applyLinkMainActivity(result), result)
+    assert.throws(() => applyLinkMainActivity('class MainActivity'))
   })
 })
 
