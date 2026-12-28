@@ -957,3 +957,128 @@ it('mobile core reconnects after a network change', async t => {
   await sendTestMessage(desktop, channel, 'after the change')
   assert.ok(await waitFor(() => has('after the change'), 20000))
 })
+
+it(
+  'mobile core lists a folder link and downloads only the chosen files',
+  { timeout: 120000 },
+  async t => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-folder-')
+    )
+    const testnet = await createTestnet(3)
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap: testnet.bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+
+    const big = randomBytes(1536 * 1024)
+    const contents = {
+      'day1/a.txt': Buffer.from('first'),
+      'day1/b.txt': Buffer.from('nobody seeds this one'),
+      'day2/big.bin': big,
+      'day2/other.txt': Buffer.from('not chosen'),
+    }
+    const files = Object.entries(contents).map(([name, content]) => ({
+      path: `Trip/${name}`,
+      content,
+    }))
+    const folder = await desktop.publishCollection(files, 'Trip', {
+      seedChildFiles: false,
+    })
+    for (const file of files) {
+      if (file.path === 'Trip/day1/b.txt') continue
+      await desktop.publishFile(file.content, file.path)
+    }
+
+    const storagePath = path.join(directory, 'mobile')
+    const createMobile = () =>
+      new MobileP2PCore({
+        storagePath,
+        createSwarm: options =>
+          new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+      })
+    let mobile = createMobile()
+    await mobile.start()
+    nodes.push(mobile)
+
+    const { files: listed } = await mobile.inspectLink({ link: folder.link })
+    assert.deepEqual(
+      listed.map(file => [file.path, file.size, file.localAvailable]),
+      Object.entries(contents).map(([name, content]) => [
+        name,
+        content.byteLength,
+        false,
+      ])
+    )
+    // Looking at a folder keeps nothing and leaves its topic again.
+    assert.equal(mobile.listHoldings().length, 0)
+    // A large file has a dag-pb CID too, but is not a folder.
+    const bigFile = listed.find(file => file.path === 'day2/big.bin')
+    assert.deepEqual(
+      await mobile.inspectLink({ link: `most://${bigFile.cid}` }),
+      { files: null }
+    )
+
+    const pick = names =>
+      listed
+        .filter(file => names.includes(file.path))
+        .map(({ path: filePath, cid }) => ({ path: filePath, cid }))
+    const chosen = pick(['day1/a.txt', 'day1/b.txt', 'day2/big.bin'])
+    const { transfer } = await mobile.downloadLink({
+      link: folder.link,
+      selectedFiles: chosen,
+      timeout: 6000,
+    })
+    assert.equal(transfer.status, 'completed')
+    assert.deepEqual(transfer.unavailablePaths, ['day1/b.txt'])
+    assert.equal(mobile.getSnapshot().transfers.length, 1)
+    const held = mobile.listHoldings()
+    assert.deepEqual(
+      held.map(holding => holding.cid).sort(),
+      [...pick(['day1/a.txt', 'day2/big.bin']).map(file => file.cid)].sort()
+    )
+    const saved = held.find(holding => holding.cid === bigFile.cid)
+    assert.deepEqual(fs.readFileSync(saved.localPath), big)
+
+    // The other files can be fetched later through the same link.
+    const again = await mobile.inspectLink({ link: folder.link })
+    assert.deepEqual(
+      again.files.filter(file => file.localAvailable).map(file => file.path),
+      ['day1/a.txt', 'day2/big.bin']
+    )
+    await mobile.downloadLink({
+      link: folder.link,
+      selectedFiles: pick(['day2/other.txt']),
+    })
+    assert.equal(mobile.listHoldings().length, 3)
+
+    // Cancelling stops the file being fetched and keeps the finished ones.
+    const cancelled = mobile.downloadLink({
+      link: folder.link,
+      selectedFiles: pick(['day1/b.txt']),
+    })
+    const rejected = assert.rejects(cancelled, /Download cancelled/)
+    await new Promise(resolve => setTimeout(resolve, 500))
+    await mobile.cancelDownload({ cid: folder.cid })
+    await rejected
+    assert.equal(mobile.listHoldings().length, 3)
+
+    // The choice survives a restart, so a retry asks for the same files.
+    await mobile.stop()
+    mobile = createMobile()
+    await mobile.start()
+    nodes.push(mobile)
+    const restored = mobile
+      .getSnapshot()
+      .transfers.find(item => item.unavailablePaths)
+    assert.deepEqual(restored.selectedFiles, chosen)
+  }
+)

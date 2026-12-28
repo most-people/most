@@ -446,8 +446,7 @@ function MostBoxApp() {
     isNodeOnline && (!isRemote || currentSnapshot.node.authenticated === true)
   const { state: folderState, retry: retryFolderFiles } = useFolderFiles(
     core,
-    isRemote &&
-      currentSnapshot.node.authenticated === true &&
+    (isRemote ? currentSnapshot.node.authenticated === true : isNodeOnline) &&
       downloadIntent &&
       mayBeFolderCid(downloadIntent.cid)
       ? downloadIntent.link

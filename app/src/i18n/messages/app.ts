@@ -414,9 +414,9 @@ export const appMessages = {
     en: '{count} of {total} files selected, {size}',
   },
   'app.folder.local': {
-    'zh-CN': '节点已有',
-    'zh-TW': '節點已有',
-    en: 'On the node',
+    'zh-CN': '已有',
+    'zh-TW': '已有',
+    en: 'Already saved',
   },
   'app.folder.empty': {
     'zh-CN': '文件夹里没有文件。',

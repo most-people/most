@@ -3,6 +3,7 @@ import { stopBackgroundService } from './backgroundService'
 import { Platform } from 'react-native'
 import { Worklet } from 'react-native-bare-kit'
 import { COMMANDS, EVENTS } from '../../rpc-commands.mjs'
+import { getDownloadTimeout } from './downloadTimeout'
 import { DISTRIBUTION } from './storeFilePolicy'
 import type {
   CancelDownloadInput,
@@ -13,6 +14,8 @@ import type {
   DownloadLinkInput,
   ExportHoldingInput,
   ExportHoldingResult,
+  FolderFile,
+  InspectLinkInput,
   MobileCoreSnapshot,
   CreateChannelInput,
   LeaveChannelInput,
@@ -435,11 +438,24 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     await this.#ensureStarted()
     const result = await this.#request(
       COMMANDS.FILE_DOWNLOAD,
-      { link: input.link },
+      { link: input.link, selectedFiles: input.selectedFiles },
       [EVENTS.DOWNLOAD_SUCCESS],
-      900000
+      getDownloadTimeout(input)
     )
     return extractTransfer(result)
+  }
+
+  async inspectLink(input: InspectLinkInput): Promise<FolderFile[] | null> {
+    await this.#ensureStarted()
+    const result = asRecord(
+      await this.#request(
+        COMMANDS.FILE_INSPECT_LINK,
+        { link: input.link },
+        [EVENTS.LINK_INSPECTED],
+        90000
+      )
+    )
+    return Array.isArray(result.files) ? (result.files as FolderFile[]) : null
   }
 
   async cancelDownload(

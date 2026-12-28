@@ -25,6 +25,12 @@ import {
 import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
 import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
+  MAX_DIRECTORY_BLOCK_BYTES,
+  isDagPbCid,
+  listFolderFiles,
+  matchesDagPbCid,
+} from './folder-links.mjs'
+import {
   QUICK_SEND_KIND,
   QUICK_SEND_RECEIVED_FILE,
   QuickSendError,
@@ -164,6 +170,15 @@ const STREAM_READ_TIMEOUT = 10000
 // dropped connection); same value as the desktop SOURCE_STALL_RETRIES.
 const SOURCE_STALL_RETRIES = 3
 const FILE_WRITE_CHUNK_SIZE = 64 * 1024
+// Smallest chunk the importer splits files into; a dag-pb file is larger.
+const FILE_CHUNK_BYTES = 256 * 1024
+// Errors that mean no seed could deliver a file. In a folder the other files
+// go on; anything else (disk full, cancelled) stops the folder.
+const NO_USABLE_SEED_CODES = new Set([
+  'NO_SEED',
+  'CID_MISMATCH',
+  'SOURCE_STALLED',
+])
 const DOWNLOAD_POLL_INTERVAL_MIN = 500
 const DOWNLOAD_POLL_INTERVAL_MAX = 2000
 const DRIVE_UPDATE_INTERVAL = 2000
@@ -172,6 +187,7 @@ const TOPIC_LOOKUP_INTERVAL = 5000
 // docs/protocol/v2/discovery.md §4; same as server/src/config.js.
 const CHANNEL_JOIN_REFRESH_DELAYS = [5000, 15000, 30000, 60000]
 const PROGRESS_THROTTLE = 500
+const MAX_FILE_NAME_LENGTH = 180
 const HOLDINGS_FILE = 'node-holdings.json'
 const ACCOUNT_SYNC_FILE = 'account-sync.json'
 // Batch local changes (several channel or holding writes in a row) into one
@@ -286,9 +302,24 @@ function sanitizeFilename(name) {
   const cleaned = text
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
     .replace(/\s+/g, ' ')
-    .slice(0, 180)
+    .slice(0, MAX_FILE_NAME_LENGTH)
     .trim()
   return cleaned || 'mostbox-file'
+}
+
+// Files are saved flat, so the folder and subfolders become part of the name.
+// sanitizeFilename cuts long names at the end, which would lose the extension.
+function folderFileName(folderName, filePath) {
+  const fullName = `${folderName}/${filePath}`
+  return fullName.length <= MAX_FILE_NAME_LENGTH
+    ? fullName
+    : filePath.split('/').at(-1)
+}
+
+function noSeedError() {
+  const error = new Error('No online seed was found for this CID')
+  error.code = 'NO_SEED'
+  return error
 }
 
 function parseLinkUrl(value) {
@@ -620,6 +651,9 @@ export class MobileP2PCore {
   #drivePromises = new Map()
   #discoveries = new Map()
   #cancelledDownloads = new Set()
+  // Folder transfer id -> id of the file it is downloading now.
+  #folderChildIds = new Map()
+  #folderInspections = new Map()
   #channels = []
   #channelCores = new Map()
   #channelHistoryIndex = new Map()
@@ -1442,6 +1476,229 @@ export class MobileP2PCore {
 
   async downloadLink(input = {}, requestId = createId('download')) {
     this.#ensureReady()
+    if (Array.isArray(input.selectedFiles) && input.selectedFiles.length > 0) {
+      return this.#downloadFolder(input, requestId)
+    }
+    return this.#downloadFile(input, requestId, transfer =>
+      this.#upsertTransfer(transfer)
+    )
+  }
+
+  /**
+   * The files of a folder link as { path, cid, size, localAvailable }, or
+   * null when the link is a single file.
+   */
+  async inspectLink(input = {}) {
+    this.#ensureReady()
+    const { cid } = splitMostLink(input.link)
+    if (!isDagPbCid(cid)) return { files: null }
+    let inspection = this.#folderInspections.get(cid)
+    if (!inspection) {
+      inspection = this.#readFolder(
+        cid,
+        input.timeout || DOWNLOAD_DISCOVERY_TIMEOUT
+      ).finally(() => this.#folderInspections.delete(cid))
+      this.#folderInspections.set(cid, inspection)
+    }
+    const files = await inspection
+    return {
+      files:
+        files &&
+        files.map(file => ({ ...file, localAvailable: this.#holds(file.cid) })),
+    }
+  }
+
+  async #readFolder(cid, timeout) {
+    const requestId = createId('inspect')
+    const deadline = Date.now() + timeout
+    const triedKeys = new Set()
+    if (this.#holds(cid)) return null
+    await this.#joinCidTopic(cid)
+    try {
+      for (;;) {
+        const source = await this.#waitForRemoteCidDrive(
+          cid,
+          deadline - Date.now(),
+          requestId,
+          triedKeys
+        )
+        if (!source) throw noSeedError()
+        try {
+          const rootSize = Number(source.entry.value?.blob?.byteLength) || 0
+          // A folder's drive holds the directory block, a large file's drive
+          // the file itself, which never fits in one block.
+          if (rootSize > MAX_DIRECTORY_BLOCK_BYTES) return null
+          const blocks = new Map()
+          return await listFolderFiles(cid, async blockCid => {
+            if (!blocks.has(blockCid)) {
+              blocks.set(
+                blockCid,
+                await this.#readDirectoryBlock(
+                  source.drive,
+                  blockCid === cid ? `/${cid}` : `/.unixfs/${blockCid}`,
+                  blockCid,
+                  requestId
+                )
+              )
+            }
+            return blocks.get(blockCid)
+          })
+        } catch (err) {
+          if (err.code === 'FOLDER_TOO_LARGE') throw err
+          // Bytes that are not the root block, but too many for one chunk of
+          // a file: a file just above the chunk size.
+          if (
+            err.code === 'NOT_A_BLOCK' &&
+            err.cid === cid &&
+            err.size > FILE_CHUNK_BYTES
+          ) {
+            return null
+          }
+          this.#log(
+            'warn',
+            `Seed drive ${source.keyHex.slice(0, 16)} has no usable folder list for ${cid.slice(0, 16)}: ${err.message}`
+          )
+        } finally {
+          if (!source.local) await source.drive.close().catch(() => {})
+        }
+      }
+    } finally {
+      if (
+        !this.#activeDownloadCids.has(cid) &&
+        !this.#holdings.some(holding => holding.cid === cid)
+      ) {
+        await this.#leaveCidTopic(cid)
+      }
+    }
+  }
+
+  async #readDirectoryBlock(drive, driveKey, cid, requestId) {
+    const entry = await this.#waitForDriveEntry(
+      drive,
+      driveKey,
+      STREAM_READ_TIMEOUT,
+      requestId
+    )
+    const size = Number(entry?.value?.blob?.byteLength) || 0
+    if (!size) throw new Error(`Directory block not found: ${cid}`)
+    if (size > MAX_DIRECTORY_BLOCK_BYTES) {
+      throw new Error(`Directory block is too large: ${cid}`)
+    }
+    let timer = null
+    const block = await Promise.race([
+      drive.get(driveKey),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Directory block timed out: ${cid}`)),
+          STREAM_READ_TIMEOUT
+        )
+      }),
+    ]).finally(() => clearTimeout(timer))
+    if (!block || !(await matchesDagPbCid(cid, block))) {
+      const error = new Error(`Directory block CID mismatch: ${cid}`)
+      error.code = 'NOT_A_BLOCK'
+      error.cid = cid
+      error.size = size
+      throw error
+    }
+    return block
+  }
+
+  // Downloads the chosen files of a folder one by one, each by its own CID
+  // and with its own check, under one transfer. Files without a usable seed
+  // are listed in unavailablePaths; the others are kept.
+  async #downloadFolder(input, requestId) {
+    const { cid, fileName } = splitMostLink(input.link)
+    const selectedFiles = input.selectedFiles.map(file => ({
+      path: String(file.path || ''),
+      cid: getCidInfo(file.cid).cid,
+    }))
+    if (this.#activeDownloadCids.has(cid)) {
+      throw new Error('A download for this CID is already running')
+    }
+
+    this.#cancelledDownloads.delete(requestId)
+    const total = selectedFiles.length
+    const transfer = this.#upsertTransfer({
+      id: requestId,
+      kind: 'download',
+      status: 'running',
+      fileName,
+      cid,
+      link: buildMostLink(cid, fileName),
+      selectedFiles,
+      progress: 0,
+      message: 'Downloading file',
+    })
+    const unavailablePaths = []
+
+    this.#activeDownloadCids.add(cid)
+    try {
+      for (const [index, file] of selectedFiles.entries()) {
+        this.#assertDownloadActive(requestId)
+        const childId = `${requestId}_${index}`
+        this.#folderChildIds.set(requestId, childId)
+        let shown = -1
+        try {
+          await this.#downloadFile(
+            {
+              link: buildMostLink(
+                file.cid,
+                folderFileName(fileName, file.path)
+              ),
+              timeout: input.timeout,
+            },
+            childId,
+            child => {
+              const progress = Math.floor(
+                ((index + child.progress / 100) / total) * 100
+              )
+              if (child.status === 'running' && progress > shown) {
+                shown = progress
+                this.#patchTransfer(requestId, { progress })
+              }
+              return child
+            }
+          )
+        } catch (err) {
+          this.#assertDownloadActive(requestId)
+          if (!NO_USABLE_SEED_CODES.has(err.code)) throw err
+          unavailablePaths.push(file.path)
+        }
+      }
+      this.#assertDownloadActive(requestId)
+      if (unavailablePaths.length === total) throw noSeedError()
+
+      const completed = this.#upsertTransfer({
+        ...transfer,
+        status: 'completed',
+        progress: 100,
+        ...(unavailablePaths.length > 0 ? { unavailablePaths } : {}),
+        message:
+          unavailablePaths.length > 0
+            ? 'Downloaded without files that have no online seed'
+            : `Downloaded to ${this.#downloadPath}`,
+      })
+      return { transfer: completed, holding: null, savedPath: '' }
+    } catch (err) {
+      const failed = this.#upsertTransfer({
+        ...transfer,
+        status: 'failed',
+        progress: 0,
+        message: err instanceof Error ? err.message : 'Download failed',
+      })
+      this.#log('error', failed.message)
+      throw err
+    } finally {
+      this.#folderChildIds.delete(requestId)
+      this.#cancelledDownloads.delete(requestId)
+      this.#activeDownloadCids.delete(cid)
+    }
+  }
+
+  // `record` stores the state of the transfer; a file of a folder reports to
+  // the folder's transfer instead of having its own.
+  async #downloadFile(input, requestId, record) {
     const parsed = splitMostLink(input.link)
     const cid = parsed.cid
     const fileName = storeReceivedFileName(
@@ -1458,7 +1715,7 @@ export class MobileP2PCore {
     }
 
     this.#cancelledDownloads.delete(requestId)
-    const transfer = this.#upsertTransfer({
+    const transfer = record({
       id: requestId,
       kind: 'download',
       status: 'running',
@@ -1481,7 +1738,7 @@ export class MobileP2PCore {
       ) {
         await this.#joinCidTopic(cid)
         this.#claimHolding(existingHolding, { fileName, source: 'downloaded' })
-        const completed = this.#upsertTransfer({
+        const completed = record({
           ...transfer,
           status: 'completed',
           progress: 100,
@@ -1498,7 +1755,7 @@ export class MobileP2PCore {
 
       await this.#joinCidTopic(cid)
 
-      this.#upsertTransfer({
+      record({
         ...transfer,
         progress: 10,
         message: 'Finding peers',
@@ -1530,9 +1787,7 @@ export class MobileP2PCore {
         )
         stallRetriesSpent = false
         if (!source) {
-          throw (
-            sourceMismatch || new Error('No online seed was found for this CID')
-          )
+          throw sourceMismatch || noSeedError()
         }
         try {
           const entry = source.entry
@@ -1553,7 +1808,7 @@ export class MobileP2PCore {
             resumeBytes = 0
           }
 
-          this.#upsertTransfer({
+          record({
             ...transfer,
             progress: 20,
             phase: 'downloading',
@@ -1576,7 +1831,7 @@ export class MobileP2PCore {
               loaded = resumeBytes + nextLoaded
               if (totalBytes > 0) {
                 const progress = 20 + Math.round((loaded / totalBytes) * 60)
-                this.#upsertTransfer({
+                record({
                   ...transfer,
                   progress: Math.min(progress, 80),
                   completedBytes: loaded,
@@ -1611,7 +1866,7 @@ export class MobileP2PCore {
 
           this.#assertDownloadActive(requestId)
 
-          this.#upsertTransfer({
+          record({
             ...transfer,
             progress: 85,
             phase: 'verifying',
@@ -1649,6 +1904,7 @@ export class MobileP2PCore {
             sourceMismatch = new Error(
               `File content CID mismatch. Expected ${cid}, got ${downloaded.cid}.`
             )
+            sourceMismatch.code = 'CID_MISMATCH'
             this.#log(
               'warn',
               `Seed drive ${source.keyHex.slice(0, 16)} served wrong content for ${cid.slice(0, 16)}`
@@ -1683,7 +1939,7 @@ export class MobileP2PCore {
         source: 'downloaded',
       })
 
-      const completed = this.#upsertTransfer({
+      const completed = record({
         ...transfer,
         status: 'completed',
         progress: 100,
@@ -1712,7 +1968,7 @@ export class MobileP2PCore {
           })
         }
       }
-      const failed = this.#upsertTransfer({
+      const failed = record({
         ...transfer,
         status: 'failed',
         progress: 0,
@@ -1738,6 +1994,8 @@ export class MobileP2PCore {
 
     for (const transfer of transfers) {
       this.#cancelledDownloads.add(transfer.id)
+      const childId = this.#folderChildIds.get(transfer.id)
+      if (childId) this.#cancelledDownloads.add(childId)
       this.#patchTransfer(transfer.id, {
         status: 'failed',
         progress: 0,
@@ -3802,6 +4060,8 @@ export class MobileP2PCore {
       fileName: transfer.fileName,
       cid: transfer.cid,
       link: transfer.link,
+      selectedFiles: transfer.selectedFiles,
+      unavailablePaths: transfer.unavailablePaths,
       progress: transfer.progress,
       message: transfer.message,
       phase: transfer.phase ?? this.#transfers[index]?.phase,
@@ -3900,6 +4160,12 @@ export class MobileP2PCore {
                 : undefined,
             cid: typeof record.cid === 'string' ? record.cid : undefined,
             link: typeof record.link === 'string' ? record.link : undefined,
+            selectedFiles: Array.isArray(record.selectedFiles)
+              ? record.selectedFiles
+              : undefined,
+            unavailablePaths: Array.isArray(record.unavailablePaths)
+              ? record.unavailablePaths
+              : undefined,
             progress: interrupted
               ? 0
               : Math.max(0, Math.min(100, Number(record.progress) || 0)),
