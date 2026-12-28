@@ -129,6 +129,8 @@ import {
   releaseItem,
 } from './account-items.mjs'
 import {
+  getExpiredExports,
+  isPathInsideDirectory,
   getInternalHoldingCleanupPaths,
   getStrayDownloadPaths,
   removeHoldingRecord,
@@ -654,6 +656,11 @@ export class MobileP2PCore {
   // Folder transfer id -> id of the file it is downloading now.
   #folderChildIds = new Map()
   #folderInspections = new Map()
+  // CID -> { path, size, usedAt } of the files made by exportHolding.
+  #exports = new Map()
+  #runningExports = new Map()
+  // Copies saved by older versions that another app may be reading now.
+  #lentCopies = new Set()
   #channels = []
   #channelCores = new Map()
   #channelHistoryIndex = new Map()
@@ -861,6 +868,8 @@ export class MobileP2PCore {
 
     this.#transfers = this.#loadTransfers()
     this.#holdings = this.#loadHoldings()
+    this.#exports.clear()
+    this.#lentCopies.clear()
     this.#removeStrayDownloads()
     for (const holding of this.#holdings) {
       this.#seedStates.set(holding.cid, {
@@ -918,6 +927,9 @@ export class MobileP2PCore {
           })
         })
       }
+      this.#releaseSavedCopies(swarm).catch(err =>
+        this.#log('warn', `Failed to release saved copies: ${err.message}`)
+      )
     }
     const check = () => {
       if (this.#swarm !== swarm) return
@@ -1677,9 +1689,9 @@ export class MobileP2PCore {
         message:
           unavailablePaths.length > 0
             ? 'Downloaded without files that have no online seed'
-            : `Downloaded to ${this.#downloadPath}`,
+            : 'Downloaded and seeding',
       })
-      return { transfer: completed, holding: null, savedPath: '' }
+      return { transfer: completed, holding: null }
     } catch (err) {
       const failed = this.#upsertTransfer({
         ...transfer,
@@ -1748,7 +1760,6 @@ export class MobileP2PCore {
         return {
           transfer: completed,
           holding: this.#toMobileHolding(existingHolding),
-          savedPath: existingHolding.localPath || '',
           alreadyExists: true,
         }
       }
@@ -1768,7 +1779,6 @@ export class MobileP2PCore {
       const stalledKeys = new Map()
       let sourceMismatch = null
       let totalBytes = 0
-      let savePath = ''
       let downloaded = null
       // Set when a seed used up its stall retries: look for another seed
       // for one more stall timeout only, then fail with the stall instead
@@ -1799,7 +1809,6 @@ export class MobileP2PCore {
             tooLarge.code = 'FILE_SIZE_ERROR'
             throw tooLarge
           }
-          savePath = uniqueSavePath(this.#downloadPath, fileName)
           let resumeBytes = fileExists(tempPath)
             ? fs.statSync(tempPath).size
             : 0
@@ -1921,29 +1930,32 @@ export class MobileP2PCore {
       }
 
       this.#assertDownloadActive(requestId)
-      fs.renameSync(tempPath, savePath)
-
+      const savedSize = downloaded.size || totalBytes || 0
       if (!(await this.#hasLocalCidContent(drive, driveKey))) {
-        await pipeFileToDrive(savePath, drive, driveKey)
+        await pipeFileToDrive(tempPath, drive, driveKey)
+        if (!(await this.#hasLocalCidContent(drive, driveKey))) {
+          throw new Error('The downloaded file could not be stored')
+        }
       }
 
       await this.#joinCidTopic(cid)
-      const savedSize =
-        downloaded.size || totalBytes || fs.statSync(savePath).size || 0
       const holding = this.#upsertHolding({
         cid,
         fileName,
         size: savedSize,
         driveName,
-        localPath: savePath,
+        localPath: '',
         source: 'downloaded',
       })
+      // The drive holds the only copy; exportHolding makes a file on demand.
+      // Until the holding is recorded the cache lets a retry finish at once.
+      safeRm(tempPath)
 
       const completed = record({
         ...transfer,
         status: 'completed',
         progress: 100,
-        message: `Downloaded to ${savePath}`,
+        message: 'Downloaded and seeding',
         phase: 'completed',
         completedBytes: savedSize,
         totalBytes: savedSize,
@@ -1953,7 +1965,6 @@ export class MobileP2PCore {
       return {
         transfer: completed,
         holding: this.#toMobileHolding(holding),
-        savedPath: savePath,
       }
     } catch (err) {
       if (tempPath && this.#cancelledDownloads.has(requestId)) safeRm(tempPath)
@@ -2062,6 +2073,9 @@ export class MobileP2PCore {
     )) {
       if (fileExists(cleanupPath)) safeRm(cleanupPath)
     }
+    const exported = this.#exports.get(cid)
+    if (exported) safeRm(exported.path)
+    this.#exports.delete(cid)
 
     this.#removeHolding(cid)
     this.#skipKeepAll(cid)
@@ -2083,13 +2097,10 @@ export class MobileP2PCore {
       throw new Error('This CID is not available in local holdings')
     }
 
-    const { fileName: ownName, source } = this.#holdingView(existing)
+    const { fileName: ownName } = this.#holdingView(existing)
     const fileName = sanitizeFilename(input.fileName || ownName || cid)
-    let exportPath = existing.localPath || ''
-    let holding = existing
     const drive = await this.#getOrCreateDrive(driveName)
-    const driveKey = `/${cid}`
-    if (!(await this.#hasLocalCidContent(drive, driveKey))) {
+    if (!(await this.#hasLocalCidContent(drive, `/${cid}`))) {
       await this.#leaveCidTopic(cid)
       this.#setSeedState(cid, {
         status: 'error',
@@ -2099,47 +2110,104 @@ export class MobileP2PCore {
       throw new Error('Local Hyperdrive content is not available for export')
     }
 
-    const cachedContent = fileExists(exportPath)
-      ? await calculateCid({ filePath: exportPath }).catch(() => null)
-      : null
-
-    if (cachedContent?.cid !== cid) {
-      exportPath = uniqueSavePath(this.#downloadPath, fileName)
-      const tempPath = `${exportPath}.part`
-      safeRm(tempPath)
-
-      try {
-        await pipeDriveToFile(drive.createReadStream(driveKey), tempPath, {
-          timeout: STREAM_READ_TIMEOUT,
-        })
-
-        const exported = await calculateCid({ filePath: tempPath })
-        if (exported.cid !== cid) {
-          throw new Error(
-            `Exported file CID mismatch. Expected ${cid}, got ${exported.cid}.`
-          )
-        }
-
-        fs.renameSync(tempPath, exportPath)
-        holding = this.#upsertHolding({
-          ...existing,
-          source,
-          fileName,
-          size: exported.size || existing.size,
-          localPath: exportPath,
-        })
-      } catch (err) {
-        safeRm(tempPath)
-        throw err
-      }
+    let running = this.#runningExports.get(cid)
+    if (!running) {
+      running = this.#exportFile(existing, fileName, drive).finally(() =>
+        this.#runningExports.delete(cid)
+      )
+      this.#runningExports.set(cid, running)
     }
+    const { path: filePath, size } = await running
 
     this.#log('info', `Prepared ${fileName} for export`)
     return {
-      filePath: exportPath,
+      filePath,
       fileName,
-      size: holding.size,
-      holding: this.#toMobileHolding(holding),
+      size,
+      holding: this.#toMobileHolding(existing),
+    }
+  }
+
+  async #exportFile(holding, fileName, drive) {
+    const { cid } = holding
+    const { localPath } = holding
+    for (const filePath of [this.#exports.get(cid)?.path, localPath]) {
+      if (!fileExists(filePath)) continue
+      const cached = await calculateCid({ filePath }).catch(() => null)
+      if (cached?.cid !== cid) continue
+      // A copy saved by an older version is not an export: it stays until
+      // #releaseSavedCopies has verified the drive, at the next start.
+      if (filePath === localPath) this.#lentCopies.add(filePath)
+      else this.#recordExport(cid, filePath, cached.size)
+      return { path: filePath, size: cached.size }
+    }
+
+    // Named by CID while it is written: two files being exported at the same
+    // time may share a file name.
+    const tempPath = path.join(this.#downloadPath, `${cid}.export.part`)
+    safeRm(tempPath)
+    try {
+      await pipeDriveToFile(drive.createReadStream(`/${cid}`), tempPath, {
+        timeout: STREAM_READ_TIMEOUT,
+      })
+      const exported = await calculateCid({ filePath: tempPath })
+      if (exported.cid !== cid) {
+        throw new Error(
+          `Exported file CID mismatch. Expected ${cid}, got ${exported.cid}.`
+        )
+      }
+      const exportPath = uniqueSavePath(this.#downloadPath, fileName)
+      fs.renameSync(tempPath, exportPath)
+      this.#recordExport(cid, exportPath, exported.size)
+      return { path: exportPath, size: exported.size }
+    } catch (err) {
+      safeRm(tempPath)
+      throw err
+    }
+  }
+
+  #recordExport(cid, filePath, size) {
+    const usedAt = Date.now()
+    this.#exports.set(cid, { path: filePath, size, usedAt })
+    for (const oldCid of getExpiredExports(this.#exports, usedAt)) {
+      safeRm(this.#exports.get(oldCid).path)
+      this.#exports.delete(oldCid)
+    }
+  }
+
+  // Older versions kept every downloaded file twice: in the downloads folder
+  // and in the drive. Drop the first once the second is read back in full and
+  // gives the right CID; otherwise leave it, it may be the only good copy.
+  async #releaseSavedCopies(swarm) {
+    for (const { cid, driveName, localPath } of [...this.#holdings]) {
+      if (this.#swarm !== swarm) return
+      if (
+        !isPathInsideDirectory(localPath, this.#downloadPath, path) ||
+        !fileExists(localPath)
+      ) {
+        continue
+      }
+      const drive = await this.#getOrCreateDrive(driveName)
+      if (!(await this.#hasLocalCidContent(drive, `/${cid}`))) continue
+      const stored = await calculateCid({
+        stream: drive.createReadStream(`/${cid}`),
+      }).catch(() => null)
+      if (this.#swarm !== swarm) return
+      if (stored?.cid !== cid) {
+        this.#log(
+          'warn',
+          `Kept the saved copy of ${cid.slice(0, 16)}: the seeding copy could not be verified`
+        )
+        continue
+      }
+      const holding = this.#holdings.find(item => item.cid === cid)
+      if (holding?.localPath !== localPath || this.#lentCopies.has(localPath)) {
+        continue
+      }
+      holding.localPath = ''
+      this.#saveHoldings()
+      safeRm(localPath)
+      this.#log('info', `Released the saved copy of ${cid.slice(0, 16)}`)
     }
   }
 

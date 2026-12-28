@@ -234,6 +234,12 @@ async function readDevCidBytes(file: DocumentPickerAsset) {
   return b4a.from(base64, 'base64')
 }
 
+type SaveSource = {
+  filePath: string
+  mimeType: string
+  holding: MobileHolding
+}
+
 function getCoreStoragePath() {
   const baseUri =
     FileSystem.documentDirectory || FileSystem.cacheDirectory || ''
@@ -812,7 +818,18 @@ function MostBoxApp() {
         }
       }
       if (!file) return null
-      return await publishFileAsset(file, targetPath)
+      const result = await publishFileAsset(file, targetPath)
+      // The pickers copy the file into the app cache; the node has its own.
+      if (
+        Platform.OS !== 'web' &&
+        FileSystem.cacheDirectory &&
+        file.uri.startsWith(FileSystem.cacheDirectory)
+      ) {
+        await FileSystem.deleteAsync(file.uri, { idempotent: true }).catch(
+          () => {}
+        )
+      }
+      return result
     } finally {
       setPublishing(false)
     }
@@ -1391,11 +1408,35 @@ function MostBoxApp() {
     }
   }
 
+  // The user has the file now, so the copy made for saving can go. Chat shows
+  // images and plays voice from the same copies; the core limits those. A
+  // copy recorded in the holding is the core's to remove.
+  const releaseExportedFile = async ({
+    filePath,
+    mimeType,
+    holding,
+  }: SaveSource) => {
+    if (
+      holding.localPath === filePath ||
+      Platform.OS === 'web' ||
+      isRemote ||
+      /^(image|audio)\//.test(mimeType) ||
+      !filePath.startsWith(`${getCoreStoragePath()}/downloads/`)
+    ) {
+      return
+    }
+    await FileSystem.deleteAsync(toFileUri(filePath), {
+      idempotent: true,
+    }).catch(() => {})
+  }
+
   const handleSaveHolding = async (holding: MobileHolding) => {
     if (!guardReady()) return
     setExportingCid(holding.cid)
+    let saveSource: SaveSource | null = null
     try {
       const exported = await prepareHoldingFile(holding)
+      saveSource = exported
       if (Platform.OS === 'web') {
         triggerWebFile(exported.fileUri, exported.fileName)
         return
@@ -1462,6 +1503,9 @@ function MostBoxApp() {
           : t('app.file.saveFailedBody')
       )
     } finally {
+      if (saveSource) {
+        await releaseExportedFile(saveSource)
+      }
       setExportingCid(null)
     }
   }

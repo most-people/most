@@ -74,6 +74,7 @@ npm run build
 - 生产构建：`npm run build` 和 `npm run check:static-output` 通过后，打开 daemon 的 `/chat/`、`/file/`、`/docs/`；刷新后页面仍可交互，Scalar API 参考完成加载，控制台没有初始化错误。Electron 使用同一生产输出做窗口验收。
 - CID 边界：根项目和移动端测试均覆盖 UnixFS 文件大小的 2GiB、4GiB、10GiB 整数编码；既有空文件、小文件和跨块黄金 CID 必须保持一致。
 - 移动本地可用性：保留 holding 和 Hyperdrive entry，清除实际 blob；重启后状态为 error、`localAvailable: false`，不恢复种子 topic，不返回 `alreadyExists / completed`，也不能导出。重新发布同一内容后恢复完整副本和默认做种。零字节文件仍算有效完整内容。
+- 移动端只存一份：下载完成后只保留 Hyperdrive `/<cid>` 的副本；打开、分享和另存时才临时导出文件，导出后重算 CID。临时文件在启动时清除，运行中合计超过 256 MiB 时先删最大的（10 分钟内用过的除外）。旧版本多存的一份，只有在 `/<cid>` 读出并重算 CID 一致后才删除。
 - 缓存路径：导出时校验路径中的内容是否属于该 CID；路径内容被替换后，从 `/<cid>` 重建正确副本，不覆盖用户原路径。
 
 UnixFS 的 `protons-runtime` 7.x / 8.x 整数编码补丁由根项目和移动子包的 `postinstall` 自动应用。使用 `--ignore-scripts` 安装后，必须分别运行 `npm run postinstall` 和 `npm --prefix app run postinstall`，再计算 CID 或生成 Bare bundle。升级该依赖时必须重新验收补丁和黄金样本。

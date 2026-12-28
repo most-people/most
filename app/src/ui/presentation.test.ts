@@ -99,6 +99,10 @@ test('getFriendlyRemoteConnectionError localizes connection failures', () => {
 test('getTransferDisplayMessage localizes stable core states', () => {
   assert.equal(getTransferDisplayMessage('Finding peers'), '正在查找在线种子')
   assert.equal(
+    getTransferDisplayMessage('Downloaded and seeding'),
+    '下载完成，正在做种'
+  )
+  assert.equal(
     getTransferDisplayMessage('Downloaded to /private/data/example.pdf'),
     '下载完成，正在做种'
   )

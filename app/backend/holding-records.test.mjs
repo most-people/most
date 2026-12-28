@@ -2,6 +2,9 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import {
+  EXPORT_MIN_AGE,
+  MAX_EXPORT_BYTES,
+  getExpiredExports,
   getInternalHoldingCleanupPaths,
   getStrayDownloadPaths,
   isPathInsideDirectory,
@@ -165,5 +168,22 @@ describe('mobile stray downloads', () => {
     assert.deepEqual(getStrayDownloadPaths(['a.txt'], [], '/d', path.posix), [
       '/d/a.txt',
     ])
+  })
+})
+
+describe('mobile exported files', () => {
+  it('drops the largest old exports first, and only over the limit', () => {
+    const now = EXPORT_MIN_AGE * 2
+    const exports = new Map([
+      ['image', { size: 1000, usedAt: 0 }],
+      ['video', { size: MAX_EXPORT_BYTES, usedAt: 0 }],
+      ['clip', { size: 5000, usedAt: 0 }],
+    ])
+    assert.deepEqual(getExpiredExports(exports, now), ['video'])
+    exports.delete('video')
+    assert.deepEqual(getExpiredExports(exports, now), [])
+    // Still being saved or shared.
+    exports.set('movie', { size: MAX_EXPORT_BYTES * 4, usedAt: now })
+    assert.deepEqual(getExpiredExports(exports, now), ['clip', 'image'])
   })
 })
