@@ -964,6 +964,44 @@ export function applySplashMainActivity(source) {
   return next
 }
 
+// Android starts a killed app again with the link it was first opened with, and
+// delivers the link just tapped before JS listens for it.
+export function applyLinkMainActivity(source) {
+  if (source.includes('override fun onNewIntent')) return source
+  const next = source
+    .replace(
+      /^import android\.os\.Build[ \t]*$/m,
+      'import android.content.Intent\nimport android.os.Build'
+    )
+    .replace(
+      /^([ \t]*)super\.onCreate\(null\)[ \t]*\n([ \t]*)\}\n/m,
+      `$1// The link that first started the app was handled then; do not replay it.
+$1val replayed =
+$1  savedInstanceState != null ||
+$1    (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+$1if (replayed && intent.action == Intent.ACTION_VIEW) {
+$1  intent = Intent(Intent.ACTION_MAIN)
+$1}
+$1super.onCreate(null)
+$2}
+
+$2// Kept for getInitialURL: before JS is ready the url event is lost.
+$2override fun onNewIntent(intent: Intent) {
+$1setIntent(intent)
+$1super.onNewIntent(intent)
+$2}
+`
+    )
+  if (
+    !next.includes('import android.content.Intent') ||
+    !next.includes('override fun onNewIntent') ||
+    !next.includes('val replayed')
+  ) {
+    throw new Error('Unable to handle new links in MainActivity')
+  }
+  return next
+}
+
 const splashLayerDrawable = `<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
   <item android:drawable="@color/splashscreen_background"/>
@@ -1049,7 +1087,10 @@ async function syncSplashScreen() {
     throw new Error(`MainActivity is missing: ${mainActivityPath}`)
   }
   const mainActivity = fs.readFileSync(mainActivityPath, 'utf8')
-  writeIfChanged(mainActivityPath, applySplashMainActivity(mainActivity))
+  writeIfChanged(
+    mainActivityPath,
+    applyLinkMainActivity(applySplashMainActivity(mainActivity))
+  )
 }
 
 function writeIfChanged(filePath, content) {
