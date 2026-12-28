@@ -51,7 +51,8 @@ describe('WebSocket (integration)', { timeout: 30000 }, () => {
     })
 
     wss = new WebSocketServer({ noServer: true })
-    wss.on('connection', ws => {
+    wss.on('connection', (ws, req) => {
+      ws.isAdmin = result.isWebSocketAdmin(req)
       ws.on('error', () => {})
       ws.on('close', () => {
         cleanupWsSubscriptions(ws)

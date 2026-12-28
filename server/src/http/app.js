@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { verifyAuthHeader } from '../utils/auth.js'
@@ -10,6 +11,7 @@ import {
   normalizeRemoteInvites,
 } from '../node/config.js'
 import { createNodeLogger } from '../node/logs.js'
+import { createAdminPassword } from './adminPassword.js'
 import {
   getAllowedOrigins,
   getInvalidInviteResponse,
@@ -21,12 +23,13 @@ import {
   isPublicListenHost,
   isRemoteAccessRequest,
 } from './access.js'
-import { buildNodeStatus } from './nodeStatus.js'
+import { buildNodeStatus, withoutHoldings } from './nodeStatus.js'
 import {
   isPublicFileDownloadPath,
   requiresUserAuth,
   isAdminAccessApi,
   isAdminApi,
+  isAdminLoginApi,
 } from './routePolicy.js'
 import { registerStaticRoutes } from './staticFiles.js'
 import { registerChannelRoutes } from './routes/channelRoutes.js'
@@ -49,6 +52,15 @@ export function getDataPath(configStore = defaultConfigStore) {
   return configStore.getDataPath()
 }
 
+// Events about the whole node, for its administrator only.
+const ADMIN_EVENTS = new Set(['node:log', 'node:logs:cleared', 'seed:metrics'])
+// Events about one account's files, for that account and the administrator.
+const OWNER_EVENT_PREFIXES = ['publish:', 'download:', 'user:']
+
+function normalizeAddress(value) {
+  return String(value || '').toLowerCase()
+}
+
 // --- Hono 应用工厂 ---
 export function createApp(engine, options = {}) {
   const appPort = options.port || PORT
@@ -65,6 +77,21 @@ export function createApp(engine, options = {}) {
     options.allowedOrigins ?? process.env.MOSTBOX_ALLOWED_ORIGINS
   )
   const downloadTasks = createDownloadTaskRegistry(engine)
+  // With a password set no address is trusted, not even this computer's: a
+  // reverse proxy here can make any visitor look local.
+  const adminPassword = createAdminPassword(
+    options.adminPassword ?? process.env.MOSTBOX_ADMIN_PASSWORD
+  )
+
+  /** An invite for the administrator to use and to hand out. */
+  function ensureInvite() {
+    const [existing] = getRemoteInviteSet()
+    if (existing || options.remoteInvites !== undefined) return existing || ''
+    const invite = randomBytes(16).toString('hex')
+    const result = configStore.saveNodeConfigPatch({ remoteInvites: [invite] })
+    return result.success ? invite : ''
+  }
+
   function getRemoteInviteSet() {
     const invites =
       options.remoteInvites === undefined
@@ -79,17 +106,36 @@ export function createApp(engine, options = {}) {
   }
 
   function isRemoteRequest(c) {
-    return isRemoteAccessRequest({
+    return c.get('requestAccessMode') === 'remote'
+  }
+
+  function hasAllowedOrigin(c) {
+    return isAllowedRequestOrigin(
+      c.req.header('origin'),
+      allowedOrigins,
+      c.req.header('host')
+    )
+  }
+
+  function getRequestAccessMode(c) {
+    if (adminPassword) {
+      return hasAllowedOrigin(c) &&
+        adminPassword.verify(c.req.header('x-mostbox-admin'))
+        ? 'admin'
+        : 'remote'
+    }
+    const remote = isRemoteAccessRequest({
       origin: c.req.header('origin'),
       host: c.req.header('host'),
       local: isLocalRequest(c, { trustPrivateNetwork }),
       allowedOrigins,
     })
+    if (remote) return 'remote'
+    return isLocalRequest(c) ? 'loopback' : 'lan'
   }
 
-  function getRequestAccessMode(c) {
-    if (isRemoteRequest(c)) return 'remote'
-    return isLocalRequest(c) ? 'loopback' : 'lan'
+  function isAdminMode(accessMode) {
+    return accessMode === (adminPassword ? 'admin' : 'loopback')
   }
 
   function authMiddleware() {
@@ -98,7 +144,12 @@ export function createApp(engine, options = {}) {
       const accessMode = getRequestAccessMode(c)
       c.set('requestAccessMode', accessMode)
 
-      if (accessMode === 'remote') {
+      const signingInAsAdmin =
+        Boolean(adminPassword) &&
+        hasAllowedOrigin(c) &&
+        ((isAdminAccessApi(path) && c.req.method === 'GET') ||
+          (isAdminLoginApi(path) && c.req.method === 'POST'))
+      if (accessMode === 'remote' && !signingInAsAdmin) {
         if (!isValidInvite(c)) return getInvalidInviteResponse(c)
       }
 
@@ -132,13 +183,26 @@ export function createApp(engine, options = {}) {
       }
 
       if (isAdminApi(path)) {
-        if (isAdminAccessApi(path) && c.req.method === 'GET') {
+        if (
+          signingInAsAdmin ||
+          (isAdminAccessApi(path) && c.req.method === 'GET')
+        ) {
           await next()
           return
         }
 
-        // Node administration is for the person at this computer only.
-        if (accessMode !== 'loopback') {
+        // Node administration is for the person at this computer only, or for
+        // whoever has the administration password when one is set.
+        if (adminPassword && !isAdminMode(accessMode)) {
+          return c.json(
+            {
+              error: 'Administration password required',
+              code: 'ADMIN_LOGIN_REQUIRED',
+            },
+            401
+          )
+        }
+        if (!isAdminMode(accessMode)) {
           return c.json(
             {
               error: 'Node administration is limited to loopback requests',
@@ -162,12 +226,29 @@ export function createApp(engine, options = {}) {
   // WebSocket 广播
   const channelSubscriptions = new Map()
 
+  function mayReceive(client, event, owner) {
+    if (client.isAdmin) return true
+    if (ADMIN_EVENTS.has(event)) return false
+    if (OWNER_EVENT_PREFIXES.some(prefix => event.startsWith(prefix))) {
+      return Boolean(owner) && normalizeAddress(client.userAddress) === owner
+    }
+    return true
+  }
+
   function wsBroadcast(event, data) {
-    const payload = JSON.stringify({ event, data })
+    const fullPayload = JSON.stringify({ event, data })
+    const publicPayload =
+      event === 'node:status'
+        ? JSON.stringify({ event, data: withoutHoldings(data) })
+        : fullPayload
+    const owner = normalizeAddress(
+      data?.ownerAddress || engine.getDownloadOwner?.(data?.taskId)
+    )
     const wss = wssRef.current
     if (wss) {
       wss.clients.forEach(client => {
-        if (client.readyState === 1) {
+        if (client.readyState === 1 && mayReceive(client, event, owner)) {
+          const payload = client.isAdmin ? fullPayload : publicPayload
           try {
             client.send(payload)
           } catch (err) {
@@ -276,12 +357,15 @@ export function createApp(engine, options = {}) {
     ) {
       return false
     }
-    const remote = isRemoteAccessRequest({
-      origin: req.headers.origin,
-      host: req.headers.host,
-      local: isLocalUpgradeRequest(req, { trustPrivateNetwork }),
-      allowedOrigins,
-    })
+    if (isWebSocketAdmin(req)) return true
+    const remote =
+      Boolean(adminPassword) ||
+      isRemoteAccessRequest({
+        origin: req.headers.origin,
+        host: req.headers.host,
+        local: isLocalUpgradeRequest(req, { trustPrivateNetwork }),
+        allowedOrigins,
+      })
     if (!remote) return true
 
     const wsInviteSet = new Set(configStore.getNodeConfig().remoteInvites)
@@ -290,6 +374,22 @@ export function createApp(engine, options = {}) {
     }
 
     return Boolean(getWebSocketUserAddress(req))
+  }
+
+  /** Whether a socket may see the whole node; same rule as for requests. */
+  function isWebSocketAdmin(req) {
+    if (
+      !isAllowedRequestOrigin(
+        req.headers.origin,
+        allowedOrigins,
+        req.headers.host
+      )
+    ) {
+      return false
+    }
+    if (!adminPassword) return isLocalUpgradeRequest(req)
+    const url = new URL(req.url, `http://localhost:${appPort}`)
+    return adminPassword.verify(url.searchParams.get('admin'))
   }
 
   function getWebSocketUserAddress(req) {
@@ -358,6 +458,9 @@ export function createApp(engine, options = {}) {
     getDataPath,
     getRemoteInviteSet,
     isRemoteRequest,
+    isAdminMode,
+    adminPassword,
+    ensureInvite,
     appendNodeLog,
     broadcastNodeStatus,
     wsBroadcast,
@@ -376,6 +479,8 @@ export function createApp(engine, options = {}) {
   registerChannelRoutes(app, { engine })
   registerStaticRoutes(app)
 
+  if (adminPassword) ensureInvite()
+
   return {
     app,
     wsBroadcast,
@@ -387,6 +492,7 @@ export function createApp(engine, options = {}) {
     cleanupWsSubscriptions,
     validateWebSocketRequest,
     getWebSocketUserAddress,
+    isWebSocketAdmin,
     downloadTasks,
   }
 }

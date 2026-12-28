@@ -53,6 +53,7 @@ wssRef.current = createWebSocketServer({
   serverInstance: server,
   validateWebSocketRequest: runtime.validateWebSocketRequest,
   getWebSocketUserAddress: runtime.getWebSocketUserAddress,
+  isWebSocketAdmin: runtime.isWebSocketAdmin,
   subscribeToChannel: runtime.subscribeToChannel,
   unsubscribeFromChannel: runtime.unsubscribeFromChannel,
   cleanupWsSubscriptions: runtime.cleanupWsSubscriptions,

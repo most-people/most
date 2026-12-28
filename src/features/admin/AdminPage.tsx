@@ -32,6 +32,7 @@ import {
   Download,
   FileText,
   HardDrive,
+  LogOut,
   RefreshCw,
   Save,
   Server,
@@ -39,11 +40,18 @@ import {
   Trash2,
   Wifi,
 } from 'lucide-react'
-import { api, getAuthenticatedWebSocketUrl } from '~server/src/utils/api'
+import {
+  api,
+  getApiErrorPayload,
+  getAuthenticatedWebSocketUrl,
+  getBackendUrlExport,
+  signOutNodeAdmin,
+} from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { MarketingHeader } from '~/components/MarketingHeader'
+import { NodePasswordForm } from '~/components/NodePasswordForm'
 import { SegmentedControl, SelectControl } from '~/components/ui'
 import { useI18n, type Locale, type MessageKey } from '~/lib/i18n'
 import { formatBytes, shortAddress } from '~/lib/format'
@@ -167,8 +175,10 @@ interface AdminUserData {
 }
 
 interface AdminAccess {
-  mode: 'loopback' | 'lan' | 'remote'
+  mode: 'loopback' | 'lan' | 'remote' | 'admin'
   authorized: boolean
+  /** The node has an administration password. */
+  passwordRequired?: boolean
 }
 
 const EMPTY_STATUS: NodeStatus | null = null
@@ -602,7 +612,8 @@ export default function AdminPage() {
   }, [status])
 
   const holdings = status?.holdings || EMPTY_HOLDINGS
-  const isRemoteAdmin = adminAccess?.mode === 'remote'
+  const hasNodePassword = adminAccess?.passwordRequired === true
+  const isRemoteAdmin = adminAccess?.mode === 'remote' && !hasNodePassword
   const isLanAdmin = adminAccess?.mode === 'lan'
   const isAdminAuthorized = adminAccess?.authorized === true
   const userColumns = useMemo<ColumnDef<AdminTableFeatures, AdminUserData>[]>(
@@ -836,6 +847,7 @@ export default function AdminPage() {
       setError('')
       return true
     } catch (err) {
+      if (await askPasswordAgain(err)) return false
       const message = await getApiErrorMessage(err, t('admin.error.readStatus'))
       setError(message)
       addToast(message, 'error')
@@ -888,6 +900,23 @@ export default function AdminPage() {
     }
   }
 
+  // The session ended (12 hours, or the node restarted): show the form again.
+  const askPasswordAgain = async (err: unknown) => {
+    const { code } = await getApiErrorPayload(err)
+    if (code !== 'ADMIN_LOGIN_REQUIRED') return false
+    await loadAdminAccess()
+    return true
+  }
+
+  const signOut = async () => {
+    try {
+      await signOutNodeAdmin()
+    } catch {
+      // The session is gone from this browser either way.
+    }
+    await loadAdminAccess()
+  }
+
   const saveConfig = async () => {
     if (!requireBackendReady()) return
     setIsSavingConfig(true)
@@ -918,6 +947,7 @@ export default function AdminPage() {
       await loadStatus()
       await loadLogs()
     } catch (err) {
+      if (await askPasswordAgain(err)) return
       const message = await getApiErrorMessage(err, t('admin.error.saveConfig'))
       addToast(message, 'error')
       setError(message)
@@ -1022,7 +1052,9 @@ export default function AdminPage() {
     let ws: WebSocket | null = null
     let cancelled = false
     ;(async () => {
-      ws = new WebSocket(await getAuthenticatedWebSocketUrl('/ws'))
+      ws = new WebSocket(
+        await getAuthenticatedWebSocketUrl('/ws', { admin: true })
+      )
       if (cancelled) {
         ws.close()
         return
@@ -1082,6 +1114,12 @@ export default function AdminPage() {
               <RefreshCw size={16} />
               {t('admin.action.refresh')}
             </button>
+            {adminAccess?.mode === 'admin' && (
+              <button className="btn btn-secondary" onClick={signOut}>
+                <LogOut size={16} />
+                {t('nodePassword.signOut')}
+              </button>
+            )}
           </div>
         </header>
 
@@ -1090,6 +1128,16 @@ export default function AdminPage() {
             <Server size={20} />
             <span>{t('admin.error.localDaemonDisconnected')}</span>
           </section>
+        )}
+
+        {hasNodePassword && !isAdminAuthorized && (
+          <NodePasswordForm
+            url={getBackendUrlExport() || window.location.origin}
+            onSignedIn={async () => {
+              setError('')
+              await loadAdminAccess()
+            }}
+          />
         )}
 
         {isRemoteAdmin && (
@@ -1243,6 +1291,7 @@ export default function AdminPage() {
                     <input
                       className="input"
                       value={configForm.dataPath}
+                      disabled={hasNodePassword}
                       onChange={event =>
                         setConfigForm(prev => ({
                           ...prev,

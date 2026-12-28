@@ -5,6 +5,7 @@ const STORAGE_KEY = 'mostbox_backend_url'
 const INVITE_STORAGE_KEY = 'mostbox_backend_invite'
 const REMOTE_NODES_KEY = 'mostbox_remote_nodes'
 const DISCONNECTED_STORAGE_KEY = 'mostbox_backend_disconnected'
+const ADMIN_SESSION_KEY = 'mostbox_node_admin:'
 const LOCALHOST_BACKEND_URL = 'http://localhost:1976'
 const MAX_REMOTE_NODES = 8
 
@@ -264,6 +265,18 @@ function shouldAttachBackendInvite(url = getBackendUrl()) {
   return Boolean(getBackendInvite()) && !isLocalBackendUrl(url)
 }
 
+function getAdminSessionKey(url) {
+  return (
+    ADMIN_SESSION_KEY + normalizeBackendUrl(url || getSameOriginBackendUrl())
+  )
+}
+
+// Kept for this browser tab only, and per node, so it never reaches another.
+function getAdminToken(url = getBackendUrl()) {
+  if (typeof sessionStorage === 'undefined') return ''
+  return sessionStorage.getItem(getAdminSessionKey(url)) || ''
+}
+
 function getStoredIdentity() {
   if (typeof window === 'undefined') return null
   try {
@@ -321,6 +334,8 @@ function createApiInstance() {
           if (invite && shouldAttachBackendInvite(request.url)) {
             headers.set('x-mostbox-invite', invite)
           }
+          const adminToken = getAdminToken()
+          if (adminToken) headers.set('x-mostbox-admin', adminToken)
 
           const identity = getStoredIdentity()
           if (identity?.device?.cert) {
@@ -531,7 +546,10 @@ export async function getApiRequestHeaders(method = 'GET', path = '/') {
   return headers
 }
 
-export async function getAuthenticatedWebSocketUrl(path = '/ws') {
+export async function getAuthenticatedWebSocketUrl(
+  path = '/ws',
+  { admin = false } = {}
+) {
   if (typeof window === 'undefined') return normalizePath(path)
 
   const base = getBackendUrl() || window.location.origin
@@ -541,6 +559,8 @@ export async function getAuthenticatedWebSocketUrl(path = '/ws') {
   if (invite && shouldAttachBackendInvite(url.toString())) {
     url.searchParams.set('invite', invite)
   }
+  const adminToken = admin ? getAdminToken() : ''
+  if (adminToken) url.searchParams.set('admin', adminToken)
 
   const identity = getStoredIdentity()
   if (identity?.device?.cert) {
@@ -857,6 +877,49 @@ export async function fetchNodeVersion({ url, invite = '', signal }) {
     }
   } catch {
     return { reachable: false, version: null }
+  }
+}
+
+/**
+ * Signs in to a node with its administration password. The session is kept
+ * for this tab; the invite is for the lasting connection.
+ * @param {{ url: string, password: string }} options
+ * @returns {Promise<{ ok: true, invite: string } | { ok: false, code?: string }>}
+ */
+export async function signInNodeAdmin({ url, password }) {
+  try {
+    const res = await fetch(`${normalizeBackendUrl(url)}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password }),
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!res.ok) return { ok: false, code: await readErrorCode(res) }
+    const data = await res.json()
+    sessionStorage.setItem(getAdminSessionKey(url), data.token)
+    return { ok: true, invite: data.invite }
+  } catch {
+    return { ok: false }
+  }
+}
+
+export async function signOutNodeAdmin() {
+  try {
+    await api.delete('/api/admin/login')
+  } finally {
+    sessionStorage.removeItem(getAdminSessionKey(getBackendUrl()))
+  }
+}
+
+/** Whether a node is protected by an administration password. */
+export async function needsNodePassword(url, signal) {
+  try {
+    const res = await fetch(`${normalizeBackendUrl(url)}/api/admin/access`, {
+      signal,
+    })
+    return res.ok && (await res.json())?.passwordRequired === true
+  } catch {
+    return false
   }
 }
 

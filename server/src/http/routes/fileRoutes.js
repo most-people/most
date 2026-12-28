@@ -49,11 +49,15 @@ function startDownloadTask(
     .catch(err => {
       downloadTasks?.remove(taskId)
       if (err.message === 'Download cancelled') {
-        wsBroadcast('download:cancelled', { taskId })
+        wsBroadcast('download:cancelled', {
+          taskId,
+          ownerAddress: options.ownerAddress,
+        })
       } else {
         appendDownloadErrorLog(appendNodeLog, err, { ...context, taskId })
         wsBroadcast('download:error', {
           taskId,
+          ownerAddress: options.ownerAddress,
           error: err.message,
           code: err.code || 'UNKNOWN',
           errorCode: err.errorCode,

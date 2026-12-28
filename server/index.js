@@ -282,6 +282,7 @@ export function createWebSocketServer({
   serverInstance,
   validateWebSocketRequest,
   getWebSocketUserAddress,
+  isWebSocketAdmin,
   subscribeToChannel,
   unsubscribeFromChannel,
   cleanupWsSubscriptions,
@@ -291,6 +292,7 @@ export function createWebSocketServer({
 
   wss.on('connection', (ws, req) => {
     ws.userAddress = getWebSocketUserAddress(req)
+    ws.isAdmin = isWebSocketAdmin?.(req) === true
     ws.presenceSourceId = `ws:${++wsConnectionCounter}`
     ws.on('error', () => {})
     ws.on('close', () => {
@@ -501,6 +503,7 @@ export async function main() {
     serverInstance: serverInstanceRef.current,
     validateWebSocketRequest: appRuntime.validateWebSocketRequest,
     getWebSocketUserAddress: appRuntime.getWebSocketUserAddress,
+    isWebSocketAdmin: appRuntime.isWebSocketAdmin,
     subscribeToChannel: appRuntime.subscribeToChannel,
     unsubscribeFromChannel: appRuntime.unsubscribeFromChannel,
     cleanupWsSubscriptions: appRuntime.cleanupWsSubscriptions,

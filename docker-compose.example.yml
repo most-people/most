@@ -6,5 +6,8 @@ services:
     restart: unless-stopped
     environment:
       HOME: /data
+      # Optional, after 0.9.3: ask for this password (8+ characters) or an
+      # invite code from every address, including the local network.
+      # MOSTBOX_ADMIN_PASSWORD: change-me-to-a-long-password
     volumes:
       - /vol1/docker/mostbox/home:/data
