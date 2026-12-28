@@ -5,6 +5,7 @@ import {
   channelDisplayName,
   channelLabel,
   channelShareText,
+  addJoinedChannel,
   getJoinedChannels,
   normalizeHiddenConversations,
   normalizeConversationState,
@@ -83,6 +84,19 @@ test('channels show and share the handle people type, never a private credential
   const [again] = getJoinedChannels([pub])
   assert.equal(again.handle, 'general')
   assert.equal(channelDisplayName(again), '#general')
+})
+
+test('a joined channel shows its handle, also over an earlier entry without one', () => {
+  const id = 'a'.repeat(64)
+  const [other] = getJoinedChannels([
+    { channelKey: 'b'.repeat(64), channelId: 'pinned', pinned: true },
+  ])
+  const [placeholder] = getJoinedChannels([{ channelKey: id }])
+  const joined = { channelKey: id, channelId: 'general', public: true }
+  for (const before of [[other], [other, placeholder]]) {
+    const after = addJoinedChannel(before, joined)
+    assert.deepEqual(after.map(channelDisplayName), ['#pinned', '#general'])
+  }
 })
 
 const aliceMessage = (timestamp: number, content = 'Hello'): ChatMessage => ({
