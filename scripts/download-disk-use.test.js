@@ -69,12 +69,12 @@ it(
       await desktop.downloadFile(link, null, { timeout: 60000 })
       await mobile.downloadLink({ link, timeout: 60000 })
     }
-    // The phone also keeps the file itself, so it can be opened.
-    const files = directoryBytes(path.join(dataPath('mobile'), 'downloads'))
-    assert.equal(files, total)
+    // The phone keeps no second, openable copy either.
+    const downloads = path.join(dataPath('mobile'), 'downloads')
+    assert.equal(fs.existsSync(downloads) ? directoryBytes(downloads) : 0, 0)
     const stored = {
       desktop: directoryBytes(dataPath('desktop')) / total,
-      mobile: (directoryBytes(dataPath('mobile')) - files) / total,
+      mobile: directoryBytes(dataPath('mobile')) / total,
     }
     t.diagnostic(`stored copies: ${JSON.stringify(stored)}`)
     assert.ok(stored.desktop < 1.5, `desktop stores ${stored.desktop} copies`)
@@ -98,8 +98,7 @@ it(
       `left after deleting all but one file: ${JSON.stringify(left)}`
     )
     assert.ok(left.desktop < 2, `desktop still stores ${left.desktop} files`)
-    // One more than desktop: the phone's own openable copy of the kept file.
-    assert.ok(left.mobile < 3, `mobile still stores ${left.mobile} files`)
+    assert.ok(left.mobile < 2, `mobile still stores ${left.mobile} files`)
 
     const { buffer } = await desktop.readFileRaw(kept.cid)
     assert.ok(buffer.equals(kept.content))
