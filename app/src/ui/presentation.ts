@@ -22,6 +22,8 @@ const TRANSFER_MESSAGE_KEYS: Record<string, MessageKey> = {
   'Starting remote download': 'core.transfer.remoteStartingDownload',
   'Downloaded and seeding on remote node':
     'core.transfer.remoteDownloadedSeeding',
+  'Downloaded without files that have no online seed':
+    'core.transfer.remotePartial',
   'Cancelling remote download': 'core.transfer.remoteCancelling',
 }
 
@@ -56,9 +58,14 @@ export function getFriendlyCoreError(
   locale: Locale = DEFAULT_LOCALE
 ) {
   const message = error instanceof Error ? error.message : String(error || '')
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String(error.code || '')
+      : ''
   const normalized = message.toLowerCase()
 
   if (
+    code === 'PEER_NOT_FOUND' ||
     normalized.includes('no online seed') ||
     normalized.includes('no file data was found') ||
     (normalized.includes('timed out') && normalized.includes('file.download'))

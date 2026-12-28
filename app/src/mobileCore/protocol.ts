@@ -36,6 +36,17 @@ export function getCidTopicDigest(cid: string) {
   return CID.parse(cid).multihash.digest
 }
 
+const DAG_PB_CODE = 0x70
+
+/** A dag-pb CID is a folder or a large file; a raw CID is always a file. */
+export function mayBeFolderCid(cid: string) {
+  try {
+    return CID.parse(cid).code === DAG_PB_CODE
+  } catch {
+    return false
+  }
+}
+
 const FILE_TOPIC_LABEL = utf8ToBytes('most/v2/topic/file\0')
 
 /** Protocol v2 file topic: H("topic/file", digest) (v2/file-privacy.md §3). */

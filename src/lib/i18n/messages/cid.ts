@@ -71,6 +71,9 @@ export const zhCNCidMessages = {
   'cid.collectionSummaryLocal':
     '共 {fileCount} 个文件，全部已在本机并继续做种。',
   'cid.collectionSelectionTitle': '选择要下载的文件',
+  'cid.collectionSelected': '已选 {count}/{total} 个文件，共 {size}',
+  'cid.collectionSelectAll': '全选',
+  'cid.collectionSelectNone': '全不选',
   'cid.collectionChildLocal': '文件库已有',
   'cid.collectionChildDownloadCheck': '下载时检查',
   'cid.status.startingDownload': '正在创建下载任务。',
@@ -201,6 +204,9 @@ export const zhTWCidMessages = {
   'cid.collectionSummaryLocal':
     '共 {fileCount} 個檔案，全部已在本機並繼續做種。',
   'cid.collectionSelectionTitle': '選擇要下載的檔案',
+  'cid.collectionSelected': '已選 {count}/{total} 個檔案，共 {size}',
+  'cid.collectionSelectAll': '全選',
+  'cid.collectionSelectNone': '全不選',
   'cid.collectionChildLocal': '檔案庫已有',
   'cid.collectionChildDownloadCheck': '下載時檢查',
   'cid.status.startingDownload': '正在建立下載任務。',
@@ -342,6 +348,9 @@ export const enCidMessages = {
   'cid.collectionSummaryLocal':
     '{fileCount} files total. All are on this device and continue seeding.',
   'cid.collectionSelectionTitle': 'Choose files to download',
+  'cid.collectionSelected': '{count} of {total} files selected, {size}',
+  'cid.collectionSelectAll': 'Select all',
+  'cid.collectionSelectNone': 'Select none',
   'cid.collectionChildLocal': 'Already in library',
   'cid.collectionChildDownloadCheck': 'Check on download',
   'cid.status.startingDownload': 'Creating the download task.',

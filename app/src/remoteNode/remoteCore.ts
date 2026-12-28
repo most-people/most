@@ -12,6 +12,8 @@ import type {
   DownloadLinkInput,
   ExportHoldingInput,
   ExportHoldingResult,
+  FolderFile,
+  InspectLinkInput,
   MobileCoreSnapshot,
   MobileHolding,
   MobileIdentity,
@@ -32,6 +34,7 @@ import { cacheMatchesCid } from './remoteCache'
 import {
   asRecord,
   applyRemoteDownloadEvent,
+  normalizeFolderFiles,
   normalizeRemoteDownloadTask,
   normalizeRemoteHolding,
   readNumber,
@@ -41,9 +44,13 @@ import {
 
 const REQUEST_TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 15 * 60_000
+// How long the node may look for a seeder before the file list fails.
+const INSPECT_TIMEOUT_MS = 60_000
+const INSPECT_REQUEST_GRACE_MS = 5_000
 const FILE_READ_CHUNK_BYTES = 256 * 1024
 type DownloadWaiter = {
-  cid: string
+  /** What must be held for the download to count as done. */
+  cids: string[]
   resolve: (transfer: MobileTransfer) => void
   reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
@@ -294,9 +301,26 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     }
   }
 
+  async inspectLink(input: InspectLinkInput): Promise<FolderFile[] | null> {
+    await this.#ensureAuthenticated()
+    return normalizeFolderFiles(
+      await this.#requestJson(
+        'POST',
+        '/api/download/check',
+        { link: input.link, timeout: INSPECT_TIMEOUT_MS },
+        INSPECT_TIMEOUT_MS + INSPECT_REQUEST_GRACE_MS
+      )
+    )
+  }
+
   async downloadLink(input: DownloadLinkInput) {
     await this.#ensureAuthenticated()
     const parsed = parseMostLink(input.link)
+    const { selectedFiles } = input
+    // The node reads an empty selection as the whole folder.
+    if (selectedFiles && selectedFiles.length === 0) {
+      throw createRemoteError('No files were selected', 'EMPTY_SELECTION')
+    }
     const provisionalId = createId('remote_download')
     const transfer: MobileTransfer = {
       id: provisionalId,
@@ -305,6 +329,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       fileName: parsed.fileName,
       cid: parsed.cid,
       link: input.link,
+      ...(selectedFiles ? { selectedFiles } : {}),
       progress: 0,
       message: 'Starting remote download',
     }
@@ -316,11 +341,20 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
         await this.#requestJson('POST', '/api/download', {
           link: input.link,
           background: true,
+          ...(selectedFiles
+            ? { selectedPaths: selectedFiles.map(file => file.path) }
+            : {}),
         })
       )
       const taskId = readString(result, 'taskId')
       if (taskId) transfer.id = taskId
-      if (result.localAvailable === true || result.alreadyExists === true) {
+      // A folder whose files are all on the node comes back with its files
+      // and no background task.
+      if (
+        result.localAvailable === true ||
+        result.alreadyExists === true ||
+        Array.isArray(result.files)
+      ) {
         transfer.status = 'completed'
         transfer.progress = 100
         transfer.message = 'Downloaded and seeding on remote node'
@@ -337,7 +371,10 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       transfer.status = 'running'
       transfer.message = 'Finding peers'
       this.#emit()
-      return await this.#waitForDownload(taskId, parsed.cid)
+      return await this.#waitForDownload(
+        taskId,
+        selectedFiles ? selectedFiles.map(file => file.cid) : [parsed.cid]
+      )
     } catch (error) {
       transfer.status = 'failed'
       transfer.message =
@@ -541,7 +578,8 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
   async #requestJson(
     method: string,
     path: string,
-    body?: Record<string, unknown>
+    body?: Record<string, unknown>,
+    timeoutMs = REQUEST_TIMEOUT_MS
   ) {
     const headers = await buildRemoteHeaders({
       baseUrl: this.#config.url,
@@ -560,7 +598,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
           headers,
           body: body ? JSON.stringify(body) : undefined,
         },
-        REQUEST_TIMEOUT_MS
+        timeoutMs
       )
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
@@ -768,7 +806,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     }
   }
 
-  #waitForDownload(taskId: string, cid: string) {
+  #waitForDownload(taskId: string, cids: string[]) {
     return new Promise<MobileTransfer>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#downloadWaiters.delete(taskId)
@@ -779,7 +817,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
           )
         )
       }, DOWNLOAD_TIMEOUT_MS)
-      this.#downloadWaiters.set(taskId, { cid, resolve, reject, timer })
+      this.#downloadWaiters.set(taskId, { cids, resolve, reject, timer })
       const pending = this.#pendingDownloadEvents.get(taskId)
       if (pending) {
         this.#pendingDownloadEvents.delete(taskId)
@@ -808,7 +846,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
 
     const updated = applyRemoteDownloadEvent(transfer, event, data)
     Object.assign(transfer, updated)
-    if (event === 'download:success') {
+    if (transfer.status === 'completed') {
       void this.#refreshFiles().finally(() => waiter?.resolve({ ...transfer }))
     } else {
       waiter?.reject(
@@ -822,8 +860,9 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
   }
 
   #reconcileDownloadWaiters() {
+    const heldCids = new Set(this.#snapshot.holdings.map(item => item.cid))
     for (const [taskId, waiter] of this.#downloadWaiters) {
-      if (this.#snapshot.holdings.some(item => item.cid === waiter.cid)) {
+      if (waiter.cids.every(cid => heldCids.has(cid))) {
         this.#finishDownload(taskId, 'download:success', { taskId })
       } else if (!this.#activeRemoteTaskIds.has(taskId)) {
         this.#finishDownload(taskId, 'download:error', {

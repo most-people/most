@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   applyRemoteDownloadEvent,
+  normalizeFolderFiles,
   normalizeRemoteDownloadTask,
   normalizeRemoteHolding,
 } from './remoteState'
@@ -124,4 +125,49 @@ test('maps WebSocket progress and terminal download events', () => {
   const cancelled = applyRemoteDownloadEvent(transfer, 'download:cancelled', {})
   assert.equal(cancelled.status, 'failed')
   assert.equal(cancelled.message, 'Download cancelled')
+})
+
+test('reads the file list of a folder link and ignores single files', () => {
+  assert.equal(normalizeFolderFiles({ cid: CID, size: 42 }), null)
+  assert.deepEqual(
+    normalizeFolderFiles({
+      kind: 'collection',
+      cid: CID,
+      files: [
+        { path: 'a.txt', cid: CID, size: 3, localAvailable: true },
+        { path: 'sub/b.txt', cid: CID, size: 4 },
+        { path: '', cid: CID },
+      ],
+    }),
+    [
+      { path: 'a.txt', cid: CID, size: 3, localAvailable: true },
+      { path: 'sub/b.txt', cid: CID, size: 4, localAvailable: false },
+    ]
+  )
+})
+
+test('keeps the names of folder files that had no online seed', () => {
+  const transfer: MobileTransfer = {
+    id: 'dl_1',
+    kind: 'download',
+    status: 'running',
+    fileName: 'folder',
+    selectedFiles: [{ path: 'a.txt', cid: CID }],
+    progress: 50,
+    message: 'Downloading file',
+  }
+  const unavailableFiles = [{ path: 'sub/b.txt', cid: CID }]
+  const partial = applyRemoteDownloadEvent(transfer, 'download:success', {
+    downloadedFileCount: 1,
+    unavailableFiles,
+  })
+  assert.equal(partial.status, 'completed')
+  assert.deepEqual(partial.unavailablePaths, ['sub/b.txt'])
+
+  const none = applyRemoteDownloadEvent(transfer, 'download:success', {
+    downloadedFileCount: 0,
+    unavailableFiles,
+  })
+  assert.equal(none.status, 'failed')
+  assert.deepEqual(none.selectedFiles, transfer.selectedFiles)
 })
