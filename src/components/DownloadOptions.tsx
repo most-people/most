@@ -95,6 +95,11 @@ const MOBILE_PLATFORMS = [
         url: 'https://app.mi.com/details?id=most.people',
         primary: false,
       },
+      {
+        labelKey: 'download.platform.choice.inkboxTencent',
+        url: 'https://sj.qq.com/appdetail/most.people',
+        primary: false,
+      },
     ],
     icon: TabletSmartphone,
   },

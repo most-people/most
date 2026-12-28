@@ -69,6 +69,7 @@ export const zhCNDownloadMessages = {
   'download.platform.choice.googlePlay': 'MostBox · Google Play',
   'download.platform.choice.apk': 'MostBox · 下载 APK',
   'download.platform.choice.inkboxXiaomi': '墨盒 · 小米应用商店',
+  'download.platform.choice.inkboxTencent': '墨盒 · 应用宝',
   'download.platform.macOpenHint':
     '0.9.2 安装包还没有签名，首次打开会被 macOS 拦截。先尝试打开一次，再到「系统设置 → 隐私与安全性」点「仍要打开」。如果那里没有这个按钮，请等下一版，或用下方的 npm 方式运行。',
   'download.platform.chooseArch': '选择 {platform} 版本',
@@ -161,6 +162,7 @@ export const zhTWDownloadMessages = {
   'download.platform.choice.googlePlay': 'MostBox · Google Play',
   'download.platform.choice.apk': 'MostBox · 下載 APK',
   'download.platform.choice.inkboxXiaomi': '墨盒 · 小米應用商店',
+  'download.platform.choice.inkboxTencent': '墨盒 · 應用寶',
   'download.platform.macOpenHint':
     '0.9.2 安裝包尚未簽署，首次打開會被 macOS 攔截。先嘗試打開一次，再到「系統設定 → 隱私權與安全性」點「強制打開」。如果那裡沒有這個按鈕，請等下一版，或用下方的 npm 方式執行。',
   'download.platform.chooseArch': '選擇 {platform} 版本',
@@ -254,6 +256,7 @@ export const enDownloadMessages = {
   'download.platform.choice.googlePlay': 'MostBox · Google Play',
   'download.platform.choice.apk': 'MostBox · Download APK',
   'download.platform.choice.inkboxXiaomi': '墨盒 (InkBox) · Xiaomi store',
+  'download.platform.choice.inkboxTencent': '墨盒 (InkBox) · Tencent MyApp',
   'download.platform.macOpenHint':
     'The 0.9.2 installer is not signed yet, so macOS blocks it the first time. Try to open it once, then go to System Settings → Privacy & Security and choose Open Anyway. If that button is not there, wait for the next version or use npm below.',
   'download.platform.chooseArch': 'Choose a {platform} version',
