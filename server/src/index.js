@@ -45,7 +45,12 @@ import {
   voiceFrameError,
   voiceEvent,
 } from './core/channelSignedVoice.js'
-import { CID_TOPIC_JOIN_OPTIONS, getCidInfo } from './core/cidTopic.js'
+import {
+  CID_TOPIC_JOIN_OPTIONS,
+  CID_TOPIC_LOOKUP_OPTIONS,
+  getCidInfo,
+} from './core/cidTopic.js'
+import { isDhtOnline } from './core/networkStatus.js'
 import {
   buildSessionFrame,
   isSessionFrame,
@@ -982,7 +987,7 @@ export class MostBoxEngine extends EventEmitter {
       peers: total,
       appPeers: appConnections,
       chatPeers: chatConnections,
-      online: this.#swarm.dht?.online !== false,
+      online: total > 0 || isDhtOnline(this.#swarm.dht),
       relayConfigured: Boolean(this.#options.relayThrough),
       paths: countConnectionPaths([
         ...this.#swarm.connections,
@@ -1647,7 +1652,7 @@ export class MostBoxEngine extends EventEmitter {
       } else {
         console.log(`[MostBox] Using existing drive: ${name}`)
       }
-      await this.#joinCidTopicInternal(cidString)
+      await this.#joinCidTopicInternal(cidString, { lookupOnly: true })
 
       if (taskState.aborted) throw new Error('Download cancelled')
 
@@ -2352,7 +2357,7 @@ export class MostBoxEngine extends EventEmitter {
       throw new PermissionError(writableCheck.error)
     }
 
-    await this.#joinCidTopicInternal(cidString)
+    await this.#joinCidTopicInternal(cidString, { lookupOnly: true })
 
     const source = await this.#waitForRemoteCidDrive(cidString, timeout)
     if (!source) {
@@ -5987,7 +5992,9 @@ export class MostBoxEngine extends EventEmitter {
     this.#clearSeedState(cid)
   }
 
-  async #joinCidTopicInternal(cid) {
+  // `lookupOnly` until the content is held: a node still looking for a file
+  // must not show up as one of its seeds.
+  async #joinCidTopicInternal(cid, { lookupOnly = false } = {}) {
     const { topic, topicHex, driveName } = this.#getCidInfo(cid)
     this.#setSeedState(cid, {
       status: 'joining',
@@ -6001,6 +6008,15 @@ export class MostBoxEngine extends EventEmitter {
 
       const existing = this.#fileDiscoveries.get(cid)
       if (existing) {
+        if (!lookupOnly && !existing.server) {
+          existing.server = true
+          existing.discovery.refresh(CID_TOPIC_JOIN_OPTIONS).catch(err => {
+            console.warn(
+              `[MostBox] Failed to announce CID topic ${cid}:`,
+              err.message
+            )
+          })
+        }
         if (this.#holdings.some(holding => holding.cid === cid)) {
           this.#ensureFileMonitor(cid, drive).catch(err => {
             this.#setSeedState(cid, {
@@ -6023,14 +6039,16 @@ export class MostBoxEngine extends EventEmitter {
         }
       }
 
-      const discovery = this.#swarm.join(topic, CID_TOPIC_JOIN_OPTIONS)
+      const joinOptions = lookupOnly
+        ? CID_TOPIC_LOOKUP_OPTIONS
+        : CID_TOPIC_JOIN_OPTIONS
+      const discovery = this.#swarm.join(topic, joinOptions)
 
       this.#fileDiscoveries.set(cid, {
         discovery,
         topic: topicHex,
         driveName,
-        server: true,
-        client: true,
+        ...joinOptions,
       })
       this.#setSeedState(cid, {
         status: 'active',

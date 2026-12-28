@@ -12,6 +12,7 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { isDhtOnline } from '../../server/src/core/networkStatus.js'
 import {
   freeDriveEntry,
   storedBytesExcept,
@@ -204,10 +205,11 @@ const TRANSFERS_FILE = 'transfers.json'
 // Account files the user deleted on this device: "keep all my files" leaves
 // them alone until the user downloads one again. Local only, never synced.
 const KEEP_ALL_SKIPPED_FILE = 'keep-all-skipped.json'
-const CID_TOPIC_JOIN_OPTIONS = Object.freeze({
-  server: true,
-  client: true,
-})
+// Only a node that has the content announces itself. A node still looking for
+// it would show up as a seed, and on cellular the one hole punch allowed at a
+// time could be spent on it instead of a real seed.
+const SEED_JOIN_OPTIONS = Object.freeze({ server: true, client: true })
+const LOOKUP_JOIN_OPTIONS = Object.freeze({ server: false, client: true })
 
 const SWARM_BOOTSTRAP = [
   '88.99.3.86@node1.hyperdht.org:49737',
@@ -656,6 +658,7 @@ export class MobileP2PCore {
   // Folder transfer id -> id of the file it is downloading now.
   #folderChildIds = new Map()
   #folderInspections = new Map()
+  #lastNetworkOnline = true
   // CID -> { path, size, usedAt } of the files made by exportHolding.
   #exports = new Map()
   #runningExports = new Map()
@@ -764,7 +767,7 @@ export class MobileP2PCore {
         ...this.#node,
         peerCount: this.#peerCount(),
         connectionPaths: this.#connectionPaths(),
-        networkOnline: this.#swarm?.dht?.online !== false,
+        networkOnline: this.#networkOnline(),
       },
       holdings: [
         ...this.#visibleHoldings().map(holding =>
@@ -3319,6 +3322,10 @@ export class MobileP2PCore {
   #startChannelPresenceSweeper() {
     if (this.#channelPresenceSweepTimer) return
     this.#channelPresenceSweepTimer = setInterval(() => {
+      // Losing or finding the first DHT nodes has no event of its own.
+      if (this.#networkOnline() !== this.#lastNetworkOnline) {
+        this.#emitNetworkStatus()
+      }
       const events = this.#pruneStaleChannelPresence()
       if (events.length > 0) {
         this.#send('channel.presence', {
@@ -3892,17 +3899,20 @@ export class MobileP2PCore {
         driveName,
         error: '',
       })
+      if (localAvailable && !existing.server) {
+        existing.server = true
+        this.#watchAnnouncement(
+          cid,
+          existing,
+          existing.discovery.refresh(SEED_JOIN_OPTIONS)
+        )
+      }
       return existing
     }
 
-    const discovery = this.#swarm.join(topic, CID_TOPIC_JOIN_OPTIONS)
-    const record = {
-      discovery,
-      topic: topicHex,
-      driveName,
-      server: true,
-      client: true,
-    }
+    const options = localAvailable ? SEED_JOIN_OPTIONS : LOOKUP_JOIN_OPTIONS
+    const discovery = this.#swarm.join(topic, options)
+    const record = { discovery, topic: topicHex, driveName, ...options }
     this.#discoveries.set(cid, record)
     this.#setSeedState(cid, {
       status: localAvailable ? 'active' : 'joining',
@@ -3912,6 +3922,11 @@ export class MobileP2PCore {
       error: '',
     })
 
+    this.#watchAnnouncement(cid, record, discovery.flushed?.())
+    return record
+  }
+
+  #watchAnnouncement(cid, record, flushed) {
     const warnIncompleteAnnouncement = () => {
       if (
         this.#discoveries.get(cid) !== record ||
@@ -3921,12 +3936,10 @@ export class MobileP2PCore {
         return
       this.#log('warn', `CID topic announcement did not complete: ${cid}`)
     }
-    discovery.flushed?.().then(announced => {
+    flushed?.then(announced => {
       if (announced === false) warnIncompleteAnnouncement()
       else this.#emitSnapshot()
     }, warnIncompleteAnnouncement)
-
-    return record
   }
 
   async #waitForDriveEntry(drive, driveKey, timeout, transferId) {
@@ -5028,7 +5041,12 @@ export class MobileP2PCore {
     )
   }
 
+  #networkOnline() {
+    return this.#peerCount() > 0 || isDhtOnline(this.#swarm?.dht)
+  }
+
   #emitNetworkStatus() {
+    this.#lastNetworkOnline = this.#networkOnline()
     this.#node.peerCount = this.#peerCount()
     this.#send('network.status', {
       peerCount: this.#node.peerCount,
