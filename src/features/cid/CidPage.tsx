@@ -288,6 +288,19 @@ export default function CidPage() {
     activeDownloadTask?.kind === 'collection' ||
     latestDownloadOutcome?.kind === 'collection'
   const collectionFiles = checkResult?.files ?? EMPTY_COLLECTION_FILES
+  const selectedPathSet = useMemo(
+    () => new Set(selectedCollectionPaths),
+    [selectedCollectionPaths]
+  )
+  const selectedSize = useMemo(
+    () =>
+      collectionFiles.reduce(
+        (sum, file) =>
+          selectedPathSet.has(file.path) ? sum + (file.size || 0) : sum,
+        0
+      ),
+    [collectionFiles, selectedPathSet]
+  )
   const collectionFileCount = checkResult?.fileCount ?? collectionFiles.length
   const collectionLocalCount = checkResult?.localAvailableCount ?? 0
   const collectionMissingCount =
@@ -686,7 +699,7 @@ export default function CidPage() {
           loadedBytes: 0,
           totalBytes: 0,
           completedFiles: 0,
-          totalFiles: isCollectionResult ? collectionFileCount : 0,
+          totalFiles: isCollectionResult ? selectedCollectionPaths.length : 0,
           startedAt: now,
           updatedAt: now,
         })
@@ -1005,11 +1018,41 @@ export default function CidPage() {
               {isCollectionResult && collectionFiles.length > 0 && (
                 <div className="cid-collection-files">
                   <h2>{t('cid.collectionSelectionTitle')}</h2>
+                  <div className="cid-collection-toolbar">
+                    <span aria-live="polite">
+                      {t('cid.collectionSelected', {
+                        count: selectedPathSet.size,
+                        total: collectionFiles.length,
+                        size: formatBytes(selectedSize),
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={
+                        isDownloading ||
+                        selectedPathSet.size === collectionFiles.length
+                      }
+                      onClick={() =>
+                        setSelectedCollectionPaths(
+                          collectionFiles.map(file => file.path)
+                        )
+                      }
+                    >
+                      {t('cid.collectionSelectAll')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={isDownloading || selectedPathSet.size === 0}
+                      onClick={() => setSelectedCollectionPaths([])}
+                    >
+                      {t('cid.collectionSelectNone')}
+                    </button>
+                  </div>
                   <div className="cid-collection-list">
                     {collectionFiles.map(file => {
-                      const checked = selectedCollectionPaths.includes(
-                        file.path
-                      )
+                      const checked = selectedPathSet.has(file.path)
                       return (
                         <label key={file.path} className="cid-collection-item">
                           <input

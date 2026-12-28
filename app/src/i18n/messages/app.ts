@@ -388,4 +388,51 @@ export const appMessages = {
     'zh-TW': '檢查連結',
     en: 'Check link',
   },
+  'app.receive.checking': {
+    'zh-CN': '正在查看链接内容…',
+    'zh-TW': '正在查看連結內容…',
+    en: 'Checking what the link contains…',
+  },
+  'app.receive.checkRetry': {
+    'zh-CN': '重试',
+    'zh-TW': '重試',
+    en: 'Try again',
+  },
+  'app.folder.selectAll': {
+    'zh-CN': '全选',
+    'zh-TW': '全選',
+    en: 'Select all',
+  },
+  'app.folder.selectNone': {
+    'zh-CN': '全不选',
+    'zh-TW': '全不選',
+    en: 'Select none',
+  },
+  'app.folder.selected': {
+    'zh-CN': '已选 {count}/{total} 个文件，共 {size}',
+    'zh-TW': '已選 {count}/{total} 個檔案，共 {size}',
+    en: '{count} of {total} files selected, {size}',
+  },
+  'app.folder.local': {
+    'zh-CN': '节点已有',
+    'zh-TW': '節點已有',
+    en: 'On the node',
+  },
+  'app.folder.empty': {
+    'zh-CN': '文件夹里没有文件。',
+    'zh-TW': '資料夾裡沒有檔案。',
+    en: 'This folder has no files.',
+  },
+  'app.download.partialTitle': {
+    'zh-CN': '有 {count} 个文件未下载',
+    'zh-TW': '有 {count} 個檔案未下載',
+    en: 'Files not downloaded: {count}',
+  },
+  'app.download.partialBody': {
+    'zh-CN':
+      '其余文件已下载。以下文件暂无在线种子，稍后可再次打开链接补下：\n{files}',
+    'zh-TW':
+      '其餘檔案已下載。以下檔案暫無線上種子，稍後可再次開啟連結補下：\n{files}',
+    en: 'The other files were downloaded. These have no online seed; open the link again later to get them:\n{files}',
+  },
 } as const

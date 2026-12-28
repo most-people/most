@@ -375,6 +375,11 @@ export const coreMessages = {
     'zh-TW': '下載完成，遠端節點正在做種',
     en: 'Downloaded and seeding on remote node',
   },
+  'core.transfer.remotePartial': {
+    'zh-CN': '部分文件已下载并做种，其余暂无在线种子',
+    'zh-TW': '部分檔案已下載並做種，其餘暫無線上種子',
+    en: 'Some files were downloaded and are seeding; the rest have no online seed',
+  },
   'core.transfer.remoteCancelling': {
     'zh-CN': '正在取消远程下载',
     'zh-TW': '正在取消遠端下載',

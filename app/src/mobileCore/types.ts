@@ -75,6 +75,10 @@ export type MobileTransfer = {
   fileName: string
   cid?: string
   link?: string
+  /** Files chosen from a folder link; a retry asks for the same ones. */
+  selectedFiles?: FolderFileRef[]
+  /** Chosen folder files that had no online seeder. */
+  unavailablePaths?: string[]
   progress: number
   message: string
 }
@@ -243,7 +247,22 @@ export type PublishFileInput = {
   webFile?: Blob
 }
 
+export type FolderFileRef = {
+  path: string
+  cid: string
+}
+
+export type FolderFile = FolderFileRef & {
+  size: number
+  localAvailable: boolean
+}
+
 export type DownloadLinkInput = {
+  link: string
+  selectedFiles?: FolderFileRef[]
+}
+
+export type InspectLinkInput = {
   link: string
 }
 
@@ -324,6 +343,8 @@ export type MostBoxMobileCore = {
   publishFile: (input: PublishFileInput) => Promise<MobileTransfer>
   shareFolder: (input: ShareFolderInput) => Promise<ShareFolderResult>
   downloadLink: (input: DownloadLinkInput) => Promise<MobileTransfer>
+  /** Files of a folder link; null when the link is a single file. */
+  inspectLink?: (input: InspectLinkInput) => Promise<FolderFile[] | null>
   cancelDownload: (input: CancelDownloadInput) => Promise<CancelDownloadResult>
   exportHolding: (input: ExportHoldingInput) => Promise<ExportHoldingResult>
   deleteHolding: (input: DeleteHoldingInput) => Promise<DeleteHoldingResult>

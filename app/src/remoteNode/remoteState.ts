@@ -1,5 +1,6 @@
 import { buildMostLink } from '../mobileCore/protocol'
 import type {
+  FolderFile,
   MobileHolding,
   MobileTransfer,
   TransferStatus,
@@ -108,6 +109,32 @@ export function normalizeRemoteDownloadTask(
   }
 }
 
+/** The file list of a folder; null when the node reports a single file. */
+export function normalizeFolderFiles(value: unknown): FolderFile[] | null {
+  const record = asRecord(value)
+  if (readString(record, 'kind') !== 'collection') return null
+  const files: FolderFile[] = []
+  for (const item of Array.isArray(record.files) ? record.files : []) {
+    const file = asRecord(item)
+    const path = readString(file, 'path')
+    const cid = readString(file, 'cid')
+    if (!path || !cid) continue
+    files.push({
+      path,
+      cid,
+      size: readNumber(file, 'size'),
+      localAvailable: file.localAvailable === true,
+    })
+  }
+  return files
+}
+
+function readUnavailablePaths(data: JsonRecord) {
+  return (Array.isArray(data.unavailableFiles) ? data.unavailableFiles : [])
+    .map(item => readString(asRecord(item), 'path'))
+    .filter(Boolean)
+}
+
 export function applyRemoteDownloadEvent(
   transfer: MobileTransfer,
   event: string,
@@ -122,6 +149,19 @@ export function applyRemoteDownloadEvent(
     return next
   }
   if (event === 'download:success') {
+    const unavailablePaths = readUnavailablePaths(data)
+    if (unavailablePaths.length > 0) {
+      next.unavailablePaths = unavailablePaths
+      if (readNumber(data, 'downloadedFileCount') === 0) {
+        next.status = 'failed'
+        next.message = 'No online seed was found for this CID'
+        return next
+      }
+      next.status = 'completed'
+      next.progress = 100
+      next.message = 'Downloaded without files that have no online seed'
+      return next
+    }
     next.status = 'completed'
     next.progress = 100
     next.message = 'Downloaded and seeding on remote node'

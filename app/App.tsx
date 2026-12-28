@@ -41,6 +41,8 @@ import {
   X,
 } from 'lucide-react-native'
 import { FilesScreen } from './src/features/files/FilesScreen'
+import { FolderReceiveCard } from './src/features/files/FolderReceiveCard'
+import { useFolderFiles } from './src/features/files/useFolderFiles'
 import type { JoinedChannel } from './src/features/chat/conversationModel'
 import { ContactsScreen } from './src/features/chat/ContactsScreen'
 import { DiscoverScreen } from './src/features/discover/DiscoverScreen'
@@ -100,6 +102,7 @@ import {
 } from './src/ui/theme'
 import {
   buildMostLink,
+  mayBeFolderCid,
   parseIncomingMostLink,
   parseMostLink,
   type IncomingMostLink,
@@ -137,6 +140,7 @@ import {
 import { PRODUCT_PROFILE } from './src/product/productProfile'
 import type { DocumentPickerAsset } from 'expo-document-picker'
 import type {
+  FolderFile,
   MobileCoreSnapshot,
   MobileHolding,
   MobileTransfer,
@@ -145,6 +149,8 @@ import type {
 } from './src/mobileCore/types'
 
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
+// Names listed when folder files could not be downloaded.
+const UNAVAILABLE_FILES_SHOWN = 10
 const MIME_BY_EXTENSION: Record<string, string> = {
   csv: 'text/csv',
   gif: 'image/gif',
@@ -438,6 +444,15 @@ function MostBoxApp() {
   const isRemote = currentSnapshot.node.mode === 'remote'
   const isReady =
     isNodeOnline && (!isRemote || currentSnapshot.node.authenticated === true)
+  const { state: folderState, retry: retryFolderFiles } = useFolderFiles(
+    core,
+    isRemote &&
+      currentSnapshot.node.authenticated === true &&
+      downloadIntent &&
+      mayBeFolderCid(downloadIntent.cid)
+      ? downloadIntent.link
+      : ''
+  )
   const isCoreBusy = nodeStatus === 'starting' || nodeStatus === 'stopping'
   // 曾经连上的远程节点掉线重连时保留主界面，避免用 onboarding 盖住聊天上下文
   const wasReadyRef = useRef(false)
@@ -1019,6 +1034,9 @@ function MostBoxApp() {
     }
   }
 
+  const confirmDisabled =
+    !isReady || Boolean(downloadingCid) || folderState.status === 'checking'
+
   const handleEditDownloadLink = () => {
     if (downloadingCid) return
     setDownloadIntent(null)
@@ -1036,7 +1054,20 @@ function MostBoxApp() {
     }
   }
 
-  const handleConfirmDownload = async () => {
+  // True when the transfer left out folder files, after listing them.
+  const alertUnavailableFiles = (transfer: MobileTransfer) => {
+    const paths = transfer.unavailablePaths || []
+    if (paths.length === 0) return false
+    const shown = paths.slice(0, UNAVAILABLE_FILES_SHOWN)
+    if (paths.length > shown.length) shown.push('…')
+    alert(
+      t('app.download.partialTitle', { count: paths.length }),
+      t('app.download.partialBody', { files: shown.join('\n') })
+    )
+    return true
+  }
+
+  const handleConfirmDownload = async (selectedFiles?: FolderFile[]) => {
     if (!downloadIntent || !guardReady()) return
 
     const intent = downloadIntent
@@ -1048,7 +1079,18 @@ function MostBoxApp() {
     setOpenDownloadAfterComplete(false)
     openTransfers()
     try {
-      await core.downloadLink({ link: intent.link })
+      const transfer = await core.downloadLink({
+        link: intent.link,
+        ...(selectedFiles
+          ? {
+              selectedFiles: selectedFiles.map(({ path, cid }) => ({
+                path,
+                cid,
+              })),
+            }
+          : {}),
+      })
+      if (alertUnavailableFiles(transfer)) return
       const holding = core
         .getSnapshot()
         .holdings.find(item => item.cid === intent.cid)
@@ -1120,7 +1162,11 @@ function MostBoxApp() {
 
     setRetryingTransferId(transfer.id)
     try {
-      await core.downloadLink({ link: transfer.link })
+      const retried = await core.downloadLink({
+        link: transfer.link,
+        selectedFiles: transfer.selectedFiles,
+      })
+      if (alertUnavailableFiles(retried)) return
       toast(
         t(
           isRemote
@@ -1973,227 +2019,266 @@ function MostBoxApp() {
               behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               style={styles.modalKeyboard}
             >
-              <ScrollView
-                bounces={false}
-                contentContainerStyle={styles.modalScrollContent}
-                keyboardShouldPersistTaps="handled"
-              >
-                <BottomSheetCard
-                  style={[
-                    styles.modalCard,
-                    accessibilityLayout ? styles.modalCardAccessibility : null,
-                  ]}
+              {downloadIntent && folderState.status === 'folder' ? (
+                <View style={styles.folderSheet}>
+                  <FolderReceiveCard
+                    disabled={!isReady || Boolean(downloadingCid)}
+                    files={folderState.files}
+                    folderName={downloadIntent.fileName}
+                    onClose={closeDownloadModal}
+                    onConfirm={files => void handleConfirmDownload(files)}
+                  />
+                </View>
+              ) : (
+                <ScrollView
+                  bounces={false}
+                  contentContainerStyle={styles.modalScrollContent}
+                  keyboardShouldPersistTaps="handled"
                 >
-                  <View style={styles.modalHeader}>
-                    <View style={styles.modalTitleGroup}>
-                      <ListChecks size={20} color={theme.colors.accent} />
-                      <Text
-                        maxFontSizeMultiplier={1.5}
-                        numberOfLines={2}
-                        style={styles.modalTitle}
-                      >
-                        {downloadIntent
-                          ? t('app.receive.confirmTitle')
-                          : t('app.receive.title')}
-                      </Text>
-                    </View>
-                    <IconButton
-                      accessibilityLabel={t('common.close')}
-                      hitSlop={8}
-                      onPress={closeDownloadModal}
-                      style={styles.closeButton}
-                      variant="ghost"
-                    >
-                      <X size={20} color={theme.colors.textSecondary} />
-                    </IconButton>
-                  </View>
-
-                  {downloadIntent ? (
-                    <View style={styles.downloadPreview}>
-                      <View
-                        style={[
-                          styles.previewTopRow,
-                          accessibilityLayout
-                            ? styles.previewTopRowAccessibility
-                            : null,
-                        ]}
-                      >
-                        <Text
-                          maxFontSizeMultiplier={2}
-                          numberOfLines={2}
-                          style={styles.previewFileName}
-                        >
-                          {downloadIntent.fileName}
-                        </Text>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={Boolean(downloadingCid)}
-                          onPress={handleEditDownloadLink}
-                          style={({ pressed }) => [
-                            styles.editLinkButton,
-                            accessibilityLayout
-                              ? styles.editLinkButtonAccessibility
-                              : null,
-                            pressed ? styles.pressablePressed : null,
-                          ]}
-                        >
-                          <Text
-                            maxFontSizeMultiplier={1.6}
-                            style={styles.editLinkText}
-                          >
-                            {t('app.receive.changeLink')}
-                          </Text>
-                        </Pressable>
-                      </View>
-                      {typeof downloadIntent.size === 'number' ? (
-                        <Text style={styles.previewLabel}>
-                          {formatAttachmentSize(downloadIntent.size)}
-                        </Text>
-                      ) : null}
-                      <Text
-                        maxFontSizeMultiplier={1.6}
-                        style={styles.previewLabel}
-                      >
-                        CID
-                      </Text>
-                      <Text
-                        maxFontSizeMultiplier={1.4}
-                        selectable
-                        style={styles.previewCid}
-                      >
-                        {shortCid(downloadIntent.cid)}
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.linkInputGroup}>
-                      <View style={styles.inputLabelRow}>
-                        <Text
-                          maxFontSizeMultiplier={1.8}
-                          style={styles.inputLabel}
-                        >
-                          {t('app.receive.shareLink')}
-                        </Text>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={handlePasteDownloadLink}
-                          style={({ pressed }) => [
-                            styles.pasteButton,
-                            pressed ? styles.pressablePressed : null,
-                          ]}
-                        >
-                          <Text
-                            maxFontSizeMultiplier={1.6}
-                            style={styles.pasteButtonText}
-                          >
-                            {t('app.receive.paste')}
-                          </Text>
-                        </Pressable>
-                      </View>
-                      <MostTextInput
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        editable={!downloadingCid}
-                        maxFontSizeMultiplier={1.5}
-                        multiline
-                        onChangeText={handleDownloadLinkChange}
-                        placeholder={t('app.receive.linkPlaceholder')}
-                        placeholderTextColor={theme.colors.textMuted}
-                        selectionColor={theme.colors.accent}
-                        style={styles.linkInput}
-                        value={downloadLinkInput}
-                      />
-                    </View>
-                  )}
-
-                  {downloadLinkError ? (
-                    <Text
-                      accessibilityRole="alert"
-                      maxFontSizeMultiplier={1.6}
-                      style={styles.errorText}
-                    >
-                      {downloadLinkError}
-                    </Text>
-                  ) : null}
-
-                  {downloadIntent ? (
-                    <Text
-                      maxFontSizeMultiplier={1.6}
-                      style={styles.consentText}
-                    >
-                      {t('app.receive.trustHint')}
-                    </Text>
-                  ) : null}
-
-                  <View
+                  <BottomSheetCard
                     style={[
-                      styles.modalActions,
+                      styles.modalCard,
                       accessibilityLayout
-                        ? styles.modalActionsAccessibility
+                        ? styles.modalCardAccessibility
                         : null,
                     ]}
                   >
-                    <MostButton
-                      onPress={closeDownloadModal}
+                    <View style={styles.modalHeader}>
+                      <View style={styles.modalTitleGroup}>
+                        <ListChecks size={20} color={theme.colors.accent} />
+                        <Text
+                          maxFontSizeMultiplier={1.5}
+                          numberOfLines={2}
+                          style={styles.modalTitle}
+                        >
+                          {downloadIntent
+                            ? t('app.receive.confirmTitle')
+                            : t('app.receive.title')}
+                        </Text>
+                      </View>
+                      <IconButton
+                        accessibilityLabel={t('common.close')}
+                        hitSlop={8}
+                        onPress={closeDownloadModal}
+                        style={styles.closeButton}
+                        variant="ghost"
+                      >
+                        <X size={20} color={theme.colors.textSecondary} />
+                      </IconButton>
+                    </View>
+
+                    {downloadIntent ? (
+                      <View style={styles.downloadPreview}>
+                        <View
+                          style={[
+                            styles.previewTopRow,
+                            accessibilityLayout
+                              ? styles.previewTopRowAccessibility
+                              : null,
+                          ]}
+                        >
+                          <Text
+                            maxFontSizeMultiplier={2}
+                            numberOfLines={2}
+                            style={styles.previewFileName}
+                          >
+                            {downloadIntent.fileName}
+                          </Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={Boolean(downloadingCid)}
+                            onPress={handleEditDownloadLink}
+                            style={({ pressed }) => [
+                              styles.editLinkButton,
+                              accessibilityLayout
+                                ? styles.editLinkButtonAccessibility
+                                : null,
+                              pressed ? styles.pressablePressed : null,
+                            ]}
+                          >
+                            <Text
+                              maxFontSizeMultiplier={1.6}
+                              style={styles.editLinkText}
+                            >
+                              {t('app.receive.changeLink')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                        {typeof downloadIntent.size === 'number' ? (
+                          <Text style={styles.previewLabel}>
+                            {formatAttachmentSize(downloadIntent.size)}
+                          </Text>
+                        ) : null}
+                        <Text
+                          maxFontSizeMultiplier={1.6}
+                          style={styles.previewLabel}
+                        >
+                          CID
+                        </Text>
+                        <Text
+                          maxFontSizeMultiplier={1.4}
+                          selectable
+                          style={styles.previewCid}
+                        >
+                          {shortCid(downloadIntent.cid)}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={styles.linkInputGroup}>
+                        <View style={styles.inputLabelRow}>
+                          <Text
+                            maxFontSizeMultiplier={1.8}
+                            style={styles.inputLabel}
+                          >
+                            {t('app.receive.shareLink')}
+                          </Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={handlePasteDownloadLink}
+                            style={({ pressed }) => [
+                              styles.pasteButton,
+                              pressed ? styles.pressablePressed : null,
+                            ]}
+                          >
+                            <Text
+                              maxFontSizeMultiplier={1.6}
+                              style={styles.pasteButtonText}
+                            >
+                              {t('app.receive.paste')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                        <MostTextInput
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          editable={!downloadingCid}
+                          maxFontSizeMultiplier={1.5}
+                          multiline
+                          onChangeText={handleDownloadLinkChange}
+                          placeholder={t('app.receive.linkPlaceholder')}
+                          placeholderTextColor={theme.colors.textMuted}
+                          selectionColor={theme.colors.accent}
+                          style={styles.linkInput}
+                          value={downloadLinkInput}
+                        />
+                      </View>
+                    )}
+
+                    {downloadLinkError ? (
+                      <Text
+                        accessibilityRole="alert"
+                        maxFontSizeMultiplier={1.6}
+                        style={styles.errorText}
+                      >
+                        {downloadLinkError}
+                      </Text>
+                    ) : null}
+
+                    {folderState.status === 'error' ? (
+                      <Text
+                        accessibilityRole="alert"
+                        maxFontSizeMultiplier={1.6}
+                        style={styles.errorText}
+                      >
+                        {getFriendlyCoreError(folderState.error, locale)}
+                      </Text>
+                    ) : null}
+
+                    {downloadIntent ? (
+                      <Text
+                        maxFontSizeMultiplier={1.6}
+                        style={styles.consentText}
+                      >
+                        {t('app.receive.trustHint')}
+                      </Text>
+                    ) : null}
+
+                    <View
                       style={[
-                        styles.cancelButton,
+                        styles.modalActions,
                         accessibilityLayout
-                          ? styles.modalButtonAccessibility
+                          ? styles.modalActionsAccessibility
                           : null,
                       ]}
-                      variant="ghost"
                     >
-                      {t('common.cancel')}
-                    </MostButton>
-                    {downloadIntent ? (
                       <MostButton
-                        disabled={!isReady || Boolean(downloadingCid)}
-                        onPress={handleConfirmDownload}
-                        labelStyle={[
-                          !isReady || downloadingCid
-                            ? styles.confirmButtonTextDisabled
-                            : null,
-                        ]}
+                        onPress={closeDownloadModal}
                         style={[
-                          styles.confirmButton,
+                          styles.cancelButton,
                           accessibilityLayout
                             ? styles.modalButtonAccessibility
                             : null,
-                          !isReady || downloadingCid
-                            ? styles.confirmButtonDisabled
-                            : null,
                         ]}
-                        variant="primary"
+                        variant="ghost"
                       >
-                        {downloadingCid
-                          ? t('app.receive.downloading')
-                          : t('app.receive.confirmDownload')}
+                        {t('common.cancel')}
                       </MostButton>
-                    ) : (
-                      <MostButton
-                        disabled={!downloadLinkInput.trim()}
-                        onPress={handleInspectDownload}
-                        labelStyle={[
-                          !downloadLinkInput.trim()
-                            ? styles.confirmButtonTextDisabled
-                            : null,
-                        ]}
-                        style={[
-                          styles.confirmButton,
-                          accessibilityLayout
-                            ? styles.modalButtonAccessibility
-                            : null,
-                          !downloadLinkInput.trim()
-                            ? styles.confirmButtonDisabled
-                            : null,
-                        ]}
-                        variant="primary"
-                      >
-                        {t('app.receive.checkLink')}
-                      </MostButton>
-                    )}
-                  </View>
-                </BottomSheetCard>
-              </ScrollView>
+                      {downloadIntent && folderState.status === 'error' ? (
+                        <MostButton
+                          onPress={retryFolderFiles}
+                          style={[
+                            styles.confirmButton,
+                            accessibilityLayout
+                              ? styles.modalButtonAccessibility
+                              : null,
+                          ]}
+                          variant="primary"
+                        >
+                          {t('app.receive.checkRetry')}
+                        </MostButton>
+                      ) : downloadIntent ? (
+                        <MostButton
+                          disabled={confirmDisabled}
+                          onPress={() => void handleConfirmDownload()}
+                          labelStyle={[
+                            confirmDisabled
+                              ? styles.confirmButtonTextDisabled
+                              : null,
+                          ]}
+                          style={[
+                            styles.confirmButton,
+                            accessibilityLayout
+                              ? styles.modalButtonAccessibility
+                              : null,
+                            confirmDisabled
+                              ? styles.confirmButtonDisabled
+                              : null,
+                          ]}
+                          variant="primary"
+                        >
+                          {downloadingCid
+                            ? t('app.receive.downloading')
+                            : folderState.status === 'checking'
+                              ? t('app.receive.checking')
+                              : t('app.receive.confirmDownload')}
+                        </MostButton>
+                      ) : (
+                        <MostButton
+                          disabled={!downloadLinkInput.trim()}
+                          onPress={handleInspectDownload}
+                          labelStyle={[
+                            !downloadLinkInput.trim()
+                              ? styles.confirmButtonTextDisabled
+                              : null,
+                          ]}
+                          style={[
+                            styles.confirmButton,
+                            accessibilityLayout
+                              ? styles.modalButtonAccessibility
+                              : null,
+                            !downloadLinkInput.trim()
+                              ? styles.confirmButtonDisabled
+                              : null,
+                          ]}
+                          variant="primary"
+                        >
+                          {t('app.receive.checkLink')}
+                        </MostButton>
+                      )}
+                    </View>
+                  </BottomSheetCard>
+                </ScrollView>
+              )}
             </KeyboardAvoidingView>
           </View>
           <FeedbackModalHost />
@@ -2482,6 +2567,12 @@ function createStyles(theme: MostBoxTheme) {
     },
     modalScrollContent: {
       flexGrow: 1,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+    },
+    folderSheet: {
+      flex: 1,
+      minHeight: 0,
       alignItems: 'center',
       justifyContent: 'flex-end',
     },

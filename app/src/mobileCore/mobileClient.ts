@@ -4,6 +4,7 @@ import type {
   CoreListener,
   DeleteHoldingInput,
   DownloadLinkInput,
+  InspectLinkInput,
   ExportHoldingInput,
   MobileCoreSnapshot,
   MobileIdentity,
@@ -366,6 +367,14 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   downloadLink(input: DownloadLinkInput) {
     return this.#active.downloadLink(input)
+  }
+
+  inspectLink(input: InspectLinkInput) {
+    if (!this.#active.inspectLink)
+      return Promise.reject(
+        new Error('Folder links are unavailable on this node')
+      )
+    return this.#active.inspectLink(input)
   }
 
   cancelDownload(input: CancelDownloadInput) {
