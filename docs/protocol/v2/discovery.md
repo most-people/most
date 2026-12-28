@@ -38,7 +38,7 @@
 
 ### 3.1 文件
 
-`digest` 是 CID 的 32 字节 multihash 摘要；topic 不等于摘要，不截断。以 server/client 双模式加入，暂停或删除时离开。只有知道 CID 的人才可把 topic 对应到文件；知道 CID 仍可经 DHT 查询在线宣告者的 IP。持有证明和其余可见信息见 [文件访问](file-privacy.md)。
+`digest` 是 CID 的 32 字节 multihash 摘要；topic 不等于摘要，不截断。已持有内容的节点以 server/client 双模式加入；尚未持有时（下载中或只查看文件夹清单）只以 client 模式查找，校验并保存后再宣告，避免没有内容的节点被当成种子。暂停或删除时离开。只有知道 CID 的人才可把 topic 对应到文件；知道 CID 仍可经 DHT 查询在线宣告者的 IP。持有证明和其余可见信息见 [文件访问](file-privacy.md)。
 
 ### 3.2 频道
 

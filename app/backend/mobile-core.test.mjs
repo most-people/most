@@ -66,6 +66,7 @@ class RecordingSwarm extends EventEmitter {
     })
     return {
       flushed: async () => {},
+      refresh: async () => true,
     }
   }
 
@@ -1036,8 +1037,9 @@ describe('mobile file downloads', () => {
 
     const transfer = core.getSnapshot().transfers.find(item => item.cid === cid)
     assert.equal(transfer?.status, 'failed')
+    // Without the content it only looks for seeds and is not one itself.
     assert.deepEqual(swarms[0].joins.at(-1).options, {
-      server: true,
+      server: false,
       client: true,
     })
     assert.equal(swarms[0].leaves.length, 1)

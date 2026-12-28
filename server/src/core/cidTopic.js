@@ -16,6 +16,11 @@ export const CID_TOPIC_JOIN_OPTIONS = Object.freeze({
   client: true,
 })
 
+export const CID_TOPIC_LOOKUP_OPTIONS = Object.freeze({
+  server: false,
+  client: true,
+})
+
 function cidValidationError(errorCode) {
   return new ValidationError(
     CID_INFO_ERROR_MESSAGES[errorCode] || errorCode,

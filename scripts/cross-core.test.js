@@ -39,6 +39,16 @@ const DHT = createRequire(createRequire(import.meta.url).resolve('hyperswarm'))(
   'hyperdht'
 )
 
+async function announcedKeys(testnet, cid) {
+  const keys = new Set()
+  for await (const reply of testnet.nodes[0].lookup(getCidInfo(cid).topic)) {
+    for (const peer of reply.peers) {
+      keys.add(b4a.toString(peer.publicKey, 'hex'))
+    }
+  }
+  return keys
+}
+
 async function readHolding(core, cid) {
   const { filePath } = await core.exportHolding({ cid })
   return fs.readFileSync(filePath)
@@ -1007,11 +1017,18 @@ it(
     }
 
     const storagePath = path.join(directory, 'mobile')
+    const mobileSwarms = []
     const createMobile = () =>
       new MobileP2PCore({
         storagePath,
-        createSwarm: options =>
-          new Hyperswarm({ ...options, bootstrap: testnet.bootstrap }),
+        createSwarm: options => {
+          const swarm = new Hyperswarm({
+            ...options,
+            bootstrap: testnet.bootstrap,
+          })
+          mobileSwarms.push(swarm)
+          return swarm
+        },
       })
     let mobile = createMobile()
     await mobile.start()
@@ -1026,8 +1043,14 @@ it(
         false,
       ])
     )
-    // Looking at a folder keeps nothing and leaves its topic again.
+    // Looking at a folder keeps nothing and leaves its topic again, without
+    // ever being announced as one of its seeds.
     assert.equal(mobile.listHoldings().length, 0)
+    const mobileKey = b4a.toString(mobileSwarms[0].keyPair.publicKey, 'hex')
+    assert.equal(
+      (await announcedKeys(testnet, folder.cid)).has(mobileKey),
+      false
+    )
     // A large file has a dag-pb CID too, but is not a folder.
     const bigFile = listed.find(file => file.path === 'day2/big.bin')
     assert.deepEqual(
@@ -1054,6 +1077,13 @@ it(
       [...pick(['day1/a.txt', 'day2/big.bin']).map(file => file.cid)].sort()
     )
     assert.deepEqual(await readHolding(mobile, bigFile.cid), big)
+
+    // What it holds, it announces.
+    for (let tries = 0; tries < 20; tries += 1) {
+      if ((await announcedKeys(testnet, bigFile.cid)).has(mobileKey)) break
+      assert.ok(tries < 19, 'the downloaded file was never announced')
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
 
     // The other files can be fetched later through the same link.
     const again = await mobile.inspectLink({ link: folder.link })
