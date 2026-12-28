@@ -18,12 +18,12 @@ const DHT = createRequire(require.resolve('hyperswarm'))('hyperdht')
 // the download must keep looking the topic up itself. Here the downloader's
 // first query is made to return no peers.
 it('finds the seed after the first topic lookup missed it', async t => {
-  const original = DHT.prototype.announce
+  const original = DHT.prototype.lookup
   const testnet = await createTestnet(3)
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-late-seed-'))
   const engines = []
   t.after(async () => {
-    DHT.prototype.announce = original
+    DHT.prototype.lookup = original
     await Promise.allSettled(engines.map(engine => engine.stop()))
     await testnet.destroy()
     fs.rmSync(directory, { recursive: true, force: true })
@@ -40,13 +40,13 @@ it('finds the seed after the first topic lookup missed it', async t => {
 
   const content = Buffer.from('found on the second lookup')
   const { topic } = getCidInfo((await calculateCid(content)).cid.toString())
-  // Joined topics announce, and the announce query is also the lookup. The
+  // The downloader only looks the topic up until it holds the file. The
   // publisher's DHT is left alone; the downloader's first query loses its
   // peers.
   const publisherDhts = new Set()
   let downloading = false
   let missed = false
-  DHT.prototype.announce = function (...args) {
+  DHT.prototype.lookup = function (...args) {
     const query = original.apply(this, args)
     if (!b4a.equals(args[0], topic)) return query
     if (!downloading) publisherDhts.add(this)
