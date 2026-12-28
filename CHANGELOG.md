@@ -4,8 +4,18 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-28
+
+### Security
+
+- A node no longer shows which files it holds, or its log, to people on the local network who have not signed in. Before, the node status and live events listed the file names and CIDs of every account, which was enough to download the files; names of chat attachments also contained the channel ID, which for a private channel is what lets someone join. Publishing and download events now reach only the account they belong to and the node's administrator. Nodes reachable by others should be updated.
+
 ### Added
 
+- Nodes: an optional administration password, `MOSTBOX_ADMIN_PASSWORD` (at least 8 characters). With it, every address must sign in, including the local network and the server itself. The owner enters the password on the connect page to use and manage the node from another computer; others use an invite code, which is created on first start. The data folder cannot be changed from the web page in this mode. Without the variable nothing changes.
+- Long-press a chat message (right-click on the web) to copy or forward it. Tap an avatar to open a profile with Block and Report. Blocking hides that person's messages, unread marks and notifications on this device; a report lets you choose a reason and messages, then copy the text or open an email.
+- A "Something wrong? Tell us" entry for feedback.
+- Mobile: a folder link lists its files first, so you can download only the ones you want, with or without a remote node. The web file page has Select all and Select none with the chosen count and size.
 - Web and desktop: record a voice message of up to a minute with the microphone button next to the message input, listen to it, then send or discard it.
 - Android: live voice calls in a channel, with other phones and with the web and desktop apps, also without a remote node. Calls do not ring; members open the channel to join. They continue in the background, pause for a phone call, and can use the speaker, earpiece or a headset. Audio is direct between devices, so some network pairs cannot connect, and the app then says so.
 - iPhone: live voice calls in a channel, with Android phones and with the web and desktop apps. They continue while the phone is locked and can switch between the speaker and the earpiece.
@@ -22,10 +32,16 @@ All notable changes to MostBox are documented in this file.
 - Web: the page behind a shared file link now explains why the app is needed, makes the download the main button, and can open the file in an installed MostBox.
 - Mobile: confirming a download opens the transfer page with its progress, and a finished file is shown there to open or save. Before, the app stayed on an empty chat page.
 - Web and desktop: the sign-in page explains that new users make up their own username and password, without an email.
+- Mobile: a downloaded file is kept once on the phone instead of twice. Second copies left by older versions are removed after the remaining copy has been checked.
 - Nodes no longer accept the preview site pre.most.box by default; most.box still works. To use the preview site with a node, add `https://pre.most.box` to `MOSTBOX_ALLOWED_ORIGINS` and restart the node.
 
 ### Fixed
 
+- iPhone: the app no longer sometimes starts to a blank screen.
+- Android: tapping a file link after the system closed the app opens that link instead of an earlier one.
+- Mobile: a channel joined through a remote node shows its name instead of a long internal ID.
+- A device that is still looking for a file no longer appears as one of its seeds.
+- The app says so when there is no network, instead of showing it as connected.
 - Web and desktop: Save as no longer fails in Chrome and Edge when a file takes more than about 5 seconds to transfer. It now asks where to save first, writes the file as it arrives, and shows progress with a Cancel button.
 - Deleting a large file frees its disk space right away on desktop, nodes and mobile; space from smaller files comes back in batches as more is deleted. Before, it took later writes or restarts, so an idle node could stay full.
 - Finishing a download no longer rewrites up to a quarter of all files stored on the node.

@@ -188,7 +188,7 @@ npm test              # 运行 Android 子包协议和 IPC 测试
 ```yaml
 services:
   mostbox:
-    image: ghcr.io/most-people/most-box:0.9.3
+    image: ghcr.io/most-people/most-box:0.9.4
     container_name: mostbox
     network_mode: host
     restart: unless-stopped
@@ -214,7 +214,7 @@ http://192.168.31.107:1976
 
 节点管理 `/admin/` 只对本机回环地址开放，局域网里的其他电脑和手机打不开。要管理 NAS 上的节点，按下方「远程管理节点」用 SSH 隧道转发 1976 端口后，在本机打开 `http://127.0.0.1:1976/admin/`；或者设置管理密码（见下）。
 
-#### 管理密码（可选，0.9.3 之后的版本）
+#### 管理密码（可选，0.9.4 起）
 
 在 Compose 的 `environment` 里加一行，至少 8 位；留空或太短时节点拒绝启动：
 

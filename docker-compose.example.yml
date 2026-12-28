@@ -1,12 +1,12 @@
 services:
   mostbox:
-    image: ghcr.io/most-people/most-box:0.9.3
+    image: ghcr.io/most-people/most-box:0.9.4
     container_name: mostbox
     network_mode: host
     restart: unless-stopped
     environment:
       HOME: /data
-      # Optional, after 0.9.3: ask for this password (8+ characters) or an
+      # Optional, from 0.9.4: ask for this password (8+ characters) or an
       # invite code from every address, including the local network.
       # MOSTBOX_ADMIN_PASSWORD: change-me-to-a-long-password
     volumes:
