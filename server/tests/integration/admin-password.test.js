@@ -251,6 +251,24 @@ describe('node with an administration password', { timeout: 60000 }, () => {
     }
   })
 
+  it('saves settings when the current data folder does not exist yet', async () => {
+    const store = createNodeConfigStore(path.join(tmpDir, 'no-folder'))
+    const dataPath = path.join(tmpDir, 'not-created')
+    store.saveNodeConfigPatch({ dataPath })
+    const { call, login } = createNode({ configStore: store })
+    const { token } = (await login()).data
+    for (const url of ['/api/node/config', '/api/config']) {
+      const result = await call(url, {
+        method: 'POST',
+        token,
+        body: { dataPath },
+      })
+      assert.equal(result.status, 200)
+    }
+    assert.equal(store.getNodeConfig().dataPath, dataPath)
+    assert.equal(fs.existsSync(dataPath), false)
+  })
+
   it('has no password endpoint when no password is set', async () => {
     const { call } = createNode({ adminPassword: undefined })
     const login = { method: 'POST', body: { password: PASSWORD } }

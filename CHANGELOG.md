@@ -10,6 +10,10 @@ All notable changes to MostBox are documented in this file.
 - Mobile: pasting a whole message finds the file link in it and goes straight to the confirmation, and an empty chat list offers to receive a file from a link.
 - Web: the page behind a shared file link copies the link when you choose an installer, puts one app first on Android and lets iPhone users choose by account region, and asks to be opened in a browser when opened inside WeChat or QQ.
 
+### Fixed
+
+- Nodes: saving settings no longer fails with a missing folder error when the current data folder has not been created yet.
+
 ## [0.9.4] - 2026-12-28
 
 ### Security

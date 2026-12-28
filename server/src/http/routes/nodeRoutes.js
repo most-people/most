@@ -45,13 +45,17 @@ export function registerNodeRoutes(
 ) {
   // A password means the node is run by others over the network, usually in a
   // container, where data written to another folder is lost with the next
-  // update. Saving the current folder again is not a change.
+  // update.
   function changesLockedDataPath(body) {
     if (!adminPassword) return false
     if (body.resetStorage) return true
-    return (
-      body.dataPath !== undefined && body.dataPath !== getDataPath(configStore)
-    )
+    return body.dataPath !== undefined && !isCurrentDataPath(body.dataPath)
+  }
+
+  // Saving the current folder again is not a change, even if it does not exist
+  // yet, and must not turn the default folder into a configured one.
+  function isCurrentDataPath(dataPath) {
+    return dataPath === getDataPath(configStore)
   }
 
   function dataPathLocked(c) {
@@ -133,6 +137,8 @@ export function registerNodeRoutes(
     if (changesLockedDataPath(body)) return dataPathLocked(c)
     if (body.resetStorage) {
       patch.dataPath = ''
+    } else if (isCurrentDataPath(body.dataPath)) {
+      delete patch.dataPath
     } else if (body.dataPath !== undefined) {
       const resolved = resolveDataPathForSave(body.dataPath)
       if (resolved.error) return c.json({ error: resolved.error }, 400)
@@ -195,6 +201,8 @@ export function registerNodeRoutes(
     if (changesLockedDataPath(body)) return dataPathLocked(c)
     if (body.resetStorage) {
       patch.dataPath = ''
+    } else if (isCurrentDataPath(body.dataPath)) {
+      delete patch.dataPath
     } else if (body.dataPath !== undefined) {
       const resolved = resolveDataPathForSave(body.dataPath)
       if (resolved.error) return c.json({ error: resolved.error }, 400)
