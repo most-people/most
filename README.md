@@ -61,7 +61,7 @@ A machine that is always on keeps your files available. The image supports amd64
 ```yaml
 services:
   mostbox:
-    image: ghcr.io/most-people/most-box:0.9.3
+    image: ghcr.io/most-people/most-box:0.9.4
     container_name: mostbox
     network_mode: host
     restart: unless-stopped
@@ -81,7 +81,7 @@ The admin page only opens from the server itself. To reach it from another compu
 ssh -L 1976:127.0.0.1:1976 user@your-server
 ```
 
-Or set an admin password (versions after 0.9.3) by adding `MOSTBOX_ADMIN_PASSWORD`, at least 8 characters, to `environment`. Every address must then sign in, including the local network and the server itself. The owner enters the password at `http://<server-ip>:1976/connect/` (not through `localhost`); everyone else uses an invite link, which the owner finds there under "Share with friends". An admin session ends after 12 hours or when the node restarts. Plain http is not encrypted, so enter the password only on a network you trust.
+Or set an admin password (0.9.4 or later) by adding `MOSTBOX_ADMIN_PASSWORD`, at least 8 characters, to `environment`. Every address must then sign in, including the local network and the server itself. The owner enters the password at `http://<server-ip>:1976/connect/` (not through `localhost`); everyone else uses an invite link, which the owner finds there under "Share with friends". An admin session ends after 12 hours or when the node restarts. Plain http is not encrypted, so enter the password only on a network you trust.
 
 **A reverse proxy must keep the original Host header.** Caddy does; nginx needs `proxy_set_header Host $http_host;`. Otherwise, without an admin password, the node takes outside visitors for the local computer and lets them administer it.
 
