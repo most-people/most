@@ -23,6 +23,7 @@ type AboutMostBoxProps = {
   onOpenPrivacy: () => void
   onOpenTerms: () => void
   onOpenSupport: () => void
+  onSendFeedback: () => void
 }
 
 export function AboutMostBox({
@@ -31,6 +32,7 @@ export function AboutMostBox({
   onOpenPrivacy,
   onOpenTerms,
   onOpenSupport,
+  onSendFeedback,
 }: AboutMostBoxProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -89,7 +91,10 @@ export function AboutMostBox({
             <Text style={styles.boundary}>{t('me.aboutChatBoundary')}</Text>
           ) : null}
           <View style={styles.actions}>
-            <MostButton onPress={() => open(onOpenPrivacy)}>
+            <MostButton onPress={() => open(onSendFeedback)}>
+              {t('node.about.feedback')}
+            </MostButton>
+            <MostButton variant="ghost" onPress={() => open(onOpenPrivacy)}>
               {t('node.about.privacy')}
             </MostButton>
             <MostButton variant="ghost" onPress={() => open(onOpenTerms)}>

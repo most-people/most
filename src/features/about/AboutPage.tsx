@@ -19,6 +19,7 @@ import {
 import { Link } from '@tanstack/react-router'
 
 import { LogoIcon } from '~/components/icons/LogoIcon'
+import { FeedbackLink } from '~/components/FeedbackLink'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
 import { useIsDesktopClient } from '~/hooks'
@@ -226,6 +227,7 @@ export default function AboutPage() {
               <p className="about-kicker">{t('about.opensource.kicker')}</p>
               <h2>{t('about.opensource.title')}</h2>
               <p>{t('about.opensource.body')}</p>
+              <FeedbackLink />
             </div>
             <a
               className="btn btn-secondary"

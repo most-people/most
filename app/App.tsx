@@ -137,6 +137,9 @@ import {
   SUPPORT_URL,
   TERMS_URL,
 } from './src/privacy/legalUrls'
+import { buildFeedbackReport } from './src/support/feedbackMail'
+import { useMailText } from './src/support/useMailText'
+import appConfig from './app.json'
 import { PRODUCT_PROFILE } from './src/product/productProfile'
 import type { DocumentPickerAsset } from 'expo-document-picker'
 import type {
@@ -338,6 +341,7 @@ export default function App() {
 function MostBoxApp() {
   const { locale, setLocale, t } = useI18n()
   const { alert, toast } = useFeedback()
+  const mailText = useMailText()
   const [signingOut, setSigningOut] = useState(false)
   const confirmSignOut = () => {
     alert(
@@ -1205,6 +1209,21 @@ function MostBoxApp() {
     )
   }
 
+  const handleSendFeedback = (transfer?: MobileTransfer) => {
+    const report = buildFeedbackReport({
+      appName: PRODUCT_PROFILE.displayName,
+      version: appConfig.expo.version,
+      system:
+        Platform.OS === 'web'
+          ? navigator.userAgent
+          : `${Platform.OS} ${Platform.Version}`,
+      node: isRemote ? 'remote' : 'built-in',
+      prompt: t('node.about.feedbackPrompt'),
+      transfer,
+    })
+    mailText.offer(t('node.about.feedback'), report)
+  }
+
   const handleDeleteHolding = (holding: MobileHolding) => {
     if (!guardReady()) return
     const accountOnly = holding.accountOnly === true
@@ -1868,6 +1887,7 @@ function MostBoxApp() {
                 onOpenHolding={showHoldingDetails}
                 onRetryTransfer={handleRetryTransfer}
                 onShowTransferDetails={handleShowTransferDetails}
+                onSendFeedback={handleSendFeedback}
               />
             ) : Platform.OS === 'web' ? (
               <ConnectScreen
@@ -1908,6 +1928,7 @@ function MostBoxApp() {
           onOpenPrivacy={() => openExternalUrl(PRIVACY_URL)}
           onOpenTerms={() => openExternalUrl(TERMS_URL)}
           onOpenSupport={() => openExternalUrl(SUPPORT_URL)}
+          onSendFeedback={() => handleSendFeedback()}
         />
 
         {!hideTabBar ? (

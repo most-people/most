@@ -34,6 +34,7 @@ import {
 } from '~/lib/fileApi'
 import { formatBytes } from '~/lib/format'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
+import { FeedbackLink } from '~/components/FeedbackLink'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { ReceiverDownloadOption } from '~/components/DownloadOptions'
 import { useClipboard, useCountdownSeconds, useIsDesktopClient } from '~/hooks'
@@ -73,11 +74,13 @@ type DownloadStatus =
 type CheckState = {
   status: CheckStatus
   message: string
+  errorCode?: string
 }
 
 type DownloadState = {
   status: DownloadStatus
   message: string
+  errorCode?: string
 }
 
 type CidProcessStepKey = 'open' | 'check' | 'verify' | 'seed'
@@ -443,7 +446,15 @@ export default function CidPage() {
       } catch (err) {
         if (checkSeqRef.current !== seq) return
         const message = await getDownloadCheckErrorMessage(err)
-        setCheckState({ status: 'error', message })
+        const errorPayload = normalizeDownloadErrorPayload(
+          await getApiErrorPayload(err)
+        )
+        if (checkSeqRef.current !== seq) return
+        setCheckState({
+          status: 'error',
+          message,
+          errorCode: errorPayload.errorCode || errorPayload.code,
+        })
         setCheckResult(null)
       }
     },
@@ -592,7 +603,11 @@ export default function CidPage() {
         t('cid.status.downloadFailed', { error: t('cid.errorFallback') }),
         t
       )
-      setDownloadState({ status: 'error', message: errorCopy.message })
+      setDownloadState({
+        status: 'error',
+        message: errorCopy.message,
+        errorCode: payload.errorCode || payload.code,
+      })
       return
     }
 
@@ -731,12 +746,17 @@ export default function CidPage() {
         error: t('cid.errorFallback'),
       })
       const apiErrorPayload = await getApiErrorPayload(err)
+      const errorPayload = normalizeDownloadErrorPayload(apiErrorPayload)
       const errorCopy = getDownloadErrorCopy(
-        normalizeDownloadErrorPayload(apiErrorPayload),
+        errorPayload,
         await getApiErrorMessage(err, fallbackMessage),
         t
       )
-      setDownloadState({ status: 'error', message: errorCopy.message })
+      setDownloadState({
+        status: 'error',
+        message: errorCopy.message,
+        errorCode: errorPayload.errorCode || errorPayload.code,
+      })
       addToast(errorCopy.toast, 'error')
     }
   }
@@ -972,6 +992,13 @@ export default function CidPage() {
                 </div>
               </div>
 
+              {checkState.status === 'error' && (
+                <FeedbackLink
+                  step="check failed"
+                  errorCode={checkState.errorCode}
+                />
+              )}
+
               <dl className="cid-details">
                 <div>
                   <dt>
@@ -1113,6 +1140,20 @@ export default function CidPage() {
                     </div>
                   )}
                 </div>
+              )}
+
+              {(downloadState.status === 'error' || isPartialDownload) && (
+                <FeedbackLink
+                  step={
+                    isPartialDownload ? 'download partial' : 'download failed'
+                  }
+                  errorCode={
+                    isPartialDownload
+                      ? 'PARTIAL_DOWNLOAD'
+                      : downloadState.errorCode
+                  }
+                  size={fileSize ? formatBytes(fileSize) : undefined}
+                />
               )}
             </div>
 

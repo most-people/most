@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
+import { copyText } from '~/lib/copyText'
 import { useI18n } from '~/lib/i18n'
+import { useAppStore } from '~/stores/useAppStore'
 
 interface CopyButtonProps {
   text: string
@@ -18,16 +20,19 @@ export function CopyButton({
   iconSize = 14,
 }: CopyButtonProps) {
   const { t } = useI18n()
+  const addToast = useAppStore(s => s.addToast)
   const [copied, setCopied] = useState(false)
   const resolvedCopiedLabel = copiedLabel || t('common.copied')
   const resolvedLabel = label || t('common.copy')
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(text)
+      await copyText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
-    } catch {}
+    } catch {
+      addToast(t('common.copyFailed'), 'error')
+    }
   }
 
   return (

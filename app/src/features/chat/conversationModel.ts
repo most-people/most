@@ -1,3 +1,9 @@
+import {
+  addBlockedAuthor,
+  normalizeBlockedAuthors,
+  removeBlockedAuthor,
+  withoutBlockedMessages,
+} from '../../../../server/src/core/chatBlocks.js'
 import { messageMentionsAddress } from '../../../../server/src/core/chatMentions.js'
 import {
   getChatMessageTimestamp,
@@ -163,20 +169,8 @@ export function normalizeConversationState(value: unknown): ConversationState {
         .map(([name, timestamp]) => [normalizeChatChannel(name), timestamp])
         .filter(([name]) => name)
     ),
-    blocked: Object.fromEntries(
-      entries(state.blocked)
-        .map(([author, name]) => [
-          getBlockedAuthorKey(author),
-          typeof name === 'string' ? name : '',
-        ])
-        .filter(([author]) => author)
-    ),
+    blocked: normalizeBlockedAuthors(state.blocked),
   }
-}
-
-export function getBlockedAuthorKey(author: unknown) {
-  const value = typeof author === 'string' ? author.trim() : ''
-  return /^0x[0-9a-f]{40}$/i.test(value) ? value.toLowerCase() : value
 }
 
 export function blockAuthor(
@@ -184,33 +178,19 @@ export function blockAuthor(
   author: string,
   name: string
 ): ConversationState {
-  const key = getBlockedAuthorKey(author)
-  if (!key || Object.hasOwn(state.blocked, key)) return state
-  return { ...state, blocked: { ...state.blocked, [key]: name } }
+  const blocked = addBlockedAuthor(state.blocked, author, name)
+  return blocked === state.blocked ? state : { ...state, blocked }
 }
 
 export function unblockAuthor(
   state: ConversationState,
   author: string
 ): ConversationState {
-  const key = getBlockedAuthorKey(author)
-  if (!Object.hasOwn(state.blocked, key)) return state
-  const blocked = { ...state.blocked }
-  delete blocked[key]
-  return { ...state, blocked }
+  const blocked = removeBlockedAuthor(state.blocked, author)
+  return blocked === state.blocked ? state : { ...state, blocked }
 }
 
-export function withoutBlockedMessages(
-  messages: ChatMessage[],
-  blocked: Record<string, string>
-) {
-  if (!Object.keys(blocked).length) return messages
-  return messages.filter(
-    message =>
-      message.type === 'system' ||
-      !Object.hasOwn(blocked, getBlockedAuthorKey(message.author))
-  )
-}
+export { withoutBlockedMessages }
 
 export function withoutBlockedChannelMessages(
   messages: Record<string, ChatMessage[]>,

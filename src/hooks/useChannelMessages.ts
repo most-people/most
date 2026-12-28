@@ -448,7 +448,10 @@ export function useChannelMessages({
         pending: true,
         attachment,
       }
-      setMessages(prev => sortMessagesForDisplay([...prev, optimistic]))
+      // A message forwarded to another chat does not belong in this one.
+      const isShown = targetChannel === channelNameRef.current
+      if (isShown)
+        setMessages(prev => sortMessagesForDisplay([...prev, optimistic]))
       try {
         const body = buildMessageBody({
           channelId: targetChannel,

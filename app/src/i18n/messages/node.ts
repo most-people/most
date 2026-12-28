@@ -314,9 +314,21 @@ export const nodeMessages = {
     'zh-TW': '使用條款',
     en: 'Terms of Use',
   },
+  'node.about.feedback': {
+    'zh-CN': '遇到问题？告诉我们',
+    'zh-TW': '遇到問題？告訴我們',
+    en: 'Something wrong? Tell us',
+  },
+  'node.about.feedbackPrompt': {
+    'zh-CN':
+      '遇到了什么问题？两台设备分别用什么网络（家里 Wi-Fi、手机流量、公司网络、VPN）？',
+    'zh-TW':
+      '遇到了什麼問題？兩台裝置分別用什麼網路（家裡 Wi-Fi、行動網路、公司網路、VPN）？',
+    en: 'What went wrong? What network is each device on (home Wi-Fi, mobile data, office, VPN)?',
+  },
   'node.about.support': {
-    'zh-CN': '问题反馈',
-    'zh-TW': '問題回報',
+    'zh-CN': '帮助与支持',
+    'zh-TW': '說明與支援',
     en: 'Support',
   },
   'node.account.deleteAccount': {

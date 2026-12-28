@@ -10,6 +10,8 @@ import { useMediaQuery } from '@mantine/hooks'
 import { useNavigate } from '@tanstack/react-router'
 import {
   ChevronRight,
+  Copy,
+  Forward,
   MessagesSquare,
   PhoneCall,
   X,
@@ -36,6 +38,7 @@ import {
   ChatMessageItem,
   ChatSystemMessageItem,
   ChatTextBubble,
+  type MessageMenuAnchor,
 } from '~/components/ChatUi'
 import FilePreviewOverlay from '~/components/FilePreviewOverlay'
 import { CopyButton } from '~/components/CopyButton'
@@ -52,7 +55,6 @@ import {
 } from '~server/src/utils/api'
 import { buildChannelShareLink } from '~/lib/shareLink'
 import { getApiErrorMessage } from '~/lib/apiError'
-import { buildMessageReportMailto } from '~/lib/report'
 import { buildMostLink } from '~server/src/core/mostLink.js'
 import { getCachedAvatar, useAvatarStyles } from '~/lib/avatarCache'
 import { useAppStore } from '~/stores/useAppStore'
@@ -65,6 +67,7 @@ import {
 } from '~/lib/accessRedirect'
 import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { useDisclosure } from '~/hooks'
+import { useBlockedAuthors } from '~/hooks/useBlockedAuthors'
 import { useChannelMessages } from '~/hooks/useChannelMessages'
 import {
   channelApi,
@@ -97,14 +100,25 @@ import {
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
 import { shortAddress } from '~/lib/format'
 import { buildProfileBody, isChannelId, signChatBody } from '~/lib/chatSigning'
+import { copyText } from '~/lib/copyText'
+import { ChatUserModal } from '~/features/chat/ChatUserModal'
+import { ForwardModal } from '~/features/chat/ForwardModal'
+import { MessageMenu } from '~/features/chat/MessageMenu'
+import {
+  isBlockedAuthor,
+  withoutBlockedMessages,
+} from '~server/src/core/chatBlocks.js'
+import { toShareableAttachment } from '~server/src/core/chatReport.js'
 import { saveFileWithProgress } from '~/lib/saveFileWithProgress'
 import {
+  applyBlockedChannelMessageReadState,
   applyHistoricalChannelMentionUnreadState,
   applyIncomingChannelMentionUnreadState,
   applyIncomingChannelMessageReadState,
   clearChannelMentionUnreadInMap,
   getChannelActivityTime,
   getChatReadStorageKey,
+  getUnreadVisibility,
   hasUnreadChannelMention,
   hasUnreadChannelMessage,
   initializeChannelLastReadAt,
@@ -284,6 +298,17 @@ function ChatPageContent() {
   const [failedAttachment, setFailedAttachment] =
     useState<ChannelAttachment | null>(null)
   const [showAddressSuffix, setShowAddressSuffix] = useState(false)
+  const { blockedAuthors, setAuthorBlocked } = useBlockedAuthors(
+    userIdentity?.address
+  )
+  const [messageMenu, setMessageMenu] = useState<{
+    message: ChannelMessage
+    anchor: MessageMenuAnchor
+    selectedText: string
+  } | null>(null)
+  const [forwardingMessage, setForwardingMessage] =
+    useState<ChannelMessage | null>(null)
+  const [shownUserAddress, setShownUserAddress] = useState('')
   const [hasInviteLogoError, setHasInviteLogoError] = useState(false)
   const [hasInviteFallbackLogoError, setHasInviteFallbackLogoError] =
     useState(false)
@@ -588,6 +613,22 @@ function ChatPageContent() {
         const channelKey = data?.channelKey || data?.channel
         const message = data?.message as ChannelMessage | undefined
         const messageTime = Number(message?.timestamp) || Date.now()
+        if (channelKey && isBlockedAuthor(blockedAuthors, message?.author)) {
+          const activityTime = getChannelActivityTime(
+            channels.find(item => getChannelKey(item) === channelKey)
+          )
+          setChannelLastReadAt(prev => {
+            const result = applyBlockedChannelMessageReadState(prev, {
+              channelName: channelKey,
+              activityTime,
+              messageTime,
+            })
+            if (!result.changed) return prev
+            writeStoredChannelLastReadAt(channelReadStorageKey, result.value)
+            return result.value
+          })
+          break
+        }
         if (channelKey) {
           setChannels(prev =>
             prev.map(channel =>
@@ -810,7 +851,7 @@ function ChatPageContent() {
     hasOlderMessages,
     isLoadingOlder,
     loadOlderMessages,
-    messages: channelMessages,
+    messages: loadedMessages,
     sendMessage: sendSharedChannelMessage,
     syncedChannelName: syncedChannelMessagesName,
     syncMessages,
@@ -833,6 +874,11 @@ function ChatPageContent() {
     presenceEnabled: Boolean(activeChannel && userIdentity),
     presenceProfile,
   })
+
+  const channelMessages = useMemo(
+    () => withoutBlockedMessages(loadedMessages, blockedAuthors),
+    [loadedMessages, blockedAuthors]
+  )
 
   useEffect(() => {
     syncMessagesRef.current = syncMessages
@@ -891,15 +937,20 @@ function ChatPageContent() {
     if (scanEntries.length === 0) return
 
     let cancelled = false
+    const pendingKeys = new Set(scanEntries.map(entry => entry.channelKey))
 
     async function scanChannel({
       channelKey,
       readAt,
+      activityTime,
     }: {
       channelKey: string
       readAt: number
+      activityTime: number
     }) {
       let offset = 0
+      let hasVisibleUnread = false
+      let hasHiddenUnread = false
       while (!cancelled) {
         const messages = await channelApi.getChannelMessages(
           channelKey,
@@ -908,11 +959,19 @@ function ChatPageContent() {
         )
         if (cancelled) return
 
+        const unread = getUnreadVisibility(messages, {
+          lastReadAt: readAt,
+          userAddress: userIdentity?.address,
+          blocked: blockedAuthors,
+        })
+        hasVisibleUnread ||= unread.visible
+        hasHiddenUnread ||= unread.hidden
+        const shownMessages = withoutBlockedMessages(messages, blockedAuthors)
         const pageResult = applyHistoricalChannelMentionUnreadState(
           {},
           {
             channelName: channelKey,
-            messages,
+            messages: shownMessages,
             userAddress: userIdentity?.address,
             lastReadAt: readAt,
           }
@@ -920,7 +979,7 @@ function ChatPageContent() {
         if (pageResult.value[channelKey]) {
           const preview = formatChannelMentionUnreadPreview(
             getLatestUnreadMentionMessage(
-              messages,
+              shownMessages,
               readAt,
               userIdentity?.address
             )
@@ -928,7 +987,7 @@ function ChatPageContent() {
           setChannelMentionUnread(prev => {
             const result = applyHistoricalChannelMentionUnreadState(prev, {
               channelName: channelKey,
-              messages,
+              messages: shownMessages,
               userAddress: userIdentity?.address,
               lastReadAt: readAt,
             })
@@ -960,6 +1019,9 @@ function ChatPageContent() {
           oldestTimestamp === Number.POSITIVE_INFINITY ||
           oldestTimestamp <= readAt
         ) {
+          // Everything new here is from blocked people: nothing to read.
+          if (hasHiddenUnread && !hasVisibleUnread)
+            markChannelRead(channelKey, activityTime)
           return
         }
         offset += CHANNEL_MENTION_UNREAD_SCAN_PAGE_SIZE
@@ -971,6 +1033,7 @@ function ChatPageContent() {
         if (cancelled) return
         try {
           await scanChannel(entry)
+          if (!cancelled) pendingKeys.delete(entry.channelKey)
         } catch (err) {
           mentionUnreadScanKeysRef.current.delete(entry.channelKey)
           console.warn(
@@ -984,8 +1047,13 @@ function ChatPageContent() {
     void scanChannels()
     return () => {
       cancelled = true
+      // Chats this run did not get to are scanned by the next one.
+      for (const key of pendingKeys)
+        mentionUnreadScanKeysRef.current.delete(key)
     }
   }, [
+    blockedAuthors,
+    markChannelRead,
     channelLastReadAt,
     channelMentionUnread,
     channelReadStorageKey,
@@ -1007,7 +1075,8 @@ function ChatPageContent() {
   const channelMembers = useMemo(() => {
     const membersByAuthor = new Map<string, DisplayedChannelMemberProfile>()
 
-    channelMessages.forEach((message, index) => {
+    // Blocked people stay listed, so they can be found and unblocked.
+    loadedMessages.forEach((message, index) => {
       const address = String(message.author || '').trim()
       if (!address) return
       const key = address.toLowerCase()
@@ -1041,7 +1110,7 @@ function ChatPageContent() {
       const timeDiff = a.firstSeenAt - b.firstSeenAt
       return timeDiff || a.index - b.index
     })
-  }, [channelMessages])
+  }, [loadedMessages])
 
   const messageProfileByAddress = useMemo(() => {
     return new Map(
@@ -2030,24 +2099,25 @@ function ChatPageContent() {
   async function sendChannelMessage(
     content: string,
     attachment?: ChannelAttachment,
-    mentions: ChannelMention[] = []
+    mentions: ChannelMention[] = [],
+    targetChannel = activeChannel
   ) {
-    if (!content.trim() || !activeChannel) return false
+    if (!content.trim() || !targetChannel) return false
     if (!requireLogin()) return false
     if (!requireBackendReady()) return false
     const trimmedContent = content.trim()
-    const activeChannelKey = getChannelKey(activeChannel)
+    const targetKey = getChannelKey(targetChannel)
 
     try {
       const sentMessage = await sendSharedChannelMessage({
-        channelName: activeChannelKey,
+        channelName: targetKey,
         content: trimmedContent,
         attachment,
         mentions: !attachment && mentions.length > 0 ? mentions : undefined,
       })
       setChannels(prev =>
         prev.map(channel =>
-          getChannelKey(channel) === activeChannelKey
+          getChannelKey(channel) === targetKey
             ? {
                 ...channel,
                 lastMessageAt: new Date(
@@ -2058,10 +2128,7 @@ function ChatPageContent() {
         )
       )
       if (sentMessage) {
-        markChannelRead(
-          activeChannelKey,
-          Number(sentMessage.timestamp) || Date.now()
-        )
+        markChannelRead(targetKey, Number(sentMessage.timestamp) || Date.now())
       }
       return true
     } catch (err) {
@@ -2253,6 +2320,67 @@ function ChatPageContent() {
     } finally {
       setIsRenamingChannel(false)
     }
+  }
+
+  function openMessageMenu(message: ChannelMessage, anchor: MessageMenuAnchor) {
+    const selection = window.getSelection()
+    const isInside =
+      selection &&
+      anchor.element.contains(selection.anchorNode) &&
+      anchor.element.contains(selection.focusNode)
+    setMessageMenu({
+      message,
+      anchor,
+      selectedText: isInside ? selection.toString() : '',
+    })
+  }
+
+  async function handleCopyMessage(message: ChannelMessage, selected: string) {
+    try {
+      await copyText(
+        selected ||
+          (message.attachment
+            ? toShareableAttachment(message.attachment).link
+            : message.content)
+      )
+      addToast(t('common.copied'), 'success')
+    } catch {
+      addToast(t('common.copyFailed'), 'error')
+    }
+  }
+
+  async function handleForwardMessage(
+    message: ChannelMessage,
+    channel: Channel
+  ) {
+    const attachment =
+      message.attachment && toShareableAttachment(message.attachment)
+    const sent = await sendChannelMessage(
+      attachment?.link || message.content,
+      attachment,
+      [],
+      channel
+    )
+    if (sent) addToast(t('chat.forward.sent'), 'success')
+    return sent
+  }
+
+  function handleBlockedChange(
+    address: string,
+    name: string,
+    blocked: boolean
+  ) {
+    try {
+      setAuthorBlocked(address, name, blocked)
+    } catch {
+      addToast(t('chat.user.blockFailed'), 'error')
+      return
+    }
+    // Which chats are unread, and who mentioned the user, is worked out again
+    // from the messages that are still shown.
+    mentionUnreadScanKeysRef.current.clear()
+    setChannelMentionUnread({})
+    setChannelMentionUnreadPreview({})
   }
 
   function renderMessageBubble(msg: ChannelMessage) {
@@ -2635,6 +2763,7 @@ function ChatPageContent() {
   function renderChannelMembers() {
     return (
       <ChannelMemberGrid
+        onSelect={setShownUserAddress}
         members={displayedChannelMembers.map(member => {
           const presence = presenceByAddress.get(
             normalizeMemberAddress(member.address)
@@ -2654,6 +2783,28 @@ function ChatPageContent() {
       />
     )
   }
+
+  function getUserView(address: string) {
+    const key = normalizeMemberAddress(address)
+    const member = displayedChannelMembers.find(
+      item => normalizeMemberAddress(item.address) === key
+    )
+    return {
+      address: member?.address || address,
+      name: formatDisplayName(
+        member?.displayName || blockedAuthors[key],
+        address
+      ),
+      tag: getMemberDisplayTag(member),
+      avatarSrc: getCachedAvatar(
+        member?.address || address,
+        member?.avatar ||
+          (key === currentUserAddress ? userIdentity?.avatar : undefined)
+      ),
+    }
+  }
+
+  const shownUser = shownUserAddress ? getUserView(shownUserAddress) : null
 
   const isLoadingActiveChannelMessages = Boolean(
     activeChannelKey && activeChannelKey !== syncedChannelMessagesName
@@ -2939,7 +3090,7 @@ function ChatPageContent() {
             ref={channelMessagesRef}
             onScroll={handleChannelMessagesScroll}
           >
-            {hasOlderMessages && channelMessages.length > 0 && (
+            {hasOlderMessages && loadedMessages.length > 0 && (
               <button
                 type="button"
                 className="btn btn-ghost btn-sm chat-load-older"
@@ -3018,18 +3169,12 @@ function ChatPageContent() {
                     time={formatMessageTime(msg.timestamp)}
                     groupedWithPrevious={groupedWithPrevious}
                     groupedWithNext={groupedWithNext}
-                    reportHref={
-                      isSelf
+                    onOpenMenu={
+                      msg.pending
                         ? undefined
-                        : buildMessageReportMailto({
-                            channel: getChannelId(activeChannel),
-                            author: msg.author,
-                            authorName: displayAuthor,
-                            timestamp: msg.timestamp,
-                            content: msg.content,
-                            attachmentLink: msg.attachment?.link,
-                          })
+                        : anchor => openMessageMenu(msg, anchor)
                     }
+                    onOpenUser={() => setShownUserAddress(msg.author)}
                   >
                     {renderMessageBubble(msg)}
                   </ChatMessageItem>
@@ -3191,6 +3336,70 @@ function ChatPageContent() {
         </ModalOverlay>
       )}
 
+      {messageMenu && (
+        <MessageMenu
+          anchor={messageMenu.anchor}
+          ariaLabel={t('chat.message.actions')}
+          className={stActionMenuClassName}
+          items={[
+            {
+              key: 'copy',
+              label: t('common.copy'),
+              icon: <Copy size={16} />,
+              onSelect: () =>
+                void handleCopyMessage(
+                  messageMenu.message,
+                  messageMenu.selectedText
+                ),
+            },
+            {
+              key: 'forward',
+              label: t('chat.message.forward'),
+              icon: <Forward size={16} />,
+              onSelect: () => setForwardingMessage(messageMenu.message),
+            },
+          ]}
+          onClose={() => setMessageMenu(null)}
+        />
+      )}
+
+      {forwardingMessage && (
+        <ForwardModal
+          channels={sortedChannels}
+          preview={
+            forwardingMessage.attachment
+              ? getAttachmentBaseFileName(forwardingMessage.attachment.fileName)
+              : forwardingMessage.content
+          }
+          onForward={channel =>
+            handleForwardMessage(forwardingMessage, channel)
+          }
+          onClose={() => setForwardingMessage(null)}
+        />
+      )}
+
+      {shownUser && (
+        <ChatUserModal
+          key={shownUser.address}
+          user={shownUser}
+          isSelf={
+            normalizeMemberAddress(shownUser.address) === currentUserAddress
+          }
+          blocked={isBlockedAuthor(blockedAuthors, shownUser.address)}
+          channel={getChannelId(activeChannel)}
+          messages={loadedMessages.filter(
+            message =>
+              !isChannelMemberJoinedSystemMessage(message) &&
+              normalizeMemberAddress(message.author) ===
+                normalizeMemberAddress(shownUser.address)
+          )}
+          onBlockedChange={blocked =>
+            handleBlockedChange(shownUser.address, shownUser.name, blocked)
+          }
+          onClose={() => setShownUserAddress('')}
+        />
+      )}
+
       {previewItem && (
         <FilePreviewOverlay
           item={previewItem}
@@ -3231,6 +3440,21 @@ function ChatPageContent() {
                 </div>
                 {renderChannelMembers()}
               </div>
+
+              {Object.keys(blockedAuthors).length > 0 && (
+                <div className="channel-detail-section channel-members-section">
+                  <div className="channel-detail-label">
+                    <span>{t('chat.user.blockedList')}</span>
+                  </div>
+                  <ChannelMemberGrid
+                    members={Object.keys(blockedAuthors).map(address => {
+                      const { name, tag, avatarSrc } = getUserView(address)
+                      return { id: address, name, tag, avatarSrc }
+                    })}
+                    onSelect={setShownUserAddress}
+                  />
+                </div>
+              )}
 
               {inviteTicketUrl && (
                 <div className="channel-detail-section">

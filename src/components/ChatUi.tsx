@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react'
-import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from 'react'
+import type {
+  ChangeEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+  RefObject,
+  TouchEvent,
+} from 'react'
 import {
   Archive,
   ArchiveRestore,
@@ -8,7 +15,6 @@ import {
   Edit2,
   FileText,
   Film,
-  Flag,
   Image as ImageIcon,
   Loader,
   MessagesSquare,
@@ -33,6 +39,15 @@ type ChannelMemberView = {
   avatarSrc: string
   online?: boolean
 }
+
+/** Where a message's menu opens: at the pointer, or beside its bubble. */
+export type MessageMenuAnchor = {
+  element: HTMLElement
+  point?: { x: number; y: number }
+}
+
+const LONG_PRESS_MS = 500
+const LONG_PRESS_MOVE_PX = 10
 
 const ATTACHMENT_MENU_OPTIONS = [
   {
@@ -90,6 +105,86 @@ export function ChatSystemMessageItem({ children }: { children: ReactNode }) {
   return <div className="chat-system-message">{children}</div>
 }
 
+/** Right-click, long press, Enter or the menu key opens the message's menu. */
+function ChatMessageTarget({
+  onOpenMenu,
+  children,
+}: {
+  onOpenMenu: (anchor: MessageMenuAnchor) => void
+  children: ReactNode
+}) {
+  // Safari on iPhone sends no contextmenu event, so a long press is timed here.
+  const pressRef = useRef({ timer: 0, x: 0, y: 0, opened: false })
+
+  useEffect(() => () => window.clearTimeout(pressRef.current.timer), [])
+
+  function cancelPress() {
+    window.clearTimeout(pressRef.current.timer)
+  }
+
+  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    cancelPress()
+    const press = pressRef.current
+    press.opened = false
+    if (event.touches.length !== 1) return
+    const element = event.currentTarget
+    press.x = event.touches[0].clientX
+    press.y = event.touches[0].clientY
+    press.timer = window.setTimeout(() => {
+      press.opened = true
+      onOpenMenu({ element })
+    }, LONG_PRESS_MS)
+  }
+
+  function handleTouchMove(event: TouchEvent<HTMLDivElement>) {
+    const { x, y } = pressRef.current
+    const { clientX, clientY } = event.touches[0]
+    if (Math.hypot(clientX - x, clientY - y) > LONG_PRESS_MOVE_PX) cancelPress()
+  }
+
+  function handleContextMenu(event: MouseEvent<HTMLDivElement>) {
+    event.preventDefault()
+    cancelPress()
+    if (pressRef.current.opened) return
+    const { pointerType } = event.nativeEvent as PointerEvent
+    const byMouse = event.button === 2 && pointerType !== 'touch'
+    onOpenMenu({
+      element: event.currentTarget,
+      ...(byMouse ? { point: { x: event.clientX, y: event.clientY } } : {}),
+    })
+    // The finger is still down: releasing it must not open the attachment.
+    pressRef.current.opened = pointerType === 'touch'
+  }
+
+  return (
+    <div
+      className="chat-message-target"
+      tabIndex={0}
+      role="group"
+      aria-haspopup="menu"
+      onContextMenu={handleContextMenu}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={cancelPress}
+      onTouchCancel={cancelPress}
+      onClickCapture={event => {
+        if (!pressRef.current.opened) return
+        pressRef.current.opened = false
+        event.preventDefault()
+        event.stopPropagation()
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' || event.target !== event.currentTarget)
+          return
+        event.preventDefault()
+        onOpenMenu({ element: event.currentTarget })
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
 export function ChatMessageItem({
   variant,
   pending = false,
@@ -101,7 +196,8 @@ export function ChatMessageItem({
   time,
   groupedWithPrevious = false,
   groupedWithNext = false,
-  reportHref = '',
+  onOpenMenu,
+  onOpenUser,
   children,
 }: {
   variant: ChatMessageVariant
@@ -116,8 +212,10 @@ export function ChatMessageItem({
   groupedWithPrevious?: boolean
   /** Same sender as the message after: the time shows on the last one. */
   groupedWithNext?: boolean
-  /** Email link that reports this message; other people's messages only. */
-  reportHref?: string
+  /** Opens the menu of this message. */
+  onOpenMenu?: (anchor: MessageMenuAnchor) => void
+  /** Opens the sender's profile. */
+  onOpenUser: () => void
   children: ReactNode
 }) {
   const { t } = useI18n()
@@ -133,15 +231,21 @@ export function ChatMessageItem({
 
   return (
     <div className={className}>
-      <span className="chat-avatar-wrap">
+      <button
+        type="button"
+        className="chat-avatar-wrap"
+        onClick={onOpenUser}
+        aria-label={t('chat.user.open', { name: author })}
+        title={t('chat.user.open', { name: author })}
+      >
         <SafeImage
           className="msg-avatar"
           src={avatarSrc}
-          alt="avatar"
+          alt=""
           referrerPolicy="no-referrer"
         />
         {isOnline && <span className="chat-online-dot" aria-hidden="true" />}
-      </span>
+      </button>
       <div className="msg-content">
         {!groupedWithPrevious && (
           <span className="message-header">
@@ -155,19 +259,15 @@ export function ChatMessageItem({
             )}
           </span>
         )}
-        {children}
+        {onOpenMenu ? (
+          <ChatMessageTarget onOpenMenu={onOpenMenu}>
+            {children}
+          </ChatMessageTarget>
+        ) : (
+          children
+        )}
         {!groupedWithNext && <span className="message-time">{time}</span>}
       </div>
-      {reportHref && (
-        <a
-          className="chat-message-report"
-          href={reportHref}
-          title={t('chat.reportMessage')}
-          aria-label={t('chat.reportMessage')}
-        >
-          <Flag size={14} />
-        </a>
-      )}
     </div>
   )
 }
@@ -393,8 +493,10 @@ export function ChatFoldedHeader({ onBack }: { onBack: () => void }) {
 
 export function ChannelMemberGrid({
   members,
+  onSelect,
 }: {
   members: ChannelMemberView[]
+  onSelect: (id: string) => void
 }) {
   const { t } = useI18n()
 
@@ -409,12 +511,18 @@ export function ChannelMemberGrid({
   return (
     <div className="channel-members-grid">
       {members.map(member => (
-        <div className="channel-member" key={member.id}>
+        <button
+          type="button"
+          className="channel-member"
+          key={member.id}
+          onClick={() => onSelect(member.id)}
+          title={t('chat.user.open', { name: member.name })}
+        >
           <span className="channel-member-avatar-wrap">
             <SafeImage
               className="channel-member-avatar"
               src={member.avatarSrc}
-              alt="avatar"
+              alt=""
               referrerPolicy="no-referrer"
             />
             {member.online && (
@@ -429,7 +537,7 @@ export function ChannelMemberGrid({
               {member.tag}
             </span>
           )}
-        </div>
+        </button>
       ))}
     </div>
   )

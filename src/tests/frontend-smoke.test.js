@@ -1199,7 +1199,7 @@ describe('frontend smoke checks', () => {
     const channelApiSource = readSource('src/lib/channelApi.ts')
 
     assert.match(chatSource, /const channelMembers = useMemo/)
-    assert.match(chatSource, /channelMessages\.forEach/)
+    assert.match(chatSource, /loadedMessages\.forEach/)
     assert.match(chatSource, /membersByAuthor/)
     assert.match(chatSource, /messageProfileByAddress/)
     assert.match(chatSource, /messageProfile\?\.displayName/)

@@ -249,52 +249,45 @@ export const chatMessages = {
     'zh-TW': '回到最新訊息',
     en: 'Jump to latest',
   },
-  'chat.messageOptions': {
-    'zh-CN': '消息操作',
-    'zh-TW': '訊息操作',
-    en: 'Message actions',
+  'chat.forward': { 'zh-CN': '转发', 'zh-TW': '轉發', en: 'Forward' },
+  'chat.forwardTo': {
+    'zh-CN': '转发到',
+    'zh-TW': '轉發到',
+    en: 'Forward to',
   },
-  'chat.copyMessage': {
-    'zh-CN': '复制消息',
-    'zh-TW': '複製訊息',
-    en: 'Copy message',
+  'chat.forwardSend': { 'zh-CN': '发送', 'zh-TW': '傳送', en: 'Send' },
+  'chat.forwarded': {
+    'zh-CN': '已转发',
+    'zh-TW': '已轉發',
+    en: 'Forwarded',
   },
-  'chat.copyAttachmentLink': {
-    'zh-CN': '复制附件链接',
-    'zh-TW': '複製附件連結',
-    en: 'Copy attachment link',
+  'chat.personInfo': {
+    'zh-CN': '个人资料',
+    'zh-TW': '個人資料',
+    en: 'Profile',
   },
-  'chat.reportMessage': {
-    'zh-CN': '举报',
-    'zh-TW': '檢舉',
-    en: 'Report',
+  'chat.openPerson': {
+    'zh-CN': '查看 {name} 的资料',
+    'zh-TW': '查看 {name} 的資料',
+    en: 'View {name}',
   },
-  'chat.reportUnavailable': {
-    'zh-CN': '无法打开邮件应用，请发送举报至 {email}',
-    'zh-TW': '無法開啟郵件應用，請將檢舉寄至 {email}',
-    en: 'Could not open an email app. Send the report to {email}.',
+  'chat.copyAddress': {
+    'zh-CN': '复制地址',
+    'zh-TW': '複製地址',
+    en: 'Copy address',
   },
+  'chat.reportUser': { 'zh-CN': '举报', 'zh-TW': '檢舉', en: 'Report' },
   'chat.blockUser': {
-    'zh-CN': '屏蔽此用户',
-    'zh-TW': '封鎖此使用者',
-    en: 'Block user',
-  },
-  'chat.blockUserTitle': {
-    'zh-CN': '屏蔽 {name}？',
-    'zh-TW': '封鎖 {name}？',
-    en: 'Block {name}?',
+    'zh-CN': '屏蔽此人',
+    'zh-TW': '封鎖此人',
+    en: 'Block this person',
   },
   'chat.blockUserHint': {
     'zh-CN':
-      '屏蔽后本机将隐藏此用户在所有频道的消息和提醒，可在频道信息中解除。',
+      '只影响这台设备：对方在所有频道的消息和提醒都不再显示，关掉就恢复。对方不会收到通知。',
     'zh-TW':
-      '封鎖後本機將隱藏此使用者在所有頻道的訊息和提醒，可在頻道資訊中解除。',
-    en: "This hides the user's messages and alerts in all channels on this device. You can unblock in channel info.",
-  },
-  'chat.blocked': {
-    'zh-CN': '已屏蔽 {name}',
-    'zh-TW': '已封鎖 {name}',
-    en: 'Blocked {name}',
+      '只影響這台裝置：對方在所有頻道的訊息和提醒都不再顯示，關掉就恢復。對方不會收到通知。',
+    en: 'Only on this device: their messages and alerts in every channel are hidden. Turn it off to see them again. They are not told.',
   },
   'chat.blockedUsers': {
     'zh-CN': '已屏蔽的用户',

@@ -49,8 +49,9 @@ FUNCTIONAL NOTES FOR THE REVIEWER
 - When the store build receives an installer, script or other executable
   file, it saves it with a ".1" suffix (for example setup.apk.1), so the
   system will not install or run it. The app never opens an installer.
-- Long-press a message to copy it, report it to dev@most.box, or block the
-  sender. Blocked senders' messages are hidden locally and can be unblocked
+- Tap a sender's avatar to block or report them. A report is a text to copy or
+  email to dev@most.box. Long-press a message to copy or forward it.
+  Blocked senders' messages are hidden locally and can be unblocked
   from the channel details screen.
 - MostBox does not promise permanent hosting: availability depends on peers
   currently online. This is stated in the app and in the terms.
