@@ -20,12 +20,15 @@ import {
   Share2,
   ShieldOff,
   SkipForward,
+  X,
 } from 'lucide-react'
 import AppShell from '~/components/AppShell'
 import { AppTop } from '~/components/AppTop'
 import { ChatComposer } from '~/components/ChatUi'
 import { NodeCheckPending } from '~/components/NodeCheckPending'
-import { buildReportMailto } from '~/lib/report'
+import { MailTextActions } from '~/components/MailTextActions'
+import { ModalOverlay } from '~/components/ui'
+import { REPORT_EMAIL } from '~server/src/core/reportEmail.js'
 import {
   buildConnectHref,
   useRequireLogin,
@@ -332,6 +335,8 @@ function GomokuPanel() {
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  // Taken when the report is opened: the chat goes on while the user reads it.
+  const [reportText, setReportText] = useState('')
   const [messageList, setMessageList] = useState<HTMLOListElement | null>(null)
   const unread = useUnreadMessages(state?.messages ?? [], messageList)
 
@@ -451,24 +456,27 @@ function GomokuPanel() {
 
   // Report by email: the opponent is anonymous, so the email quotes what
   // they said; there is no account or key to name (gomoku.md §6).
-  const reportHref = () => {
+  const openReport = () => {
     const said = (state?.messages ?? [])
       .filter(message => message.from === 'opponent')
       .slice(-REPORTED_MESSAGES)
-    return buildReportMailto('MostBox report: Gomoku', [
-      `Game: Gomoku (${state?.mode ?? mode})`,
-      `Time: ${new Date().toISOString()}`,
-      'Opponent: anonymous random match',
-      '',
-      'Opponent messages (as shown, after the word filter):',
-      ...(said.length
-        ? said.map(
-            message => `[${new Date(message.at).toISOString()}] ${message.text}`
-          )
-        : ['(none)']),
-      '',
-      'Reason:',
-    ])
+    setReportText(
+      [
+        `Game: Gomoku (${state?.mode ?? mode})`,
+        `Time: ${new Date().toISOString()}`,
+        'Opponent: anonymous random match',
+        '',
+        'Opponent messages (as shown, after the word filter):',
+        ...(said.length
+          ? said.map(
+              message =>
+                `[${new Date(message.at).toISOString()}] ${message.text}`
+            )
+          : ['(none)']),
+        '',
+        'Reason:',
+      ].join('\n')
+    )
   }
 
   const block = () => {
@@ -658,10 +666,10 @@ function GomokuPanel() {
           <span>{t('games.leave')}</span>
         </button>
         {online && (
-          <a className="btn" href={reportHref()} title={t('games.report.hint')}>
+          <button type="button" className="btn" onClick={openReport}>
             <Flag size={16} />
             <span>{t('games.report')}</span>
-          </a>
+          </button>
         )}
         {online && state?.endReason !== 'blocked' && (
           <button className="btn" disabled={busy} onClick={block}>
@@ -678,6 +686,25 @@ function GomokuPanel() {
           <span>{t('games.invite')}</span>
         </button>
       </div>
+      {reportText && (
+        <ModalOverlay onClose={() => setReportText('')}>
+          <div className="modal-header">
+            <h3>{t('games.report')}</h3>
+            <button
+              type="button"
+              className="btn btn-icon"
+              onClick={() => setReportText('')}
+              aria-label={t('common.close')}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <p className="report-hint">
+            {t('report.review.hint', { email: REPORT_EMAIL })}
+          </p>
+          <MailTextActions subject="MostBox report: Gomoku" body={reportText} />
+        </ModalOverlay>
+      )}
       {error && <p className="games-error">{error}</p>}
       {unread.count > 0 && (
         <button

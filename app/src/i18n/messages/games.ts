@@ -230,11 +230,6 @@ export const gamesMessages = {
     'zh-TW': '檢舉',
     en: 'Report',
   },
-  'games.report.unavailable': {
-    'zh-CN': '无法打开邮件应用，请发邮件到 {email} 举报',
-    'zh-TW': '無法開啟郵件 App，請寄信到 {email} 檢舉',
-    en: 'Could not open your mail app. Email {email} to report.',
-  },
   'games.block': {
     'zh-CN': '屏蔽',
     'zh-TW': '封鎖',

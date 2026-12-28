@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: December 24, 2026
+Last updated: December 28, 2026
 
 MostBox is an open-source, peer-to-peer application. This policy describes the
 data flows implemented by the software in this repository. It does not make
@@ -31,6 +31,19 @@ and nothing about a game is written to disk. Chat is filtered on the device
 (offensive words become `＊` before sending and after receiving). A report is an
 email the user sends, with the mode, the time, and the other player's recent
 messages.
+
+In channels, a user can block or report a person from their profile. The block
+list is kept only on that device, and the blocked person is not told. A report
+is a text the user reviews and then copies or sends by email. It contains the
+channel name (a private channel's ID is left out), the reported person's name
+and address, the reason, the messages the user selected, and an optional note.
+MostBox receives nothing unless the user sends it.
+
+"Something wrong? Tell us" prepares a text to copy or to open as an email in the
+user's own mail app. It is
+filled in with the app version, the system or browser description and, after a
+failed transfer, the step, error type and file size. File names, links, and
+account details are not filled in, and nothing is sent unless the user sends it.
 
 MostBox does not use a relay by default. A desktop or daemon operator can set
 `relayPublicKey` in the node configuration to a relay of their choice, and a

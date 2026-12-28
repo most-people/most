@@ -1,3 +1,4 @@
+import { isBlockedAuthor } from '../../server/src/core/chatBlocks.js'
 import { messageMentionsAddress } from '../../server/src/core/chatMentions.js'
 
 const CHAT_READ_STORAGE_PREFIX = 'mostbox.chat.lastReadAt'
@@ -135,6 +136,43 @@ export function applyIncomingChannelMessageReadState(
     changed: true,
     notify: true,
     value: { ...previous, [channelName]: nextTimestamp },
+  }
+}
+
+/**
+ * A blocked person's message must not make a chat unread: a chat that was read
+ * up to now stays read. One with other unread messages is left alone.
+ */
+export function applyBlockedChannelMessageReadState(
+  previous,
+  { channelName, activityTime, messageTime }
+) {
+  if (!channelName || activityTime > (previous[channelName] || 0)) {
+    return { changed: false, value: previous }
+  }
+  return markChannelReadInMap(previous, channelName, messageTime)
+}
+
+/**
+ * Which kinds of unread messages a page of history holds: ones the user sees,
+ * and ones hidden because their author is blocked.
+ *
+ * @param {Array<{ author?: string, timestamp?: number }>} messages
+ * @param {{ lastReadAt?: number, userAddress?: string, blocked: Record<string, string> }} options
+ */
+export function getUnreadVisibility(
+  messages,
+  { lastReadAt = 0, userAddress = '', blocked }
+) {
+  const own = String(userAddress || '').toLowerCase()
+  const unread = messages.filter(
+    message =>
+      Number(message?.timestamp) > lastReadAt &&
+      String(message?.author || '').toLowerCase() !== own
+  )
+  return {
+    visible: unread.some(message => !isBlockedAuthor(blocked, message.author)),
+    hidden: unread.some(message => isBlockedAuthor(blocked, message.author)),
   }
 }
 

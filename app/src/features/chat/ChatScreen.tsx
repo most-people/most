@@ -5,7 +5,6 @@ import {
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -30,6 +29,8 @@ import {
 import {
   ArrowLeft,
   Camera,
+  Copy,
+  Forward,
   Image as ImageIcon,
   Ear,
   FileText,
@@ -57,6 +58,15 @@ import {
   insertMention,
   type MentionTarget,
 } from './mentionModel'
+import {
+  getBlockedAuthorKey,
+  isBlockedAuthor,
+} from '../../../../server/src/core/chatBlocks.js'
+import { toShareableAttachment } from '../../../../server/src/core/chatReport.js'
+import { BubbleMenu } from './BubbleMenu'
+import type { Rect } from './bubbleMenuPosition'
+import { ForwardSheet, type ForwardAttempt } from './ForwardSheet'
+import { PersonCard, type Person } from './PersonCard'
 import { getMentionTrigger } from '../../../../server/src/core/chatMentions.js'
 import { getRandomValues } from 'expo-crypto'
 import { getChannelMembers, withDistinctLabels } from './memberModel'
@@ -70,7 +80,6 @@ import {
   createClientMessageId,
   getChatErrorMessage,
   getChatMessageKey,
-  getChatMessageTimestamp,
   isOwnChatMessage,
   mergeChatMessages,
   normalizeChatChannel,
@@ -136,7 +145,6 @@ import {
 } from './conversationStorage'
 import { useConversationState } from './useConversationState'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
-import { REPORT_EMAIL } from '../../privacy/legalUrls'
 import { ChatImagePreview } from './ChatImagePreview'
 import { VoiceMessageRecorder } from './VoiceMessageRecorder'
 import { VoiceAudioPlayer } from './VoiceAudioPlayer'
@@ -373,6 +381,14 @@ export function ChatScreen({
   const loadRequestRef = useRef(0)
   const selectedChannelRef = useRef('')
   const messageListRef = useRef<FlatList<ChatMessage>>(null)
+  const messagesCardRef = useRef<View>(null)
+  const bubbleRefs = useRef(new Map<string, View>())
+  const [messageMenu, setMessageMenu] = useState<{
+    message: ChatMessage
+    bubble: Rect
+  } | null>(null)
+  const [forwarding, setForwarding] = useState<ChatMessage | null>(null)
+  const [shownPerson, setShownPerson] = useState<Person | null>(null)
   const historyCursorRef = useRef<string | null>(null)
   const historyRequestRef = useRef(false)
   const textAttemptsRef = useRef(
@@ -450,10 +466,11 @@ export function ChatScreen({
     .join('\n')
   const inboxMessages = inbox?.scope === conversationScope ? inbox.messages : {}
   const blockedAuthors = conversation.state.blocked
+  const loadedChannelMessages: Record<string, ChatMessage[]> = localMode
+    ? { ...inboxMessages, ...snapshot.channelMessages }
+    : inboxMessages
   const channelMessages = withoutBlockedChannelMessages(
-    localMode
-      ? { ...inboxMessages, ...snapshot.channelMessages }
-      : inboxMessages,
+    loadedChannelMessages,
     blockedAuthors
   )
   const [hiddenState, setHiddenState] = useState<{
@@ -1192,6 +1209,9 @@ export function ChatScreen({
     setActionSheetOpen(false)
     setEmojiOpen(false)
     setShareRequest(null)
+    setMessageMenu(null)
+    setForwarding(null)
+    setShownPerson(null)
     setComposerMode('keyboard')
     setChatOpen(false)
     onDetailChange?.(false)
@@ -1267,70 +1287,105 @@ export function ChatScreen({
     messageListRef.current?.scrollToOffset({ offset: 0, animated: false })
   }
 
-  const reportMessage = (message: ChatMessage) => {
-    const attachment = getMessageAttachment(message)
-    const timestamp = getChatMessageTimestamp(message)
-    const body = [
-      `Channel: #${channel}`,
-      `Sender: ${message.authorName || ''} (${message.author})`,
-      timestamp ? `Time: ${new Date(timestamp).toISOString()}` : '',
-      `Message: ${message.content}`,
-      attachment ? `Attachment: ${attachment.link}` : '',
-    ]
-      .filter(Boolean)
-      .concat('', 'Reason:')
-      .join('\n')
-    const url = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(`MostBox report: #${channel}`)}&body=${encodeURIComponent(body)}`
-    void Linking.openURL(url).catch(() =>
-      toast(t('chat.reportUnavailable', { email: REPORT_EMAIL }), 'error')
+  const setPersonBlocked = (person: Person, blocked: boolean) =>
+    conversation.update(state =>
+      blocked
+        ? blockAuthor(state, person.address, person.label)
+        : unblockAuthor(state, person.address)
     )
+
+  const getPersonProps = (channelName: string) => (person: Person) => {
+    const key = getBlockedAuthorKey(person.address)
+    const item = channels.find(value => value.name === channelName)
+    return {
+      person,
+      isSelf: key === getBlockedAuthorKey(ownAddress),
+      blocked: isBlockedAuthor(blockedAuthors, person.address),
+      channel: item?.handle || channelName,
+      messages: mergeChatMessages(
+        loadedChannelMessages[channelName] || [],
+        channel === channelName ? messages : []
+      ).filter(
+        message =>
+          message.type !== 'system' &&
+          getBlockedAuthorKey(message.author) === key
+      ),
+      onBlockedChange: (blocked: boolean) => setPersonBlocked(person, blocked),
+    }
   }
 
-  const confirmBlockAuthor = (message: ChatMessage) => {
-    const name = message.authorName || message.author
-    alert(t('chat.blockUserTitle', { name }), t('chat.blockUserHint'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('chat.blockUser'),
-        style: 'destructive',
-        onPress: () => {
-          conversation.update(state =>
-            blockAuthor(state, message.author, message.authorName || '')
-          )
-          toast(t('chat.blocked', { name }), 'success')
-        },
-      },
-    ])
+  const openPerson = (message: ChatMessage) => {
+    Keyboard.dismiss()
+    setShownPerson({
+      address: message.author,
+      label:
+        message.authorName?.trim().replace(/#[a-f0-9]{4}$/i, '') ||
+        `${message.author.slice(0, 6)}...${message.author.slice(-4)}`,
+      avatar: message.avatar,
+    })
   }
 
   const showMessageMenu = (message: ChatMessage) => {
+    const bubble = bubbleRefs.current.get(getChatMessageKey(message))
+    const list = messagesCardRef.current
+    if (!bubble || !list) return
+    // Relative to the list, which the menu fills: the same on every platform,
+    // whatever the window's own offset is.
+    list.measureInWindow((listX, listY) =>
+      bubble.measureInWindow((x, y, width, height) =>
+        setMessageMenu({
+          message,
+          bubble: { x: x - listX, y: y - listY, width, height },
+        })
+      )
+    )
+  }
+
+  const copyMessage = (message: ChatMessage) => {
     const attachment = getMessageAttachment(message)
-    const fromOthers =
-      message.type !== 'system' && !isOwnChatMessage(message, ownAddress)
-    alert(t('chat.messageOptions'), attachment?.link, [
-      {
-        text: t(attachment ? 'chat.copyAttachmentLink' : 'chat.copyMessage'),
-        onPress: () => {
-          void Clipboard.setStringAsync(attachment?.link || message.content)
-            .then(() => toast(t('chat.copied'), 'success'))
-            .catch(() => toast(t('app.clipboard.failed'), 'error'))
-        },
-      },
-      ...(fromOthers
-        ? [
-            {
-              text: t('chat.reportMessage'),
-              onPress: () => reportMessage(message),
-            },
-            {
-              text: t('chat.blockUser'),
-              style: 'destructive' as const,
-              onPress: () => confirmBlockAuthor(message),
-            },
-          ]
-        : []),
-      { text: t('common.cancel'), style: 'cancel' },
-    ])
+    void Clipboard.setStringAsync(
+      attachment ? toShareableAttachment(attachment).link : message.content
+    )
+      .then(() => toast(t('chat.copied'), 'success'))
+      .catch(() => toast(t('app.clipboard.failed'), 'error'))
+  }
+
+  const forwardedAttachment = forwarding && getMessageAttachment(forwarding)
+  const forwardMessage = async (
+    message: ChatMessage,
+    targetChannel: string,
+    attempt: ForwardAttempt
+  ) => {
+    if (requireSignIn() || blockWhenOffline()) return false
+    const scope = conversationScope
+    const original = getMessageAttachment(message)
+    const attachment = original ? toShareableAttachment(original) : undefined
+    try {
+      const sent = await sendSigned(targetChannel, attempt, {
+        content: attachment?.link || message.content,
+        attachment,
+      })
+      if (!sent) throw new Error(t('chat.sendFailed'))
+      if (scopeRef.current !== scope) return true
+      rememberMessages(targetChannel, [sent])
+      if (selectedChannelRef.current === targetChannel) {
+        setNearLatest(true)
+        setMessages(current => mergeChatMessages(current, [sent]))
+      }
+      toast(t('chat.forwarded'), 'success')
+      return true
+    } catch (error) {
+      if (scopeRef.current === scope)
+        toast(
+          getChatErrorMessage(
+            error,
+            t('chat.sendFailed'),
+            t('chat.requestTimedOut')
+          ),
+          'error'
+        )
+      return false
+    }
   }
 
   useEffect(() => {
@@ -1338,13 +1393,21 @@ export function ChatScreen({
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        if (emojiOpen) setEmojiOpen(false)
+        if (messageMenu) setMessageMenu(null)
+        else if (emojiOpen) setEmojiOpen(false)
         else leaveChannel()
         return true
       }
     )
     return () => subscription.remove()
-  }, [active, chatOpen, emojiOpen, conversation.flush, call.joined])
+  }, [
+    active,
+    chatOpen,
+    emojiOpen,
+    messageMenu,
+    conversation.flush,
+    call.joined,
+  ])
 
   const blockWhenOffline = () => {
     if (snapshot.node.status === 'ready') return false
@@ -1964,6 +2027,8 @@ export function ChatScreen({
             </Pressable>
           ) : null}
           <View
+            ref={messagesCardRef}
+            collapsable={false}
             style={[
               styles.messagesCard,
               chatOpen ? styles.detailMessagesCard : null,
@@ -2058,7 +2123,18 @@ export function ChatScreen({
                         mine ? styles.messageRowMine : null,
                       ]}
                     >
-                      <ChatAvatar address={item.author} avatar={item.avatar} />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('chat.openPerson', {
+                          name: item.authorName || item.author,
+                        })}
+                        onPress={() => openPerson(item)}
+                      >
+                        <ChatAvatar
+                          address={item.author}
+                          avatar={item.avatar}
+                        />
+                      </Pressable>
                       <View
                         style={[
                           styles.messageBody,
@@ -2071,6 +2147,11 @@ export function ChatScreen({
                           </Text>
                         ) : null}
                         <Pressable
+                          ref={node => {
+                            const key = getChatMessageKey(item)
+                            if (node) bubbleRefs.current.set(key, node)
+                            else bubbleRefs.current.delete(key)
+                          }}
                           accessible={!attachment}
                           accessibilityRole={attachment ? undefined : 'button'}
                           accessibilityLabel={
@@ -2255,6 +2336,26 @@ export function ChatScreen({
                 )
               }}
             />
+            {messageMenu ? (
+              <BubbleMenu
+                bubble={messageMenu.bubble}
+                items={[
+                  {
+                    key: 'copy',
+                    label: t('common.copy'),
+                    icon: color => <Copy size={20} color={color} />,
+                    onPress: () => copyMessage(messageMenu.message),
+                  },
+                  {
+                    key: 'forward',
+                    label: t('chat.forward'),
+                    icon: color => <Forward size={20} color={color} />,
+                    onPress: () => setForwarding(messageMenu.message),
+                  },
+                ]}
+                onClose={() => setMessageMenu(null)}
+              />
+            ) : null}
             {!nearLatest ? (
               <MostButton
                 onPress={jumpToLatest}
@@ -2799,6 +2900,7 @@ export function ChatScreen({
           onUnblock={author =>
             conversation.update(state => unblockAuthor(state, author))
           }
+          getPersonProps={getPersonProps(sharingChannel.name)}
           onSaveRemark={async remark => {
             const name = sharingChannel.name
             if (localMode) {
@@ -2817,6 +2919,50 @@ export function ChatScreen({
           }}
           onClose={() => setShareRequest(null)}
         />
+      ) : null}
+      {active && forwarding ? (
+        <ForwardSheet
+          channels={getConversationSummaries(
+            channels,
+            channelMessages,
+            conversation.state,
+            identity?.address || snapshot.node.userAddress || ''
+          )}
+          preview={
+            forwardedAttachment
+              ? toShareableAttachment(forwardedAttachment).fileName
+              : forwarding.content
+          }
+          onForward={(name, attempt) =>
+            forwardMessage(forwarding, name, attempt)
+          }
+          onClose={() => setForwarding(null)}
+        />
+      ) : null}
+      {active && shownPerson ? (
+        <Modal
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShownPerson(null)}
+        >
+          <KeyboardAvoidingView behavior="padding" style={styles.sheetOverlay}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
+              onPress={() => setShownPerson(null)}
+              style={styles.sheetBackdrop}
+            />
+            <BottomSheetCard style={[styles.sheetCard, styles.personSheet]}>
+              <ScrollView keyboardShouldPersistTaps="handled">
+                <PersonCard
+                  {...getPersonProps(channel)(shownPerson)}
+                  onClose={() => setShownPerson(null)}
+                />
+              </ScrollView>
+            </BottomSheetCard>
+          </KeyboardAvoidingView>
+          <FeedbackModalHost />
+        </Modal>
       ) : null}
     </KeyboardAvoidingView>
   )
@@ -3175,6 +3321,7 @@ function chatStyles(
       paddingHorizontal: 18,
       paddingTop: 18,
     },
+    personSheet: { maxHeight: '92%' },
     sheetTitle: {
       color: colors.text,
       fontSize: 17,

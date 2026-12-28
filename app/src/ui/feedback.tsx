@@ -80,6 +80,7 @@ const FeedbackPortalContext = createContext<FeedbackPortalValue | null>(null)
 // iOS 的原生 Modal 会占据独立的 UIViewController，根视图里的反馈层既会被
 // Modal 盖住，嵌套再弹一个 Modal 也会呈现失败并卡死触摸。这里让每个 Modal
 // 挂一个宿主，由最上层宿主在当前 Modal 内部渲染确认框和 toast。
+// 安卓的 toast 同样会被 Modal 盖住，也由宿主渲染；确认框自带 Modal，不受影响。
 let hostSequence = 0
 let hostStack: number[] = []
 const hostListeners = new Set<() => void>()
@@ -124,12 +125,12 @@ export function FeedbackModalHost() {
   const portal = useContext(FeedbackPortalContext)
 
   useEffect(() => {
-    if (Platform.OS !== 'ios') return
+    if (Platform.OS === 'web') return
     addHost(id)
     return () => removeHost(id)
   }, [id])
 
-  if (Platform.OS !== 'ios' || !portal || topHostId !== id) return null
+  if (Platform.OS === 'web' || !portal || topHostId !== id) return null
 
   return (
     <View pointerEvents="box-none" style={layerStyles.hostRoot}>
@@ -138,7 +139,7 @@ export function FeedbackModalHost() {
           {portal.toastLayer}
         </View>
       ) : null}
-      {portal.dialogLayer}
+      {Platform.OS === 'ios' ? portal.dialogLayer : null}
     </View>
   )
 }
@@ -251,7 +252,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     getTopHostId
   )
   const iosInlineFeedback = Platform.OS === 'ios'
-  const portalHostActive = iosInlineFeedback && topHostId !== 0
+  const portalHostActive = topHostId !== 0
 
   const dialogLayer = dialog ? (
     <View style={styles.overlay}>
@@ -384,7 +385,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             <FeedbackLayer
               modal={false}
               onRequestClose={dismissToast}
-              visible={Boolean(toastState)}
+              visible={Boolean(toastState) && !portalHostActive}
             >
               {toastLayer}
             </FeedbackLayer>

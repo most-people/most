@@ -7,7 +7,14 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
-import { Ban, CircleCheck, Info, Loader, RotateCcw } from 'lucide-react-native'
+import {
+  Ban,
+  CircleCheck,
+  Info,
+  Loader,
+  Mail,
+  RotateCcw,
+} from 'lucide-react-native'
 import type {
   MobileCoreSnapshot,
   MobileHolding,
@@ -49,6 +56,7 @@ export type TransfersScreenProps = {
   reselectToken: number
   onRetryTransfer: (transfer: MobileTransfer) => void | Promise<void>
   onShowTransferDetails: (transfer: MobileTransfer) => void
+  onSendFeedback: (transfer: MobileTransfer) => void
   onCancelDownload: (transfer: MobileTransfer) => void | Promise<void>
   onOpenHolding: (holding: MobileHolding) => void | Promise<void>
   runtimeStatus?: TransferRuntimeStatus
@@ -84,6 +92,7 @@ export function TransfersScreen({
   reselectToken,
   onRetryTransfer,
   onShowTransferDetails,
+  onSendFeedback,
   onCancelDownload,
   onOpenHolding,
   runtimeStatus = 'active',
@@ -352,6 +361,18 @@ export function TransfersScreen({
                             : t('node.transfer.reselect')}
                       </MostButton>
                     </View>
+                  ) : null}
+
+                  {transfer.status === 'failed' ? (
+                    <MostButton
+                      icon={
+                        <Mail size={16} color={theme.colors.textSecondary} />
+                      }
+                      onPress={() => onSendFeedback(transfer)}
+                      variant="ghost"
+                    >
+                      {t('node.about.feedback')}
+                    </MostButton>
                   ) : null}
 
                   {canOpen ? (

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -32,7 +31,8 @@ import type {
   GomokuMode,
   GomokuState,
 } from '../../mobileCore/types'
-import { REPORT_EMAIL } from '../../privacy/legalUrls'
+import { MailTextSheet } from '../../support/MailTextReview'
+import type { MailText } from '../../support/useMailText'
 import { useMostBoxTheme, type MostBoxTheme } from '../../ui/theme'
 import { getGlassSurfaceStyle } from '../../ui/components'
 import { useFeedback } from '../../ui/feedback'
@@ -186,6 +186,7 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
   const [pickedMode, setPickedMode] = useState<GomokuMode>('normal')
   const [practice, setPractice] = useState<PracticeGame | null>(null)
   const [draft, setDraft] = useState('')
+  const [reportText, setReportText] = useState<MailText | null>(null)
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   // The chat is below the board: opponent messages count as unread until
@@ -318,24 +319,24 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
     const said = (state?.messages ?? [])
       .filter(message => message.from === 'opponent')
       .slice(-REPORTED_MESSAGES)
-    const body = [
-      `Game: Gomoku (${state?.mode ?? mode})`,
-      `Time: ${new Date().toISOString()}`,
-      'Opponent: anonymous random match',
-      '',
-      'Opponent messages (as shown, after the word filter):',
-      ...(said.length
-        ? said.map(
-            message => `[${new Date(message.at).toISOString()}] ${message.text}`
-          )
-        : ['(none)']),
-      '',
-      'Reason:',
-    ].join('\n')
-    const url = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('MostBox report: Gomoku')}&body=${encodeURIComponent(body)}`
-    void Linking.openURL(url).catch(() =>
-      toast(t('games.report.unavailable', { email: REPORT_EMAIL }), 'error')
-    )
+    setReportText({
+      subject: 'MostBox report: Gomoku',
+      body: [
+        `Game: Gomoku (${state?.mode ?? mode})`,
+        `Time: ${new Date().toISOString()}`,
+        'Opponent: anonymous random match',
+        '',
+        'Opponent messages (as shown, after the word filter):',
+        ...(said.length
+          ? said.map(
+              message =>
+                `[${new Date(message.at).toISOString()}] ${message.text}`
+            )
+          : ['(none)']),
+        '',
+        'Reason:',
+      ].join('\n'),
+    })
   }
 
   const confirmBlock = () => {
@@ -505,6 +506,13 @@ export function GamesScreen({ blockedReason, client }: GamesScreenProps) {
       }
       style={styles.page}
     >
+      {reportText ? (
+        <MailTextSheet
+          title={t('games.report')}
+          text={reportText}
+          onClose={() => setReportText(null)}
+        />
+      ) : null}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={top}

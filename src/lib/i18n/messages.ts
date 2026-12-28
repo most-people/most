@@ -30,6 +30,16 @@ import {
   zhTWSendMessages,
 } from './messages/send'
 import {
+  enReportMessages,
+  zhCNReportMessages,
+  zhTWReportMessages,
+} from './messages/report'
+import {
+  enFeedbackMessages,
+  zhCNFeedbackMessages,
+  zhTWFeedbackMessages,
+} from './messages/feedback'
+import {
   enGamesMessages,
   zhCNGamesMessages,
   zhTWGamesMessages,
@@ -101,6 +111,8 @@ export const zhCNMessages = {
   ...zhCNCidMessages,
   ...zhCNPingMessages,
   ...zhCNSendMessages,
+  ...zhCNFeedbackMessages,
+  ...zhCNReportMessages,
   ...zhCNGamesMessages,
   ...zhCNPortalMessages,
   ...zhCNConnectionMessages,
@@ -123,6 +135,8 @@ const enMessages = {
   ...enCidMessages,
   ...enPingMessages,
   ...enSendMessages,
+  ...enFeedbackMessages,
+  ...enReportMessages,
   ...enGamesMessages,
   ...enPortalMessages,
   ...enConnectionMessages,
@@ -143,6 +157,8 @@ const zhTWMessages = {
   ...zhTWCidMessages,
   ...zhTWPingMessages,
   ...zhTWSendMessages,
+  ...zhTWFeedbackMessages,
+  ...zhTWReportMessages,
   ...zhTWGamesMessages,
   ...zhTWPortalMessages,
   ...zhTWConnectionMessages,

@@ -387,7 +387,7 @@
   letter-spacing: 0;
 }
 
-.about-open-source-copy p:last-child {
+.about-open-source-copy > p:last-of-type {
   margin: 0;
   color: var(--text-secondary);
   font-size: 14px;

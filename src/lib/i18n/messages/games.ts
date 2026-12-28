@@ -57,7 +57,6 @@ export const zhCNGamesMessages = {
   'games.error.rateLimited': '发得太快了，稍等几秒再发',
   'games.status.blocked': '你已屏蔽对方，对局已结束',
   'games.report': '举报',
-  'games.report.hint': '会打开邮件应用，内容附上对方说过的话',
   'games.block': '屏蔽',
   'games.block.confirm':
     '屏蔽对方？对局会立即结束，对方的消息会被隐藏。匹配是匿名的，以后仍可能再次匹配到同一个人。',
@@ -121,7 +120,6 @@ export const zhTWGamesMessages = {
   'games.error.rateLimited': '發得太快了，稍等幾秒再發',
   'games.status.blocked': '你已封鎖對方，對局已結束',
   'games.report': '檢舉',
-  'games.report.hint': '會開啟郵件 App，內容附上對方說過的話',
   'games.block': '封鎖',
   'games.block.confirm':
     '封鎖對方？對局會立即結束，對方的訊息會被隱藏。配對是匿名的，之後仍可能再次配對到同一個人。',
@@ -189,7 +187,6 @@ export const enGamesMessages = {
   'games.error.rateLimited': 'You are sending too fast; wait a few seconds',
   'games.status.blocked': 'You blocked this player; the game is over',
   'games.report': 'Report',
-  'games.report.hint': 'Opens your mail app with what the player said',
   'games.block': 'Block',
   'games.block.confirm':
     'Block this player? The game ends at once and their messages are hidden. Matching is anonymous, so you may be matched with the same person again later.',

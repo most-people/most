@@ -24,6 +24,7 @@ import { channelShareText, type JoinedChannel } from './conversationModel'
 import type { ChannelMember } from './memberModel'
 import { ChatAvatar } from './ChatAvatar'
 import { FeedbackModalHost } from '../../ui/feedback'
+import { PersonCard, type Person, type PersonCardProps } from './PersonCard'
 
 const COPIED_RESET_MS = 2000
 
@@ -34,6 +35,8 @@ type ChannelShareSheetProps = {
   ownAddress: string
   blockedUsers: Array<{ author: string; name: string }>
   onUnblock: (author: string) => void
+  /** Everything about a person except how to leave their card. */
+  getPersonProps: (person: Person) => Omit<PersonCardProps, 'onClose'>
   onSaveRemark: (remark: string) => Promise<void>
   onClose: () => void
 }
@@ -45,6 +48,7 @@ export function ChannelShareSheet({
   ownAddress,
   blockedUsers,
   onUnblock,
+  getPersonProps,
   onSaveRemark,
   onClose,
 }: ChannelShareSheetProps) {
@@ -54,6 +58,7 @@ export function ChannelShareSheet({
   const [remark, setRemark] = useState(channel.remark)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [person, setPerson] = useState<Person | null>(null)
   const [copyError, setCopyError] = useState('')
   const [remarkError, setRemarkError] = useState('')
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -91,7 +96,11 @@ export function ChannelShareSheet({
     }
   }
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      transparent
+      animationType="slide"
+      onRequestClose={person ? () => setPerson(null) : onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
@@ -101,146 +110,163 @@ export function ChannelShareSheet({
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
           >
-            <BottomSheetCard>
-              <View style={styles.header}>
-                <Text accessibilityRole="header" style={styles.title}>
-                  {t('chat.channelInfo')}
-                </Text>
-                <IconButton
-                  variant="ghost"
-                  accessibilityLabel={t('common.close')}
-                  onPress={onClose}
-                >
-                  <X size={22} color={theme.colors.text} />
-                </IconButton>
-              </View>
-
-              <Text style={styles.sectionLabel}>
-                {t('chat.channelInfo.channelId')}
-              </Text>
-              <View style={styles.nameRow}>
-                <Text selectable style={styles.name}>
-                  {name}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(
-                    copied ? 'chat.copied' : 'chat.copyChannelName'
-                  )}
-                  onPress={() => void copyName()}
-                  style={({ pressed }) => [
-                    styles.copyButton,
-                    pressed ? styles.pressed : null,
-                  ]}
-                >
-                  {copied ? (
-                    <Check size={16} color={theme.colors.accent} />
-                  ) : (
-                    <Copy size={16} color={theme.colors.accent} />
-                  )}
-                  <Text style={styles.copyLabel}>
-                    {t(copied ? 'chat.copied' : 'common.copy')}
-                  </Text>
-                </Pressable>
-              </View>
-              {copyError ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {copyError}
-                </Text>
-              ) : null}
-              <Text style={styles.hint}>
-                {t(
-                  channel.public
-                    ? 'chat.channelInfo.publicHint'
-                    : 'chat.channelInfo.privateHint'
-                )}
-              </Text>
-
-              <Text style={styles.sectionLabel}>
-                {t('chat.channelInfo.remark')}
-              </Text>
-              <View style={styles.remarkRow}>
-                <MostTextInput
-                  accessibilityLabel={t('chat.channelInfo.remark')}
-                  value={remark}
-                  onChangeText={setRemark}
-                  editable={!saving}
-                  placeholder={t('chat.channelInfo.remarkPlaceholder')}
-                  onSubmitEditing={() => void saveRemark()}
-                  style={styles.remarkInput}
+            {person ? (
+              <BottomSheetCard>
+                <PersonCard
+                  {...getPersonProps(person)}
+                  onClose={() => setPerson(null)}
                 />
-                <MostButton
-                  disabled={saving || remark.trim() === channel.remark}
-                  onPress={() => void saveRemark()}
-                  variant="primary"
-                >
-                  {t('common.save')}
-                </MostButton>
-              </View>
-              {remarkError ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {remarkError}
-                </Text>
-              ) : null}
-
-              <Text style={styles.sectionLabel}>
-                {t('chat.members', { count: members.length })}
-              </Text>
-              {membersFailed ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {t('chat.members.failed')}
-                </Text>
-              ) : null}
-              {members.length ? (
-                <ScrollView
-                  nestedScrollEnabled
-                  style={styles.members}
-                  contentContainerStyle={styles.blockedList}
-                >
-                  {members.map(member => (
-                    <View key={member.address} style={styles.blockedRow}>
-                      <ChatAvatar
-                        address={member.address}
-                        avatar={member.avatar}
-                      />
-                      <Text numberOfLines={1} style={styles.blockedName}>
-                        {member.label}
-                        {member.address === ownAddress.toLowerCase()
-                          ? ` (${t('chat.members.you')})`
-                          : ''}
-                      </Text>
-                      {member.online ? (
-                        <Text style={styles.online}>
-                          {t('chat.members.online')}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))}
-                </ScrollView>
-              ) : (
-                <Text style={styles.hint}>{t('chat.members.empty')}</Text>
-              )}
-
-              {blockedUsers.length ? (
-                <>
-                  <Text style={styles.sectionLabel}>
-                    {t('chat.blockedUsers')}
+              </BottomSheetCard>
+            ) : (
+              <BottomSheetCard>
+                <View style={styles.header}>
+                  <Text accessibilityRole="header" style={styles.title}>
+                    {t('chat.channelInfo')}
                   </Text>
-                  <View style={styles.blockedList}>
-                    {blockedUsers.map(user => (
-                      <View key={user.author} style={styles.blockedRow}>
+                  <IconButton
+                    variant="ghost"
+                    accessibilityLabel={t('common.close')}
+                    onPress={onClose}
+                  >
+                    <X size={22} color={theme.colors.text} />
+                  </IconButton>
+                </View>
+
+                <Text style={styles.sectionLabel}>
+                  {t('chat.channelInfo.channelId')}
+                </Text>
+                <View style={styles.nameRow}>
+                  <Text selectable style={styles.name}>
+                    {name}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t(
+                      copied ? 'chat.copied' : 'chat.copyChannelName'
+                    )}
+                    onPress={() => void copyName()}
+                    style={({ pressed }) => [
+                      styles.copyButton,
+                      pressed ? styles.pressed : null,
+                    ]}
+                  >
+                    {copied ? (
+                      <Check size={16} color={theme.colors.accent} />
+                    ) : (
+                      <Copy size={16} color={theme.colors.accent} />
+                    )}
+                    <Text style={styles.copyLabel}>
+                      {t(copied ? 'chat.copied' : 'common.copy')}
+                    </Text>
+                  </Pressable>
+                </View>
+                {copyError ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {copyError}
+                  </Text>
+                ) : null}
+                <Text style={styles.hint}>
+                  {t(
+                    channel.public
+                      ? 'chat.channelInfo.publicHint'
+                      : 'chat.channelInfo.privateHint'
+                  )}
+                </Text>
+
+                <Text style={styles.sectionLabel}>
+                  {t('chat.channelInfo.remark')}
+                </Text>
+                <View style={styles.remarkRow}>
+                  <MostTextInput
+                    accessibilityLabel={t('chat.channelInfo.remark')}
+                    value={remark}
+                    onChangeText={setRemark}
+                    editable={!saving}
+                    placeholder={t('chat.channelInfo.remarkPlaceholder')}
+                    onSubmitEditing={() => void saveRemark()}
+                    style={styles.remarkInput}
+                  />
+                  <MostButton
+                    disabled={saving || remark.trim() === channel.remark}
+                    onPress={() => void saveRemark()}
+                    variant="primary"
+                  >
+                    {t('common.save')}
+                  </MostButton>
+                </View>
+                {remarkError ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {remarkError}
+                  </Text>
+                ) : null}
+
+                <Text style={styles.sectionLabel}>
+                  {t('chat.members', { count: members.length })}
+                </Text>
+                {membersFailed ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {t('chat.members.failed')}
+                  </Text>
+                ) : null}
+                {members.length ? (
+                  <ScrollView
+                    nestedScrollEnabled
+                    style={styles.members}
+                    contentContainerStyle={styles.blockedList}
+                  >
+                    {members.map(member => (
+                      <Pressable
+                        key={member.address}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('chat.openPerson', {
+                          name: member.label,
+                        })}
+                        onPress={() => setPerson(member)}
+                        style={styles.blockedRow}
+                      >
+                        <ChatAvatar
+                          address={member.address}
+                          avatar={member.avatar}
+                        />
                         <Text numberOfLines={1} style={styles.blockedName}>
-                          {user.name || user.author}
+                          {member.label}
+                          {member.address === ownAddress.toLowerCase()
+                            ? ` (${t('chat.members.you')})`
+                            : ''}
                         </Text>
-                        <MostButton onPress={() => onUnblock(user.author)}>
-                          {t('chat.unblockUser')}
-                        </MostButton>
-                      </View>
+                        {member.online ? (
+                          <Text style={styles.online}>
+                            {t('chat.members.online')}
+                          </Text>
+                        ) : null}
+                      </Pressable>
                     ))}
-                  </View>
-                </>
-              ) : null}
-            </BottomSheetCard>
+                  </ScrollView>
+                ) : (
+                  <Text style={styles.hint}>{t('chat.members.empty')}</Text>
+                )}
+
+                {blockedUsers.length ? (
+                  <>
+                    <Text style={styles.sectionLabel}>
+                      {t('chat.blockedUsers')}
+                    </Text>
+                    <View style={styles.blockedList}>
+                      {blockedUsers.map(user => (
+                        <View key={user.author} style={styles.blockedRow}>
+                          <Text numberOfLines={1} style={styles.blockedName}>
+                            {user.name || user.author}
+                          </Text>
+                          <MostButton onPress={() => onUnblock(user.author)}>
+                            {t('chat.unblockUser')}
+                          </MostButton>
+                        </View>
+                      ))}
+                    </View>
+                  </>
+                ) : null}
+              </BottomSheetCard>
+            )}
           </ScrollView>
         </SafeAreaView>
       </KeyboardAvoidingView>

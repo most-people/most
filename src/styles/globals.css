@@ -1508,3 +1508,51 @@ button.ui-file-card {
     transition: none;
   }
 }
+
+.feedback-link {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.feedback-link p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.feedback-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* === Texts the user reviews and sends to us === */
+.report-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.report-preview {
+  height: 160px;
+  font-size: 12px;
+}
+
+.report-hint {
+  margin: 10px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Must be selectable for the older copy command, so it cannot be hidden. */
+.copy-text-source {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+}

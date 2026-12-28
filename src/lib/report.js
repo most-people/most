@@ -1,34 +1,26 @@
-import { REPORT_EMAIL } from '../../server/src/core/reportEmail.js'
-import { isChannelCredential } from '../../server/src/core/chatRoom.js'
-
-export function buildReportMailto(subject, lines) {
-  return `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`
-}
-
-/** Same content as the mobile app's message report. */
-export function buildMessageReportMailto({
-  channel,
-  author,
-  authorName = '',
-  timestamp,
-  content = '',
-  attachmentLink = '',
+/**
+ * A problem report the user reviews and sends. It carries no file name, link or
+ * account; error text can quote a file name or path, so only the code goes in.
+ */
+export function buildFeedbackReport({
+  prompt,
+  version,
+  system = '',
+  step = '',
+  errorCode = '',
+  size = '',
 }) {
-  // A private channel's ID is what lets people join: never put it in an email.
-  const channelLabel = isChannelCredential(channel)
-    ? 'private channel'
-    : `#${channel}`
+  const safeCode = /^[A-Z0-9_]+$/.test(errorCode) ? errorCode : 'UNKNOWN'
   const lines = [
-    `Channel: ${channelLabel}`,
-    `Sender: ${authorName} (${author})`,
-    timestamp ? `Time: ${new Date(timestamp).toISOString()}` : '',
-    `Message: ${content}`,
-    attachmentLink ? `Attachment: ${attachmentLink}` : '',
+    `App: MostBox ${version}`,
+    system ? `System: ${system}` : '',
+    step ? `Step: ${step}` : '',
+    step ? `Error: ${safeCode}` : '',
+    size ? `Size: ${size}` : '',
   ].filter(Boolean)
 
-  return buildReportMailto(`MostBox report: ${channelLabel}`, [
-    ...lines,
-    '',
-    'Reason:',
-  ])
+  return {
+    subject: `MostBox feedback${step ? `: ${step}` : ''}`,
+    body: [prompt, '', '', '---', ...lines].join('\n'),
+  }
 }
