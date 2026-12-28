@@ -39,6 +39,11 @@ const DHT = createRequire(createRequire(import.meta.url).resolve('hyperswarm'))(
   'hyperdht'
 )
 
+async function readHolding(core, cid) {
+  const { filePath } = await core.exportHolding({ cid })
+  return fs.readFileSync(filePath)
+}
+
 it(
   'mobile core finds the seed after its first topic lookup missed it',
   { timeout: 120000 },
@@ -110,7 +115,7 @@ it(
       timeout: 20000,
     })
     assert.ok(missed > 0)
-    assert.deepEqual(fs.readFileSync(download.savedPath), content)
+    assert.deepEqual(await readHolding(mobile, download.holding.cid), content)
     // The HyperDHT path patch labels the mobile core's connections too.
     const { node } = mobile.getSnapshot()
     assert.ok(node.peerCount > 0)
@@ -159,7 +164,10 @@ it(
         link: `most://${desktopPublished.cid}?filename=desktop.txt`,
         timeout: 30000,
       })
-      assert.deepEqual(fs.readFileSync(mobileDownload.savedPath), fromDesktop)
+      assert.deepEqual(
+        await readHolding(mobile, mobileDownload.holding.cid),
+        fromDesktop
+      )
       assert.equal(mobileDownload.holding.cid, desktopPublished.cid)
 
       const fromMobile = Buffer.from('published by the mobile core')
@@ -527,7 +535,7 @@ it(
       const result = await download
       assert.equal(result.holding.cid, cid)
       assert.equal(result.holding.status, 'active')
-      assert.ok(fs.readFileSync(result.savedPath).equals(content))
+      assert.ok((await readHolding(mobile, result.holding.cid)).equals(content))
       assert.ok(
         mobile
           .getSnapshot()
@@ -601,7 +609,7 @@ it(
       const result = await download
       assert.equal(result.holding.cid, cid)
       assert.equal(result.holding.status, 'active')
-      assert.ok(fs.readFileSync(result.savedPath).equals(content))
+      assert.ok((await readHolding(mobile, result.holding.cid)).equals(content))
     } finally {
       await Promise.allSettled(nodes.map(node => node.stop()))
       await testnet.destroy()
@@ -761,7 +769,7 @@ it(
       link: `most://${cid}?filename=slow.txt`,
     })
     assert.ok(Date.now() - mobileStartedAt > blindMs)
-    assert.deepEqual(fs.readFileSync(download.savedPath), content)
+    assert.deepEqual(await readHolding(mobile, download.holding.cid), content)
   }
 )
 
@@ -1045,8 +1053,7 @@ it(
       held.map(holding => holding.cid).sort(),
       [...pick(['day1/a.txt', 'day2/big.bin']).map(file => file.cid)].sort()
     )
-    const saved = held.find(holding => holding.cid === bigFile.cid)
-    assert.deepEqual(fs.readFileSync(saved.localPath), big)
+    assert.deepEqual(await readHolding(mobile, bigFile.cid), big)
 
     // The other files can be fetched later through the same link.
     const again = await mobile.inspectLink({ link: folder.link })

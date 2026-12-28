@@ -66,3 +66,25 @@ export function getStrayDownloadPaths(names, holdings, downloadPath, pathApi) {
     })
     .map(name => pathApi.join(downloadPath, name))
 }
+
+// Exported files are second copies. Over this total the largest are removed
+// first: chat keeps showing its small images and playing voice from them. One
+// handed out a moment ago may still be waiting for a folder to be picked.
+export const MAX_EXPORT_BYTES = 256 * 1024 * 1024
+export const EXPORT_MIN_AGE = 10 * 60 * 1000
+
+/** CIDs to drop from `exports`, a Map of CID -> { size, usedAt }. */
+export function getExpiredExports(exports, now) {
+  let total = 0
+  for (const item of exports.values()) total += item.size
+  const expired = []
+  const removable = [...exports]
+    .filter(([, item]) => now - item.usedAt >= EXPORT_MIN_AGE)
+    .sort(([, left], [, right]) => right.size - left.size)
+  for (const [cid, item] of removable) {
+    if (total <= MAX_EXPORT_BYTES) break
+    expired.push(cid)
+    total -= item.size
+  }
+  return expired
+}

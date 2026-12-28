@@ -8,6 +8,7 @@ const TRANSFER_MESSAGE_KEYS: Record<string, MessageKey> = {
   'Calculating UnixFS CID': 'core.transfer.calculatingCid',
   'Writing file into Hyperdrive': 'core.transfer.writingDrive',
   'Published and seeding': 'core.transfer.publishedSeeding',
+  'Downloaded and seeding': 'core.transfer.downloadedSeeding',
   'Connecting to CID topic': 'core.transfer.connecting',
   'Already available in local holdings': 'core.transfer.localAvailable',
   'Finding peers': 'core.transfer.findingPeers',

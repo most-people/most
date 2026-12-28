@@ -39,6 +39,11 @@ import {
 
 const remotePresenceWallet = Wallet.createRandom()
 
+async function readHolding(core, cid) {
+  const { filePath } = await core.exportHolding({ cid })
+  return fs.readFile(filePath, 'utf8')
+}
+
 const GLOBAL_SHARED_SEED_STRING = 'most-box-global-shared-seed-v1'
 
 class RecordingSwarm extends EventEmitter {
@@ -453,7 +458,7 @@ describe('mobile file downloads', () => {
     const result = await restarted.downloadLink({
       link: published.transfer.link,
     })
-    assert.equal(await fs.readFile(result.savedPath, 'utf8'), content)
+    assert.equal(await readHolding(restarted, result.holding.cid), content)
     assert.equal(result.transfer.status, 'completed')
     assert.equal(result.holding.cid, published.holding.cid)
   })
@@ -573,8 +578,11 @@ describe('mobile file downloads', () => {
         const repaired = await restarted.downloadLink({
           link: published.transfer.link,
         })
-        assert.equal(await fs.readFile(repaired.savedPath, 'utf8'), content)
         assert.equal(offset, 0)
+        assert.equal(
+          await readHolding(restarted, repaired.holding.cid),
+          content
+        )
         await assert.rejects(fs.stat(tempPath), { code: 'ENOENT' })
       } else {
         const result = await restarted.downloadLink({
@@ -584,7 +592,7 @@ describe('mobile file downloads', () => {
           offset,
           cache === 'complete' ? content.length : cache === 'oversized' ? 0 : 10
         )
-        assert.equal(await fs.readFile(result.savedPath, 'utf8'), content)
+        assert.equal(await readHolding(restarted, result.holding.cid), content)
         assert.equal(result.holding.cid, published.holding.cid)
         assert.equal(result.holding.localAvailable, true)
         assert.equal(result.transfer.phase, 'completed')
@@ -829,7 +837,7 @@ describe('mobile file downloads', () => {
 
     const result = await restartedCore.downloadLink({ link })
     assert.equal(result.transfer.status, 'completed')
-    assert.equal(await fs.readFile(result.savedPath, 'utf8'), content)
+    assert.equal(await readHolding(restartedCore, result.holding.cid), content)
   })
 
   it('adds the inert .1 suffix to executables on store builds only', async t => {
@@ -998,7 +1006,7 @@ describe('mobile file downloads', () => {
     const result = await core.downloadLink({ link: published.transfer.link })
     assert.equal(result.alreadyExists, undefined)
     assert.equal(result.transfer.status, 'completed')
-    assert.equal(await fs.readFile(result.savedPath, 'utf8'), content)
+    assert.equal(await readHolding(core, result.holding.cid), content)
   })
 
   it('fails peer discovery cleanly when no seed comes online', async t => {
@@ -3162,5 +3170,134 @@ describe('mobile Gomoku', () => {
       10000
     )
     assert.equal(a.getGomoku().endReason, 'left')
+  })
+})
+
+describe('mobile files are stored once', () => {
+  async function createStorage(t) {
+    const storagePath = await fs.mkdtemp(path.join(os.tmpdir(), 'most-once-'))
+    const downloads = path.join(storagePath, 'downloads')
+    const core = new MobileP2PCore({
+      storagePath,
+      createSwarm: createRecordingSwarmFactory([]),
+    })
+    t.after(async () => {
+      await core.stop()
+      await fs.rm(storagePath, { recursive: true, force: true })
+    })
+    await core.start()
+    return { core, storagePath, downloads }
+  }
+
+  const publish = (core, name, content) =>
+    core.publishFile({
+      name,
+      contentBase64: b4a.toString(b4a.from(content), 'base64'),
+    })
+
+  // What versions up to 0.9.3 left: the holding names a file in downloads.
+  async function addSavedCopy({ storagePath, downloads }, cid, name, content) {
+    const savedPath = path.join(downloads, name)
+    // Corestore moves the empty folder away when it first creates its data.
+    await fs.mkdir(downloads, { recursive: true })
+    await fs.writeFile(savedPath, content)
+    const holdingsPath = path.join(storagePath, 'node-holdings.json')
+    const holdings = JSON.parse(await fs.readFile(holdingsPath, 'utf8'))
+    holdings.find(holding => holding.cid === cid).localPath = savedPath
+    await fs.writeFile(holdingsPath, JSON.stringify(holdings))
+    return savedPath
+  }
+
+  async function waitForLog(core, pattern) {
+    const deadline = Date.now() + 10000
+    while (!core.getSnapshot().logs.some(log => pattern.test(log.message))) {
+      if (Date.now() > deadline) throw new Error(`No log matches ${pattern}`)
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }
+
+  it('leaves no second file after a download', async t => {
+    const { core, storagePath, downloads } = await createStorage(t)
+    const { transfer, holding } = await publish(core, 'once.txt', 'one copy')
+    await core.stop()
+    await fs.rm(path.join(storagePath, 'node-holdings.json'))
+    await core.start()
+    const result = await core.downloadLink({ link: transfer.link })
+    assert.equal(result.transfer.status, 'completed')
+    assert.deepEqual(await fs.readdir(downloads), [])
+
+    // Opening it makes a file, the same one each time, gone after a restart.
+    assert.equal(await readHolding(core, holding.cid), 'one copy')
+    assert.equal(await readHolding(core, holding.cid), 'one copy')
+    assert.deepEqual(await fs.readdir(downloads), ['once.txt'])
+    await core.stop()
+    await core.start()
+    assert.deepEqual(await fs.readdir(downloads), [])
+    assert.equal(await readHolding(core, holding.cid), 'one copy')
+
+    await core.deleteHolding({ cid: holding.cid })
+    assert.deepEqual(await fs.readdir(downloads), [])
+  })
+
+  it('exports files with the same name at the same time', async t => {
+    const { core } = await createStorage(t)
+    const first = await publish(core, 'image.jpg', 'first image')
+    const second = await publish(core, 'image.jpg', 'second image')
+    assert.deepEqual(
+      await Promise.all(
+        [first, second, first].map(item => readHolding(core, item.holding.cid))
+      ),
+      ['first image', 'second image', 'first image']
+    )
+  })
+
+  it('releases copies saved by older versions once the drive is verified', async t => {
+    const storage = await createStorage(t)
+    const { core } = storage
+    const { holding } = await publish(core, 'old.txt', 'saved twice')
+    await core.stop()
+    const savedPath = await addSavedCopy(
+      storage,
+      holding.cid,
+      'old.txt',
+      'saved twice'
+    )
+    await core.start()
+    await waitForLog(core, /Released the saved copy/)
+    await assert.rejects(fs.stat(savedPath), { code: 'ENOENT' })
+    assert.equal(core.listHoldings()[0].localPath, '')
+    assert.equal(await readHolding(core, holding.cid), 'saved twice')
+  })
+
+  it('keeps a saved copy when the drive content is damaged', async t => {
+    const storage = await createStorage(t)
+    const { core } = storage
+    const { holding } = await publish(core, 'only.txt', 'the only good copy')
+    await core.stop()
+    const savedPath = await addSavedCopy(
+      storage,
+      holding.cid,
+      'only.txt',
+      'the only good copy'
+    )
+    const originalReadStream = Hyperdrive.prototype.createReadStream
+    t.after(() => {
+      Hyperdrive.prototype.createReadStream = originalReadStream
+    })
+    Hyperdrive.prototype.createReadStream = () =>
+      Readable.from([b4a.from('damaged')])
+    await core.start()
+    await waitForLog(core, /Kept the saved copy/)
+    assert.equal(await fs.readFile(savedPath, 'utf8'), 'the only good copy')
+    assert.equal(core.listHoldings()[0].localPath, savedPath)
+
+    // Opening it does not turn it into a file that may be dropped.
+    const exported = await core.exportHolding({ cid: holding.cid })
+    assert.equal(exported.filePath, savedPath)
+    assert.equal(exported.holding.localPath, savedPath)
+    await core.stop()
+    await core.start()
+    await waitForLog(core, /Kept the saved copy/)
+    assert.equal(await fs.readFile(savedPath, 'utf8'), 'the only good copy')
   })
 })
