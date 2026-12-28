@@ -109,6 +109,11 @@ export function isChatAppBrowser(userAgent: string) {
   return /micromessenger|\bqq\//i.test(userAgent)
 }
 
+/** Xiaomi warns about installers from the web but not about its own store. */
+export function isXiaomiBrowser(userAgent: string) {
+  return /xiaomi|miui|redmi/i.test(userAgent)
+}
+
 export const FALLBACK_DOWNLOAD_ASSETS: DownloadAsset[] = [
   {
     platform: 'windows',

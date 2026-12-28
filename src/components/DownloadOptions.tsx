@@ -24,6 +24,7 @@ import {
   detectDownloadPlatformKey,
   getDownloadOptionsState,
   getReleaseManifestUrl,
+  isXiaomiBrowser,
   resolveDownloadAsset,
   type DownloadAsset,
   type DownloadManifest,
@@ -76,6 +77,8 @@ const PLATFORM_META = {
 // 0.9.2 的 dmg 未签名，首次打开会被系统拦截；之后的版本已签名并公证，不再提示。
 const UNSIGNED_MAC_VERSION = '0.9.2'
 
+const INKBOX_XIAOMI_URL = 'https://app.mi.com/details?id=most.people'
+
 const MOBILE_PLATFORMS = [
   {
     key: 'android',
@@ -92,7 +95,7 @@ const MOBILE_PLATFORMS = [
       { labelKey: 'download.platform.choice.apk', url: null, primary: true },
       {
         labelKey: 'download.platform.choice.inkboxXiaomi',
-        url: 'https://app.mi.com/details?id=most.people',
+        url: INKBOX_XIAOMI_URL,
         primary: false,
       },
       {
@@ -272,12 +275,10 @@ function useDownloadOptionsController() {
 function MobileChoiceModal({
   platform,
   apkUrl,
-  onChoose,
   onClose,
 }: {
   platform: MobilePlatform
   apkUrl: string
-  onChoose?: () => void
   onClose: () => void
 }) {
   const { t } = useI18n()
@@ -308,10 +309,7 @@ function MobileChoiceModal({
               className={
                 choice.primary ? 'btn btn-primary' : 'btn btn-secondary'
               }
-              onClick={() => {
-                onChoose?.()
-                onClose()
-              }}
+              onClick={onClose}
             >
               {choice.url ? <ExternalLink size={16} /> : <Download size={16} />}
               {t(choice.labelKey)}
@@ -323,12 +321,7 @@ function MobileChoiceModal({
   )
 }
 
-export function ReceiverDownloadOption({
-  onInstall,
-}: {
-  /** Called when the reader taps any install link. */
-  onInstall: () => void
-}) {
+export function ReceiverDownloadOption() {
   const { t } = useI18n()
   const {
     activeSource,
@@ -354,6 +347,7 @@ export function ReceiverDownloadOption({
 
   if (mobilePlatform) {
     const apkUrl = resolveDownloadAsset(androidAsset, activeSource).url
+    const preferInkbox = isXiaomiBrowser(navigator.userAgent)
     const Icon = mobilePlatform.icon
 
     return (
@@ -366,7 +360,9 @@ export function ReceiverDownloadOption({
               {t(
                 mobilePlatform.key === 'ios'
                   ? 'cid.client.install.iosDesc'
-                  : 'cid.client.install.androidDesc'
+                  : preferInkbox
+                    ? 'cid.client.install.inkboxDesc'
+                    : 'cid.client.install.androidDesc'
               )}
             </span>
           </div>
@@ -380,7 +376,6 @@ export function ReceiverDownloadOption({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"
-                onClick={onInstall}
               >
                 <ExternalLink size={16} />
                 {t(choice.labelKey)}
@@ -388,10 +383,22 @@ export function ReceiverDownloadOption({
             ))
           ) : (
             <>
-              <a href={apkUrl} className="btn btn-primary" onClick={onInstall}>
-                <Download size={16} />
-                {t('cid.client.install.androidAction')}
-              </a>
+              {preferInkbox ? (
+                <a
+                  href={INKBOX_XIAOMI_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary"
+                >
+                  <ExternalLink size={16} />
+                  {t('cid.client.install.inkboxXiaomi')}
+                </a>
+              ) : (
+                <a href={apkUrl} className="btn btn-primary">
+                  <Download size={16} />
+                  {t('cid.client.install.androidAction')}
+                </a>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -406,7 +413,6 @@ export function ReceiverDownloadOption({
           <MobileChoiceModal
             platform={mobilePlatform}
             apkUrl={apkUrl}
-            onChoose={onInstall}
             onClose={() => setIsChoosing(false)}
           />
         ) : null}
@@ -447,7 +453,6 @@ export function ReceiverDownloadOption({
               key={getReleaseAssetKey(asset)}
               href={resolveDownloadAsset(asset, activeSource).url}
               className="btn btn-primary"
-              onClick={onInstall}
             >
               <Download size={16} />
               {getArchLabel(asset, t)}
@@ -501,11 +506,7 @@ export function ReceiverDownloadOption({
         </div>
       </div>
       <div className="cid-client-download-actions">
-        <a
-          href={resolvedAsset.url}
-          className="btn btn-primary"
-          onClick={onInstall}
-        >
+        <a href={resolvedAsset.url} className="btn btn-primary">
           <Download size={16} />
           {t('cid.client.install.action', { platform: meta.name })}
         </a>

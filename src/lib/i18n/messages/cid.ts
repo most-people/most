@@ -6,6 +6,17 @@ export const zhCNCidMessages = {
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
     '有人用 MostBox 给你分享了这个文件。它直接从其他在线设备传给你，不经过网盘。',
+  'cid.client.title': '接收文件',
+  'cid.client.desc':
+    '免费，不需要邮箱。收完后，你的设备会继续把文件传给其他人，参与传输的设备能看到你的 IP 地址。',
+  'cid.client.openAction': '在 App 中打开',
+  'cid.client.install.show': '还没有安装 App？',
+  'cid.client.install.title': '没有打开？先安装 App',
+  'cid.client.install.desc': '装好后回到本页，再点“在 App 中打开”。',
+  'cid.client.install.inkboxXiaomi': '去小米应用商店安装墨盒',
+  'cid.client.install.inkboxDesc':
+    '墨盒是 MostBox 的文件传输版，可以接收这个文件。',
+  'cid.moreInfo': '更多信息',
   'cid.client.browser.title': '请用浏览器打开',
   'cid.client.browser.desc':
     '这里不能安装或打开 App。点右上角的菜单（⋯），选“在浏览器打开”；也可以复制链接，粘贴到浏览器里。',
@@ -17,13 +28,6 @@ export const zhCNCidMessages = {
     '按你的 Apple 账号地区选择，两个 App 都能接收这个文件。',
   'cid.client.install.iosChina': '中国大陆：安装墨盒',
   'cid.client.install.iosOther': '其他地区：安装 MostBox',
-  'cid.client.install.linkCopied':
-    '文件链接已复制。装好后回到本页点“打开 App 接收”，或在 App 里粘贴链接。',
-  'cid.client.title': '安装 App 接收文件',
-  'cid.client.desc':
-    '浏览器不能直接连接对方的设备，所以需要安装应用，免费且不需要邮箱。装好后回到本页，点“打开 App 接收”。下载后你的设备会继续把文件传给其他人，参与传输的设备能看到你的 IP 地址。',
-  'cid.client.installed': '已经装好了？',
-  'cid.client.openAction': '打开 App 接收',
   'cid.client.install.loading': '正在识别当前设备和可用安装包…',
   'cid.client.install.detected': '已匹配当前设备',
   'cid.client.install.action': '下载 {platform} 客户端',
@@ -152,6 +156,17 @@ export const zhTWCidMessages = {
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
     '有人用 MostBox 分享了這個檔案給你。它直接從其他線上裝置傳給你，不經過雲端硬碟。',
+  'cid.client.title': '接收檔案',
+  'cid.client.desc':
+    '免費，不需要電子郵件。收完後，你的裝置會繼續把檔案傳給其他人，參與傳輸的裝置能看到你的 IP 位址。',
+  'cid.client.openAction': '在 App 中開啟',
+  'cid.client.install.show': '還沒有安裝 App？',
+  'cid.client.install.title': '沒有開啟？先安裝 App',
+  'cid.client.install.desc': '裝好後回到本頁，再點「在 App 中開啟」。',
+  'cid.client.install.inkboxXiaomi': '去小米應用商店安裝墨盒',
+  'cid.client.install.inkboxDesc':
+    '墨盒是 MostBox 的檔案傳輸版，可以接收這個檔案。',
+  'cid.moreInfo': '更多資訊',
   'cid.client.browser.title': '請用瀏覽器開啟',
   'cid.client.browser.desc':
     '這裡不能安裝或開啟 App。點右上角的選單（⋯），選「在瀏覽器開啟」；也可以複製連結，貼到瀏覽器裡。',
@@ -163,13 +178,6 @@ export const zhTWCidMessages = {
     '依你的 Apple 帳號地區選擇，兩個 App 都能接收這個檔案。',
   'cid.client.install.iosChina': '中國大陸：安裝墨盒',
   'cid.client.install.iosOther': '其他地區：安裝 MostBox',
-  'cid.client.install.linkCopied':
-    '檔案連結已複製。裝好後回到本頁點「開啟 App 接收」，或在 App 裡貼上連結。',
-  'cid.client.title': '安裝 App 接收檔案',
-  'cid.client.desc':
-    '瀏覽器不能直接連線對方的裝置，所以需要安裝應用程式，免費且不需要電子郵件。裝好後回到本頁，點「開啟 App 接收」。下載後你的裝置會繼續把檔案傳給其他人，參與傳輸的裝置能看到你的 IP 位址。',
-  'cid.client.installed': '已經裝好了？',
-  'cid.client.openAction': '開啟 App 接收',
   'cid.client.install.loading': '正在識別目前裝置和可用安裝包…',
   'cid.client.install.detected': '已匹配目前裝置',
   'cid.client.install.action': '下載 {platform} 用戶端',
@@ -299,6 +307,18 @@ export const enCidMessages = {
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
     'Someone shared this file with you using MostBox. It comes straight from other online devices, not from a cloud drive.',
+  'cid.client.title': 'Receive the file',
+  'cid.client.desc':
+    'Free, no email needed. Once you have the file, your device keeps sharing it with others, and devices taking part can see your IP address.',
+  'cid.client.openAction': 'Open in the app',
+  'cid.client.install.show': "Don't have the app?",
+  'cid.client.install.title': "Didn't open? Install the app first",
+  'cid.client.install.desc':
+    "Once installed, come back to this page and tap 'Open in the app' again.",
+  'cid.client.install.inkboxXiaomi': 'Get 墨盒 (InkBox) from the Xiaomi store',
+  'cid.client.install.inkboxDesc':
+    '墨盒 (InkBox) is the file transfer edition of MostBox and can receive this file.',
+  'cid.moreInfo': 'More information',
   'cid.client.browser.title': 'Open this page in your browser',
   'cid.client.browser.desc':
     "Apps can't be installed or opened from here. Tap the menu (⋯) in the top right corner and choose to open in your browser, or copy the link and paste it there.",
@@ -310,13 +330,6 @@ export const enCidMessages = {
     'Choose by the region of your Apple Account. Either app can receive this file.',
   'cid.client.install.iosChina': 'Mainland China: get 墨盒 (InkBox)',
   'cid.client.install.iosOther': 'Elsewhere: get MostBox',
-  'cid.client.install.linkCopied':
-    "File link copied. Once installed, come back here and choose 'Open in the app', or paste the link in the app.",
-  'cid.client.title': 'Get the app to receive this file',
-  'cid.client.desc':
-    "A browser can't connect to the sender's device directly, so you need the app. It's free and needs no email. Once installed, come back to this page and choose 'Open in the app'. After downloading, your device keeps sharing the file with others, and devices taking part can see your IP address.",
-  'cid.client.installed': 'Already installed?',
-  'cid.client.openAction': 'Open in the app',
   'cid.client.install.loading':
     'Detecting this device and available installers…',
   'cid.client.install.detected': 'Matched to this device',

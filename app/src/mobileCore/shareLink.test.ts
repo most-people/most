@@ -42,6 +42,18 @@ test('finds the link in a whole forwarded message', () => {
   )
 })
 
+test('ignores the parameters chat apps add to a web link', () => {
+  const link = `https://most.box/cid/${CID}?filename=a.zip`
+  const forwarded = `${link}&from=singlemessage&isappinstalled=0#wechat`
+  assert.equal(extractReceiveLink(forwarded), link)
+  assert.equal(extractReceiveLink(`看这个 ${forwarded}`), link)
+  assert.equal(parseIncomingWebShareLink(forwarded)?.fileName, 'a.zip')
+  assert.equal(
+    extractReceiveLink(`https://most.box/cid/${CID}?from=timeline`),
+    `https://most.box/cid/${CID}`
+  )
+})
+
 test('only a message that is just a web share link counts as a file', () => {
   const link = `https://most.box/cid/${CID}?filename=a.zip`
   assert.deepEqual(parseIncomingWebShareLink(link), {

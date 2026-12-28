@@ -8,7 +8,7 @@ All notable changes to MostBox are documented in this file.
 
 - Mobile: sharing or copying a file link gives the web link (`https://most.box/cid/…`) instead of `most://`, so people without the app get a page that tells them what to install. `most://` links still work everywhere.
 - Mobile: pasting a whole message finds the file link in it and goes straight to the confirmation, and an empty chat list offers to receive a file from a link.
-- Web: the page behind a shared file link copies the link when you choose an installer, puts one app first on Android and lets iPhone users choose by account region, and asks to be opened in a browser when opened inside WeChat or QQ.
+- Web: the page behind a shared file link now leads with one button, Open in the app, and shows how to install the app if nothing opens. Technical details are folded away, Xiaomi phones are sent to their own store, iPhone users choose by account region, and inside WeChat or QQ the page asks to be opened in a browser. Extra parameters that chat apps add to the address no longer make the link invalid.
 
 ### Fixed
 

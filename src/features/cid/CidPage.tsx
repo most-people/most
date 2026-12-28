@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   Link,
   useLocation,
@@ -40,7 +47,7 @@ import { ReceiverDownloadOption } from '~/components/DownloadOptions'
 import { useClipboard, useCountdownSeconds, useIsDesktopClient } from '~/hooks'
 import { useI18n } from '~/lib/i18n'
 import { isChatAppBrowser } from '~/lib/downloadOptions'
-import { buildCidShareLink } from '~/lib/shareLink'
+import { buildCidShareLink, buildMostLinkFromRoute } from '~/lib/shareLink'
 import {
   normalizeDownloadErrorPayload,
   type DownloadEventPayload,
@@ -95,10 +102,6 @@ function isDownloadCheckFullyLocal(result: DownloadCheckResponse) {
     return fileCount > 0 && result.missingLocalCount === 0
   }
   return result.localAvailable === true
-}
-
-function buildMostLinkFromRoute(cid: string, searchStr: string) {
-  return `most://${cid}${searchStr || ''}`
 }
 
 function getFileNameFromSearch(searchStr: string) {
@@ -196,6 +199,33 @@ function getDownloadSuccessCopy(
   }
 }
 
+const OPEN_IN_APP_WAIT_MS = 1500
+
+/** Folds the technical details away for readers who only want the file. */
+function MoreInfo({
+  collapsed,
+  label,
+  action,
+  children,
+}: {
+  collapsed: boolean
+  label: string
+  action: ReactNode
+  children: ReactNode
+}) {
+  if (!collapsed) return children
+
+  return (
+    <details className="cid-more">
+      <summary>{label}</summary>
+      <div className="cid-more-body">
+        {children}
+        <div>{action}</div>
+      </div>
+    </details>
+  )
+}
+
 export default function CidPage() {
   const { t } = useI18n()
   const isDesktopClient = useIsDesktopClient()
@@ -228,8 +258,7 @@ export default function CidPage() {
     timeout: 2000,
   })
 
-  // 安装会离开本页，先把链接放进剪贴板，装好后可在 App 里粘贴。
-  const [installLinkCopied, setInstallLinkCopied] = useState(false)
+  const [showInstall, setShowInstall] = useState(false)
   const [inChatApp] = useState(() => isChatAppBrowser(navigator.userAgent))
 
   const mostLink = useMemo(
@@ -244,11 +273,10 @@ export default function CidPage() {
     () => buildCidShareLink(cid, shareFileName),
     [cid, shareFileName]
   )
-  const copyLinkForInstall = () => {
-    navigator.clipboard?.writeText(webShareLink).then(
-      () => setInstallLinkCopied(true),
-      () => {}
-    )
+  // 网页查不到装没装 App，也不能靠页面是否可见来猜：系统的“打开方式”
+  // 弹窗同样会让页面不可见。所以点过之后总是给出安装入口。
+  const handleOpenInApp = () => {
+    window.setTimeout(() => setShowInstall(true), OPEN_IN_APP_WAIT_MS)
   }
   const parsedLink = useMemo(() => parseMostLink(mostLink), [mostLink])
   const validationMessage = useMemo(
@@ -924,6 +952,17 @@ export default function CidPage() {
           })
         : checkState.message
 
+  const renderCopyLinkButton = (className: string) => (
+    <button
+      type="button"
+      className={className}
+      onClick={handleCopyWebShareLink}
+    >
+      {webShareLinkCopied ? <Check size={16} /> : <Copy size={16} />}
+      {webShareLinkCopied ? t('common.copied') : t('cid.copyLinkAction')}
+    </button>
+  )
+
   return (
     <div className="cid-layout">
       <MarketingHeader />
@@ -940,330 +979,340 @@ export default function CidPage() {
               className="cid-receiver-start ui-glass-surface ui-glass-surface-elevated"
               aria-labelledby="cid-client-title"
             >
-              <div className="cid-receiver-start-copy">
-                <h2 id="cid-client-title">
-                  {t(
-                    inChatApp ? 'cid.client.browser.title' : 'cid.client.title'
-                  )}
-                </h2>
-                <p>
-                  {t(inChatApp ? 'cid.client.browser.desc' : 'cid.client.desc')}
-                </p>
-              </div>
-
               {inChatApp ? (
-                <div className="cid-client-download-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleCopyWebShareLink}
-                  >
-                    {webShareLinkCopied ? (
-                      <Check size={16} />
-                    ) : (
-                      <Copy size={16} />
-                    )}
-                    {webShareLinkCopied
-                      ? t('common.copied')
-                      : t('cid.copyLinkAction')}
-                  </button>
-                </div>
+                <>
+                  <div className="cid-receiver-start-copy">
+                    <h2 id="cid-client-title">
+                      {t('cid.client.browser.title')}
+                    </h2>
+                    <p>{t('cid.client.browser.desc')}</p>
+                  </div>
+                  {renderCopyLinkButton('btn btn-primary cid-open-app')}
+                </>
               ) : (
-                <ReceiverDownloadOption onInstall={copyLinkForInstall} />
-              )}
-
-              {installLinkCopied && (
-                <p className="cid-install-copied" role="status">
-                  {t('cid.client.install.linkCopied')}
-                </p>
-              )}
-
-              {!inChatApp && (
-                <div className="cid-receiver-installed">
-                  <span>{t('cid.client.installed')}</span>
+                <>
+                  <h2 id="cid-client-title" className="sr-only">
+                    {t('cid.client.title')}
+                  </h2>
                   {!validationMessage && (
-                    <a href={mostLink} className="btn btn-secondary">
-                      <ExternalLink size={16} />
+                    <a
+                      href={mostLink}
+                      className="btn btn-primary cid-open-app"
+                      onClick={handleOpenInApp}
+                    >
+                      <ExternalLink size={18} />
                       {t('cid.client.openAction')}
                     </a>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-secondary cid-connect-remote-btn"
-                    onClick={openConnectPage}
-                  >
-                    <Server size={16} />
-                    {t('remote.title.connect')}
-                  </button>
-                </div>
+                  {showInstall ? (
+                    <div className="cid-install" role="status">
+                      <div className="cid-receiver-start-copy">
+                        <h3>{t('cid.client.install.title')}</h3>
+                        <p>{t('cid.client.install.desc')}</p>
+                      </div>
+                      <ReceiverDownloadOption />
+                      {renderCopyLinkButton('btn btn-secondary btn-sm')}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="cid-show-install"
+                      onClick={() => setShowInstall(true)}
+                    >
+                      {t('cid.client.install.show')}
+                    </button>
+                  )}
+                  <p className="cid-receiver-note">{t('cid.client.desc')}</p>
+                </>
               )}
             </section>
           )}
 
-          <div className="cid-workspace">
-            <div className="cid-panel cid-main-panel ui-glass-surface ui-glass-surface-elevated">
-              <ol
-                className={`cid-process-steps ${requiresClient ? 'is-preview' : ''}`}
-                aria-label={t('cid.transfer.title', { fileName })}
+          <MoreInfo
+            collapsed={requiresClient}
+            label={t('cid.moreInfo')}
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary cid-connect-remote-btn"
+                onClick={openConnectPage}
               >
-                {cidProcessSteps.map((step, index) => (
-                  <li
-                    key={step.key}
-                    className={`cid-process-step ${index === cidProcessActiveIndex ? 'active' : ''}`}
-                    aria-current={
-                      index === cidProcessActiveIndex ? 'step' : undefined
-                    }
-                  >
-                    <span className="cid-process-index">{index + 1}</span>
-                    <strong>{step.title}</strong>
-                    <span className="cid-process-desc">{step.desc}</span>
-                    {!requiresClient && (
-                      <div className="cid-process-action">
-                        {renderCidProcessAction(step.key)}
+                <Server size={16} />
+                {t('remote.title.connect')}
+              </button>
+            }
+          >
+            <div className="cid-workspace">
+              <div className="cid-panel cid-main-panel ui-glass-surface ui-glass-surface-elevated">
+                <ol
+                  className={`cid-process-steps ${requiresClient ? 'is-preview' : ''}`}
+                  aria-label={t('cid.transfer.title', { fileName })}
+                >
+                  {cidProcessSteps.map((step, index) => (
+                    <li
+                      key={step.key}
+                      className={`cid-process-step ${index === cidProcessActiveIndex ? 'active' : ''}`}
+                      aria-current={
+                        index === cidProcessActiveIndex ? 'step' : undefined
+                      }
+                    >
+                      <span className="cid-process-index">{index + 1}</span>
+                      <strong>{step.title}</strong>
+                      <span className="cid-process-desc">{step.desc}</span>
+                      {!requiresClient && (
+                        <div className="cid-process-action">
+                          {renderCidProcessAction(step.key)}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+
+                <div className="cid-status">
+                  <span className={`cid-status-icon ${statusClass}`}>
+                    {statusIcon}
+                  </span>
+                  <div>
+                    <p className="cid-status-label">{statusLabel}</p>
+                    <p className="cid-status-message">{statusMessage}</p>
+                  </div>
+                </div>
+
+                {checkState.status === 'error' && (
+                  <FeedbackLink
+                    step="check failed"
+                    errorCode={checkState.errorCode}
+                  />
+                )}
+
+                <dl className="cid-details">
+                  <div>
+                    <dt>
+                      <FileText size={16} />
+                      {t('cid.fileNameLabel')}
+                    </dt>
+                    <dd>{fileName}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('cid.cidLabel')}</dt>
+                    <dd className="cid-mono">{cid}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('cid.sizeLabel')}</dt>
+                    <dd>
+                      {fileSize ? formatBytes(fileSize) : t('cid.unknownSize')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>
+                      <HardDrive size={16} />
+                      {t('cid.saveToLabel')}
+                    </dt>
+                    <dd>{displayDownloadPath}</dd>
+                  </div>
+                </dl>
+
+                {isCollectionResult && (
+                  <div className="cid-collection-summary">
+                    <p>
+                      {collectionMissingCount === 0
+                        ? t('cid.collectionSummaryLocal', {
+                            fileCount: collectionFileCount,
+                          })
+                        : t('cid.collectionSummary', {
+                            fileCount: collectionFileCount,
+                            localAvailableCount: collectionLocalCount,
+                            missingLocalCount: collectionMissingCount,
+                          })}
+                    </p>
+                  </div>
+                )}
+
+                {isCollectionResult && collectionFiles.length > 0 && (
+                  <div className="cid-collection-files">
+                    <h2>{t('cid.collectionSelectionTitle')}</h2>
+                    <div className="cid-collection-toolbar">
+                      <span aria-live="polite">
+                        {t('cid.collectionSelected', {
+                          count: selectedPathSet.size,
+                          total: collectionFiles.length,
+                          size: formatBytes(selectedSize),
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={
+                          isDownloading ||
+                          selectedPathSet.size === collectionFiles.length
+                        }
+                        onClick={() =>
+                          setSelectedCollectionPaths(
+                            collectionFiles.map(file => file.path)
+                          )
+                        }
+                      >
+                        {t('cid.collectionSelectAll')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={isDownloading || selectedPathSet.size === 0}
+                        onClick={() => setSelectedCollectionPaths([])}
+                      >
+                        {t('cid.collectionSelectNone')}
+                      </button>
+                    </div>
+                    <div className="cid-collection-list">
+                      {collectionFiles.map(file => {
+                        const checked = selectedPathSet.has(file.path)
+                        return (
+                          <label
+                            key={file.path}
+                            className="cid-collection-item"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={isDownloading}
+                              onChange={() => {
+                                setSelectedCollectionPaths(current =>
+                                  checked
+                                    ? current.filter(path => path !== file.path)
+                                    : [...current, file.path]
+                                )
+                              }}
+                            />
+                            <span
+                              className="cid-collection-name"
+                              translate="no"
+                            >
+                              {file.path}
+                            </span>
+                            <span className="cid-collection-size">
+                              {formatBytes(file.size)}
+                            </span>
+                            <span
+                              className={`cid-collection-status ${
+                                file.localAvailable === true ? 'is-local' : ''
+                              }`}
+                            >
+                              {file.localAvailable === true && (
+                                <Check size={14} />
+                              )}
+                              {file.localAvailable === true
+                                ? t('cid.collectionChildLocal')
+                                : t('cid.collectionChildDownloadCheck')}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {downloadState.status !== 'idle' && (
+                  <div className={`cid-download-state ${downloadState.status}`}>
+                    <p>{downloadState.message}</p>
+                    {(downloadState.status === 'starting' ||
+                      downloadState.status === 'downloading') && (
+                      <div className="cid-progress">
+                        <progress
+                          className="cid-progress-bar"
+                          value={progress}
+                          max={100}
+                        />
+                        <span>
+                          {loadedBytes !== null && totalBytes !== null
+                            ? `${formatBytes(loadedBytes)} / ${formatBytes(totalBytes)}`
+                            : collectionProgress
+                              ? `${collectionProgress.completedFiles} / ${collectionProgress.totalFiles}`
+                              : `${progress}%`}
+                        </span>
                       </div>
                     )}
-                  </li>
-                ))}
-              </ol>
+                  </div>
+                )}
 
-              <div className="cid-status">
-                <span className={`cid-status-icon ${statusClass}`}>
-                  {statusIcon}
-                </span>
-                <div>
-                  <p className="cid-status-label">{statusLabel}</p>
-                  <p className="cid-status-message">{statusMessage}</p>
-                </div>
+                {(downloadState.status === 'error' || isPartialDownload) && (
+                  <FeedbackLink
+                    step={
+                      isPartialDownload ? 'download partial' : 'download failed'
+                    }
+                    errorCode={
+                      isPartialDownload
+                        ? 'PARTIAL_DOWNLOAD'
+                        : downloadState.errorCode
+                    }
+                    size={fileSize ? formatBytes(fileSize) : undefined}
+                  />
+                )}
               </div>
 
-              {checkState.status === 'error' && (
-                <FeedbackLink
-                  step="check failed"
-                  errorCode={checkState.errorCode}
-                />
-              )}
-
-              <dl className="cid-details">
-                <div>
-                  <dt>
-                    <FileText size={16} />
-                    {t('cid.fileNameLabel')}
-                  </dt>
-                  <dd>{fileName}</dd>
-                </div>
-                <div>
-                  <dt>{t('cid.cidLabel')}</dt>
-                  <dd className="cid-mono">{cid}</dd>
-                </div>
-                <div>
-                  <dt>{t('cid.sizeLabel')}</dt>
-                  <dd>
-                    {fileSize ? formatBytes(fileSize) : t('cid.unknownSize')}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    <HardDrive size={16} />
-                    {t('cid.saveToLabel')}
-                  </dt>
-                  <dd>{displayDownloadPath}</dd>
-                </div>
-              </dl>
-
-              {isCollectionResult && (
-                <div className="cid-collection-summary">
-                  <p>
-                    {collectionMissingCount === 0
-                      ? t('cid.collectionSummaryLocal', {
-                          fileCount: collectionFileCount,
-                        })
-                      : t('cid.collectionSummary', {
-                          fileCount: collectionFileCount,
-                          localAvailableCount: collectionLocalCount,
-                          missingLocalCount: collectionMissingCount,
-                        })}
-                  </p>
-                </div>
-              )}
-
-              {isCollectionResult && collectionFiles.length > 0 && (
-                <div className="cid-collection-files">
-                  <h2>{t('cid.collectionSelectionTitle')}</h2>
-                  <div className="cid-collection-toolbar">
-                    <span aria-live="polite">
-                      {t('cid.collectionSelected', {
-                        count: selectedPathSet.size,
-                        total: collectionFiles.length,
-                        size: formatBytes(selectedSize),
-                      })}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={
-                        isDownloading ||
-                        selectedPathSet.size === collectionFiles.length
-                      }
-                      onClick={() =>
-                        setSelectedCollectionPaths(
-                          collectionFiles.map(file => file.path)
-                        )
-                      }
-                    >
-                      {t('cid.collectionSelectAll')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={isDownloading || selectedPathSet.size === 0}
-                      onClick={() => setSelectedCollectionPaths([])}
-                    >
-                      {t('cid.collectionSelectNone')}
-                    </button>
-                  </div>
-                  <div className="cid-collection-list">
-                    {collectionFiles.map(file => {
-                      const checked = selectedPathSet.has(file.path)
-                      return (
-                        <label key={file.path} className="cid-collection-item">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={isDownloading}
-                            onChange={() => {
-                              setSelectedCollectionPaths(current =>
-                                checked
-                                  ? current.filter(path => path !== file.path)
-                                  : [...current, file.path]
-                              )
-                            }}
-                          />
-                          <span className="cid-collection-name" translate="no">
-                            {file.path}
-                          </span>
-                          <span className="cid-collection-size">
-                            {formatBytes(file.size)}
-                          </span>
-                          <span
-                            className={`cid-collection-status ${
-                              file.localAvailable === true ? 'is-local' : ''
-                            }`}
-                          >
-                            {file.localAvailable === true && (
-                              <Check size={14} />
-                            )}
-                            {file.localAvailable === true
-                              ? t('cid.collectionChildLocal')
-                              : t('cid.collectionChildDownloadCheck')}
-                          </span>
-                        </label>
-                      )
-                    })}
+              <aside
+                className="cid-share-panel ui-glass-surface ui-glass-surface-elevated"
+                aria-labelledby="cid-share-title"
+              >
+                <div className="cid-share-heading">
+                  <div>
+                    <h2 id="cid-share-title">{t('cid.share.title')}</h2>
+                    <p>{t('cid.share.desc')}</p>
                   </div>
                 </div>
-              )}
 
-              {downloadState.status !== 'idle' && (
-                <div className={`cid-download-state ${downloadState.status}`}>
-                  <p>{downloadState.message}</p>
-                  {(downloadState.status === 'starting' ||
-                    downloadState.status === 'downloading') && (
-                    <div className="cid-progress">
-                      <progress
-                        className="cid-progress-bar"
-                        value={progress}
-                        max={100}
-                      />
+                <div className="cid-web-link-box">
+                  <span className="cid-share-label">
+                    {t('cid.share.webLinkLabel')}
+                  </span>
+                  <div className="cid-web-link-row">
+                    <code translate="no">{webShareLink}</code>
+                    <button
+                      type="button"
+                      className={`btn btn-primary cid-copy-link-btn ${webShareLinkCopied ? 'copied' : ''}`}
+                      aria-label={t('cid.copyWebShareLink')}
+                      title={t('cid.copyWebShareLink')}
+                      onClick={handleCopyWebShareLink}
+                    >
+                      {webShareLinkCopied ? (
+                        <Check size={18} />
+                      ) : (
+                        <Copy size={18} />
+                      )}
                       <span>
-                        {loadedBytes !== null && totalBytes !== null
-                          ? `${formatBytes(loadedBytes)} / ${formatBytes(totalBytes)}`
-                          : collectionProgress
-                            ? `${collectionProgress.completedFiles} / ${collectionProgress.totalFiles}`
-                            : `${progress}%`}
+                        {webShareLinkCopied
+                          ? t('common.copied')
+                          : t('cid.copyWebShareLink')}
                       </span>
-                    </div>
-                  )}
+                    </button>
+                  </div>
                 </div>
-              )}
 
-              {(downloadState.status === 'error' || isPartialDownload) && (
-                <FeedbackLink
-                  step={
-                    isPartialDownload ? 'download partial' : 'download failed'
-                  }
-                  errorCode={
-                    isPartialDownload
-                      ? 'PARTIAL_DOWNLOAD'
-                      : downloadState.errorCode
-                  }
-                  size={fileSize ? formatBytes(fileSize) : undefined}
-                />
-              )}
-            </div>
-
-            <aside
-              className="cid-share-panel ui-glass-surface ui-glass-surface-elevated"
-              aria-labelledby="cid-share-title"
-            >
-              <div className="cid-share-heading">
-                <div>
-                  <h2 id="cid-share-title">{t('cid.share.title')}</h2>
-                  <p>{t('cid.share.desc')}</p>
-                </div>
-              </div>
-
-              <div className="cid-web-link-box">
-                <span className="cid-share-label">
-                  {t('cid.share.webLinkLabel')}
-                </span>
-                <div className="cid-web-link-row">
-                  <code translate="no">{webShareLink}</code>
+                <div className="cid-qr-block">
+                  <div
+                    className="cid-qr-frame"
+                    aria-label={t('cid.qrLabel')}
+                    role="img"
+                  >
+                    <QRCodeCanvas
+                      ref={qrCanvasRef}
+                      value={webShareLink}
+                      size={176}
+                      marginSize={2}
+                      title={t('cid.qrLabel')}
+                    />
+                  </div>
                   <button
                     type="button"
-                    className={`btn btn-primary cid-copy-link-btn ${webShareLinkCopied ? 'copied' : ''}`}
-                    aria-label={t('cid.copyWebShareLink')}
-                    title={t('cid.copyWebShareLink')}
-                    onClick={handleCopyWebShareLink}
+                    className="btn btn-secondary"
+                    onClick={handleDownloadQrCode}
                   >
-                    {webShareLinkCopied ? (
-                      <Check size={18} />
-                    ) : (
-                      <Copy size={18} />
-                    )}
-                    <span>
-                      {webShareLinkCopied
-                        ? t('common.copied')
-                        : t('cid.copyWebShareLink')}
-                    </span>
+                    <QrCode size={16} />
+                    {t('cid.downloadQrAction')}
                   </button>
                 </div>
-              </div>
-
-              <div className="cid-qr-block">
-                <div
-                  className="cid-qr-frame"
-                  aria-label={t('cid.qrLabel')}
-                  role="img"
-                >
-                  <QRCodeCanvas
-                    ref={qrCanvasRef}
-                    value={webShareLink}
-                    size={176}
-                    marginSize={2}
-                    title={t('cid.qrLabel')}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleDownloadQrCode}
-                >
-                  <QrCode size={16} />
-                  {t('cid.downloadQrAction')}
-                </button>
-              </div>
-            </aside>
-          </div>
+              </aside>
+            </div>
+          </MoreInfo>
         </section>
       </main>
     </div>

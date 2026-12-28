@@ -31,6 +31,18 @@ export function buildMostShareLink(cid: string, fileName?: string) {
   return `most://${cid}?filename=${encodeURIComponent(trimmedFileName)}`
 }
 
+/**
+ * The most:// link for a /cid/ page address. Chat apps add their own query
+ * parameters to a shared address, so only the file name is kept.
+ */
+export function buildMostLinkFromRoute(cid: string, searchStr: string) {
+  const fileName = searchStr
+    .replace(/^\?/, '')
+    .split('&')
+    .find(pair => pair.startsWith('filename='))
+  return `most://${cid}${fileName ? `?${fileName}` : ''}`
+}
+
 export function buildCidSharePath(cid: string, fileName?: string) {
   const trimmedFileName = getShareFileName(fileName)
   const cidPath = `/cid/${encodeURIComponent(cid)}`

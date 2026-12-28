@@ -35,12 +35,24 @@ export function buildWebShareLink(mostLink: string, origin = CID_SHARE_ORIGIN) {
   return `${base}?filename=${encoded}`
 }
 
+/** Drops the query parameters chat apps add to a shared web address. */
+function keepFileNameOnly(link: string) {
+  if (!/^https?:/i.test(link)) return link
+  const [address, query = ''] = link.split('#')[0].split('?')
+  const fileName = query.split('&').find(pair => pair.startsWith('filename='))
+  return fileName ? `${address}?${fileName}` : address
+}
+
 /** Finds the file link in pasted text, such as a whole forwarded message. */
 export function extractReceiveLink(input: string) {
   const text = input.trim()
-  if (/^(?:most|https?):\/\//i.test(text)) return text.split(/[\r\n]/)[0].trim()
+  if (/^(?:most|https?):\/\//i.test(text)) {
+    return keepFileNameOnly(text.split(/[\r\n]/)[0].trim())
+  }
   const match = /most:\/\/\S+|https?:\/\/[^\s/]+\/cid\/\S+/i.exec(text)
-  return match ? match[0].replace(/[，。；、）】》」,;]+$/u, '') : text
+  return match
+    ? keepFileNameOnly(match[0].replace(/[，。；、）】》」,;]+$/u, ''))
+    : text
 }
 
 /** A chat message that is only a web share link, as the same most:// intent. */
@@ -50,7 +62,7 @@ export function parseIncomingWebShareLink(
 ): IncomingMostLink | null {
   const text = input.trim()
   if (!text.startsWith(`${origin}/cid/`) || /\s/.test(text)) return null
-  const { cid, fileName } = parseMostLink(text)
+  const { cid, fileName } = parseMostLink(keepFileNameOnly(text))
   return parseIncomingMostLink(
     buildMostLink(cid, fileName === cid ? '' : fileName)
   )

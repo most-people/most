@@ -330,6 +330,19 @@ describe('frontend smoke checks', () => {
     )
   })
 
+  it('ignores the parameters chat apps add to a shared file address', async () => {
+    const { buildMostLinkFromRoute } = await importBundledSource(
+      'src/lib/shareLink.ts'
+    )
+    const cid = 'bafkreigh2akiscaildcq5c2xshgoh4w7yvf4iwbubv5i5p7h6syw6yxz3m'
+    assert.equal(
+      buildMostLinkFromRoute(cid, '?from=timeline&filename=a%20b.zip&scene=1'),
+      `most://${cid}?filename=a%20b.zip`
+    )
+    assert.equal(buildMostLinkFromRoute(cid, '?from=x'), `most://${cid}`)
+    assert.equal(buildMostLinkFromRoute(cid, ''), `most://${cid}`)
+  })
+
   it('shares channels on most.box instead of the address of this page', async () => {
     const { buildChannelShareLink } = await importBundledSource(
       'src/lib/shareLink.ts'
@@ -505,17 +518,14 @@ describe('frontend smoke checks', () => {
     assert.match(cidSource, /cid\.transfer\.title/)
     assert.match(cidSource, /cid\.process\.step\.open\.title/)
     assert.match(cidSource, /cid\.process\.step\.seed\.desc/)
-    assert.match(
-      cidSource,
-      /<ReceiverDownloadOption onInstall=\{copyLinkForInstall\} \/>/
-    )
+    assert.match(cidSource, /<ReceiverDownloadOption \/>/)
     assert.match(cidSource, /className="cid-receiver-start/)
     assert.match(
       cidSource,
       /className="btn btn-secondary cid-connect-remote-btn"/
     )
     assert.match(cidSource, /onClick=\{openConnectPage\}/)
-    assert.match(cidSource, /<a href=\{mostLink\}/)
+    assert.match(cidSource, /<a\s+href=\{mostLink\}/)
     assert.match(cidSource, /remote\.title\.connect/)
     assert.doesNotMatch(cidSource, /cid\.handoff\.action/)
     assert.match(cidSource, /const isDesktopClient = useIsDesktopClient\(\)/)
@@ -1005,6 +1015,7 @@ describe('frontend smoke checks', () => {
       FALLBACK_DOWNLOAD_ASSETS,
       detectDownloadPlatformKey,
       isChatAppBrowser,
+      isXiaomiBrowser,
       getDownloadOptionsState,
       getReleaseManifestUrl,
     } = await importBundledSource('src/lib/downloadOptions.ts')
@@ -1039,6 +1050,13 @@ describe('frontend smoke checks', () => {
     )
     assert.equal(isChatAppBrowser('MQQBrowser/6.2 V1_AND_SQ QQ/9.0.8'), true)
     assert.equal(isChatAppBrowser('Mozilla/5.0 MQQBrowser/15.0'), false)
+    assert.equal(
+      isXiaomiBrowser(
+        'Mozilla/5.0 (Linux; Android 12) XiaoMi/MiuiBrowser/20.34'
+      ),
+      true
+    )
+    assert.equal(isXiaomiBrowser('Mozilla/5.0 (Linux; Android 15; K)'), false)
     assert.equal(
       detectDownloadPlatformKey({ userAgent: 'Mozilla/5.0 (iPhone)' }),
       'ios:universal'
