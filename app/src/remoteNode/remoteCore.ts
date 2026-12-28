@@ -3,6 +3,7 @@ import b4a from 'b4a'
 import { Platform } from 'react-native'
 import { calculateUnixfsCidFromContent } from '../mobileCore/cid'
 import { buildMostLink, parseMostLink } from '../mobileCore/protocol'
+import { getDownloadTimeout } from '../mobileCore/downloadTimeout'
 import type {
   CancelDownloadInput,
   CancelDownloadResult,
@@ -373,7 +374,8 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       this.#emit()
       return await this.#waitForDownload(
         taskId,
-        selectedFiles ? selectedFiles.map(file => file.cid) : [parsed.cid]
+        selectedFiles ? selectedFiles.map(file => file.cid) : [parsed.cid],
+        getDownloadTimeout(input)
       )
     } catch (error) {
       transfer.status = 'failed'
@@ -806,7 +808,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     }
   }
 
-  #waitForDownload(taskId: string, cids: string[]) {
+  #waitForDownload(taskId: string, cids: string[], timeoutMs: number) {
     return new Promise<MobileTransfer>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#downloadWaiters.delete(taskId)
@@ -816,7 +818,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
             'REMOTE_DOWNLOAD_TIMEOUT'
           )
         )
-      }, DOWNLOAD_TIMEOUT_MS)
+      }, timeoutMs)
       this.#downloadWaiters.set(taskId, { cids, resolve, reject, timer })
       const pending = this.#pendingDownloadEvents.get(taskId)
       if (pending) {

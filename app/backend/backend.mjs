@@ -121,6 +121,12 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.FILE_INSPECT_LINK) {
+      const result = await getCore().inspectLink(payload)
+      send(EVENTS.LINK_INSPECTED, result, requestId)
+      return
+    }
+
     if (command.type === COMMANDS.FILE_CANCEL_DOWNLOAD) {
       const result = await getCore().cancelDownload(payload)
       send(EVENTS.DOWNLOAD_CANCELLED, result, requestId)
