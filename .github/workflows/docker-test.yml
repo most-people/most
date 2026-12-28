@@ -11,6 +11,7 @@ on:
       - docker-entrypoint.sh
       - package-lock.json
       - scripts/prune-prebuilds.mjs
+      - server/src/http/adminPassword.js
       - .github/workflows/docker-test.yml
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - docker-entrypoint.sh
       - package-lock.json
       - scripts/prune-prebuilds.mjs
+      - server/src/http/adminPassword.js
       - .github/workflows/docker-test.yml
 
 permissions:
@@ -84,6 +86,49 @@ jobs:
           docker restart upgrade
           test "$(node_id)" = "$before"
 
+      - name: Require the administration password
+        run: |
+          url=http://127.0.0.1:1978
+          run="docker run -d --name locked -p 1978:1976 -v $RUNNER_TEMP/locked:/data"
+          ready() {
+            curl -fsS --retry 30 --retry-delay 2 --retry-all-errors \
+              "$url/api/admin/access" | jq -e .passwordRequired
+          }
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          login() {
+            curl -fsS -H 'content-type: application/json' \
+              -d '{"password":"docker-test-password"}' "$url/api/admin/login"
+          }
+
+          # An empty or short password must not start an open node.
+          for password in '' short; do
+            if timeout 60 docker run --rm -e "MOSTBOX_ADMIN_PASSWORD=$password" \
+              mostbox-test > refused.log 2>&1; then exit 1; fi
+            grep -q 'at least 8 characters' refused.log
+          done
+
+          $run -e MOSTBOX_ADMIN_PASSWORD=docker-test-password mostbox-test
+          ready
+          test "$(status "$url/")" = 200
+          test "$(status "$url/api/node/status")" = 403
+          # A proxy that rewrites Host makes a visitor look local.
+          test "$(docker exec locked node -e \
+            'fetch("http://127.0.0.1:1976/api/node/config").then(r => console.log(r.status))')" = 403
+          session="$(login)"
+          token="$(jq -er .token <<< "$session")"
+          invite="$(jq -er .invite <<< "$session")"
+          test "$(status -H "x-mostbox-admin: $token" "$url/api/node/config")" = 200
+          test "$(status -H "x-mostbox-invite: $invite" "$url/api/node/status")" = 200
+          test "$(status -H "x-mostbox-invite: $invite" "$url/api/node/config")" = 401
+
+          # A new container on the same data, as after an update.
+          docker stop locked && docker rm locked
+          $run -e MOSTBOX_ADMIN_PASSWORD=docker-test-password mostbox-test
+          ready
+          test "$(status -H "x-mostbox-admin: $token" "$url/api/node/config")" = 403
+          test "$(login | jq -er .invite)" = "$invite"
+          if docker logs locked 2>&1 | grep -q docker-test-password; then exit 1; fi
+
       - name: Transfer files and sync accounts inside the image
         run: |
           docker run --rm mostbox-test node --test \
@@ -98,3 +143,4 @@ jobs:
         run: |
           docker logs box
           docker logs upgrade
+          docker logs locked

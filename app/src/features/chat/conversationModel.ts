@@ -104,6 +104,17 @@ export function getJoinedChannels(
   )
 }
 
+/**
+ * Adds the channel a join returned, so its handle shows at once: through a
+ * remote node the list is not sent again after a join.
+ */
+export function addJoinedChannel(
+  channels: JoinedChannel[],
+  joined: Parameters<typeof getJoinedChannels>[0][number]
+): JoinedChannel[] {
+  return getJoinedChannels([joined, ...channels])
+}
+
 export function normalizeHiddenConversations(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return [

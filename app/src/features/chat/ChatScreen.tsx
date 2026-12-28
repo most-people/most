@@ -123,6 +123,7 @@ import { useMostBoxTheme } from '../../ui/theme'
 import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
 
 import {
+  addJoinedChannel,
   getJoinedChannels,
   shouldShowMessageTime,
   getConversationDraft,
@@ -1116,6 +1117,7 @@ export function ChatScreen({
         }
       }
       if (scopeRef.current !== scope) return
+      setChannels(current => addJoinedChannel(current, { ...joined }))
       setChannelInput('')
       setJoinSheetOpen(false)
       if (await loadChannel(channelId)) updateChatRoute(channelId)
