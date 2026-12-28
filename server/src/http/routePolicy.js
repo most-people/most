@@ -54,6 +54,10 @@ export function isAdminApi(path) {
   )
 }
 
+export function isAdminLoginApi(path) {
+  return path === '/api/admin/login'
+}
+
 export function isAdminAccessApi(path) {
   return path === '/api/admin/access'
 }

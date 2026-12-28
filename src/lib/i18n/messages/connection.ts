@@ -1,4 +1,16 @@
 export const zhCNConnectionMessages = {
+  'nodePassword.title': '这个节点设了管理密码',
+  'nodePassword.desc':
+    '主人输入管理密码即可使用并管理节点；家人朋友请打开主人发的邀请链接，或填写邀请码。',
+  'nodePassword.label': '管理密码',
+  'nodePassword.httpHint':
+    '当前是 http 连接，不加密。只在你信任的局域网里输入密码；从外面访问请使用 https。',
+  'nodePassword.submit': '登录',
+  'nodePassword.signingIn': '正在登录…',
+  'nodePassword.signOut': '退出管理',
+  'nodePassword.error.wrong': '管理密码不对',
+  'nodePassword.error.wait': '输错次数太多，请等一分钟再试',
+  'nodePassword.error.failed': '登录失败，请检查网络后重试',
   'remote.title.connect': '连接远程节点',
   'remote.connecting': '连接中...',
   'remote.disconnect': '断开连接',
@@ -71,6 +83,18 @@ export const zhCNConnectionMessages = {
 } as const
 
 export const zhTWConnectionMessages = {
+  'nodePassword.title': '這個節點設了管理密碼',
+  'nodePassword.desc':
+    '主人輸入管理密碼即可使用並管理節點；家人朋友請開啟主人發的邀請連結，或填寫邀請碼。',
+  'nodePassword.label': '管理密碼',
+  'nodePassword.httpHint':
+    '目前是 http 連線，不加密。只在你信任的區域網路裡輸入密碼；從外面存取請使用 https。',
+  'nodePassword.submit': '登入',
+  'nodePassword.signingIn': '正在登入…',
+  'nodePassword.signOut': '退出管理',
+  'nodePassword.error.wrong': '管理密碼不對',
+  'nodePassword.error.wait': '輸錯次數太多，請等一分鐘再試',
+  'nodePassword.error.failed': '登入失敗，請檢查網路後重試',
   'remote.title.connect': '連線遠端節點',
   'remote.connecting': '連線中...',
   'remote.disconnect': '斷開連線',
@@ -143,6 +167,20 @@ export const zhTWConnectionMessages = {
 } as const
 
 export const enConnectionMessages = {
+  'nodePassword.title': 'This node has an admin password',
+  'nodePassword.desc':
+    'The owner enters it to use and manage the node. Family and friends open the invite link the owner sent, or enter an invite code.',
+  'nodePassword.label': 'Admin password',
+  'nodePassword.httpHint':
+    'This is an http connection, which is not encrypted. Enter the password only on a local network you trust; use https from outside.',
+  'nodePassword.submit': 'Sign in',
+  'nodePassword.signingIn': 'Signing in…',
+  'nodePassword.signOut': 'Leave admin',
+  'nodePassword.error.wrong': 'Wrong admin password',
+  'nodePassword.error.wait':
+    'Too many wrong attempts. Wait a minute and try again',
+  'nodePassword.error.failed':
+    'Could not sign in. Check the network and try again',
   'remote.title.connect': 'Connect remote node',
   'remote.connecting': 'Connecting...',
   'remote.disconnect': 'Disconnect',

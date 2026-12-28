@@ -1107,6 +1107,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     this.emit('publish:progress', {
+      ownerAddress,
       stage: 'calculating-cid',
       file: safeFileName,
     })
@@ -1116,6 +1117,7 @@ export class MostBoxEngine extends EventEmitter {
     const releasePublishLock = await this.#acquirePublishLock(cidString)
     try {
       this.emit('publish:progress', {
+        ownerAddress,
         stage: 'checking-local',
         file: safeFileName,
         cid: cidString,
@@ -1190,6 +1192,7 @@ export class MostBoxEngine extends EventEmitter {
 
         if (!drive) {
           this.emit('publish:progress', {
+            ownerAddress,
             stage: 'opening-drive',
             file: safeFileName,
             cid: cidString,
@@ -1201,6 +1204,7 @@ export class MostBoxEngine extends EventEmitter {
           })
         }
         this.emit('publish:progress', {
+          ownerAddress,
           stage: 'uploading',
           file: safeFileName,
         })
@@ -1208,6 +1212,7 @@ export class MostBoxEngine extends EventEmitter {
         // Hyperdrive 中用 CID 作为 key 存储（解耦目录结构）
         const driveKey = '/' + cidString
         this.emit('publish:progress', {
+          ownerAddress,
           stage: 'writing-drive',
           file: safeFileName,
           cid: cidString,
@@ -1220,6 +1225,7 @@ export class MostBoxEngine extends EventEmitter {
             throw err
           }
           this.emit('publish:progress', {
+            ownerAddress,
             stage: isPublishWriteTimeoutError(err)
               ? 'resetting-drive'
               : 'reopening-drive',
@@ -1241,12 +1247,14 @@ export class MostBoxEngine extends EventEmitter {
 
         // 存储 displayName（用户看到的文件夹路径），不存储 drivePath
         this.emit('publish:progress', {
+          ownerAddress,
           stage: 'drive-written',
           file: safeFileName,
           cid: cidString,
           size: fileSize,
         })
         this.emit('publish:progress', {
+          ownerAddress,
           stage: 'joining-topic',
           file: safeFileName,
           cid: cidString,
@@ -1254,6 +1262,7 @@ export class MostBoxEngine extends EventEmitter {
         })
         await this.#joinCidTopicInternal(cidString)
         this.emit('publish:progress', {
+          ownerAddress,
           stage: 'saving-metadata',
           file: safeFileName,
           cid: cidString,
@@ -1293,7 +1302,7 @@ export class MostBoxEngine extends EventEmitter {
           fileName: safeFileName,
         }
 
-        this.emit('publish:success', result)
+        this.emit('publish:success', { ...result, ownerAddress })
         return result
       } finally {
         releaseCapacity()
@@ -1535,7 +1544,7 @@ export class MostBoxEngine extends EventEmitter {
         await this.#cleanupUnreferencedCids(new Set([options.replaceCid]))
       }
 
-      this.emit('publish:success', result)
+      this.emit('publish:success', { ...result, ownerAddress })
       return result
     } finally {
       releaseCapacity()
@@ -1585,6 +1594,7 @@ export class MostBoxEngine extends EventEmitter {
     )
 
     const taskState = {
+      ownerAddress,
       aborted: false,
       readStream: null,
       writeStream: null,
@@ -2211,7 +2221,7 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     if (!options.suppressSuccessEvent) {
-      this.emit('download:success', result)
+      this.emit('download:success', { ...result, ownerAddress })
     }
     return result
   }
@@ -2655,6 +2665,11 @@ export class MostBoxEngine extends EventEmitter {
     }
 
     return { files: updatedFiles }
+  }
+
+  /** The account a running download belongs to, or ''. */
+  getDownloadOwner(taskId) {
+    return this.#activeDownloads.get(taskId)?.ownerAddress || ''
   }
 
   /**
@@ -4097,7 +4112,7 @@ export class MostBoxEngine extends EventEmitter {
       files: downloadedFiles,
       unavailableFiles,
     }
-    this.emit('download:success', result)
+    this.emit('download:success', { ...result, ownerAddress })
     return result
   }
 

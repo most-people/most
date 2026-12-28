@@ -15,6 +15,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { CopyButton } from '~/components/CopyButton'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { MarketingLayout } from '~/components/MarketingLayout'
+import { NodePasswordForm } from '~/components/NodePasswordForm'
 import { ModalOverlay } from '~/components/ui'
 import { useI18n, type MessageKey } from '~/lib/i18n'
 import { safeRedirect } from '~/lib/accessRedirect'
@@ -38,6 +39,7 @@ import {
   getNodeHistoryExport,
   getRemoteInviteExport,
   getRemoteUrlExport,
+  needsNodePassword,
 } from '~server/src/utils/api'
 
 interface RecentNode {
@@ -124,6 +126,7 @@ export default function ConnectPage() {
     getNodeHistoryExport()
   )
   const [localNodeHost, setLocalNodeHost] = useState('')
+  const [localNodeLocked, setLocalNodeLocked] = useState(false)
   const [connectingUrl, setConnectingUrl] = useState('')
   const [error, setError] = useState<FormError | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
@@ -177,11 +180,17 @@ export default function ConnectPage() {
   useEffect(() => {
     if (hasBackend !== false) return
     const controller = new AbortController()
-    void detectSameOriginNode(controller.signal).then(isNode => {
-      if (isNode && !controller.signal.aborted) {
-        setLocalNodeHost(window.location.host)
-      }
-    })
+    void (async () => {
+      if (!(await detectSameOriginNode(controller.signal))) return
+      const locked = await needsNodePassword(
+        window.location.origin,
+        controller.signal
+      )
+      if (controller.signal.aborted) return
+      setLocalNodeLocked(locked)
+      setLocalNodeHost(window.location.host)
+      if (locked) setUrlInput(current => current || window.location.origin)
+    })()
     return () => controller.abort()
   }, [hasBackend])
 
@@ -453,7 +462,14 @@ export default function ConnectPage() {
               </ModalOverlay>
             )}
 
-            {localNodeHost && hasBackend === false && (
+            {localNodeLocked && hasBackend === false && (
+              <NodePasswordForm
+                url={window.location.origin}
+                onSignedIn={invite => connect(window.location.origin, invite)}
+              />
+            )}
+
+            {localNodeHost && !localNodeLocked && hasBackend === false && (
               <section className="connect-local ui-glass-surface">
                 <Laptop size={20} className="connect-local-icon" />
                 <div className="connect-local-copy">

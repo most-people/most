@@ -141,8 +141,12 @@ const schemas = {
     type: 'object',
     required: ['mode', 'authorized'],
     properties: {
-      mode: { type: 'string', enum: ['loopback', 'lan', 'remote'] },
+      mode: { type: 'string', enum: ['loopback', 'lan', 'remote', 'admin'] },
       authorized: { type: 'boolean' },
+      passwordRequired: {
+        type: 'boolean',
+        description: 'Set when the node has an administration password.',
+      },
     },
   },
   NodeConfig: {
@@ -1025,6 +1029,13 @@ export function createOpenApiSpec({
           description:
             'Required in addition to user authentication for a configured remote node.',
         },
+        AdminSession: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'x-mostbox-admin',
+          description:
+            'Session token from POST /api/admin/login. Only for nodes started with MOSTBOX_ADMIN_PASSWORD, where administration needs it from every address.',
+        },
       },
       schemas,
     },
@@ -1035,7 +1046,7 @@ export function createOpenApiSpec({
           operationId: 'getAdministrationAccess',
           summary: 'Read node administration access state',
           description:
-            'Node administration is available to loopback requests only.',
+            'Node administration is available to loopback requests only, or to an administration session when the node has a password.',
           responses: responses(
             {
               200: jsonResponse(
@@ -1044,6 +1055,46 @@ export function createOpenApiSpec({
               ),
             },
             [403]
+          ),
+        }),
+      },
+      '/api/admin/login': {
+        post: operation({
+          tag: 'Administration',
+          operationId: 'createAdministrationSession',
+          summary: 'Sign in with the administration password',
+          description:
+            'Only on nodes started with MOSTBOX_ADMIN_PASSWORD; others answer 404. The session lasts 12 hours or until the node restarts. After 5 wrong passwords an address waits one minute.',
+          requestBody: jsonRequest(
+            {
+              type: 'object',
+              required: ['password'],
+              properties: { password: { type: 'string', format: 'password' } },
+            },
+            { password: 'your-admin-password' }
+          ),
+          responses: responses(
+            {
+              200: jsonResponse('Administration session', {
+                type: 'object',
+                required: ['token', 'expiresAt', 'invite'],
+                properties: {
+                  token: { type: 'string' },
+                  expiresAt: { type: 'integer' },
+                  invite: { type: 'string' },
+                },
+              }),
+            },
+            [401, 403, 404, 429]
+          ),
+        }),
+        delete: operation({
+          tag: 'Administration',
+          operationId: 'deleteAdministrationSession',
+          summary: 'End the administration session',
+          responses: responses(
+            { 200: jsonResponse('Session ended', ref('SuccessResponse')) },
+            [401, 403]
           ),
         }),
       },

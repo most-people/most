@@ -14,6 +14,7 @@ import {
   buildOpenApiSpec,
   getNetworkAddresses,
   getPackageVersion,
+  withoutHoldings,
 } from '../nodeStatus.js'
 
 function configPersistenceError(result) {
@@ -33,15 +34,71 @@ export function registerNodeRoutes(
     getDataPath,
     getRemoteInviteSet,
     isRemoteRequest,
+    isAdminMode,
+    adminPassword,
+    ensureInvite,
     appendNodeLog,
     broadcastNodeStatus,
     wsBroadcast,
     serverInstanceRef,
   }
 ) {
+  // A password means the node is run by others over the network, usually in a
+  // container, where data written to another folder is lost with the next
+  // update. Saving the current folder again is not a change.
+  function changesLockedDataPath(body) {
+    if (!adminPassword) return false
+    if (body.resetStorage) return true
+    return (
+      body.dataPath !== undefined && body.dataPath !== getDataPath(configStore)
+    )
+  }
+
+  function dataPathLocked(c) {
+    return c.json(
+      { error: 'The data folder cannot be changed', code: 'DATA_PATH_LOCKED' },
+      403
+    )
+  }
+
   app.get('/api/admin/access', c => {
     const mode = c.get('requestAccessMode') || 'remote'
-    return c.json({ mode, authorized: mode === 'loopback' })
+    return c.json({
+      mode,
+      authorized: isAdminMode(mode),
+      ...(adminPassword ? { passwordRequired: true } : {}),
+    })
+  })
+
+  app.post('/api/admin/login', async c => {
+    if (!adminPassword) return c.json({ error: 'Not found' }, 404)
+    const body = await c.req.json().catch(() => null)
+    const session = adminPassword.login(
+      body?.password,
+      c.env?.incoming?.socket?.remoteAddress
+    )
+    if (!session) {
+      return c.json(
+        {
+          error: 'Wrong administration password',
+          code: 'INVALID_ADMIN_PASSWORD',
+        },
+        401
+      )
+    }
+    if (!('token' in session)) {
+      c.header('Retry-After', String(session.retryAfterSeconds))
+      return c.json(
+        { error: 'Too many attempts', code: 'TOO_MANY_ATTEMPTS' },
+        429
+      )
+    }
+    return c.json({ ...session, invite: ensureInvite() })
+  })
+
+  app.delete('/api/admin/login', c => {
+    adminPassword?.logout(c.req.header('x-mostbox-admin'))
+    return c.json({ success: true })
   })
 
   app.get('/api/node-id', c => {
@@ -73,6 +130,7 @@ export function registerNodeRoutes(
     const body = await c.req.json()
     const patch = {}
 
+    if (changesLockedDataPath(body)) return dataPathLocked(c)
     if (body.resetStorage) {
       patch.dataPath = ''
     } else if (body.dataPath !== undefined) {
@@ -101,8 +159,16 @@ export function registerNodeRoutes(
 
   app.get('/api/node/status', async c => {
     try {
+      const status = await buildNodeStatus(
+        engine,
+        configStore,
+        appPort,
+        appHost
+      )
       return c.json(
-        await buildNodeStatus(engine, configStore, appPort, appHost)
+        isAdminMode(c.get('requestAccessMode'))
+          ? status
+          : withoutHoldings(status)
       )
     } catch (err) {
       return errorJson(c, err)
@@ -126,6 +192,7 @@ export function registerNodeRoutes(
     const body = await c.req.json()
     const patch = { ...body }
 
+    if (changesLockedDataPath(body)) return dataPathLocked(c)
     if (body.resetStorage) {
       patch.dataPath = ''
     } else if (body.dataPath !== undefined) {

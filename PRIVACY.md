@@ -13,6 +13,12 @@ metadata, seeding holdings, downloaded content, channel state, and user
 preferences on the user's device. MostBox does not operate a central account
 database for the P2P file-sharing flow.
 
+A node can have an optional administration password, set by its operator as an
+environment variable. The node keeps signed-in sessions in memory only, and
+does not write the password to its logs. The browser keeps the session until
+the tab is closed. The names of files held by a node are shown only to its
+administrator; a file's own account also sees its publishing and downloads.
+
 Users are responsible for protecting their device, local data directory,
 credentials, recovery material, shared CIDs, and channel identifiers.
 

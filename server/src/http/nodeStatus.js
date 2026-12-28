@@ -106,6 +106,11 @@ export async function buildNodeStatus(
   }
 }
 
+/** Holdings name every account's files, so only the administrator sees them. */
+export function withoutHoldings(status) {
+  return { ...status, holdings: [] }
+}
+
 export function buildOpenApiSpec(appPort) {
   return createOpenApiSpec({
     serverUrl: `http://localhost:${appPort}`,
