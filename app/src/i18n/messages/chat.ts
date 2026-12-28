@@ -351,6 +351,11 @@ export const chatMessages = {
     'zh-TW': '請先在節點頁連線已啟用聊天的 MostBox 節點。',
     en: 'Connect to a MostBox node with chat enabled from the Node tab.',
   },
+  'chat.receiveFile': {
+    'zh-CN': '粘贴链接接收文件',
+    'zh-TW': '貼上連結接收檔案',
+    en: 'Paste a link to receive a file',
+  },
   'chat.signInRequired': {
     'zh-CN': '请先登录节点',
     'zh-TW': '請先登入節點',

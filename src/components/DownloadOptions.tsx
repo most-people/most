@@ -126,6 +126,18 @@ const MOBILE_PLATFORMS = [
 
 type MobilePlatform = (typeof MOBILE_PLATFORMS)[number]
 
+// 接收页只突出少数入口；网页认不出 Apple 账号的地区，iPhone 由用户自己选。
+const RECEIVER_IOS_CHOICES = [
+  {
+    labelKey: 'cid.client.install.iosChina',
+    url: 'https://apps.apple.com/cn/app/id6850996699',
+  },
+  {
+    labelKey: 'cid.client.install.iosOther',
+    url: 'https://apps.apple.com/app/id6843857137',
+  },
+] as const
+
 // macOS 按芯片称呼，其他平台沿用架构名。
 function getArchLabel(
   asset: DownloadAsset,
@@ -260,10 +272,12 @@ function useDownloadOptionsController() {
 function MobileChoiceModal({
   platform,
   apkUrl,
+  onChoose,
   onClose,
 }: {
   platform: MobilePlatform
   apkUrl: string
+  onChoose?: () => void
   onClose: () => void
 }) {
   const { t } = useI18n()
@@ -294,7 +308,10 @@ function MobileChoiceModal({
               className={
                 choice.primary ? 'btn btn-primary' : 'btn btn-secondary'
               }
-              onClick={onClose}
+              onClick={() => {
+                onChoose?.()
+                onClose()
+              }}
             >
               {choice.url ? <ExternalLink size={16} /> : <Download size={16} />}
               {t(choice.labelKey)}
@@ -306,7 +323,12 @@ function MobileChoiceModal({
   )
 }
 
-export function ReceiverDownloadOption() {
+export function ReceiverDownloadOption({
+  onInstall,
+}: {
+  /** Called when the reader taps any install link. */
+  onInstall: () => void
+}) {
   const { t } = useI18n()
   const {
     activeSource,
@@ -321,7 +343,17 @@ export function ReceiverDownloadOption() {
     platform => platform.key === currentKey?.split(':')[0]
   )
 
+  if (mobilePlatform?.key === 'android' && status === 'loading') {
+    return (
+      <div className="cid-client-download is-loading" role="status">
+        <Loader2 className="cid-spin-icon" size={18} />
+        <span>{t('cid.client.install.loading')}</span>
+      </div>
+    )
+  }
+
   if (mobilePlatform) {
+    const apkUrl = resolveDownloadAsset(androidAsset, activeSource).url
     const Icon = mobilePlatform.icon
 
     return (
@@ -330,26 +362,51 @@ export function ReceiverDownloadOption() {
           <Icon size={22} />
           <div>
             <strong>{t('cid.client.install.detected')}</strong>
-            <span>{t(mobilePlatform.descKey)}</span>
+            <span>
+              {t(
+                mobilePlatform.key === 'ios'
+                  ? 'cid.client.install.iosDesc'
+                  : 'cid.client.install.androidDesc'
+              )}
+            </span>
           </div>
         </div>
         <div className="cid-client-download-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setIsChoosing(true)}
-          >
-            <Download size={16} />
-            {t('download.platform.chooseApp')}
-          </button>
-          <Link to="/download/" className="cid-client-other-platforms">
-            {t('cid.client.install.otherPlatforms')}
-          </Link>
+          {mobilePlatform.key === 'ios' ? (
+            RECEIVER_IOS_CHOICES.map(choice => (
+              <a
+                key={choice.labelKey}
+                href={choice.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary"
+                onClick={onInstall}
+              >
+                <ExternalLink size={16} />
+                {t(choice.labelKey)}
+              </a>
+            ))
+          ) : (
+            <>
+              <a href={apkUrl} className="btn btn-primary" onClick={onInstall}>
+                <Download size={16} />
+                {t('cid.client.install.androidAction')}
+              </a>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setIsChoosing(true)}
+              >
+                {t('cid.client.install.otherWays')}
+              </button>
+            </>
+          )}
         </div>
         {isChoosing ? (
           <MobileChoiceModal
             platform={mobilePlatform}
-            apkUrl={resolveDownloadAsset(androidAsset, activeSource).url}
+            apkUrl={apkUrl}
+            onChoose={onInstall}
             onClose={() => setIsChoosing(false)}
           />
         ) : null}
@@ -390,6 +447,7 @@ export function ReceiverDownloadOption() {
               key={getReleaseAssetKey(asset)}
               href={resolveDownloadAsset(asset, activeSource).url}
               className="btn btn-primary"
+              onClick={onInstall}
             >
               <Download size={16} />
               {getArchLabel(asset, t)}
@@ -443,7 +501,11 @@ export function ReceiverDownloadOption() {
         </div>
       </div>
       <div className="cid-client-download-actions">
-        <a href={resolvedAsset.url} className="btn btn-primary">
+        <a
+          href={resolvedAsset.url}
+          className="btn btn-primary"
+          onClick={onInstall}
+        >
           <Download size={16} />
           {t('cid.client.install.action', { platform: meta.name })}
         </a>

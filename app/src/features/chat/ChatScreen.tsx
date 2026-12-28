@@ -315,6 +315,8 @@ export type ChatScreenProps = {
   onPublishAttachment: (
     source?: 'file' | 'photos' | 'camera'
   ) => Promise<ChatAttachment | null>
+  /** Opens the paste-a-link sheet, for people who came for one file. */
+  onReceiveFile: () => void
   onReceiveAttachment: (attachment: ChatAttachment) => void
   /** Receives a small image or voice message without asking. */
   onAutoReceiveAttachment?: (attachment: ChatAttachment) => void
@@ -340,6 +342,7 @@ export function ChatScreen({
   channels,
   onPublishAttachment,
   onPublishVoiceMessage,
+  onReceiveFile,
   onReceiveAttachment,
   onAutoReceiveAttachment,
   onOpenAttachment,
@@ -1883,6 +1886,11 @@ export function ChatScreen({
                         : 'chat.chooseChannel'
                     )}
                   </Text>
+                  {search.trim() ? null : (
+                    <MostButton onPress={onReceiveFile}>
+                      {t('chat.receiveFile')}
+                    </MostButton>
+                  )}
                 </View>
               }
               renderItem={({ item }) => (
@@ -3408,7 +3416,12 @@ function chatStyles(
       justifyContent: 'center',
       padding: 24,
     },
-    emptyInline: { alignItems: 'center', flex: 1, justifyContent: 'center' },
+    emptyInline: {
+      alignItems: 'center',
+      flex: 1,
+      gap: 16,
+      justifyContent: 'center',
+    },
     emptyTitle: {
       color: colors.text,
       fontSize: 17,

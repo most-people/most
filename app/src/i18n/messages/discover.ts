@@ -15,9 +15,9 @@ export const discoverMessages = {
     en: 'Receive a shared file',
   },
   'discover.receiveHint': {
-    'zh-CN': '粘贴 most:// 链接，校验后接收',
-    'zh-TW': '貼上 most:// 連結，驗證後接收',
-    en: 'Paste a most:// link to receive and verify a file',
+    'zh-CN': '粘贴分享链接，校验后接收',
+    'zh-TW': '貼上分享連結，驗證後接收',
+    en: 'Paste a share link to receive and verify a file',
   },
   'discover.filesHint': {
     'zh-CN': '查看本机文件，发布或分享给朋友',

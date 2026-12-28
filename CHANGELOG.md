@@ -4,6 +4,12 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Mobile: sharing or copying a file link gives the web link (`https://most.box/cid/…`) instead of `most://`, so people without the app get a page that tells them what to install. `most://` links still work everywhere.
+- Mobile: pasting a whole message finds the file link in it and goes straight to the confirmation, and an empty chat list offers to receive a file from a link.
+- Web: the page behind a shared file link copies the link when you choose an installer, puts one app first on Android and lets iPhone users choose by account region, and asks to be opened in a browser when opened inside WeChat or QQ.
+
 ## [0.9.4] - 2026-12-28
 
 ### Security

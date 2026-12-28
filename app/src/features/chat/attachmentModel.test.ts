@@ -50,6 +50,12 @@ test('recognizes structured attachments and legacy most links', () => {
     fileName: 'hello.txt',
     link,
   })
+  assert.deepEqual(
+    getMessageAttachment({
+      content: `https://most.box/cid/${CID}?filename=hello.txt`,
+    }),
+    { kind: 'file', cid: CID, fileName: 'hello.txt', link }
+  )
   assert.equal(getMessageAttachment({ content: 'normal message' }), null)
   assert.equal(getMessageAttachment({ content: 'most://invalid' }), null)
 })

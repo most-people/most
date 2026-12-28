@@ -115,6 +115,10 @@ import {
   toReceivedIntent,
 } from './src/mobileCore/receiveFlow'
 import {
+  buildWebShareLink,
+  extractReceiveLink,
+} from './src/mobileCore/shareLink'
+import {
   getFriendlyCoreError,
   getFriendlyRemoteConnectionError,
   getMostLinkErrorMessage,
@@ -717,9 +721,17 @@ function MostBoxApp() {
     if (holding) showHoldingDetails(holding)
   }
 
+  // 对方可能没装 App，所以发网页链接；链接单独一行，便于聊天软件识别。
   const shareMostLink = async (link: string) => {
     try {
-      await Share.share({ message: link })
+      const { cid, fileName } = parseMostLink(link)
+      const webLink = buildWebShareLink(link)
+      await Share.share({
+        message:
+          fileName === cid
+            ? webLink
+            : t('app.share.message', { fileName, link: webLink }),
+      })
     } catch (error) {
       alert(
         t('app.file.shareFailedTitle'),
@@ -870,7 +882,7 @@ function MostBoxApp() {
     try {
       const result = await publishPickedFile(targetPath)
       if (!result) return
-      await Clipboard.setStringAsync(result.link)
+      await Clipboard.setStringAsync(buildWebShareLink(result.link))
       const publishedCid = result.transfer.cid || parseMostLink(result.link).cid
       toast(
         t(
@@ -1048,8 +1060,9 @@ function MostBoxApp() {
 
   const handlePasteDownloadLink = async () => {
     try {
-      const value = await Clipboard.getStringAsync()
-      handleDownloadLinkChange(value.trim())
+      const value = extractReceiveLink(await Clipboard.getStringAsync())
+      handleDownloadLinkChange(value)
+      if (value) inspectDownloadLink(value)
     } catch {
       setDownloadLinkError(t('app.clipboard.failed'))
     }
@@ -1065,9 +1078,9 @@ function MostBoxApp() {
     setOpenDownloadAfterComplete(false)
   }
 
-  const handleInspectDownload = () => {
+  const inspectDownloadLink = (link: string) => {
     try {
-      setDownloadIntent(inspectReceiveLink(downloadLinkInput))
+      setDownloadIntent(inspectReceiveLink(link))
       setDownloadLinkError('')
     } catch (error) {
       setDownloadIntent(null)
@@ -1271,7 +1284,7 @@ function MostBoxApp() {
   }
 
   const handleCopyHoldingLink = async (holding: MobileHolding) => {
-    await Clipboard.setStringAsync(holding.shareLink)
+    await Clipboard.setStringAsync(buildWebShareLink(holding.shareLink))
     markCopied(holding.cid)
     toast(t('node.action.copied'), 'success')
   }
@@ -1305,7 +1318,7 @@ function MostBoxApp() {
     setSharingFolderPath(folder.path)
     try {
       const result = await core.shareFolder({ path: folder.path })
-      await Clipboard.setStringAsync(result.link)
+      await Clipboard.setStringAsync(buildWebShareLink(result.link))
       toast(t('files.folder.shared'), 'success', [
         {
           label: t('common.share'),
@@ -1809,6 +1822,7 @@ function MostBoxApp() {
                 openChannelRequest={openChannelRequest}
                 onDetailChange={setChatDetailRoute}
                 onOpenNode={openNodeStatus}
+                onReceiveFile={openDownloadModal}
                 onPublishAttachment={handlePublishChatAttachment}
                 onPublishVoiceMessage={handlePublishVoiceMessage}
                 onSaveAttachment={handleSaveHolding}
@@ -2320,7 +2334,7 @@ function MostBoxApp() {
                       ) : (
                         <MostButton
                           disabled={!downloadLinkInput.trim()}
-                          onPress={handleInspectDownload}
+                          onPress={() => inspectDownloadLink(downloadLinkInput)}
                           labelStyle={[
                             !downloadLinkInput.trim()
                               ? styles.confirmButtonTextDisabled

@@ -1,4 +1,5 @@
 import { buildMostLink, parseMostLink, type IncomingMostLink } from './protocol'
+import { extractReceiveLink } from './shareLink'
 import { DISTRIBUTION, getReceivedFileName } from './storeFilePolicy'
 
 export function toReceivedIntent(
@@ -14,7 +15,7 @@ export function inspectReceiveLink(
   link: string,
   distribution = DISTRIBUTION
 ): IncomingMostLink {
-  const normalizedLink = link.trim()
+  const normalizedLink = extractReceiveLink(link)
   const parsed = parseMostLink(normalizedLink)
   return toReceivedIntent({ link: normalizedLink, ...parsed }, distribution)
 }

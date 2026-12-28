@@ -4,6 +4,7 @@ import {
   type ChatMessage,
 } from '../../chat/chatProtocol'
 import { parseIncomingMostLink } from '../../mobileCore/protocol'
+import { parseIncomingWebShareLink } from '../../mobileCore/shareLink'
 import type { MobileHolding, MobileTransfer } from '../../mobileCore/types'
 
 export function getMessageAttachment(
@@ -11,7 +12,9 @@ export function getMessageAttachment(
 ): ChatAttachment | null {
   try {
     if (message.attachment) return normalizeChatAttachment(message.attachment)
-    const intent = parseIncomingMostLink(message.content)
+    const intent =
+      parseIncomingMostLink(message.content) ||
+      parseIncomingWebShareLink(message.content)
     return intent ? { kind: 'file', ...intent } : null
   } catch {
     return null

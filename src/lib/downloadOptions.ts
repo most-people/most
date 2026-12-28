@@ -101,6 +101,14 @@ export function detectDownloadPlatformKey({
   return null
 }
 
+/**
+ * WeChat and QQ open links in their own browser, which usually blocks
+ * installers and app links. QQ Browser itself (MQQBrowser) is a normal browser.
+ */
+export function isChatAppBrowser(userAgent: string) {
+  return /micromessenger|\bqq\//i.test(userAgent)
+}
+
 export const FALLBACK_DOWNLOAD_ASSETS: DownloadAsset[] = [
   {
     platform: 'windows',

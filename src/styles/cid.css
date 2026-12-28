@@ -95,6 +95,12 @@
   font-size: 13px;
 }
 
+.cid-install-copied {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
 .cid-client-download {
   min-width: 0;
   display: grid;

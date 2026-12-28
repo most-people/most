@@ -6,18 +6,31 @@ export const zhCNCidMessages = {
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
     '有人用 MostBox 给你分享了这个文件。它直接从其他在线设备传给你，不经过网盘。',
-  'cid.client.title': '安装 MostBox 接收文件',
+  'cid.client.browser.title': '请用浏览器打开',
+  'cid.client.browser.desc':
+    '这里不能安装或打开 App。点右上角的菜单（⋯），选“在浏览器打开”；也可以复制链接，粘贴到浏览器里。',
+  'cid.client.install.androidDesc':
+    '安装 MostBox，适用于 Android 10 或更高、64 位 ARM。',
+  'cid.client.install.androidAction': '下载 MostBox 安装包',
+  'cid.client.install.otherWays': '其他安装方式',
+  'cid.client.install.iosDesc':
+    '按你的 Apple 账号地区选择，两个 App 都能接收这个文件。',
+  'cid.client.install.iosChina': '中国大陆：安装墨盒',
+  'cid.client.install.iosOther': '其他地区：安装 MostBox',
+  'cid.client.install.linkCopied':
+    '文件链接已复制。装好后回到本页点“打开 App 接收”，或在 App 里粘贴链接。',
+  'cid.client.title': '安装 App 接收文件',
   'cid.client.desc':
-    '浏览器不能直接连接对方的设备，所以需要安装应用，免费且不需要邮箱。装好后回到本页，点“用 MostBox 打开”。下载后你的设备会继续把文件传给其他人，参与传输的设备能看到你的 IP 地址。',
+    '浏览器不能直接连接对方的设备，所以需要安装应用，免费且不需要邮箱。装好后回到本页，点“打开 App 接收”。下载后你的设备会继续把文件传给其他人，参与传输的设备能看到你的 IP 地址。',
   'cid.client.installed': '已经装好了？',
-  'cid.client.openAction': '用 MostBox 打开',
+  'cid.client.openAction': '打开 App 接收',
   'cid.client.install.loading': '正在识别当前设备和可用安装包…',
   'cid.client.install.detected': '已匹配当前设备',
   'cid.client.install.action': '下载 {platform} 客户端',
   'cid.client.install.otherPlatforms': '其他平台',
   'cid.client.install.unsupportedTitle': '当前设备暂不支持',
   'cid.client.install.unsupportedDesc':
-    'iPhone 和 iPad 客户端尚未开放，请在受支持的设备上打开此链接。',
+    '没有认出这台设备。请到下载页选择，或换用电脑、安卓手机、iPhone 打开此链接。',
   'cid.process.step.open.title': '打开链接',
   'cid.process.step.open.desc': '网页链接和 App 链接指向同一个文件。',
   'cid.process.step.check.title': '检查种子',
@@ -49,12 +62,12 @@ export const zhCNCidMessages = {
   'cid.label.alreadyLocal': '本机已有',
   'cid.label.loginRequired': '需要登录',
   'cid.label.backendMissing': '节点未连接',
-  'cid.label.clientRequired': '等待 MostBox',
+  'cid.label.clientRequired': '等待 App',
   'cid.label.waitingBackend': '等待节点',
   'cid.label.error': '检测未通过',
   'cid.status.waitingBackend': '正在等待本地节点状态。',
   'cid.status.backendMissing': '没有连接到 MostBox 本地节点。',
-  'cid.status.clientRequired': '安装并打开 MostBox 后即可继续接收。',
+  'cid.status.clientRequired': '安装并打开 App 后即可继续接收。',
   'cid.status.loginRequired': '请先登录本地身份，然后再检查这个 CID。',
   'cid.status.checking':
     '正在查找在线种子并确认本机做种库可写，剩余 {seconds} 秒。',
@@ -139,18 +152,31 @@ export const zhTWCidMessages = {
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
     '有人用 MostBox 分享了這個檔案給你。它直接從其他線上裝置傳給你，不經過雲端硬碟。',
-  'cid.client.title': '安裝 MostBox 接收檔案',
+  'cid.client.browser.title': '請用瀏覽器開啟',
+  'cid.client.browser.desc':
+    '這裡不能安裝或開啟 App。點右上角的選單（⋯），選「在瀏覽器開啟」；也可以複製連結，貼到瀏覽器裡。',
+  'cid.client.install.androidDesc':
+    '安裝 MostBox，適用於 Android 10 或更高、64 位元 ARM。',
+  'cid.client.install.androidAction': '下載 MostBox 安裝包',
+  'cid.client.install.otherWays': '其他安裝方式',
+  'cid.client.install.iosDesc':
+    '依你的 Apple 帳號地區選擇，兩個 App 都能接收這個檔案。',
+  'cid.client.install.iosChina': '中國大陸：安裝墨盒',
+  'cid.client.install.iosOther': '其他地區：安裝 MostBox',
+  'cid.client.install.linkCopied':
+    '檔案連結已複製。裝好後回到本頁點「開啟 App 接收」，或在 App 裡貼上連結。',
+  'cid.client.title': '安裝 App 接收檔案',
   'cid.client.desc':
-    '瀏覽器不能直接連線對方的裝置，所以需要安裝應用程式，免費且不需要電子郵件。裝好後回到本頁，點「用 MostBox 開啟」。下載後你的裝置會繼續把檔案傳給其他人，參與傳輸的裝置能看到你的 IP 位址。',
+    '瀏覽器不能直接連線對方的裝置，所以需要安裝應用程式，免費且不需要電子郵件。裝好後回到本頁，點「開啟 App 接收」。下載後你的裝置會繼續把檔案傳給其他人，參與傳輸的裝置能看到你的 IP 位址。',
   'cid.client.installed': '已經裝好了？',
-  'cid.client.openAction': '用 MostBox 開啟',
+  'cid.client.openAction': '開啟 App 接收',
   'cid.client.install.loading': '正在識別目前裝置和可用安裝包…',
   'cid.client.install.detected': '已匹配目前裝置',
   'cid.client.install.action': '下載 {platform} 用戶端',
   'cid.client.install.otherPlatforms': '其他平台',
   'cid.client.install.unsupportedTitle': '目前裝置暫不支援',
   'cid.client.install.unsupportedDesc':
-    'iPhone 和 iPad 用戶端尚未開放，請在受支援的裝置上開啟此連結。',
+    '沒有認出這台裝置。請到下載頁選擇，或換用電腦、Android 手機、iPhone 開啟此連結。',
   'cid.process.step.open.title': '開啟連結',
   'cid.process.step.open.desc': '網頁連結和 App 連結指向同一個檔案。',
   'cid.process.step.check.title': '檢查種子',
@@ -182,12 +208,12 @@ export const zhTWCidMessages = {
   'cid.label.alreadyLocal': '本機已有',
   'cid.label.loginRequired': '需要登入',
   'cid.label.backendMissing': '節點未連線',
-  'cid.label.clientRequired': '等待 MostBox',
+  'cid.label.clientRequired': '等待 App',
   'cid.label.waitingBackend': '等待節點',
   'cid.label.error': '檢測未通過',
   'cid.status.waitingBackend': '正在等待本機節點狀態。',
   'cid.status.backendMissing': '沒有連線到 MostBox 本機節點。',
-  'cid.status.clientRequired': '安裝並開啟 MostBox 後即可繼續接收。',
+  'cid.status.clientRequired': '安裝並開啟 App 後即可繼續接收。',
   'cid.status.loginRequired': '請先登入本機身份，然後再檢查這個 CID。',
   'cid.status.checking':
     '正在尋找線上種子並確認本機做種庫可寫，剩餘 {seconds} 秒。',
@@ -273,11 +299,24 @@ export const enCidMessages = {
   'cid.transfer.title': '{fileName}',
   'cid.transfer.subtitle':
     'Someone shared this file with you using MostBox. It comes straight from other online devices, not from a cloud drive.',
-  'cid.client.title': 'Get MostBox to receive this file',
+  'cid.client.browser.title': 'Open this page in your browser',
+  'cid.client.browser.desc':
+    "Apps can't be installed or opened from here. Tap the menu (⋯) in the top right corner and choose to open in your browser, or copy the link and paste it there.",
+  'cid.client.install.androidDesc':
+    'Install MostBox. Needs Android 10 or later, 64-bit ARM.',
+  'cid.client.install.androidAction': 'Download the MostBox APK',
+  'cid.client.install.otherWays': 'Other ways to install',
+  'cid.client.install.iosDesc':
+    'Choose by the region of your Apple Account. Either app can receive this file.',
+  'cid.client.install.iosChina': 'Mainland China: get 墨盒 (InkBox)',
+  'cid.client.install.iosOther': 'Elsewhere: get MostBox',
+  'cid.client.install.linkCopied':
+    "File link copied. Once installed, come back here and choose 'Open in the app', or paste the link in the app.",
+  'cid.client.title': 'Get the app to receive this file',
   'cid.client.desc':
-    "A browser can't connect to the sender's device directly, so you need the app. It's free and needs no email. Once installed, come back to this page and choose 'Open in MostBox'. After downloading, your device keeps sharing the file with others, and devices taking part can see your IP address.",
+    "A browser can't connect to the sender's device directly, so you need the app. It's free and needs no email. Once installed, come back to this page and choose 'Open in the app'. After downloading, your device keeps sharing the file with others, and devices taking part can see your IP address.",
   'cid.client.installed': 'Already installed?',
-  'cid.client.openAction': 'Open in MostBox',
+  'cid.client.openAction': 'Open in the app',
   'cid.client.install.loading':
     'Detecting this device and available installers…',
   'cid.client.install.detected': 'Matched to this device',
@@ -285,7 +324,7 @@ export const enCidMessages = {
   'cid.client.install.otherPlatforms': 'Other platforms',
   'cid.client.install.unsupportedTitle': 'This device is not supported yet',
   'cid.client.install.unsupportedDesc':
-    'The iPhone and iPad client is not available yet. Open this link on a supported device.',
+    'This device was not recognized. Choose from the download page, or open this link on a computer, Android phone or iPhone.',
   'cid.process.step.open.title': 'Open link',
   'cid.process.step.open.desc':
     'The web link and the app link lead to the same file.',
@@ -322,12 +361,12 @@ export const enCidMessages = {
   'cid.label.alreadyLocal': 'Already local',
   'cid.label.loginRequired': 'Login required',
   'cid.label.backendMissing': 'Node disconnected',
-  'cid.label.clientRequired': 'Waiting for MostBox',
+  'cid.label.clientRequired': 'Waiting for the app',
   'cid.label.waitingBackend': 'Waiting for node',
   'cid.label.error': 'Check failed',
   'cid.status.waitingBackend': 'Waiting for the local node status.',
   'cid.status.backendMissing': 'No MostBox local node is connected.',
-  'cid.status.clientRequired': 'Install and open MostBox to continue.',
+  'cid.status.clientRequired': 'Install and open the app to continue.',
   'cid.status.loginRequired':
     'Sign in with a local identity before checking this CID.',
   'cid.status.checking':

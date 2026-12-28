@@ -39,6 +39,7 @@ import { MarketingHeader } from '~/components/MarketingHeader'
 import { ReceiverDownloadOption } from '~/components/DownloadOptions'
 import { useClipboard, useCountdownSeconds, useIsDesktopClient } from '~/hooks'
 import { useI18n } from '~/lib/i18n'
+import { isChatAppBrowser } from '~/lib/downloadOptions'
 import { buildCidShareLink } from '~/lib/shareLink'
 import {
   normalizeDownloadErrorPayload,
@@ -227,6 +228,10 @@ export default function CidPage() {
     timeout: 2000,
   })
 
+  // 安装会离开本页，先把链接放进剪贴板，装好后可在 App 里粘贴。
+  const [installLinkCopied, setInstallLinkCopied] = useState(false)
+  const [inChatApp] = useState(() => isChatAppBrowser(navigator.userAgent))
+
   const mostLink = useMemo(
     () => buildMostLinkFromRoute(cid, searchStr),
     [cid, searchStr]
@@ -239,6 +244,12 @@ export default function CidPage() {
     () => buildCidShareLink(cid, shareFileName),
     [cid, shareFileName]
   )
+  const copyLinkForInstall = () => {
+    navigator.clipboard?.writeText(webShareLink).then(
+      () => setInstallLinkCopied(true),
+      () => {}
+    )
+  }
   const parsedLink = useMemo(() => parseMostLink(mostLink), [mostLink])
   const validationMessage = useMemo(
     () => getLocalizedDownloadLinkValidationMessage(mostLink, t),
@@ -930,29 +941,62 @@ export default function CidPage() {
               aria-labelledby="cid-client-title"
             >
               <div className="cid-receiver-start-copy">
-                <h2 id="cid-client-title">{t('cid.client.title')}</h2>
-                <p>{t('cid.client.desc')}</p>
+                <h2 id="cid-client-title">
+                  {t(
+                    inChatApp ? 'cid.client.browser.title' : 'cid.client.title'
+                  )}
+                </h2>
+                <p>
+                  {t(inChatApp ? 'cid.client.browser.desc' : 'cid.client.desc')}
+                </p>
               </div>
 
-              <ReceiverDownloadOption />
+              {inChatApp ? (
+                <div className="cid-client-download-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleCopyWebShareLink}
+                  >
+                    {webShareLinkCopied ? (
+                      <Check size={16} />
+                    ) : (
+                      <Copy size={16} />
+                    )}
+                    {webShareLinkCopied
+                      ? t('common.copied')
+                      : t('cid.copyLinkAction')}
+                  </button>
+                </div>
+              ) : (
+                <ReceiverDownloadOption onInstall={copyLinkForInstall} />
+              )}
 
-              <div className="cid-receiver-installed">
-                <span>{t('cid.client.installed')}</span>
-                {!validationMessage && (
-                  <a href={mostLink} className="btn btn-secondary">
-                    <ExternalLink size={16} />
-                    {t('cid.client.openAction')}
-                  </a>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-secondary cid-connect-remote-btn"
-                  onClick={openConnectPage}
-                >
-                  <Server size={16} />
-                  {t('remote.title.connect')}
-                </button>
-              </div>
+              {installLinkCopied && (
+                <p className="cid-install-copied" role="status">
+                  {t('cid.client.install.linkCopied')}
+                </p>
+              )}
+
+              {!inChatApp && (
+                <div className="cid-receiver-installed">
+                  <span>{t('cid.client.installed')}</span>
+                  {!validationMessage && (
+                    <a href={mostLink} className="btn btn-secondary">
+                      <ExternalLink size={16} />
+                      {t('cid.client.openAction')}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary cid-connect-remote-btn"
+                    onClick={openConnectPage}
+                  >
+                    <Server size={16} />
+                    {t('remote.title.connect')}
+                  </button>
+                </div>
+              )}
             </section>
           )}
 

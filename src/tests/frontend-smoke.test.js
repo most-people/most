@@ -505,7 +505,10 @@ describe('frontend smoke checks', () => {
     assert.match(cidSource, /cid\.transfer\.title/)
     assert.match(cidSource, /cid\.process\.step\.open\.title/)
     assert.match(cidSource, /cid\.process\.step\.seed\.desc/)
-    assert.match(cidSource, /<ReceiverDownloadOption \/>/)
+    assert.match(
+      cidSource,
+      /<ReceiverDownloadOption onInstall=\{copyLinkForInstall\} \/>/
+    )
     assert.match(cidSource, /className="cid-receiver-start/)
     assert.match(
       cidSource,
@@ -1001,6 +1004,7 @@ describe('frontend smoke checks', () => {
     const {
       FALLBACK_DOWNLOAD_ASSETS,
       detectDownloadPlatformKey,
+      isChatAppBrowser,
       getDownloadOptionsState,
       getReleaseManifestUrl,
     } = await importBundledSource('src/lib/downloadOptions.ts')
@@ -1029,6 +1033,12 @@ describe('frontend smoke checks', () => {
     assert.ok(
       FALLBACK_DOWNLOAD_ASSETS.every(asset => asset.platform !== 'android')
     )
+    assert.equal(
+      isChatAppBrowser('Mozilla/5.0 (Linux; Android 15) MicroMessenger/8.0.50'),
+      true
+    )
+    assert.equal(isChatAppBrowser('MQQBrowser/6.2 V1_AND_SQ QQ/9.0.8'), true)
+    assert.equal(isChatAppBrowser('Mozilla/5.0 MQQBrowser/15.0'), false)
     assert.equal(
       detectDownloadPlatformKey({ userAgent: 'Mozilla/5.0 (iPhone)' }),
       'ios:universal'

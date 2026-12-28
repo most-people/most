@@ -336,6 +336,11 @@ export const appMessages = {
     'zh-TW': '節點啟動中',
     en: 'Node starting',
   },
+  'app.share.message': {
+    'zh-CN': '发给你一个文件：{fileName}\n打开链接接收：\n{link}',
+    'zh-TW': '傳給你一個檔案：{fileName}\n開啟連結接收：\n{link}',
+    en: 'A file for you: {fileName}\nOpen the link to receive it:\n{link}',
+  },
   'app.receive.confirmTitle': {
     'zh-CN': '确认接收',
     'zh-TW': '確認接收',
