@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { Languages, ShieldCheck } from 'lucide-react-native'
 import { LOCALES, localeNames, useI18n } from '../i18n'
 import {
@@ -20,6 +20,7 @@ import {
   type MostBoxTheme,
   useMostBoxTheme,
 } from '../ui/theme'
+import { AppSafeAreaProvider } from '../ui/AppSafeAreaProvider'
 import { getGlassSurfaceStyle } from '../ui/components'
 import { useFeedback } from '../ui/feedback'
 import { PRIVACY_URL, TERMS_URL } from './legalUrls'
@@ -213,7 +214,7 @@ export function PrivacyConsentGate({ children }: PrivacyConsentGateProps) {
     </SafeAreaView>
   )
 
-  return <SafeAreaProvider>{consentScreen}</SafeAreaProvider>
+  return <AppSafeAreaProvider>{consentScreen}</AppSafeAreaProvider>
 }
 
 function createStyles(theme: MostBoxTheme) {

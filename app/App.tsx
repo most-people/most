@@ -18,7 +18,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
 import * as DocumentPicker from 'expo-document-picker'
 import * as ImagePicker from 'expo-image-picker'
@@ -93,6 +93,7 @@ import {
   type MessageKey,
 } from './src/i18n'
 import { createMostBoxCore } from './src/mobileCore/createMostBoxCore'
+import { AppSafeAreaProvider } from './src/ui/AppSafeAreaProvider'
 import {
   darkTheme,
   lightTheme,
@@ -1603,7 +1604,7 @@ function MostBoxApp() {
 
   if (!startupComplete) {
     return (
-      <SafeAreaProvider>
+      <AppSafeAreaProvider>
         <SafeAreaView
           edges={['top', 'right', 'bottom', 'left']}
           style={styles.startupScreen}
@@ -1611,13 +1612,13 @@ function MostBoxApp() {
           <ActivityIndicator size="large" color={theme.colors.accent} />
           <Text style={styles.startupTitle}>{t('app.node.starting')}</Text>
         </SafeAreaView>
-      </SafeAreaProvider>
+      </AppSafeAreaProvider>
     )
   }
 
   if (webGate) {
     return (
-      <SafeAreaProvider>
+      <AppSafeAreaProvider>
         <SafeAreaView
           edges={['top', 'right', 'bottom', 'left']}
           style={styles.screen}
@@ -1651,12 +1652,12 @@ function MostBoxApp() {
             />
           )}
         </SafeAreaView>
-      </SafeAreaProvider>
+      </AppSafeAreaProvider>
     )
   }
 
   return (
-    <SafeAreaProvider>
+    <AppSafeAreaProvider>
       <SafeAreaView
         edges={['top', 'right', 'bottom', 'left']}
         style={styles.screen}
@@ -2348,7 +2349,7 @@ function MostBoxApp() {
           <FeedbackModalHost />
         </Modal>
       </SafeAreaView>
-    </SafeAreaProvider>
+    </AppSafeAreaProvider>
   )
 }
 
