@@ -1,5 +1,7 @@
 FROM node:24-bookworm AS build
-WORKDIR /app
+# Not /app: Vite reads /app/src/x as a path below the project root, so a page's
+# file would be taken from the phone app's app/src/x when both exist.
+WORKDIR /build
 
 COPY package.json package-lock.json ./
 COPY scripts/patch-unixfs-runtime.mjs scripts/patch-hyperswarm-runtime.mjs scripts/patch-hyperdht-runtime.mjs ./scripts/
@@ -32,9 +34,9 @@ ENV HOME=/data
 
 COPY package.json package-lock.json ./
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=build /app/out ./out
-COPY --from=build /app/public ./public
-COPY --from=build /app/server ./server
+COPY --from=build /build/out ./out
+COPY --from=build /build/public ./public
+COPY --from=build /build/server ./server
 
 RUN mkdir -p /data
 

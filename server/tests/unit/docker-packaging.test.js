@@ -17,6 +17,9 @@ describe('Docker packaging', () => {
 
     assert.match(dockerfile, /^FROM node:24-bookworm AS build/m)
     assert.match(dockerfile, /^FROM node:24-bookworm-slim AS runtime/m)
+    // Below /app, Vite would mix up src/ and the phone app's app/src/.
+    const [buildStage] = dockerfile.split('AS deps')
+    assert.match(buildStage, /^WORKDIR \/build$/m)
     assert.match(dockerfile, /RUN npm ci\b/)
     // npm ci runs postinstall, which needs every runtime patch script.
     const { postinstall } = JSON.parse(readRepoFile('package.json')).scripts
