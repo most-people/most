@@ -47,15 +47,15 @@ export const quickSendMessages = {
     'zh-TW': '傳送檔案',
     en: 'Send a file',
   },
+  'quickSend.preparing': {
+    'zh-CN': '正在添加…',
+    'zh-TW': '正在加入…',
+    en: 'Adding…',
+  },
   'quickSend.loadEarlier': {
     'zh-CN': '查看更早的',
     'zh-TW': '查看更早的',
     en: 'Show earlier',
-  },
-  'quickSend.thisDevice': {
-    'zh-CN': '本机',
-    'zh-TW': '本機',
-    en: 'This device',
   },
   'quickSend.from.android': {
     'zh-CN': 'Android 手机',
@@ -86,26 +86,6 @@ export const quickSendMessages = {
     'zh-CN': '网页',
     'zh-TW': '網頁',
     en: 'Web',
-  },
-  'quickSend.receive': {
-    'zh-CN': '接收',
-    'zh-TW': '接收',
-    en: 'Receive',
-  },
-  'quickSend.receiving': {
-    'zh-CN': '正在接收…',
-    'zh-TW': '正在接收…',
-    en: 'Receiving…',
-  },
-  'quickSend.open': {
-    'zh-CN': '打开',
-    'zh-TW': '開啟',
-    en: 'Open',
-  },
-  'quickSend.copy': {
-    'zh-CN': '复制',
-    'zh-TW': '複製',
-    en: 'Copy',
   },
   'quickSend.copied': {
     'zh-CN': '已复制',

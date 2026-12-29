@@ -146,6 +146,7 @@ import {
 import { useConversationState } from './useConversationState'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
 import { ChatImagePreview } from './ChatImagePreview'
+import { messageStyles } from './messageStyles'
 import { VoiceMessageRecorder } from './VoiceMessageRecorder'
 import { VoiceAudioPlayer } from './VoiceAudioPlayer'
 import type { VoiceRecording } from './voiceRecordingSession'
@@ -2961,6 +2962,7 @@ function chatStyles(
 ) {
   const { colors, radii } = theme
   return StyleSheet.create({
+    ...messageStyles(theme, draftHeight),
     container: { flex: 1, paddingHorizontal: 14, paddingTop: 10 },
     detailContainer: { paddingHorizontal: 0, paddingTop: 0 },
     listHeader: {
@@ -3088,7 +3090,6 @@ function chatStyles(
     },
     detailActionCount: { color: colors.textSecondary, fontSize: 11 },
     detailHeaderSpacer: { width: 38 },
-    pressed: { opacity: 0.65 },
     voiceError: { color: colors.danger, fontSize: 12 },
     detailVoiceError: { paddingHorizontal: 14 },
     channelChip: {
@@ -3114,7 +3115,6 @@ function chatStyles(
       borderRadius: 0,
       borderWidth: 0,
     },
-    messages: { padding: 12, gap: 10, flexGrow: 1 },
     latestButton: { alignSelf: 'center', marginVertical: 4 },
     connectionNotice: {
       flexDirection: 'row',
@@ -3136,79 +3136,6 @@ function chatStyles(
       backgroundColor: colors.success,
     },
     deliveryNote: { fontSize: 11, color: colors.textMuted },
-    messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-    messageRowMine: { flexDirection: 'row-reverse' },
-    messageBody: {
-      maxWidth: '76%',
-      flexShrink: 1,
-      alignItems: 'flex-start',
-      gap: 4,
-    },
-    messageBodyMine: { alignItems: 'flex-end' },
-    message: {
-      backgroundColor: colors.surfaceSubtle,
-      borderRadius: 5,
-      maxWidth: '100%',
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-    },
-    messageMine: { backgroundColor: '#95ec69' },
-    messageMineText: { color: '#152515' },
-    bubbleTail: {
-      position: 'absolute',
-      top: 13,
-      width: 0,
-      height: 0,
-      borderTopWidth: 5,
-      borderBottomWidth: 5,
-      borderTopColor: 'transparent',
-      borderBottomColor: 'transparent',
-    },
-    bubbleTailOther: {
-      left: -5,
-      borderRightWidth: 6,
-      borderRightColor: colors.surfaceSubtle,
-    },
-    bubbleTailMine: {
-      right: -5,
-      borderLeftWidth: 6,
-      borderLeftColor: '#95ec69',
-    },
-    fileTailOther: { borderRightColor: colors.surfaceSolid },
-    fileTailMine: { borderLeftColor: colors.surfaceSolid },
-    author: { color: colors.textMuted, fontSize: 12, marginBottom: 1 },
-    fileMessage: { backgroundColor: colors.surfaceSolid, width: 240 },
-    imageMessage: {
-      backgroundColor: 'transparent',
-      paddingHorizontal: 0,
-      paddingVertical: 0,
-    },
-    attachmentButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      minHeight: 64,
-    },
-    fileInfo: { flex: 1, minWidth: 0 },
-    fileIcon: {
-      width: 44,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surfaceSubtle,
-      borderRadius: 4,
-    },
-    attachmentName: { color: colors.text, fontSize: 15, lineHeight: 21 },
-    attachmentDetails: { color: colors.textMuted, fontSize: 12, marginTop: 5 },
-    attachmentAction: { color: colors.accent, fontSize: 12, marginTop: 5 },
-    content: { color: colors.text, fontSize: 16, lineHeight: 24 },
-    timestamp: {
-      color: colors.textMuted,
-      fontSize: 12,
-      textAlign: 'center',
-      marginTop: 8,
-      marginBottom: 18,
-    },
     mention: { color: colors.accent },
     mentionSelf: { color: colors.accent, fontWeight: '700' },
     mentionMine: { fontWeight: '700' },
@@ -3227,30 +3154,6 @@ function chatStyles(
       paddingVertical: 6,
     },
     mentionName: { color: colors.text, flex: 1, fontSize: 15 },
-    composer: {
-      alignItems: 'flex-end',
-      borderTopColor: colors.border,
-      borderTopWidth: 1,
-      flexDirection: 'row',
-      gap: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-    },
-    draft: {
-      flex: 1,
-      minHeight: 42,
-      height: draftHeight,
-      maxHeight: 240,
-      textAlignVertical: 'top',
-      lineHeight: 22,
-      paddingVertical: 9,
-    },
-    composerIconButton: {
-      alignItems: 'center',
-      height: 42,
-      justifyContent: 'center',
-      width: 34,
-    },
     voiceMessageButton: {
       alignItems: 'center',
       backgroundColor: colors.surfaceSubtle,
@@ -3292,29 +3195,7 @@ function chatStyles(
       width: 48,
     },
     emoji: { fontSize: 24 },
-    sheetOverlay: {
-      backgroundColor: colors.overlay,
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
-    sheetBackdrop: StyleSheet.absoluteFill,
-    sheetCard: {
-      width: '100%',
-      maxWidth: '100%',
-      borderTopLeftRadius: radii.large,
-      borderTopRightRadius: radii.large,
-      gap: 14,
-      paddingBottom: 24,
-      paddingHorizontal: 18,
-      paddingTop: 18,
-    },
     personSheet: { maxHeight: '92%' },
-    sheetTitle: {
-      color: colors.text,
-      fontSize: 17,
-      fontWeight: '700',
-      textAlign: 'center',
-    },
     voiceScreen: {
       flex: 1,
       backgroundColor: colors.background,
@@ -3362,29 +3243,6 @@ function chatStyles(
       padding: 12,
     },
     voiceBannerText: { color: colors.accent, fontSize: 13 },
-    actionOptions: { gap: 1 },
-    actionOption: {
-      alignItems: 'center',
-      borderBottomColor: colors.border,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      flexDirection: 'row',
-      gap: 12,
-      minHeight: 54,
-      paddingHorizontal: 8,
-    },
-    actionOptionLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
-    sheetCancel: { marginTop: 2, width: '100%' },
-    sendButton: {
-      alignItems: 'center',
-      backgroundColor: '#07c160',
-      borderRadius: 7,
-      height: 42,
-      justifyContent: 'center',
-      minWidth: 58,
-      paddingHorizontal: 10,
-    },
-    sendLabel: { color: colors.onAccent, fontSize: 14, fontWeight: '600' },
-    disabled: { opacity: 0.45 },
     loader: { marginTop: 16 },
     empty: {
       alignItems: 'center',

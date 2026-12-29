@@ -108,7 +108,10 @@ import {
   parseMostLink,
   type IncomingMostLink,
 } from './src/mobileCore/protocol'
-import { QuickSendScreen } from './src/features/send/QuickSendScreen'
+import {
+  QuickSendScreen,
+  type QuickSendSource,
+} from './src/features/send/QuickSendScreen'
 import { GamesScreen } from './src/features/games/GamesScreen'
 import {
   inspectReceiveLink,
@@ -784,35 +787,30 @@ function MostBoxApp() {
   // Quick send (docs/protocol/v2/chat.md §8.4): a held file opens as usual;
   // one not held goes through the usual receive flow, so the store build's
   // .1 rule and the CID check apply.
-  const handleOpenQuickSendFile = (item: QuickSendItem) => {
-    if (!item.cid) return
-    const holding = currentSnapshot.holdings.find(
-      entry => entry.cid === item.cid && entry.localAvailable !== false
-    )
-    if (holding) {
-      void handleOpenHolding(holding)
-      return
+  const handleReceiveQuickSendFile = async (item: QuickSendItem) => {
+    if (!item.cid || !guardReady()) return
+    try {
+      await core.downloadLink({
+        link: buildMostLink(item.cid, item.fileName || item.cid),
+      })
+    } catch (error) {
+      toast(getFriendlyCoreError(error, locale), 'error')
     }
-    openDownloadIntent(
-      {
-        ...inspectReceiveLink(
-          buildMostLink(item.cid, item.fileName || item.cid)
-        ),
-        size: item.size,
-      },
-      true
-    )
   }
 
-  const pickQuickSendFile = async () => {
-    const result = await publishPickedFile()
+  const pickQuickSendFile = async (
+    source: QuickSendSource,
+    onPicked: (fileName: string) => void
+  ) => {
+    const result = await publishPickedFile('', source, onPicked)
     if (!result) return null
     return result.transfer.cid || parseMostLink(result.link).cid
   }
 
   const publishPickedFile = async (
     targetPath = '',
-    source: 'file' | 'photos' | 'camera' = 'file'
+    source: 'file' | 'photos' | 'camera' = 'file',
+    onPicked?: (fileName: string) => void
   ) => {
     if (!guardReady()) return
 
@@ -868,6 +866,7 @@ function MostBoxApp() {
         }
       }
       if (!file) return null
+      onPicked?.(file.name)
       const result = await publishFileAsset(file, targetPath)
       // The pickers copy the file into the app cache; the node has its own.
       if (
@@ -1819,6 +1818,9 @@ function MostBoxApp() {
               />
             ) : discoverRoute === 'send' ? (
               <QuickSendScreen
+                active={activeTab === 'explore'}
+                client={core}
+                snapshot={currentSnapshot}
                 blockedReason={
                   isRemote
                     ? 'quickSend.unavailable'
@@ -1833,7 +1835,10 @@ function MostBoxApp() {
                 post={input => core.postQuickSend(input)}
                 remove={id => core.removeQuickSend(id)}
                 pickFile={pickQuickSendFile}
-                openFile={handleOpenQuickSendFile}
+                onOpenFile={holding => void handleOpenHolding(holding)}
+                onSaveFile={holding => void handleSaveHolding(holding)}
+                onShareFile={holding => void handleShareHolding(holding)}
+                onReceiveFile={item => void handleReceiveQuickSendFile(item)}
               />
             ) : (
               <DiscoverScreen
