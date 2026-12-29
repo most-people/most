@@ -110,9 +110,12 @@ export function ConnectScreen({
     hasChannels: false,
     remote: !usingLocal,
   })
-  const recentNodes = client
-    .getNodeHistory()
-    .filter(item => !item.local && normalizeNodeUrl(item.url) !== connectedUrl)
+  const recentNodes = client.getNodeHistory().filter(item => {
+    if (item.local) return false
+    const url = normalizeNodeUrl(item.url)
+    // Keep the row and its progress until connecting is done.
+    return url !== connectedUrl || url === connectingUrl
+  })
   const statusError =
     !connected && node.error
       ? usingLocal
@@ -225,7 +228,7 @@ export function ConnectScreen({
                 </Text>
               </View>
             ) : null}
-            {connected && onContinue ? (
+            {connected && onContinue && !busy ? (
               <MostButton
                 icon={<ArrowRight size={16} color={theme.colors.onAccent} />}
                 onPress={onContinue}
