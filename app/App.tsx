@@ -362,9 +362,10 @@ function MostBoxApp() {
             const client = coreRef.current
             if (!client) return
             setSigningOut(true)
-            // Me stays, now with a new guest.
             void client
               .signOut()
+              // Back on Me, now with a new guest.
+              .then(() => setProfileOpen(false))
               .catch(error =>
                 toast(getFriendlyRemoteConnectionError(error, locale), 'error')
               )
@@ -1906,12 +1907,6 @@ function MostBoxApp() {
                 onOpenTransfers={openTransfers}
                 onOpenLanguage={openLanguageMenu}
                 onOpenAbout={() => setAboutOpen(true)}
-                onSignOut={
-                  currentSnapshot.node.username && !isGuest
-                    ? confirmSignOut
-                    : undefined
-                }
-                signingOut={signingOut}
                 notificationsEnabled={chatNotifications.enabled}
                 notificationPermissionAllowed={
                   chatNotifications.permissionAllowed
@@ -1998,6 +1993,12 @@ function MostBoxApp() {
           address={currentSnapshot.node.userAddress || ''}
           client={core}
           deviceCert={isGuest ? '' : core?.getIdentity?.()?.device.cert || ''}
+          onSignOut={
+            currentSnapshot.node.username && !isGuest
+              ? confirmSignOut
+              : undefined
+          }
+          signingOut={signingOut}
         />
         <AboutMostBox
           visible={aboutOpen}

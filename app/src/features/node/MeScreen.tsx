@@ -4,7 +4,6 @@ import {
   ChevronRight,
   HardDrive,
   Languages,
-  LogOut,
   Radio,
   UserRound,
 } from 'lucide-react-native'
@@ -44,9 +43,6 @@ export type MeScreenProps = {
   notificationPermissionAllowed: boolean
   notificationsDisabled: boolean
   onToggleNotifications: () => void
-  /** Shown while an account is signed in. */
-  onSignOut?: () => void
-  signingOut?: boolean
 }
 
 export function MeScreen({
@@ -63,8 +59,6 @@ export function MeScreen({
   notificationPermissionAllowed,
   notificationsDisabled,
   onToggleNotifications,
-  onSignOut,
-  signingOut,
 }: MeScreenProps) {
   const theme = useMostBoxTheme()
   const styles = meStyles(theme)
@@ -259,26 +253,6 @@ export function MeScreen({
           styles={styles}
         />
       </View>
-
-      {onSignOut ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: Boolean(signingOut) }}
-          disabled={signingOut}
-          onPress={onSignOut}
-          style={({ pressed }) => [
-            styles.group,
-            styles.signOut,
-            signingOut ? styles.disabled : null,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <LogOut size={18} color={theme.colors.danger} />
-          <Text style={styles.signOutLabel}>
-            {t(signingOut ? 'node.account.signingOut' : 'node.account.signOut')}
-          </Text>
-        </Pressable>
-      ) : null}
     </ScrollView>
   )
 }
@@ -437,18 +411,6 @@ function meStyles(theme: ReturnType<typeof useMostBoxTheme>) {
       textAlign: 'center',
     } as const,
     themeLabelSelected: { color: colors.accent } as const,
-    signOut: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      gap: 8,
-      justifyContent: 'center',
-      minHeight: 56,
-    } as const,
-    signOutLabel: {
-      color: colors.danger,
-      fontSize: 15,
-      fontWeight: '600',
-    } as const,
     pressed: { opacity: 0.6 } as const,
     disabled: { opacity: 0.72 } as const,
   }

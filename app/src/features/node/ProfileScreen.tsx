@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ArrowLeft } from 'lucide-react-native'
+import { ArrowLeft, LogOut } from 'lucide-react-native'
 import * as Clipboard from 'expo-clipboard'
 import { useI18n } from '../../i18n'
 import { AvatarSvg } from '../../ui/AvatarSvg'
@@ -23,6 +23,9 @@ type ProfileScreenProps = {
   client?: MostBoxMobileClient | null
   /** Device certificate of the signed-in identity; empty when signed out. */
   deviceCert?: string
+  /** Shown while an account is signed in. */
+  onSignOut?: () => void
+  signingOut?: boolean
 }
 
 export function ProfileScreen({
@@ -33,6 +36,8 @@ export function ProfileScreen({
   address,
   client,
   deviceCert,
+  onSignOut,
+  signingOut,
 }: ProfileScreenProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -83,11 +88,27 @@ export function ProfileScreen({
               <AccountSyncRow client={client} refreshKey={address} />
             </View>
           ) : null}
-          {PRODUCT_PROFILE.features.remoteNode ? (
+          {PRODUCT_PROFILE.features.remoteNode || onSignOut ? (
             <View style={styles.card}>
-              <MostButton onPress={onOpenAccountDeletion}>
-                {t('node.account.deleteAccount')}
-              </MostButton>
+              {PRODUCT_PROFILE.features.remoteNode ? (
+                <MostButton onPress={onOpenAccountDeletion}>
+                  {t('node.account.deleteAccount')}
+                </MostButton>
+              ) : null}
+              {onSignOut ? (
+                <MostButton
+                  disabled={signingOut}
+                  icon={<LogOut size={18} color={theme.colors.onAccent} />}
+                  onPress={onSignOut}
+                  variant="danger"
+                >
+                  {t(
+                    signingOut
+                      ? 'node.account.signingOut'
+                      : 'node.account.signOut'
+                  )}
+                </MostButton>
+              ) : null}
             </View>
           ) : null}
         </ScrollView>
