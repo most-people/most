@@ -3,6 +3,7 @@ import {
   buildChatSharePath,
   buildChatShareUrl,
 } from '~server/src/core/chatRoom.js'
+import { encodeShareFileName } from '~server/src/core/shareText.js'
 import { buildNodeInviteLink, nodeInviteBase } from '~/lib/nodeInviteLink'
 
 const viteEnv = (
@@ -49,7 +50,7 @@ export function buildCidSharePath(cid: string, fileName?: string) {
 
   if (!trimmedFileName) return cidPath
 
-  return `${cidPath}?filename=${encodeURIComponent(trimmedFileName)}`
+  return `${cidPath}?filename=${encodeShareFileName(trimmedFileName)}`
 }
 
 export function buildCidShareLink(cid: string, fileName?: string) {

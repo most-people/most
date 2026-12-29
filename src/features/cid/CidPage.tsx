@@ -37,6 +37,7 @@ import {
   DEFAULT_DOWNLOAD_CHECK_TIMEOUT_MS,
   fileApi,
   getDownloadCheckErrorMessage,
+  type CollectionFileRecord,
   type DownloadCheckResponse,
 } from '~/lib/fileApi'
 import { formatBytes } from '~/lib/format'
@@ -44,7 +45,8 @@ import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadVa
 import { FeedbackLink } from '~/components/FeedbackLink'
 import { MarketingHeader } from '~/components/MarketingHeader'
 import { ReceiverDownloadOption } from '~/components/DownloadOptions'
-import { useClipboard, useCountdownSeconds, useIsDesktopClient } from '~/hooks'
+import { useCountdownSeconds, useIsDesktopClient } from '~/hooks'
+import { copyText } from '~/lib/copyText'
 import { useI18n } from '~/lib/i18n'
 import { isChatAppBrowser } from '~/lib/downloadOptions'
 import { buildCidShareLink, buildMostLinkFromRoute } from '~/lib/shareLink'
@@ -102,6 +104,10 @@ function isDownloadCheckFullyLocal(result: DownloadCheckResponse) {
     return fileCount > 0 && result.missingLocalCount === 0
   }
   return result.localAvailable === true
+}
+
+function isInLibrary(file: CollectionFileRecord) {
+  return (file.alreadyExists ?? file.localAvailable) === true
 }
 
 function getFileNameFromSearch(searchStr: string) {
@@ -254,9 +260,7 @@ export default function CidPage() {
   const openLoginPage = () => {
     void navigate({ href: buildLoginHref() })
   }
-  const { copy: copyWebShareLink, copied: webShareLinkCopied } = useClipboard({
-    timeout: 2000,
-  })
+  const [webShareLinkCopied, setWebShareLinkCopied] = useState(false)
 
   const [showInstall, setShowInstall] = useState(false)
   const [inChatApp] = useState(() => isChatAppBrowser(navigator.userAgent))
@@ -448,7 +452,7 @@ export default function CidPage() {
         setCheckResult(result)
         if (result.kind === 'collection' && result.files?.length) {
           const missingPaths = result.files
-            .filter(file => file.localAvailable !== true)
+            .filter(file => !isInLibrary(file))
             .map(file => file.path)
           setSelectedCollectionPaths(
             missingPaths.length > 0
@@ -569,11 +573,11 @@ export default function CidPage() {
       const nextCollectionFiles = completedCollection
         ? collectionFiles.map(file => ({
             ...file,
-            localAvailable: downloadedPaths.has(file.path)
-              ? true
+            ...(downloadedPaths.has(file.path)
+              ? { localAvailable: true, alreadyExists: true }
               : unavailablePaths.has(file.path)
-                ? false
-                : file.localAvailable,
+                ? { localAvailable: false, alreadyExists: false }
+                : {}),
           }))
         : collectionFiles
       const nextLocalCount = nextCollectionFiles.filter(
@@ -583,7 +587,7 @@ export default function CidPage() {
         payload.fileCount ?? collectionFileCount
       const collectionFullyLocal = completedCollection
         ? nextCollectionFiles.length > 0
-          ? nextLocalCount === nextCollectionFiles.length
+          ? nextCollectionFiles.every(isInLibrary)
           : payload.partial !== true &&
             (payload.downloadedFileCount ?? 0) >= expectedCollectionFileCount
         : false
@@ -629,7 +633,7 @@ export default function CidPage() {
           unavailablePathList.length > 0
             ? unavailablePathList
             : nextCollectionFiles
-                .filter(file => file.localAvailable !== true)
+                .filter(file => !isInLibrary(file))
                 .map(file => file.path)
         setSelectedCollectionPaths(retryPaths)
       }
@@ -816,8 +820,15 @@ export default function CidPage() {
     }
   }
 
-  const handleCopyWebShareLink = () => {
-    copyWebShareLink(webShareLink)
+  const handleCopyWebShareLink = async () => {
+    try {
+      await copyText(webShareLink)
+    } catch {
+      addToast(t('common.copyFailed'), 'error')
+      return
+    }
+    setWebShareLinkCopied(true)
+    window.setTimeout(() => setWebShareLinkCopied(false), 2000)
     addToast(t('common.copied'), 'success')
   }
 
@@ -1194,13 +1205,11 @@ export default function CidPage() {
                             </span>
                             <span
                               className={`cid-collection-status ${
-                                file.localAvailable === true ? 'is-local' : ''
+                                isInLibrary(file) ? 'is-local' : ''
                               }`}
                             >
-                              {file.localAvailable === true && (
-                                <Check size={14} />
-                              )}
-                              {file.localAvailable === true
+                              {isInLibrary(file) && <Check size={14} />}
+                              {isInLibrary(file)
                                 ? t('cid.collectionChildLocal')
                                 : t('cid.collectionChildDownloadCheck')}
                             </span>

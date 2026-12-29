@@ -123,7 +123,9 @@ export function normalizeFolderFiles(value: unknown): FolderFile[] | null {
       path,
       cid,
       size: readNumber(file, 'size'),
-      localAvailable: file.localAvailable === true,
+      // A node may serve several accounts: only a file in this account's own
+      // library is one the user already has. Older nodes do not tell.
+      localAvailable: (file.alreadyExists ?? file.localAvailable) === true,
     })
   }
   return files

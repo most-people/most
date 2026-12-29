@@ -651,7 +651,9 @@ export class MostBoxEngine extends EventEmitter {
         err.message.includes('File descriptor could not be locked')
       ) {
         throw new Error(
-          `存储文件被锁定，请关闭其他访问 ${dataPath} 的程序后重试`
+          `MostBox 可能已经在运行：数据文件夹 ${dataPath} 正被另一个程序使用。请先关闭它再重试。\n` +
+            `MostBox may already be running: another program is using the data folder ${dataPath}. Close it first, then try again.`,
+          { cause: 'ALREADY_RUNNING' }
         )
       } else {
         throw err
@@ -2257,12 +2259,8 @@ export class MostBoxEngine extends EventEmitter {
     if (collection) {
       return {
         available: true,
-        ...this.#withCollectionFileStates(collection),
+        ...this.#withCollectionFileStates(collection, ownerAddress),
         localAvailable: true,
-        alreadyExists: this.#isCollectionPublishedInOwnerLibrary(
-          collection,
-          ownerAddress
-        ),
       }
     }
 
@@ -2295,7 +2293,7 @@ export class MostBoxEngine extends EventEmitter {
       localContent.drive,
       localContent.fileRecord?.fileName || cid
     )
-    return this.#withCollectionFileStates(collection)
+    return this.#withCollectionFileStates(collection, ownerAddress)
   }
 
   /**
@@ -2341,12 +2339,8 @@ export class MostBoxEngine extends EventEmitter {
       if (collection) {
         return {
           available: true,
-          ...this.#withCollectionFileStates(collection),
+          ...this.#withCollectionFileStates(collection, ownerAddress),
           localAvailable: true,
-          alreadyExists: this.#isCollectionPublishedInOwnerLibrary(
-            collection,
-            ownerAddress
-          ),
         }
       }
 
@@ -2386,11 +2380,7 @@ export class MostBoxEngine extends EventEmitter {
       if (collection) {
         return {
           available: true,
-          ...this.#withCollectionFileStates(collection),
-          alreadyExists: this.#isCollectionPublishedInOwnerLibrary(
-            collection,
-            ownerAddress
-          ),
+          ...this.#withCollectionFileStates(collection, ownerAddress),
         }
       }
 
@@ -4284,15 +4274,27 @@ export class MostBoxEngine extends EventEmitter {
     }
   }
 
-  #withCollectionFileStates(collection) {
+  // `localAvailable`: this node has the content. `alreadyExists`: it is also in
+  // this account's library; other accounts on the node may hold the rest.
+  #withCollectionFileStates(collection, ownerAddress) {
+    const alreadyExists = this.#isCollectionPublishedInOwnerLibrary(
+      collection,
+      ownerAddress
+    )
+    const ownedCids = new Set(
+      this.#getPublishedBucket(ownerAddress).map(record => record.cid)
+    )
     const files = collection.files.map(file => {
       const seedState = this.#seedStates.get(file.cid)
       const status =
         seedState?.status ||
         (this.#fileDiscoveries.has(file.cid) ? 'active' : '')
+      const localAvailable = this.#isLocalHoldingAvailable(file.cid)
       return {
         ...file,
-        localAvailable: this.#isLocalHoldingAvailable(file.cid),
+        localAvailable,
+        alreadyExists:
+          localAvailable && (alreadyExists || ownedCids.has(file.cid)),
         seedStatus: status,
         seedError: seedState?.error,
       }
@@ -4304,6 +4306,7 @@ export class MostBoxEngine extends EventEmitter {
     return {
       ...collection,
       availabilityScope: 'collection-manifest',
+      alreadyExists,
       localAvailableCount,
       missingLocalCount: Math.max(files.length - localAvailableCount, 0),
       files,

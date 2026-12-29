@@ -415,6 +415,11 @@ describe('frontend smoke checks', () => {
       buildCidSharePath(cid, 'hello most.txt'),
       `/cid/${cid}?filename=hello%20most.txt`
     )
+    // Chat apps cut a link at brackets.
+    assert.equal(
+      buildCidSharePath(cid, 'report (1).pdf'),
+      `/cid/${cid}?filename=report%20%281%29.pdf`
+    )
     assert.equal(
       buildMostShareLink(cid, 'hello most.txt'),
       `most://${cid}?filename=hello%20most.txt`
@@ -633,7 +638,7 @@ describe('frontend smoke checks', () => {
     assert.match(cidSource, /cid\.status\.collectionAvailable/)
     assert.match(cidSource, /cid\.collectionSummary/)
     assert.match(cidSource, /setSelectedCollectionPaths/)
-    assert.match(cidSource, /\.filter\(file => file\.localAvailable !== true\)/)
+    assert.match(cidSource, /\.filter\(file => !isInLibrary\(file\)\)/)
     assert.match(cidSource, /className="cid-collection-list"/)
 
     for (const locale of ['zh-CN', 'zh-TW', 'en']) {

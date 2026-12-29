@@ -48,6 +48,8 @@ import {
   signOutNodeAdmin,
 } from '~server/src/utils/api'
 import { getApiErrorMessage } from '~/lib/apiError'
+import { copyText } from '~/lib/copyText'
+import { useRequireNode } from '~/lib/accessRedirect'
 import { useAppStore } from '~/stores/useAppStore'
 import { useUserStore } from '~/stores/userStore'
 import { MarketingHeader } from '~/components/MarketingHeader'
@@ -542,6 +544,7 @@ function AdminDataTable<TData>({
 export default function AdminPage() {
   const { t, locale, formatNumber, formatTime } = useI18n()
   const hasBackend = useAppStore(s => s.hasBackend)
+  useRequireNode()
   const addToast = useAppStore(s => s.addToast)
   const userIdentity = useUserStore(s => s.identity)
   const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null)
@@ -958,8 +961,12 @@ export default function AdminPage() {
 
   const copyNodeId = async () => {
     if (!status?.nodeId) return
-    await navigator.clipboard.writeText(status.nodeId)
-    addToast(t('admin.toast.nodeIdCopied'), 'success')
+    try {
+      await copyText(status.nodeId)
+      addToast(t('admin.toast.nodeIdCopied'), 'success')
+    } catch {
+      addToast(t('common.copyFailed'), 'error')
+    }
   }
 
   const clearLogs = async () => {

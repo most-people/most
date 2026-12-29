@@ -57,6 +57,7 @@ import {
 import { getFileSubtype, isDocxFile } from '~/lib/filePreview'
 import { useI18n } from '~/lib/i18n'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
+import { extractReceiveLink } from '~server/src/core/shareText.js'
 import { saveFileWithProgress } from '~/lib/saveFileWithProgress'
 import {
   buildMostShareLink,
@@ -455,7 +456,7 @@ function FilesPageContent() {
     navigate({ href: buildCidSharePath(file.cid, file.fileName) })
   }
 
-  const normalizedDownloadLink = downloadLink.trim()
+  const normalizedDownloadLink = extractReceiveLink(downloadLink)
 
   const closeDownloadModal = () => {
     downloadModal.close()

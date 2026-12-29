@@ -136,12 +136,20 @@ test('reads the file list of a folder link and ignores single files', () => {
       files: [
         { path: 'a.txt', cid: CID, size: 3, localAvailable: true },
         { path: 'sub/b.txt', cid: CID, size: 4 },
+        {
+          path: 'other-account.txt',
+          cid: CID,
+          size: 5,
+          localAvailable: true,
+          alreadyExists: false,
+        },
         { path: '', cid: CID },
       ],
     }),
     [
       { path: 'a.txt', cid: CID, size: 3, localAvailable: true },
       { path: 'sub/b.txt', cid: CID, size: 4, localAvailable: false },
+      { path: 'other-account.txt', cid: CID, size: 5, localAvailable: false },
     ]
   )
 })

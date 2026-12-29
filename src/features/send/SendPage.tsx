@@ -10,6 +10,7 @@ import { ConfirmModal } from '~/components/ui'
 import { NodeCheckPending } from '~/components/NodeCheckPending'
 import { buildLoginHref, useRequireNode } from '~/lib/accessRedirect'
 import { getApiErrorMessage } from '~/lib/apiError'
+import { copyText } from '~/lib/copyText'
 import { fileApi } from '~/lib/fileApi'
 import { formatBytes } from '~/lib/format'
 import { useI18n, type MessageKey } from '~/lib/i18n'
@@ -200,8 +201,12 @@ function SendTimeline() {
   }
 
   const copy = async (item: QuickSendItem) => {
-    await navigator.clipboard.writeText(item.text || '')
-    addToast(t('send.copied'), 'success')
+    try {
+      await copyText(item.text || '')
+      addToast(t('send.copied'), 'success')
+    } catch {
+      addToast(t('common.copyFailed'), 'error')
+    }
   }
 
   if (syncRequired) {

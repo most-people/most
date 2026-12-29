@@ -1293,6 +1293,39 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
       }
     })
 
+    it('tells the files of this account from those of others on the node', async () => {
+      const owner = `0x${'a1'.repeat(20)}`
+      const other = `0x${'b2'.repeat(20)}`
+      const uid = crypto.randomUUID()
+      const collection = await engine.publishCollection(
+        [
+          { path: 'Pics/one.txt', content: Buffer.from(`one ${uid}`) },
+          { path: 'Pics/two.txt', content: Buffer.from(`two ${uid}`) },
+        ],
+        'Pics',
+        { ownerAddress: owner }
+      )
+      const states = async ownerAddress => {
+        const result = await engine.checkDownloadAvailability(collection.link, {
+          ownerAddress,
+        })
+        return [
+          result.alreadyExists,
+          result.localAvailableCount,
+          result.files.map(file => file.alreadyExists),
+        ]
+      }
+
+      assert.deepStrictEqual(await states(owner), [true, 2, [true, true]])
+      assert.deepStrictEqual(await states(other), [false, 2, [false, false]])
+
+      await engine.downloadFile(collection.link, null, {
+        ownerAddress: other,
+        selectedPaths: ['one.txt'],
+      })
+      assert.deepStrictEqual(await states(other), [false, 2, [true, false]])
+    })
+
     it('keeps a collection task when no child files are currently downloadable', async () => {
       const failureTmpDir = fs.mkdtempSync(
         path.join(os.tmpdir(), 'most-collection-failure-')

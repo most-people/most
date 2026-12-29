@@ -531,6 +531,7 @@ const schemas = {
       cid: { type: 'string' },
       size: { type: 'integer', minimum: 0 },
       localAvailable: { type: 'boolean' },
+      alreadyExists: { type: 'boolean' },
     },
     additionalProperties: true,
   },

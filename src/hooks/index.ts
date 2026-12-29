@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useDisclosure, useClipboard, useHotkeys } from '@mantine/hooks'
+import { useDisclosure, useHotkeys } from '@mantine/hooks'
 
 type ElectronRuntimeWindow = Window & {
   electronAPI?: {
@@ -49,4 +49,4 @@ export function useCountdownSeconds(active: boolean, durationMs: number) {
   return remainingSeconds
 }
 
-export { useDisclosure, useClipboard, useHotkeys }
+export { useDisclosure, useHotkeys }

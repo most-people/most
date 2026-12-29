@@ -82,7 +82,10 @@ export interface CollectionFileRecord {
   path: string
   cid: string
   size: number
+  /** The node has the content, perhaps for another account. */
   localAvailable?: boolean
+  /** This account's library has it. Nodes before 0.9.5 leave it out. */
+  alreadyExists?: boolean
   seedStatus?: string
   seedError?: string
 }
