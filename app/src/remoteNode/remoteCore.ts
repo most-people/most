@@ -333,7 +333,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       cid: parsed.cid,
       link: input.link,
       ...(selectedFiles ? { selectedFiles } : {}),
-      ...(input.automatic ? { automatic: true } : {}),
+      ...(input.background ? { background: true } : {}),
       progress: 0,
       message: 'Starting remote download',
     }
@@ -709,7 +709,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       const known = this.#snapshot.transfers.find(
         item => item.id === transfer.id
       )
-      transfer.automatic = known ? known.automatic : true
+      transfer.background = known ? known.background : true
     }
     this.#snapshot.transfers = [
       ...remoteTransfers,

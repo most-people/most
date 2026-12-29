@@ -349,7 +349,6 @@ function MostBoxApp() {
   const { alert, toast } = useFeedback()
   const mailText = useMailText()
   const [signingOut, setSigningOut] = useState(false)
-  const autoReceiveRound = useRef(0)
   const confirmSignOut = () => {
     alert(
       t('node.account.signOutConfirmTitle'),
@@ -363,8 +362,6 @@ function MostBoxApp() {
             const client = coreRef.current
             if (!client) return
             setSigningOut(true)
-            // Attachments still waiting would go to the new guest.
-            autoReceiveRound.current += 1
             // Me stays, now with a new guest.
             void client
               .signOut()
@@ -1208,27 +1205,21 @@ function MostBoxApp() {
     }
   }
 
-  // Small chat images and voice receive on their own, one at a time, through
-  // the same receive path (store file naming, CID check) as a tapped
-  // receive. A failure stays quiet: the message shows it with a retry.
-  const autoReceiveQueue = useRef(Promise.resolve())
-  const handleAutoReceiveAttachment = useCallback(
-    (attachment: ChatAttachment) => {
-      const intent = inspectReceiveLink(attachment.link)
-      const round = autoReceiveRound.current
-      autoReceiveQueue.current = autoReceiveQueue.current
-        .then(() =>
-          round === autoReceiveRound.current
-            ? core.downloadLink({ link: intent.link, automatic: true })
-            : null
-        )
-        .then(
-          () => {},
-          () => {}
-        )
-    },
-    [core]
-  )
+  // Chat pictures and voice messages arrive in the message itself; other
+  // files ask first and show their progress on the transfer page.
+  const handleReceiveAttachment = async (attachment: ChatAttachment) => {
+    const intent = inspectReceiveLink(attachment.link)
+    if (attachment.kind !== 'image' && attachment.kind !== 'audio') {
+      openDownloadIntent({ ...intent, size: attachment.size }, true)
+      return
+    }
+    if (!guardReady()) return
+    try {
+      await core.downloadLink({ link: intent.link, background: true })
+    } catch (error) {
+      toast(getFriendlyCoreError(error, locale), 'error')
+    }
+  }
 
   const handleRetryTransfer = async (transfer: MobileTransfer) => {
     if (!guardReady()) return
@@ -1890,17 +1881,8 @@ function MostBoxApp() {
                 onPublishAttachment={handlePublishChatAttachment}
                 onPublishVoiceMessage={handlePublishVoiceMessage}
                 onSaveAttachment={handleSaveHolding}
-                onReceiveAttachment={attachment => {
-                  openDownloadIntent(
-                    {
-                      ...inspectReceiveLink(attachment.link),
-                      size: attachment.size,
-                    },
-                    true
-                  )
-                }}
-                onAutoReceiveAttachment={
-                  isReady ? handleAutoReceiveAttachment : undefined
+                onReceiveAttachment={attachment =>
+                  void handleReceiveAttachment(attachment)
                 }
                 onOpenAttachment={handleOpenHolding}
                 snapshot={currentSnapshot}

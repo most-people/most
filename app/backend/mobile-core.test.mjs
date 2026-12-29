@@ -1178,20 +1178,20 @@ describe('mobile accounts sharing one phone', () => {
     assert.equal((await publishedKeys(storagePath, alice)).length, 2)
   })
 
-  it('stops automatic downloads of an account that signs out', async t => {
+  it('stops background downloads of an account that signs out', async t => {
     const { core } = await startCore(t, 'mostbox-sign-out-download-')
     await core.registerAccountSync(alice)
     const cid = 'bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e'
     const download = core.downloadLink({
       link: `most://${cid}?filename=photo.jpg`,
-      automatic: true,
+      background: true,
     })
     download.catch(() => {})
     await waitFor(
       () => core.getSnapshot().transfers[0]?.status === 'running',
       'download to enter running state'
     )
-    assert.equal(core.getSnapshot().transfers[0].automatic, true)
+    assert.equal(core.getSnapshot().transfers[0].background, true)
 
     await core.unregisterAccountSync(alice)
     await assert.rejects(download, /Download cancelled/)

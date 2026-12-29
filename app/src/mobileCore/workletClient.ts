@@ -452,7 +452,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       {
         link: input.link,
         selectedFiles: input.selectedFiles,
-        automatic: input.automatic,
+        background: input.background,
       },
       [EVENTS.DOWNLOAD_SUCCESS],
       getDownloadTimeout(input)

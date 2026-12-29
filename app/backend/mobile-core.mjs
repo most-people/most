@@ -1739,7 +1739,7 @@ export class MobileP2PCore {
       fileName,
       cid,
       link: buildMostLink(cid, fileName),
-      automatic: input.automatic === true || undefined,
+      background: input.background === true || undefined,
       progress: 5,
       message: 'Connecting to CID topic',
     })
@@ -4146,7 +4146,7 @@ export class MobileP2PCore {
       link: transfer.link,
       selectedFiles: transfer.selectedFiles,
       unavailablePaths: transfer.unavailablePaths,
-      automatic: transfer.automatic,
+      background: transfer.background,
       progress: transfer.progress,
       message: transfer.message,
       phase: transfer.phase ?? this.#transfers[index]?.phase,
@@ -4460,7 +4460,7 @@ export class MobileP2PCore {
     for (const other of this.#accountSync.addresses()) {
       if (other === address) continue
       await this.#accountSync.unregister(other)
-      await this.#cancelAutomaticDownloads(other)
+      await this.#cancelBackgroundDownloads(other)
     }
     if (typeof input.keepAllFiles === 'boolean') {
       this.#accountSync.setKeepAllFiles(address, input.keepAllFiles)
@@ -4480,18 +4480,18 @@ export class MobileP2PCore {
     let status = { registered: false }
     for (const address of addresses) {
       status = await this.#accountSync.unregister(address)
-      await this.#cancelAutomaticDownloads(address)
+      await this.#cancelBackgroundDownloads(address)
     }
     this.#emitSnapshot()
     return status
   }
 
   /** Finished later, they would be kept for whoever uses the phone next. */
-  async #cancelAutomaticDownloads(address) {
+  async #cancelBackgroundDownloads(address) {
     const account = String(address).toLowerCase()
     const transfers = this.#transfers.filter(
       item =>
-        item.automatic && item.status === 'running' && item.account === account
+        item.background && item.status === 'running' && item.account === account
     )
     for (const { cid } of transfers) await this.cancelDownload({ cid })
   }
@@ -4752,7 +4752,7 @@ export class MobileP2PCore {
       this.#quickSendDownloads.add(item.cid)
       this.downloadLink({
         link: buildMostLink(item.cid, item.fileName),
-        automatic: true,
+        background: true,
       })
         .then(() => this.#markQuickSendReceived([item]))
         .catch(err => {
@@ -4863,7 +4863,7 @@ export class MobileP2PCore {
       for (const file of this.#keepAllCandidates(address)) {
         if (!this.#accountSync?.keepsAllFiles(address)) return
         try {
-          await this.downloadLink({ link: file.shareLink, automatic: true })
+          await this.downloadLink({ link: file.shareLink, background: true })
         } catch (err) {
           missing += 1
           this.#log(

@@ -369,9 +369,6 @@ function ChatPageContent() {
     new Map<string, ChannelAttachment>()
   )
   const activeAttachmentDownloadsRef = useRef(new Set<string>())
-  // Downloads started on their own (small images and voice): no toasts.
-  const quietAttachmentTasksRef = useRef(new Set<string>())
-  const autoReceiveQueueRef = useRef(Promise.resolve())
   const isSendingChannelMessageRef = useRef(false)
   const refreshChannelsRef = useRef<() => Promise<void>>(async () => {})
   // Socket events that change the channel list arrive in bursts: account sync
@@ -762,7 +759,6 @@ function ChatPageContent() {
         if (attachment) {
           pendingAttachmentPreviewsRef.current.delete(data.taskId)
           activeAttachmentDownloadsRef.current.delete(attachment.cid)
-          const quiet = quietAttachmentTasksRef.current.delete(data.taskId)
           setAttachmentDownloadStatus(prev => ({
             ...prev,
             [attachment.cid]: {
@@ -770,15 +766,13 @@ function ChatPageContent() {
               message: t('chat.attachment.previewAvailable'),
             },
           }))
-          if (!quiet)
-            addToast(
-              t('chat.attachment.downloadCompleted', {
-                fileName:
-                  data.fileName ||
-                  getAttachmentBaseFileName(attachment.fileName),
-              }),
-              'success'
-            )
+          addToast(
+            t('chat.attachment.downloadCompleted', {
+              fileName:
+                data.fileName || getAttachmentBaseFileName(attachment.fileName),
+            }),
+            'success'
+          )
           // Images and voice show in the message once received.
           if (!getInlineMediaKind(attachment)) {
             openAttachmentPreview(
@@ -796,7 +790,6 @@ function ChatPageContent() {
         if (attachment) {
           pendingAttachmentPreviewsRef.current.delete(data.taskId)
           activeAttachmentDownloadsRef.current.delete(attachment.cid)
-          const quiet = quietAttachmentTasksRef.current.delete(data.taskId)
           setAttachmentDownloadStatus(prev => ({
             ...prev,
             [attachment.cid]: {
@@ -807,13 +800,12 @@ function ChatPageContent() {
                   : data.error || t('chat.attachment.downloadFailed'),
             },
           }))
-          if (!quiet)
-            addToast(
-              event === 'download:cancelled'
-                ? t('chat.attachment.downloadCancelled')
-                : data.error || t('chat.attachment.downloadFailed'),
-              'error'
-            )
+          addToast(
+            event === 'download:cancelled'
+              ? t('chat.attachment.downloadCancelled')
+              : data.error || t('chat.attachment.downloadFailed'),
+            'error'
+          )
         }
         break
       }
@@ -1786,24 +1778,6 @@ function ChatPageContent() {
     }
   }
 
-  /**
-   * A small image or voice message this node does not hold yet: receive it
-   * without a tap, one at a time and without toasts. A failure shows on the
-   * card, which keeps its retry.
-   */
-  function handleAutoReceiveAttachment(attachment: ChannelAttachment) {
-    if (!userIdentity || !isBackendReady) return
-    if (attachmentDownloadStatus[attachment.cid]) return
-    autoReceiveQueueRef.current = autoReceiveQueueRef.current
-      .then(async () => {
-        if (activeAttachmentDownloadsRef.current.has(attachment.cid)) return
-        if (await checkAttachmentAvailability(attachment)) {
-          await startAttachmentDownload(attachment, { quiet: true })
-        }
-      })
-      .catch(() => {})
-  }
-
   async function handleRetryAttachmentCheck(attachment: ChannelAttachment) {
     setFailedAttachment(null)
     const ok = await checkAttachmentAvailability(attachment)
@@ -1812,10 +1786,7 @@ function ChatPageContent() {
     }
   }
 
-  async function startAttachmentDownload(
-    attachment: ChannelAttachment,
-    { quiet = false }: { quiet?: boolean } = {}
-  ) {
+  async function startAttachmentDownload(attachment: ChannelAttachment) {
     if (activeAttachmentDownloadsRef.current.has(attachment.cid)) return
     activeAttachmentDownloadsRef.current.add(attachment.cid)
     setAttachmentDownloadStatus(prev => ({
@@ -1847,8 +1818,7 @@ function ChatPageContent() {
 
       if (result.taskId) {
         pendingAttachmentPreviewsRef.current.set(result.taskId, attachment)
-        if (quiet) quietAttachmentTasksRef.current.add(result.taskId)
-        else addToast(t('chat.attachment.downloadStarted'), 'success')
+        addToast(t('chat.attachment.downloadStarted'), 'success')
       }
     } catch {
       activeAttachmentDownloadsRef.current.delete(attachment.cid)
@@ -2414,7 +2384,6 @@ function ChatPageContent() {
         reloadKey={`${activeBackendUrl}:${downloadStatus === 'available' ? 'available' : ''}`}
         getFileDownloadUrl={fileApi.getFileDownloadUrl}
         onOpenImage={item => openAttachmentPreview(item)}
-        onAutoReceive={handleAutoReceiveAttachment}
         renderBubble={(kind, content) =>
           kind === 'audio' ? (
             <ChatTextBubble>{content}</ChatTextBubble>

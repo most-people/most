@@ -5,7 +5,7 @@ import type { MobileCoreSnapshot } from './types'
 
 function snapshotWithStatus(
   status: MobileCoreSnapshot['transfers'][number]['status'],
-  automatic?: boolean
+  background?: boolean
 ): MobileCoreSnapshot {
   return {
     node: { status: 'ready', peerCount: 0, storagePath: '', error: '' },
@@ -16,7 +16,7 @@ function snapshotWithStatus(
         kind: 'download',
         status,
         fileName: 'sample.txt',
-        automatic,
+        background,
         progress: 0,
         message: '',
       },
@@ -82,7 +82,7 @@ test('treats queued, running and waiting transfers as switch blockers', () => {
   assert.equal(hasActiveTransfers(snapshotWithStatus('failed')), false)
 })
 
-test('downloads the app started never block signing out or switching', () => {
+test('background downloads never block signing out or switching', () => {
   for (const status of ['queued', 'running', 'waitingCore'] as const) {
     assert.equal(hasActiveTransfers(snapshotWithStatus(status, true)), false)
   }
