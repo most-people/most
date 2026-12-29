@@ -121,10 +121,12 @@ import {
   fileTopic,
   wantKeyFor,
 } from './cid-drive-exchange.mjs'
+import { normalizeOwnerAddress } from '../../server/src/core/ownerMetadata.js'
 import {
   LOCAL_ACCOUNT,
   claimItem,
   itemSettings,
+  mergeGuestItem,
   normalizeItemAccounts,
   ownsItem,
   releaseItem,
@@ -4164,12 +4166,16 @@ export class MobileP2PCore {
       }
     }
 
+    this.#saveTransfers()
+    this.#emitSnapshot()
+    return this.#transfers.find(item => item.id === transfer.id)
+  }
+
+  #saveTransfers() {
     atomicWrite(
       path.join(this.#storagePath, TRANSFERS_FILE),
       JSON.stringify(this.#transfers, null, 2)
     )
-    this.#emitSnapshot()
-    return this.#transfers.find(item => item.id === transfer.id)
   }
 
   #patchTransfer(id, patch) {
@@ -4461,11 +4467,45 @@ export class MobileP2PCore {
     return this.getAccountSyncStatus({ address })
   }
 
+  /** Without an address: every account, so a guest sees none of their data. */
   async unregisterAccountSync(input = {}) {
     this.#ensureReady()
-    const status = await this.#accountSync.unregister(input.address)
+    const addresses = input.address
+      ? [input.address]
+      : this.#accountSync.addresses()
+    let status = { registered: false }
+    for (const address of addresses) {
+      status = await this.#accountSync.unregister(address)
+    }
     this.#emitSnapshot()
     return status
+  }
+
+  /**
+   * Gives everything the guest has on this phone to the account they signed
+   * in to. Safe to repeat: a second run finds nothing left to move.
+   */
+  async mergeGuest(input = {}) {
+    this.#ensureReady()
+    const account = normalizeOwnerAddress(input.account)
+    if (!account) throw new Error('A valid account address is required')
+    const mergedAt = Date.now()
+    const move = items =>
+      items.filter(item => mergeGuestItem(item, account, mergedAt)).length
+    const groups = move(this.#channels)
+    if (groups > 0) this.#saveChannels()
+    const files = move(this.#holdings)
+    if (files > 0) this.#saveHoldings()
+    const transfers = this.#transfers.filter(
+      item => item.account === LOCAL_ACCOUNT
+    )
+    for (const transfer of transfers) transfer.account = account
+    if (transfers.length > 0) this.#saveTransfers()
+    if (this.#accountSync.has(account)) {
+      await this.#enqueueAccountSync(() => this.#reconcileAccountSync(account))
+    }
+    this.#emitSnapshot()
+    return { groups, files }
   }
 
   // ---- Quick send (docs/protocol/v2/chat.md §8.4) ----
@@ -4878,11 +4918,23 @@ export class MobileP2PCore {
     if (!this.#accountSync?.has(address)) return
     const records = this.#accountSyncRecords(address)
     const published = this.#accountSync.getPublished(address)
+    const adopted = []
     let changed = false
     for (const [key, record] of records) {
       const hash = this.#hashAccountSyncRecord(record)
       if (published.get(key) === hash) continue
       const [kind, ...rest] = key.split(':')
+      // Brought along by a guest: what the account already says about it
+      // stays, except that a group or file it once removed comes back.
+      const current =
+        !published.has(key) &&
+        this.#guestMergedAt(address, kind, rest.join(':'))
+          ? this.#accountSync.current(address, kind, rest.join(':'))
+          : undefined
+      if (current && !current.deleted) {
+        adopted.push(current)
+        continue
+      }
       // A first publish leaves out empty remark/pinned so a new device does
       // not overwrite the settings other devices already have (last writer
       // wins). Later changes, including clearing, are published as is.
@@ -4895,6 +4947,7 @@ export class MobileP2PCore {
         kind,
         id: rest.join(':'),
         data,
+        yielding: current === null,
       })
       published.set(key, hash)
       changed = true
@@ -4915,15 +4968,27 @@ export class MobileP2PCore {
       changed = true
     }
     if (changed) this.#accountSync.setPublished(address, published)
+    if (adopted.length > 0) {
+      await this.#applyAccountSyncChange({ address, changed: adopted }, true)
+    }
   }
 
-  async #applyAccountSyncChange({ address, changed }) {
+  /** When a guest brought this group or file along; 0 when none did. */
+  #guestMergedAt(address, kind, id) {
+    const item =
+      kind === 'channel'
+        ? this.#channels.find(channel => channel.channelKey === id)
+        : this.#holdings.find(holding => holding.cid === id)
+    return item?.accounts?.[address]?.mergedAt || 0
+  }
+
+  async #applyAccountSyncChange({ address, changed }, includeOwn = false) {
     // Signed out, or another account signed in, before this ran.
     if (this.#currentAccount() !== address) return
     const localDevice = this.#accountSync?.deviceIdFor(address)
     const latest = new Map()
     for (const entry of changed) {
-      if (entry.deviceId === localDevice) continue
+      if (!includeOwn && entry.deviceId === localDevice) continue
       latest.set(`${entry.kind}:${entry.id}`, entry)
     }
     const sends = [...latest.values()].filter(
@@ -4935,7 +5000,16 @@ export class MobileP2PCore {
       this.#emitSnapshot()
     }
     const applied = []
+    const rejoined = []
     for (const [key, entry] of latest) {
+      if (
+        entry.deleted &&
+        entry.updatedAt <= this.#guestMergedAt(address, entry.kind, entry.id)
+      ) {
+        // Removed from the account before a guest brought it back.
+        rejoined.push(key)
+        continue
+      }
       if (entry.kind === 'channel') {
         const existing = this.#channels.find(
           channel => channel.channelKey === entry.id
@@ -4965,13 +5039,18 @@ export class MobileP2PCore {
         const holding = this.#holdings.find(item => item.cid === entry.id)
         if (holding && !entry.deleted) {
           this.#claimHolding(holding, entry.data || {})
+          const settings = holding.accounts?.[address]
+          if (settings?.mergedAt && entry.data?.fileName) {
+            settings.fileName = sanitizeFilename(entry.data.fileName)
+            this.#saveHoldings()
+          }
         }
       } else {
         continue
       }
       applied.push(key)
     }
-    if (applied.length === 0) return
+    if (applied.length === 0 && rejoined.length === 0) return
     // Record what is now local so it is not published back as this device's.
     const published = this.#accountSync.getPublished(address)
     const records = this.#accountSyncRecords(address)
@@ -4979,7 +5058,9 @@ export class MobileP2PCore {
       const record = records.get(key)
       if (record) published.set(key, this.#hashAccountSyncRecord(record))
     }
+    for (const key of rejoined) published.delete(key)
     this.#accountSync.setPublished(address, published)
+    if (rejoined.length > 0) this.#scheduleAccountSyncReconcile()
     this.#emitSnapshot()
     if (applied.some(key => key.startsWith('file:'))) {
       this.#scheduleKeepAllFiles()

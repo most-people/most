@@ -19,6 +19,13 @@ does not write the password to its logs. The browser keeps the session until
 the tab is closed. The names of files held by a node are shown only to its
 administrator; a file's own account also sees its publishing and downloads.
 
+The mobile app starts with a guest identity: a random key made and kept on the
+device, not derived from any device identifier. When a guest signs in to an
+account, their groups and file list move into that account on the device and on
+the nodes the guest used, and the guest's key is deleted. Messages the guest
+sent keep the guest's address and name, so members of those groups can see both
+the guest and the account.
+
 Users are responsible for protecting their device, local data directory,
 credentials, recovery material, shared CIDs, and channel identifiers.
 

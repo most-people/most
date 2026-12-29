@@ -1,6 +1,7 @@
 import {
   HDNodeWallet,
   Mnemonic,
+  Wallet,
   computeHmac,
   decodeBase64,
   encodeBase64,
@@ -9,7 +10,8 @@ import {
   toUtf8Bytes,
 } from 'ethers'
 import nacl from 'tweetnacl'
-import type { MobileIdentity } from '../mobileCore/types'
+import { buildGuestMergeMessage } from '../../../server/src/core/guestMerge.js'
+import type { GuestMerge, MobileIdentity } from '../mobileCore/types'
 
 export const DEVICE_CERT_TTL_MS = 30 * 24 * 60 * 60 * 1000
 /**
@@ -117,7 +119,15 @@ export async function createMobileIdentity(
     password,
     options.deriveChatSeed
   )
+  return buildIdentity(username, seed, wallet, options)
+}
 
+async function buildIdentity(
+  username: string,
+  seed: Uint8Array,
+  wallet: Signer,
+  options: { now?: number; deviceLabel?: string; ttlMs?: number }
+): Promise<MobileIdentity> {
   const label =
     options.deviceLabel || `${Date.now()}:${Math.random()}:${Math.random()}`
   const deviceSeed = getBytes(
@@ -140,8 +150,108 @@ export async function createMobileIdentity(
   }
 }
 
+/**
+ * A new guest from 32 random bytes (0x-hex). The bytes are the private key
+ * itself: a guest has no password, so nothing has to derive it again.
+ */
+export async function createGuestIdentity(
+  secret: string,
+  options: {
+    /** The guest's name, from the last four characters of its address. */
+    name: (suffix: string) => string
+    nodes?: string[]
+    now?: number
+  }
+): Promise<MobileIdentity> {
+  const wallet = new Wallet(secret)
+  const identity = await buildIdentity(
+    options.name(wallet.address.slice(-4).toLowerCase()),
+    getBytes(secret),
+    wallet,
+    options
+  )
+  return { ...identity, guest: { secret, nodes: options.nodes || [] } }
+}
+
+/** The same guest with a new certificate once the old one is due. */
+export async function renewGuestIdentity(
+  identity: MobileIdentity,
+  now = Date.now()
+): Promise<MobileIdentity> {
+  if (!identity.guest) return identity
+  const { device } = identity
+  if (now < deviceCertRenewAt(device.cert)) return identity
+  const cert = await signDeviceCert(
+    new Wallet(identity.guest.secret),
+    device.publicKey,
+    { now }
+  )
+  return { ...identity, device: { ...device, cert } }
+}
+
+/** The guest's permission to give its data on `nodes` to `account`. */
+export async function approveGuestMerge(
+  identity: MobileIdentity,
+  account: string
+): Promise<GuestMerge> {
+  if (!identity.guest) throw new Error('Only a guest can be merged')
+  const wallet = new Wallet(identity.guest.secret)
+  return {
+    guest: wallet.address,
+    account,
+    signature: await wallet.signMessage(
+      buildGuestMergeMessage(wallet.address, account)
+    ),
+    nodes: [...identity.guest.nodes],
+  }
+}
+
+export type StoredIdentity = {
+  identity: MobileIdentity | null
+  /** An account was signed in, but its password is needed again. */
+  loginExpired: boolean
+}
+
+/**
+ * What the saved identity means. A guest stays usable past its certificate's
+ * expiry, the caller renews it; an account does not and must be reported, so
+ * that nobody finds a new guest where their account was.
+ */
+export function readStoredIdentity(value: unknown): StoredIdentity {
+  if (!value || typeof value !== 'object')
+    return { identity: null, loginExpired: false }
+  const stored = value as Partial<MobileIdentity>
+  const valid =
+    stored.version === MOBILE_IDENTITY_VERSION &&
+    Boolean(stored.username) &&
+    /^0x[0-9a-f]{40}$/i.test(stored.address || '') &&
+    /^0x[0-9a-f]{64}$/.test(stored.syncKey || '')
+  const usable = stored.guest
+    ? hasDeviceKey(stored.device) &&
+      /^0x[0-9a-f]{64}$/.test(stored.guest.secret || '') &&
+      Array.isArray(stored.guest.nodes)
+    : isUsableDevice(stored.device)
+  return valid && usable
+    ? { identity: stored as MobileIdentity, loginExpired: false }
+    : { identity: null, loginExpired: true }
+}
+
+export function normalizeGuestMerges(value: unknown): GuestMerge[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (item): item is GuestMerge =>
+      typeof item?.guest === 'string' &&
+      typeof item.account === 'string' &&
+      typeof item.signature === 'string' &&
+      Array.isArray(item.nodes) &&
+      item.nodes.length > 0
+  )
+}
+
+type Signer = Pick<Wallet, 'address' | 'signMessage'>
+
 async function signDeviceCert(
-  wallet: HDNodeWallet,
+  wallet: Signer,
   publicKey: string,
   options: { now?: number; ttlMs?: number }
 ) {
@@ -201,15 +311,21 @@ export function isPasswordShort(password: string) {
   )
 }
 
+function hasDeviceKey(device: Partial<MobileIdentity['device']> | undefined) {
+  return Boolean(
+    /^[0-9a-f]{64}$/.test(device?.publicKey || '') &&
+    /^[0-9a-f]{128}$/.test(device?.secretKey || '') &&
+    device?.cert
+  )
+}
+
 /** 设备密钥齐全且证书未过期；过期后需要用密码重新登录续期。 */
 export function isUsableDevice(
   device: Partial<MobileIdentity['device']> | undefined
 ) {
-  return Boolean(
-    /^[0-9a-f]{64}$/.test(device?.publicKey || '') &&
-    /^[0-9a-f]{128}$/.test(device?.secretKey || '') &&
-    device?.cert &&
-    readDeviceCertExpiry(device.cert) > Date.now()
+  return (
+    hasDeviceKey(device) &&
+    readDeviceCertExpiry(device?.cert || '') > Date.now()
   )
 }
 

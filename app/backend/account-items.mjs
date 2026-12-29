@@ -4,9 +4,9 @@
 // buckets.
 //
 // - An account publishes to its log only what it has here.
-// - Items without an account (made signed out, or from a version that did
-//   not record one) stay visible on this phone and are never published until
-//   an account uses them.
+// - Items without an account (a guest's, or from a version that did not
+//   record one) stay visible on this phone and are never published until an
+//   account uses them or a guest signs in to one.
 import {
   DEFAULT_OWNER_BUCKET,
   getOwnerBucketKey,
@@ -45,6 +45,21 @@ export function claimItem(item, account) {
     if (account !== LOCAL_ACCOUNT) delete item.accounts[LOCAL_ACCOUNT]
   }
   return item.accounts[account]
+}
+
+/**
+ * Hands the guest's item to `account`; where the account has it already, the
+ * account's settings stay. `mergedAt` marks settings that still give way to
+ * those the account has on other devices. Returns true when it changed.
+ */
+export function mergeGuestItem(item, account, mergedAt) {
+  const settings = item?.accounts?.[LOCAL_ACCOUNT]
+  if (!settings || account === LOCAL_ACCOUNT) return false
+  if (!item.accounts[account]) {
+    item.accounts[account] = { ...settings, mergedAt }
+  }
+  delete item.accounts[LOCAL_ACCOUNT]
+  return true
 }
 
 /** Returns true when another account still has the item. */

@@ -1652,6 +1652,42 @@ export function createOpenApiSpec({
           ),
         }),
       },
+      '/api/user/merge-guest': {
+        post: operation({
+          tag: 'Users',
+          operationId: 'mergeGuest',
+          summary: "Give a guest's groups and files to the signed-in account",
+          description:
+            'Signed by the account. The body carries the EIP-191 signature of the guest over "most-box-guest-merge-v1", the guest address and the account address (lowercase, newline separated). Groups and files the account already has keep the account\'s settings; the guest\'s own records on this node are removed. Safe to repeat.',
+          sideEffect: 'write',
+          security: signedSecurity,
+          requestBody: jsonRequest({
+            type: 'object',
+            required: ['guest', 'signature'],
+            properties: {
+              guest: { type: 'string', pattern: '^0x[0-9a-fA-F]{40}$' },
+              signature: { type: 'string', pattern: '^0x[0-9a-fA-F]{130}$' },
+            },
+          }),
+          responses: responses(
+            {
+              200: jsonResponse('What the guest had on this node', {
+                allOf: [
+                  successSchema,
+                  {
+                    type: 'object',
+                    properties: {
+                      groups: { type: 'integer', minimum: 0 },
+                      files: { type: 'integer', minimum: 0 },
+                    },
+                  },
+                ],
+              }),
+            },
+            [400, 401, 403, 500]
+          ),
+        }),
+      },
       '/api/files': {
         get: operation({
           tag: 'Files',

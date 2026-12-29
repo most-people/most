@@ -9,6 +9,8 @@ import { createApp } from '../../index.js'
 import { calculateCid } from '../../src/core/cid.js'
 import { MostBoxEngine } from '../../src/index.js'
 import { createNodeConfigStore } from '../../src/node/config.js'
+import { Wallet } from 'ethers'
+import { buildGuestMergeMessage } from '../../src/core/guestMerge.js'
 import { createNodeLogger } from '../../src/node/logs.js'
 import { buildAuthHeaders } from '../../src/utils/auth.js'
 import { createLoginSession } from '../../src/utils/userIdentity.js'
@@ -634,11 +636,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 55)
+      assert.strictEqual(documentedOperations.length, 56)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        55
+        56
       )
       assert.ok(
         documentedOperations.every(
@@ -2285,6 +2287,65 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         }),
       })
       assert.strictEqual(putRes.status, 401)
+    })
+
+    it('merges a guest only with the approval signed for that account', async () => {
+      const url = `${baseUrl}/api/user/merge-guest`
+      const guest = Wallet.createRandom()
+      const approve = (wallet, from, to) =>
+        wallet.signMessage(buildGuestMergeMessage(from, to))
+      const post = (body, request = fetchWithoutAuth) =>
+        request(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      const asAccount = (target, options) =>
+        fetchAs(SECOND_IDENTITY, target, options)
+      const signature = await approve(
+        guest,
+        guest.address,
+        SECOND_IDENTITY.address
+      )
+      const body = { guest: guest.address, signature }
+
+      assert.strictEqual((await post(body)).status, 401)
+      const stranger = Wallet.createRandom()
+      for (const forged of [
+        {},
+        { guest: guest.address },
+        // Signed by someone other than the guest.
+        {
+          guest: guest.address,
+          signature: await approve(
+            stranger,
+            guest.address,
+            SECOND_IDENTITY.address
+          ),
+        },
+        // Approved for another account.
+        {
+          guest: guest.address,
+          signature: await approve(guest, guest.address, stranger.address),
+        },
+      ]) {
+        const res = await post(forged, asAccount)
+        assert.strictEqual(res.status, 403)
+        assert.strictEqual((await res.json()).code, 'INVALID_GUEST_APPROVAL')
+      }
+      // Taken over by an account the guest did not name.
+      const stolen = await post(body, (target, options) =>
+        fetchAs(TEST_IDENTITY, target, options)
+      )
+      assert.strictEqual(stolen.status, 403)
+
+      const done = await post(body, asAccount)
+      assert.strictEqual(done.status, 200)
+      assert.deepStrictEqual(await done.json(), {
+        success: true,
+        groups: 0,
+        files: 0,
+      })
     })
 
     it('registers the account sync key without ever returning it', async () => {

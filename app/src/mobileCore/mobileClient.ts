@@ -7,6 +7,7 @@ import type {
   InspectLinkInput,
   ExportHoldingInput,
   MobileCoreSnapshot,
+  GuestMerge,
   MobileIdentity,
   MostBoxMobileClient,
   MostBoxMobileCore,
@@ -26,6 +27,14 @@ import type {
   GomokuListener,
   GomokuMode,
 } from './types'
+import { getRandomValues } from 'expo-crypto'
+import { hexlify } from 'ethers'
+import { loadGuestName } from '../i18n'
+import {
+  copyGuestConversations,
+  removeConversations,
+} from '../features/chat/conversationStorage'
+import { AccountSession, LOCAL_NODE } from './accountSession'
 import { BareWorkletMostBoxCore } from './workletClient'
 import { RemoteMostBoxCore } from '../remoteNode/remoteCore'
 import {
@@ -44,12 +53,13 @@ import {
 import { resolveRemoteUrl } from '../remoteNode/protocol'
 import {
   loadBootstrap,
-  loadMobileIdentity,
+  loadGuestMerges,
   loadRelayPublicKey,
   loadRemoteNodes,
+  loadStoredIdentity,
+  saveAccount,
   saveBootstrap,
   saveRelayPublicKey,
-  saveMobileIdentity,
   saveRemoteNodes,
 } from '../remoteNode/storage'
 import { hasActiveTransfers, startPreferredOrLocal } from './nodeSelection'
@@ -63,6 +73,8 @@ type MobileNodeClientOptions = {
   storagePath: string
   remoteOnly?: boolean
   remoteEnabled?: boolean
+  /** Start as a guest until someone signs in. */
+  guests?: boolean
 }
 
 export class MobileNodeClient implements MostBoxMobileClient {
@@ -71,7 +83,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
   #activeUnsubscribe: (() => void) | null = null
   #listeners = new Set<CoreListener>()
   #snapshot: MobileCoreSnapshot
-  #identity: MobileIdentity | null = null
+  #session: AccountSession
   #nodes: StoredRemoteNode[] = []
   #mode: 'local' | 'remote' = 'local'
   #remoteConfig: RemoteNodeConfig | null = null
@@ -84,6 +96,15 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#remoteOnly = options.remoteOnly === true
     this.#remoteEnabled = options.remoteEnabled !== false
     this.#mode = this.#remoteOnly ? 'remote' : 'local'
+    this.#session = new AccountSession({
+      guests: options.guests === true,
+      guestNodes: this.#remoteOnly ? [] : [LOCAL_NODE],
+      randomSecret: () => hexlify(getRandomValues(new Uint8Array(32))),
+      guestName: loadGuestName,
+      loadIdentity: loadStoredIdentity,
+      loadMerges: loadGuestMerges,
+      save: saveAccount,
+    })
     this.#local = new BareWorkletMostBoxCore({
       ...options,
       loadBootstrap,
@@ -100,9 +121,12 @@ export class MobileNodeClient implements MostBoxMobileClient {
       return
     }
     this.#started = true
-    ;[this.#identity, this.#nodes] = await Promise.all([
-      loadMobileIdentity(),
+    ;[this.#nodes] = await Promise.all([
       loadRemoteNodes(),
+      // Without a readable or writable state file: signed out, as before.
+      this.#session
+        .load()
+        .catch(error => console.warn('Loading the identity failed', error)),
     ])
     const preferred = this.#remoteEnabled
       ? this.#nodes.find(node => node.preferred) || null
@@ -112,7 +136,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
       preferred,
       localConfig: this.#remoteOnly ? LOCAL_DAEMON_CONFIG : null,
       startRemote: async config => {
-        const remote = new RemoteMostBoxCore(config, this.#identity)
+        const remote = new RemoteMostBoxCore(config, this.#session.identity)
         try {
           await remote.start()
           return remote
@@ -125,7 +149,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
         if (this.#remoteOnly) {
           return this.#startRemoteCore(LOCAL_DAEMON_CONFIG)
         }
-        await this.#local.start()
+        await this.#startLocal()
         return this.#local
       },
     })
@@ -149,7 +173,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#assertSwitchAllowed()
     const url = await resolveRemoteUrl(input.url)
     const config = { url, invite: input.invite.trim() }
-    const remote = new RemoteMostBoxCore(config, this.#identity)
+    const remote = new RemoteMostBoxCore(config, this.#session.identity)
     try {
       await remote.start()
     } catch (error) {
@@ -173,7 +197,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     }
     this.#assertSwitchAllowed()
     if (this.#mode === 'local') return
-    await this.#local.start()
+    await this.#startLocal()
     await this.#activate(this.#local, 'local', null)
     this.#fallbackFrom = ''
     this.#nodes = clearPreferredRemote(this.#nodes)
@@ -206,22 +230,30 @@ export class MobileNodeClient implements MostBoxMobileClient {
         await remote.stop()
         throw error
       }
-      await saveMobileIdentity(identity)
-      this.#identity = identity
+      await this.#saveSignIn(identity)
       await this.#activate(remote, 'remote', this.#remoteConfig)
     } else {
-      await saveMobileIdentity(identity)
-      this.#identity = identity
-      this.#snapshot = this.#decorateSnapshot(this.#active.getSnapshot())
-      this.#emit()
-      void this.#registerAccountSync()
+      await this.#saveSignIn(identity)
+      this.#refresh()
+      void this.#settleAccount()
     }
     return identity
   }
 
+  async #saveSignIn(identity: MobileIdentity) {
+    const previous = this.#session.identity
+    if (!previous?.guest) return this.#session.signedIn(identity)
+    // Read marks, drafts and blocked people are kept on this device only.
+    await copyGuestConversations(previous.address, identity.address).catch(
+      error => console.warn('Copying the guest conversations failed', error)
+    )
+    await this.#session.signedIn(identity)
+    await removeConversations(previous.address).catch(() => {})
+  }
+
   async changeDeviceCertTtl(input: { password: string; ttlMs: number }) {
-    const current = this.#identity
-    if (!current) throw new Error('Not signed in')
+    const current = this.#session.identity
+    if (!current || current.guest) throw new Error('Not signed in')
     this.#assertSwitchAllowed()
     const identity = await reissueMobileDeviceCert(current, input.password, {
       deriveChatSeed: (username, password) =>
@@ -236,29 +268,29 @@ export class MobileNodeClient implements MostBoxMobileClient {
         await remote.stop()
         throw error
       }
-      await saveMobileIdentity(identity)
-      this.#identity = identity
+      await this.#session.updated(identity)
       await this.#activate(remote, 'remote', this.#remoteConfig)
     } else {
-      await saveMobileIdentity(identity)
-      this.#identity = identity
-      this.#snapshot = this.#decorateSnapshot(this.#active.getSnapshot())
-      this.#emit()
+      await this.#session.updated(identity)
+      this.#refresh()
     }
   }
 
+  /** Continues as a new guest, who sees nothing of the account. */
   async signOut() {
     this.#assertSwitchAllowed()
+    const current = this.#session.identity
+    if (current?.guest) return
     // 退出登录后节点不应继续持有同步密钥（尽力而为，失败不阻止退出）。
-    if (this.#identity) {
-      await this.#active
-        .unregisterAccountSync(this.#identity.address)
-        .catch(() => {})
+    if (current) {
+      await this.#active.unregisterAccountSync(current.address).catch(() => {})
     }
-    await saveMobileIdentity(null)
-    this.#identity = null
+    await this.#session.signedOut()
     if (this.#mode === 'remote' && this.#remoteConfig) {
-      const remote = new RemoteMostBoxCore(this.#remoteConfig, null)
+      const remote = new RemoteMostBoxCore(
+        this.#remoteConfig,
+        this.#session.identity
+      )
       try {
         await remote.start()
         await this.#activate(remote, 'remote', this.#remoteConfig)
@@ -267,8 +299,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
         throw error
       }
     } else {
-      this.#snapshot = this.#decorateSnapshot(this.#active.getSnapshot())
-      this.#emit()
+      this.#refresh()
     }
   }
 
@@ -281,11 +312,17 @@ export class MobileNodeClient implements MostBoxMobileClient {
   }
 
   getIdentity() {
-    return this.#identity
+    return this.#session.identity
+  }
+
+  /** The signed-in account; null for a guest, who has no other devices. */
+  #account() {
+    const { identity } = this.#session
+    return identity?.guest ? null : identity
   }
 
   async getAccountSync(): Promise<AccountSyncInfo> {
-    const identity = this.#identity
+    const identity = this.#account()
     const empty = { devices: 0, keepAllFiles: false, missingFiles: 0 }
     if (!identity) return { available: false, ...empty }
     try {
@@ -297,7 +334,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
   }
 
   async setKeepAllFiles(enabled: boolean) {
-    const identity = this.#identity
+    const identity = this.#account()
     if (!identity) return
     await this.#active.registerAccountSync(identity, { keepAllFiles: enabled })
   }
@@ -317,15 +354,34 @@ export class MobileNodeClient implements MostBoxMobileClient {
     return this.#active.getAccountSyncStatus(address)
   }
 
-  /** 登录即同步：当前节点就是这个账号的一台设备。 */
-  async #registerAccountSync() {
-    const identity = this.#identity
-    if (!identity) return
-    await this.#active.registerAccountSync(identity).catch(() => {})
+  mergeGuest(merge: GuestMerge) {
+    return this.#active.mergeGuest(merge)
+  }
+
+  /** 登录即同步：当前节点就是这个账号的一台设备；再并入游客的数据。 */
+  async #settleAccount() {
+    const core = this.#active
+    await this.#session.settle(
+      core,
+      this.#mode === 'local' ? LOCAL_NODE : this.#remoteConfig?.url || ''
+    )
+    if (this.#active === core) this.#refresh()
+  }
+
+  async #startLocal() {
+    await this.#local.start()
+    await this.#session
+      .prepareLocal(this.#local)
+      .catch(error => console.warn('Preparing the account failed', error))
+  }
+
+  #refresh() {
+    this.#snapshot = this.#decorateSnapshot(this.#active.getSnapshot())
+    this.#emit()
   }
 
   async #startRemoteCore(config: RemoteNodeConfig) {
-    const remote = new RemoteMostBoxCore(config, this.#identity)
+    const remote = new RemoteMostBoxCore(config, this.#session.identity)
     try {
       await remote.start()
       return remote
@@ -470,7 +526,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   // Quick send for the signed-in account; only the built-in node has it.
   #quickSendTarget() {
-    const address = this.#identity?.address
+    const address = this.#account()?.address
     if (!address) throw new Error('Sign in to use quick send')
     const core = this.#active
     if (!core.listQuickSend || !core.sendQuickSend || !core.deleteQuickSend) {
@@ -579,6 +635,11 @@ export class MobileNodeClient implements MostBoxMobileClient {
     mode: 'local' | 'remote',
     config: RemoteNodeConfig | null
   ) {
+    if (mode === 'remote' && config) {
+      await this.#session
+        .useNode(config.url)
+        .catch(error => console.warn('Saving the guest node failed', error))
+    }
     const previous = this.#active
     this.#activeUnsubscribe?.()
     this.#active = next
@@ -586,9 +647,8 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#remoteConfig = config
     this.#subscribeActive()
     if (previous !== next) await previous.stop()
-    this.#snapshot = this.#decorateSnapshot(next.getSnapshot())
-    this.#emit()
-    void this.#registerAccountSync()
+    this.#refresh()
+    void this.#settleAccount()
   }
 
   #subscribeActive() {
@@ -600,6 +660,8 @@ export class MobileNodeClient implements MostBoxMobileClient {
   }
 
   #decorateSnapshot(snapshot: MobileCoreSnapshot): MobileCoreSnapshot {
+    const { identity, loginExpired, mergeError } = this.#session
+    const account = this.#account()
     return {
       ...this.#clone(snapshot),
       node: {
@@ -608,14 +670,15 @@ export class MobileNodeClient implements MostBoxMobileClient {
         endpoint: this.#mode === 'remote' ? this.#remoteConfig?.url || '' : '',
         authenticated:
           this.#mode === 'local' ? true : snapshot.node.authenticated === true,
-        userAddress: this.#identity?.address || '',
-        username: this.#identity?.username || '',
-        deviceCertExpiresAt: this.#identity
-          ? readDeviceCertExpiry(this.#identity.device.cert)
+        userAddress: identity?.address || '',
+        username: identity?.username || '',
+        guest: Boolean(identity?.guest),
+        loginExpired,
+        guestMergeError: mergeError,
+        deviceCertExpiresAt: account
+          ? readDeviceCertExpiry(account.device.cert)
           : 0,
-        deviceCertRenewAt: this.#identity
-          ? deviceCertRenewAt(this.#identity.device.cert)
-          : 0,
+        deviceCertRenewAt: account ? deviceCertRenewAt(account.device.cert) : 0,
         fallbackFrom: this.#fallbackFrom,
       },
     }

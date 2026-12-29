@@ -1,6 +1,10 @@
 import * as FileSystem from 'expo-file-system/legacy'
-import type { MobileIdentity } from '../mobileCore/types'
-import { MOBILE_IDENTITY_VERSION, isUsableDevice } from './identity'
+import type { GuestMerge, MobileIdentity } from '../mobileCore/types'
+import {
+  normalizeGuestMerges,
+  readStoredIdentity,
+  type StoredIdentity,
+} from './identity'
 import {
   normalizeRemoteNodes,
   type StoredRemoteNode,
@@ -12,6 +16,7 @@ const STATE_FILE = 'mostbox-remote-state.json'
 
 type PersistedState = {
   identity?: Partial<MobileIdentity> | null
+  guestMerges?: GuestMerge[]
   nodes?: Partial<StoredRemoteNode>[]
   bootstrap?: string[]
   relayPublicKey?: string
@@ -22,49 +27,72 @@ function stateUri() {
   return base ? `${base.replace(/\/$/, '')}/${STATE_FILE}` : ''
 }
 
-async function readState(): Promise<PersistedState> {
+async function readFile(uri: string): Promise<PersistedState | null> {
+  const info = await FileSystem.getInfoAsync(uri)
+  if (!info.exists) return null
+  const parsed: unknown = JSON.parse(await FileSystem.readAsStringAsync(uri))
+  if (!parsed || typeof parsed !== 'object')
+    throw new Error('Saved app state is not an object')
+  return parsed as PersistedState
+}
+
+/** Rejects when there is saved state that cannot be read. */
+async function readSavedState(): Promise<PersistedState> {
   const uri = stateUri()
   if (!uri) return {}
   try {
-    const info = await FileSystem.getInfoAsync(uri)
-    if (!info.exists) return {}
-    const value = await FileSystem.readAsStringAsync(uri)
-    const parsed: unknown = JSON.parse(value)
-    return parsed && typeof parsed === 'object'
-      ? (parsed as PersistedState)
-      : {}
+    const state = await readFile(uri)
+    if (state) return state
+  } catch (error) {
+    const state = await readFile(`${uri}.new`).catch(() => null)
+    if (state) return state
+    throw error
+  }
+  // Stopped while the new file was replacing the old one.
+  return (await readFile(`${uri}.new`).catch(() => null)) || {}
+}
+
+function readState(): Promise<PersistedState> {
+  return readSavedState().catch(() => ({}))
+}
+
+let writeQueue: Promise<void> = Promise.resolve()
+
+/**
+ * One write at a time, and a kill never leaves half a file: a guest's key
+ * exists nowhere else.
+ */
+function updateState(change: Partial<PersistedState>) {
+  const write = writeQueue.then(async () => {
+    const uri = stateUri()
+    if (!uri) return
+    const next = { ...(await readState()), ...change }
+    await FileSystem.writeAsStringAsync(`${uri}.new`, JSON.stringify(next))
+    await FileSystem.moveAsync({ from: `${uri}.new`, to: uri })
+  })
+  writeQueue = write.catch(() => {})
+  return write
+}
+
+export async function loadStoredIdentity(): Promise<StoredIdentity> {
+  try {
+    return readStoredIdentity((await readSavedState()).identity)
   } catch {
-    return {}
+    // There was an identity, or there may have been: do not replace it.
+    return { identity: null, loginExpired: true }
   }
 }
 
-async function writeState(next: PersistedState) {
-  const uri = stateUri()
-  if (!uri) return
-  await FileSystem.writeAsStringAsync(uri, JSON.stringify(next))
+export async function loadGuestMerges() {
+  return normalizeGuestMerges((await readState()).guestMerges)
 }
 
-function normalizeIdentity(value: PersistedState['identity']) {
-  if (
-    value?.version !== MOBILE_IDENTITY_VERSION ||
-    !value?.username ||
-    !value.address ||
-    !/^0x[0-9a-f]{40}$/i.test(value.address) ||
-    !/^0x[0-9a-f]{64}$/.test(value.syncKey || '') ||
-    !isUsableDevice(value.device)
-  ) {
-    return null
-  }
-  return value as MobileIdentity
-}
-
-export async function loadMobileIdentity() {
-  return normalizeIdentity((await readState()).identity)
-}
-
-export async function saveMobileIdentity(identity: MobileIdentity | null) {
-  const state = await readState()
-  await writeState({ ...state, identity })
+/** Both in one write: a guest's key is never gone before its approval. */
+export function saveAccount(
+  identity: MobileIdentity | null,
+  guestMerges: GuestMerge[]
+) {
+  return updateState({ identity, guestMerges })
 }
 
 export async function loadRemoteNodes() {
@@ -73,8 +101,7 @@ export async function loadRemoteNodes() {
 }
 
 export async function saveRemoteNodes(nodes: StoredRemoteNode[]) {
-  const state = await readState()
-  await writeState({ ...state, nodes: normalizeRemoteNodes(nodes) })
+  await updateState({ nodes: normalizeRemoteNodes(nodes) })
 }
 
 /** DHT bootstrap for the built-in node; empty means the upstream default. */
@@ -83,8 +110,7 @@ export async function loadBootstrap() {
 }
 
 export async function saveBootstrap(bootstrap: string[]) {
-  const state = await readState()
-  await writeState({ ...state, bootstrap: normalizeBootstrap(bootstrap) })
+  await updateState({ bootstrap: normalizeBootstrap(bootstrap) })
 }
 
 /** Blind relay of the built-in node; empty means no relay. */
@@ -93,9 +119,7 @@ export async function loadRelayPublicKey() {
 }
 
 export async function saveRelayPublicKey(relayPublicKey: string) {
-  const state = await readState()
-  await writeState({
-    ...state,
+  await updateState({
     relayPublicKey: normalizeRelayPublicKey(relayPublicKey),
   })
 }

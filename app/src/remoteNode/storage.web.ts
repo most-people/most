@@ -1,11 +1,16 @@
-import type { MobileIdentity } from '../mobileCore/types'
-import { MOBILE_IDENTITY_VERSION, isUsableDevice } from './identity'
+import type { GuestMerge, MobileIdentity } from '../mobileCore/types'
+import {
+  normalizeGuestMerges,
+  readStoredIdentity,
+  type StoredIdentity,
+} from './identity'
 import {
   normalizeRemoteNodes,
   type StoredRemoteNode,
 } from './connectionHistory'
 
 const IDENTITY_KEY = 'mostbox.mobile.identity.v1'
+const GUEST_MERGES_KEY = 'mostbox.mobile.guest-merges.v1'
 const REMOTE_NODES_KEY = 'mostbox.mobile.remote-nodes.v1'
 
 function readJson<T>(key: string): T | null {
@@ -18,28 +23,31 @@ function readJson<T>(key: string): T | null {
   }
 }
 
-export async function loadMobileIdentity() {
-  const identity = readJson<Partial<MobileIdentity>>(IDENTITY_KEY)
-  if (
-    identity?.version !== MOBILE_IDENTITY_VERSION ||
-    !identity?.username ||
-    !identity.address ||
-    !/^0x[0-9a-f]{40}$/i.test(identity.address) ||
-    !/^0x[0-9a-f]{64}$/.test(identity.syncKey || '') ||
-    !isUsableDevice(identity.device)
-  ) {
-    return null
+export async function loadStoredIdentity(): Promise<StoredIdentity> {
+  if (typeof localStorage === 'undefined') return readStoredIdentity(null)
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem(IDENTITY_KEY)
+    return readStoredIdentity(saved ? JSON.parse(saved) : null)
+  } catch {
+    // There was an identity, or there may have been: do not replace it.
+    return { identity: null, loginExpired: true }
   }
-  return identity as MobileIdentity
 }
 
-export async function saveMobileIdentity(identity: MobileIdentity | null) {
+export async function loadGuestMerges() {
+  return normalizeGuestMerges(readJson(GUEST_MERGES_KEY))
+}
+
+/** The approvals first: a guest's key is never gone before its approval. */
+export async function saveAccount(
+  identity: MobileIdentity | null,
+  guestMerges: GuestMerge[]
+) {
   if (typeof localStorage === 'undefined') return
-  if (!identity) {
-    localStorage.removeItem(IDENTITY_KEY)
-    return
-  }
-  localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity))
+  localStorage.setItem(GUEST_MERGES_KEY, JSON.stringify(guestMerges))
+  if (identity) localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity))
+  else localStorage.removeItem(IDENTITY_KEY)
 }
 
 export async function loadRemoteNodes() {

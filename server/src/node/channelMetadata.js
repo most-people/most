@@ -94,6 +94,7 @@ export function serializeChannelsMetadata(channels) {
       remarks: channel.remarks,
       pinnedBy: channel.pinnedBy,
       foldedBy: channel.foldedBy,
+      mergedAt: channel.mergedAt,
     })),
     null,
     2

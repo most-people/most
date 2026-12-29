@@ -357,14 +357,14 @@ export const chatMessages = {
     en: 'Paste a link to receive a file',
   },
   'chat.signInRequired': {
-    'zh-CN': '请先登录节点',
-    'zh-TW': '請先登入節點',
-    en: 'Sign in to the node first',
+    'zh-CN': '请重新登录',
+    'zh-TW': '請重新登入',
+    en: 'Sign in again',
   },
   'chat.signInRequiredBody': {
-    'zh-CN': '聊天消息需要使用节点身份签名。',
-    'zh-TW': '聊天訊息需要使用節點身份簽名。',
-    en: 'Chat messages require a signed node identity.',
+    'zh-CN': '登录已过期。重新登录后可继续聊天，群和文件都还在。',
+    'zh-TW': '登入已過期。重新登入後可繼續聊天，群和檔案都還在。',
+    en: 'Your sign-in expired. Sign in again to keep chatting; your groups and files are still here.',
   },
   'chat.channelPlaceholder': {
     'zh-CN': '频道名称、ID 或分享链接',

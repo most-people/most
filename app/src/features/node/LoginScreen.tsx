@@ -48,6 +48,18 @@ function afterPaint() {
   )
 }
 
+async function countGuestItems(client: MostBoxMobileClient) {
+  const { node, holdings } = client.getSnapshot()
+  if (!node.guest) return null
+  const files = holdings.length
+  // A node that does not answer must not hide that a merge follows.
+  const groups = await client.listChannels?.().then(
+    channels => channels.length,
+    () => undefined
+  )
+  return groups === 0 && files === 0 ? null : { groups, files }
+}
+
 /**
  * Two-step sign-in, shared by the web and native apps. "Next" shows the avatar
  * and address the credentials derive; "Sign in" then signs in with them.
@@ -69,6 +81,11 @@ export function LoginScreen({
   const [previewAddress, setPreviewAddress] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  /** What signing in would move out of the guest; null when nothing would. */
+  const [guestItems, setGuestItems] = useState<{
+    groups?: number
+    files: number
+  } | null>(null)
   const requestRef = useRef(0)
   const mountedRef = useRef(false)
   useEffect(() => {
@@ -100,7 +117,10 @@ export function LoginScreen({
     try {
       await afterPaint()
       const address = await client.previewAddress({ username, password })
-      if (request === requestRef.current) setPreviewAddress(address)
+      const items = await countGuestItems(client)
+      if (request !== requestRef.current) return
+      setGuestItems(items)
+      setPreviewAddress(address)
     } catch (nextError) {
       if (request === requestRef.current)
         setError(getFriendlyRemoteConnectionError(nextError, locale))
@@ -262,6 +282,16 @@ export function LoginScreen({
             </Text>
           </View>
 
+          {previewAddress && guestItems ? (
+            <Text accessibilityRole="alert" style={styles.warningHint}>
+              {guestItems.groups === undefined
+                ? t('guest.mergeUnknown')
+                : t('guest.merge', {
+                    groups: guestItems.groups,
+                    files: guestItems.files,
+                  })}
+            </Text>
+          ) : null}
           {error ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {error}

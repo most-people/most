@@ -127,6 +127,45 @@ export function normalizeHiddenConversations(value: unknown): string[] {
   ]
 }
 
+/**
+ * What this device saved about conversations (drafts, read marks, blocked
+ * people, hidden groups), keyed by node and address, with the entries of
+ * `guest` also given to `account`. What the account has already stays.
+ */
+export function copyConversations(
+  records: Record<string, unknown>,
+  guest: string,
+  account: string
+) {
+  const next = { ...records }
+  for (const [key, value] of Object.entries(records)) {
+    if (!key.endsWith(`:${guest}`)) continue
+    const target = key.slice(0, -guest.length) + account
+    if (key.startsWith('state:')) {
+      const from = normalizeConversationState(value)
+      const to = normalizeConversationState(records[target])
+      next[target] = {
+        drafts: { ...from.drafts, ...to.drafts },
+        readAt: { ...from.readAt, ...to.readAt },
+        blocked: { ...from.blocked, ...to.blocked },
+      }
+    } else {
+      next[target] ??= normalizeHiddenConversations(value)
+    }
+  }
+  return next
+}
+
+/** The same records without those of `address`. */
+export function dropConversations(
+  records: Record<string, unknown>,
+  address: string
+) {
+  return Object.fromEntries(
+    Object.entries(records).filter(([key]) => !key.endsWith(`:${address}`))
+  )
+}
+
 export function getRemainingHiddenConversations(
   hidden: string[],
   messages: Record<string, ChatMessage[]>,

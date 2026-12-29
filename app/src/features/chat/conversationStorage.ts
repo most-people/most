@@ -1,5 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy'
 import {
+  copyConversations,
+  dropConversations,
   normalizeConversationState,
   normalizeHiddenConversations,
   type ConversationState,
@@ -8,13 +10,19 @@ import {
 let writeQueue: Promise<void> = Promise.resolve()
 
 function writeState(scope: string, value: unknown) {
+  return updateState(state => ({ ...state, [scope]: value }))
+}
+
+function updateState(
+  change: (state: Record<string, unknown>) => Record<string, unknown>
+) {
   const operation = writeQueue
     .catch(() => {})
     .then(async () => {
       const state = await readState()
       await FileSystem.writeAsStringAsync(
         stateUri(),
-        JSON.stringify({ ...state, [scope]: value })
+        JSON.stringify(change(state))
       )
     })
   writeQueue = operation
@@ -62,4 +70,13 @@ export async function saveConversationState(
   state: ConversationState
 ) {
   await writeState(`state:${scope}`, normalizeConversationState(state))
+}
+
+/** See copyConversations; run before the guest signs in to the account. */
+export async function copyGuestConversations(guest: string, account: string) {
+  await updateState(state => copyConversations(state, guest, account))
+}
+
+export async function removeConversations(address: string) {
+  await updateState(state => dropConversations(state, address))
 }

@@ -248,6 +248,84 @@ describe('engine account state sync', () => {
     assert.equal(channelOf(first, 'shared-room')?.remark, 'work')
   })
 
+  it('merges a guest without overriding what the account already has', async t => {
+    const GUEST = `0x${'9e'.repeat(20)}`
+    const fx = await fixture(t)
+    const first = await fx.engine()
+    const second = await fx.engine('second')
+    const account = { ownerAddress: ADDRESS, displayName: 'Alice' }
+    const guest = { ownerAddress: GUEST, displayName: 'Guest' }
+    const published = (engine, id, deleted = false) =>
+      engine
+        .listAccountSyncEntries(ADDRESS, { kind: 'channel' })
+        .some(entry => entry.data?.channelId === id) !== deleted
+
+    // The account's other device: one group with a remark, one left group.
+    await first.registerAccountSync(ADDRESS, syncKey)
+    const shared = await first.createChannel('shared-room', 'group', account)
+    first.setChannelRemark(shared.channelKey, 'work', account)
+    const left = await first.createChannel('left-room', 'group', account)
+    await waitFor(() => published(first, 'left-room'), 'the group to publish')
+    await first.leaveChannel(left.channelKey, account)
+    await waitFor(() => published(first, 'left-room', true), 'the leave')
+    await waitFor(() => published(first, 'shared-room'), 'the shared group')
+
+    for (const name of ['shared-room', 'left-room', 'guest-room']) {
+      const { channelKey } = await second.createChannel(name, 'group', guest)
+      second.setChannelRemark(channelKey, 'guest remark', guest)
+      second.setChannelPinned(channelKey, true, guest)
+    }
+    const file = await second.publishFile(
+      Buffer.from('guest file'),
+      'guest.txt',
+      guest
+    )
+    // Same name, other content: the guest's file is renamed, not refused.
+    await second.publishFile(Buffer.from('mine'), 'guest.txt', account)
+
+    // The other device's log arrives only after the merge.
+    await second.registerAccountSync(ADDRESS, syncKey)
+    assert.deepEqual(await second.mergeGuestData(GUEST, ADDRESS), {
+      groups: 3,
+      files: 1,
+    })
+    assert.deepEqual(await second.mergeGuestData(GUEST, ADDRESS), {
+      groups: 0,
+      files: 0,
+    })
+    assert.deepEqual(second.listChannels(guest), [])
+    assert.deepEqual(second.listPublishedFiles(guest), [])
+    await waitFor(() => published(second, 'guest-room'), 'the merged group')
+    fx.connect(first, second)
+
+    await waitFor(
+      () =>
+        [first, second].every(
+          engine =>
+            engine.listChannels(account).length === 3 &&
+            channelOf(engine, 'shared-room')?.remark === 'work' &&
+            channelOf(engine, 'left-room')?.remark === 'guest remark' &&
+            channelOf(engine, 'guest-room')?.pinned === true
+        ),
+      'both devices to agree on the merged groups'
+    )
+    await waitFor(
+      () =>
+        first
+          .listPublishedFiles(account)
+          .some(item => item.cid === file.cid && item.fileName.includes('(1)')),
+      'the guest file in the list of the other device'
+    )
+
+    // A leave after the merge is a real one.
+    await first.leaveChannel(shared.channelKey, account)
+    await first.leaveChannel(channelOf(first, 'guest-room').channelKey, account)
+    await waitFor(
+      () => second.listChannels(account).length === 1,
+      'the second device to follow the leaves'
+    )
+  })
+
   it('propagates the profile and file metadata but not file content', async t => {
     const { first, second } = await pair(t)
     first.saveUserProfile(ADDRESS, { displayName: 'Alice Renamed' })

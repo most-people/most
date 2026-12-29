@@ -6,6 +6,8 @@ import {
   channelLabel,
   channelShareText,
   addJoinedChannel,
+  copyConversations,
+  dropConversations,
   getJoinedChannels,
   normalizeHiddenConversations,
   normalizeConversationState,
@@ -399,4 +401,34 @@ test('blocked authors are hidden locally and can be unblocked', () => {
   const unblocked = unblockAuthor(state, address)
   assert.deepEqual(unblocked.blocked, {})
   assert.equal(unblockAuthor(unblocked, address), unblocked)
+})
+
+test('signing in carries a guest’s blocks and read marks to the account', () => {
+  const guest = `0x${'9e'.repeat(20)}`
+  const account = `0x${'a1'.repeat(20)}`
+  const records = {
+    [`state:/data:${guest}`]: {
+      drafts: { team: 'guest draft', other: 'only guest' },
+      readAt: { team: 5 },
+      blocked: { '0xbad': 'Bad' },
+    },
+    [`/data:${guest}`]: ['hidden'],
+    [`state:/data:${account}`]: {
+      drafts: { team: 'account draft' },
+      readAt: {},
+      blocked: {},
+    },
+    [`state:/data:0xother`]: { drafts: { team: 'someone else' } },
+  }
+  const copied = copyConversations(records, guest, account)
+  assert.deepEqual(copied[`state:/data:${account}`], {
+    drafts: { team: 'account draft', other: 'only guest' },
+    readAt: { team: 5 },
+    blocked: { '0xbad': 'Bad' },
+  })
+  assert.deepEqual(copied[`/data:${account}`], ['hidden'])
+  assert.deepEqual(
+    Object.keys(dropConversations(copied, guest)).sort(),
+    [`/data:${account}`, `state:/data:${account}`, 'state:/data:0xother'].sort()
+  )
 })

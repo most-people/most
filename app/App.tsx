@@ -216,6 +216,7 @@ function updateRootTabRoute(tab: RootTab, replace = false) {
 }
 
 function getWebNodeView(pathname: string) {
+  if (isLoginPath(pathname)) return 'login'
   if (pathname === '/transfer') return 'transfers'
   if (isConnectPath(pathname)) return 'status'
   return null
@@ -361,8 +362,7 @@ function MostBoxApp() {
             const client = coreRef.current
             if (!client) return
             setSigningOut(true)
-            // Web: signed out, the app shows /login/ on its own.
-            // Native: Me stays, now without an account.
+            // Me stays, now with a new guest.
             void client
               .signOut()
               .catch(error =>
@@ -408,14 +408,14 @@ function MostBoxApp() {
         ? getWebNodeView(window.location.pathname)
         : null) || 'me'
   )
-  // Native: the page that opened the sign-in page.
+  // Native: the page that opened the sign-in page; the web keeps its address
+  // in returnPathRef.
   const loginReturnRef = useRef<{ tab: RootTab; nodeView: typeof nodeView }>({
     tab: 'node',
     nodeView: 'me',
   })
   const [webPath, setWebPath] = useState(getWebPath)
-  // Main-app address the web connect/sign-in pages stood in for; opened again
-  // once the node is connected and signed in.
+  // Main-app address to open again after the web connect/sign-in pages.
   const returnPathRef = useRef('')
   const [openChannelRequest, setOpenChannelRequest] = useState<{
     channel: string
@@ -464,6 +464,7 @@ function MostBoxApp() {
   const nodeStatus = currentSnapshot.node.status
   const isNodeOnline = nodeStatus === 'ready'
   const isRemote = currentSnapshot.node.mode === 'remote'
+  const isGuest = currentSnapshot.node.guest === true
   const isReady =
     isNodeOnline && (!isRemote || currentSnapshot.node.authenticated === true)
   const { state: folderState, retry: retryFolderFiles } = useFolderFiles(
@@ -579,10 +580,10 @@ function MostBoxApp() {
         updateWebRoute(LOGIN_PATH, true)
       if (webGate === 'connect' && !isConnectPath(pathname))
         updateWebRoute(CONNECT_PATH, true)
-    } else if (isReady && isLoginPath(pathname)) {
+    } else if (isReady && !isGuest && isLoginPath(pathname)) {
       leaveWebGate()
     }
-  }, [webGate, isReady, webPath])
+  }, [webGate, isReady, isGuest, webPath])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -700,10 +701,16 @@ function MostBoxApp() {
   }
 
   const openLogin = () => {
-    // The web shows /login/ on its own while signed out, and phones without
-    // remote nodes have no accounts.
-    if (Platform.OS === 'web' || !PRODUCT_PROFILE.features.remoteNode) {
+    // Phones without remote nodes have no accounts.
+    if (!PRODUCT_PROFILE.features.remoteNode) {
       openNodeStatus()
+      return
+    }
+    if (Platform.OS === 'web') {
+      const { pathname, hash } = window.location
+      if (!isLoginPath(pathname) && !isConnectPath(pathname))
+        returnPathRef.current = pathname + hash
+      updateWebRoute(LOGIN_PATH)
       return
     }
     if (activeTab !== 'node' || nodeView !== 'login')
@@ -714,6 +721,10 @@ function MostBoxApp() {
 
   // Back to where signing in was asked for.
   const closeLogin = () => {
+    if (Platform.OS === 'web') {
+      leaveWebGate()
+      return
+    }
     setNodeView(loginReturnRef.current.nodeView)
     setActiveTab(loginReturnRef.current.tab)
   }
@@ -1816,7 +1827,7 @@ function MostBoxApp() {
                 blockedReason={
                   isRemote
                     ? 'quickSend.unavailable'
-                    : !currentSnapshot.node.userAddress
+                    : !currentSnapshot.node.userAddress || isGuest
                       ? 'quickSend.signedOut'
                       : null
                 }
@@ -1906,7 +1917,9 @@ function MostBoxApp() {
                 onOpenLanguage={openLanguageMenu}
                 onOpenAbout={() => setAboutOpen(true)}
                 onSignOut={
-                  currentSnapshot.node.username ? confirmSignOut : undefined
+                  currentSnapshot.node.username && !isGuest
+                    ? confirmSignOut
+                    : undefined
                 }
                 signingOut={signingOut}
                 notificationsEnabled={chatNotifications.enabled}
@@ -1959,7 +1972,8 @@ function MostBoxApp() {
                     : t('node.connection.local')
                 }
                 onChangeNode={openNodeStatus}
-                onSignedIn={closeLogin}
+                // The web leaves /login/ on its own once signed in.
+                onSignedIn={Platform.OS === 'web' ? undefined : closeLogin}
               />
             ) : Platform.OS === 'web' ? (
               <ConnectScreen
@@ -1993,7 +2007,7 @@ function MostBoxApp() {
           username={currentSnapshot.node.username}
           address={currentSnapshot.node.userAddress || ''}
           client={core}
-          deviceCert={core?.getIdentity?.()?.device.cert || ''}
+          deviceCert={isGuest ? '' : core?.getIdentity?.()?.device.cert || ''}
         />
         <AboutMostBox
           visible={aboutOpen}

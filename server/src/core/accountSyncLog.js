@@ -116,6 +116,9 @@ export function accountSyncTopics(syncKey) {
   }
 }
 
+/** `updatedAt` of an entry that any other entry for the record replaces. */
+const YIELDING_UPDATED_AT = 1
+
 function normalizeEntry(input) {
   const kind = String(input?.kind || '').trim()
   const id = String(input?.id || '').trim()
@@ -356,10 +359,24 @@ export class AccountSyncLog {
     )
   }
 
-  /** Appends an entry written by this device; `deleted` writes a tombstone. */
-  async append(addressInput, { kind, id, data = null, deleted = false }) {
+  /** The entry that won the merge for one record, tombstones included. */
+  current(addressInput, kind, id) {
+    return this.#requireAccount(addressInput).state.get(`${kind}:${id}`) || null
+  }
+
+  /**
+   * Appends an entry written by this device; `deleted` writes a tombstone.
+   * `yielding` writes one that loses to every entry the account already has,
+   * also those that arrive later: used for what a guest brought along.
+   */
+  async append(
+    addressInput,
+    { kind, id, data = null, deleted = false, yielding = false }
+  ) {
     const account = this.#requireAccount(addressInput)
-    const updatedAt = Math.max(this.#now(), account.maxUpdatedAt + 1)
+    const updatedAt = yielding
+      ? YIELDING_UPDATED_AT
+      : Math.max(this.#now(), account.maxUpdatedAt + 1)
     const envelope = sealAccountEntry(
       { kind, id, deviceId: account.deviceId, updatedAt, deleted, data },
       account.syncKey,

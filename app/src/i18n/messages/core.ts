@@ -240,6 +240,58 @@ export const coreMessages = {
     'zh-TW': '未登入 · 點擊登入',
     en: 'Not signed in · Tap to sign in',
   },
+  'guest.name': {
+    'zh-CN': '游客 {suffix}',
+    'zh-TW': '遊客 {suffix}',
+    en: 'Guest {suffix}',
+  },
+  'guest.warning': {
+    'zh-CN':
+      '你正在以游客身份使用。卸载或丢失设备后无法找回，登录账号可长期保留。',
+    'zh-TW':
+      '你正在以遊客身分使用。解除安裝或遺失裝置後無法找回，登入帳號可長期保留。',
+    en: 'You are using a guest identity. It cannot be recovered after uninstalling or losing this device. Sign in to an account to keep your data.',
+  },
+  'guest.warningWeb': {
+    'zh-CN':
+      '你正在以游客身份使用。清除浏览器数据后无法找回，登录账号可长期保留。',
+    'zh-TW':
+      '你正在以遊客身分使用。清除瀏覽器資料後無法找回，登入帳號可長期保留。',
+    en: 'You are using a guest identity. It cannot be recovered after clearing browser data. Sign in to an account to keep your data.',
+  },
+  'guest.merge': {
+    'zh-CN':
+      '将把 {groups} 个群、{files} 个文件并入此账号，合并后不能撤销。请确认这是你自己的账号。',
+    'zh-TW':
+      '將把 {groups} 個群、{files} 個檔案併入此帳號，合併後不能復原。請確認這是你自己的帳號。',
+    en: 'This moves your guest data into the account (groups: {groups}, files: {files}) and cannot be undone. Make sure the account is yours.',
+  },
+  'guest.mergeUnknown': {
+    'zh-CN':
+      '将把游客的群和文件并入此账号，合并后不能撤销。请确认这是你自己的账号。',
+    'zh-TW':
+      '將把遊客的群和檔案併入此帳號，合併後不能復原。請確認這是你自己的帳號。',
+    en: 'This moves your guest groups and files into the account and cannot be undone. Make sure the account is yours.',
+  },
+  'guest.mergeUnsupported': {
+    'zh-CN':
+      '此节点版本较旧，游客的群和文件还没有并入账号，数据仍保留在节点上。请升级节点后重新连接。',
+    'zh-TW':
+      '此節點版本較舊，遊客的群和檔案尚未併入帳號，資料仍保留在節點上。請升級節點後重新連線。',
+    en: 'This node is too old to move your guest groups and files into the account. They are still on the node: update it, then connect again.',
+  },
+  'guest.mergeFailed': {
+    'zh-CN':
+      '游客的群和文件还没有并入账号，数据没有丢失，下次连接此节点时会自动重试。',
+    'zh-TW':
+      '遊客的群和檔案尚未併入帳號，資料沒有遺失，下次連線此節點時會自動重試。',
+    en: 'Your guest groups and files are not in the account yet. Nothing was lost; it is tried again the next time you connect to this node.',
+  },
+  'me.loginExpired': {
+    'zh-CN': '登录已过期 · 点击重新登录',
+    'zh-TW': '登入已過期 · 點擊重新登入',
+    en: 'Sign-in expired · Tap to sign in again',
+  },
   'me.localIdentityOnly': {
     'zh-CN': '本地身份 · 点击查看详情',
     'zh-TW': '本機身分 · 點擊查看詳情',

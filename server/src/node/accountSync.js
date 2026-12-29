@@ -105,6 +105,10 @@ export class AccountSync extends EventEmitter {
     return this.#log.list(address, options)
   }
 
+  current(address, kind, id) {
+    return this.#log.current(address, kind, id)
+  }
+
   append(address, entry) {
     return this.#log.append(address, entry)
   }

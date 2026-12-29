@@ -25,6 +25,7 @@ export function requiresUserAuth(path) {
     path === '/api/p2p/pull' ||
     path === '/api/user/profile' ||
     path === '/api/user/sync' ||
+    path === '/api/user/merge-guest' ||
     path === '/api/move' ||
     path === '/api/folder/rename' ||
     path === '/api/folder/share' ||

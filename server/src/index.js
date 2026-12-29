@@ -2989,11 +2989,22 @@ export class MostBoxEngine extends EventEmitter {
     if (!address || !this.#accountSync?.has(address)) return
     const records = this.#toAccountSyncRecords(address)
     const published = this.#accountSync.getPublished(address)
+    const adopted = []
     let changed = false
     for (const [key, record] of records) {
       const hash = hashAccountSyncRecord(record)
       if (published.get(key) === hash) continue
       const [kind, ...rest] = key.split(':')
+      // 游客带来的群和文件：账号已有的设置保留；账号以前删掉或退出的重新加入。
+      const current =
+        !published.has(key) &&
+        this.#guestMergedAt(address, kind, rest.join(':'))
+          ? this.#accountSync.current(address, kind, rest.join(':'))
+          : undefined
+      if (current && !current.deleted) {
+        adopted.push(current)
+        continue
+      }
       // 首次发布的频道记录不带空的备注/置顶：否则新开启同步的节点会用空值
       // 覆盖其他设备上已有的设置（最后写入者胜出）。之后的变化仍显式发布，包括清空。
       const data =
@@ -3004,6 +3015,7 @@ export class MostBoxEngine extends EventEmitter {
         kind,
         id: rest.join(':'),
         data,
+        yielding: current === null,
       })
       published.set(key, hash)
       changed = true
@@ -3020,6 +3032,23 @@ export class MostBoxEngine extends EventEmitter {
       changed = true
     }
     if (changed) this.#accountSync.setPublished(address, published)
+    if (adopted.length > 0) {
+      await this.#applyAccountSyncChange({ address, changed: adopted }, true)
+    }
+  }
+
+  /** 游客把这个群或文件带入该账号的时间；不是游客带来的为 0。 */
+  #guestMergedAt(address, kind, id) {
+    const mergedAt =
+      kind === 'channel'
+        ? this.#channels.find(item => item.channelKey === id)?.mergedAt?.[
+            address
+          ]
+        : kind === 'file'
+          ? this.#getPublishedBucket(address).find(file => file.cid === id)
+              ?.mergedAt
+          : 0
+    return Number(mergedAt) || 0
   }
 
   /**
@@ -3027,12 +3056,12 @@ export class MostBoxEngine extends EventEmitter {
    * `user:metadata:updated`。逐条导入会让客户端为每条记录各刷新一次，几百条
    * 记录足以触发节点限流。
    */
-  async #applyAccountSyncChange({ address, changed }) {
+  async #applyAccountSyncChange({ address, changed }, includeOwn = false) {
     const localDevice = this.#accountSync?.deviceIdFor(address)
     // 同一批里同一条记录可能出现多次（来自不同设备），后出现的更新。
     const latest = new Map()
     for (const entry of changed) {
-      if (entry.deviceId === localDevice) continue
+      if (!includeOwn && entry.deviceId === localDevice) continue
       latest.set(`${entry.kind}:${entry.id}`, entry)
     }
 
@@ -3046,7 +3075,16 @@ export class MostBoxEngine extends EventEmitter {
     const files = []
     const removedFiles = new Set()
     let profile = null
+    const rejoined = []
     for (const [key, entry] of latest) {
+      if (
+        entry.deleted &&
+        entry.updatedAt <= this.#guestMergedAt(address, entry.kind, entry.id)
+      ) {
+        // 账号先删掉或退出，之后游客又带了回来。
+        rejoined.push(key)
+        continue
+      }
       if (entry.kind === 'channel') {
         const channel = this.#channels.find(
           item => item.channelKey === entry.id
@@ -3091,7 +3129,7 @@ export class MostBoxEngine extends EventEmitter {
       }
       applied.push(key)
     }
-    if (applied.length === 0) return
+    if (applied.length === 0 && rejoined.length === 0) return
 
     if (profile || files.length > 0 || channels.length > 0) {
       await this.#importAccountSyncRecord(
@@ -3122,7 +3160,9 @@ export class MostBoxEngine extends EventEmitter {
       if (record) published.set(key, hashAccountSyncRecord(record))
       else published.delete(key)
     }
+    for (const key of rejoined) published.delete(key)
     this.#accountSync.setPublished(address, published)
+    if (rejoined.length > 0) this.#scheduleAccountSyncReconcile([address])
   }
 
   #importAccountSyncRecord(address, parts, options = {}) {
@@ -3462,6 +3502,89 @@ export class MostBoxEngine extends EventEmitter {
       scope: 'profile',
     })
     return { ...profile }
+  }
+
+  /**
+   * Gives everything a guest has on this node to the account they signed in
+   * to: groups with remarks, pins and folds, and the file list. What the
+   * account has already keeps the account's settings. The guest's own records
+   * are removed. The caller has proven control of both addresses. Safe to
+   * repeat: a second run finds nothing left to move.
+   */
+  async mergeGuestData(guestInput, accountInput) {
+    this.#ensureInitialized()
+    const guest = normalizeOwnerAddress(guestInput)
+    const account = normalizeOwnerAddress(accountInput)
+    if (!guest || !account || guest === account) {
+      throw new ValidationError('two different owner addresses are required')
+    }
+    const mergedAt = Date.now()
+    const profile = this.#accountMetadata.profiles?.[account]
+
+    const channels = this.#channels.filter(channel =>
+      channelHasMember(channel, guest)
+    )
+    for (const channel of channels) {
+      const isNew = !channelHasMember(channel, account)
+      if (isNew) {
+        upsertChannelMember(channel, {
+          ownerAddress: account,
+          ...(profile
+            ? {
+                displayName: profile.displayName,
+                avatar: profile.avatar,
+                ...(hasOwnProperty(profile, 'tag') ? { tag: profile.tag } : {}),
+              }
+            : {}),
+        })
+        channel.mergedAt = { ...channel.mergedAt, [account]: mergedAt }
+        for (const field of ['remarks', 'pinnedBy', 'foldedBy']) {
+          if (!hasOwnProperty(channel[field], guest)) continue
+          channel[field] = {
+            ...channel[field],
+            [account]: channel[field][guest],
+          }
+        }
+      }
+    }
+    if (channels.length > 0) {
+      this.#removeUserFromChannels(guest)
+      this.#saveChannelsMetadata()
+    }
+
+    const files = this.#getPublishedBucket(guest)
+    if (files.length > 0) {
+      const target = this.#getPublishedBucket(account, true)
+      const known = new Set(target.map(file => file.cid))
+      for (const file of files) {
+        if (known.has(file.cid)) continue
+        target.push({
+          ...file,
+          fileName: this.#availableDisplayName(file.fileName, {
+            ownerAddress: account,
+          }),
+          mergedAt,
+        })
+      }
+      this.#setPublishedBucket(guest, [])
+      this.#savePublishedMetadata()
+    }
+
+    if (this.#accountMetadata.profiles?.[guest]) {
+      delete this.#accountMetadata.profiles[guest]
+      this.#saveAccountMetadata()
+    }
+    if (this.#accountSync.has(guest)) await this.#accountSync.unregister(guest)
+
+    for (const [scope, moved] of [
+      ['channels', channels.length],
+      ['files', files.length],
+    ]) {
+      if (moved > 0) {
+        this.emit('user:metadata:updated', { ownerAddress: account, scope })
+      }
+    }
+    return { groups: channels.length, files: files.length }
   }
 
   exportUserData(ownerAddressInput) {

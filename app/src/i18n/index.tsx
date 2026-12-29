@@ -73,6 +73,12 @@ async function readStoredLocale() {
   }
 }
 
+/** Names a guest in the chosen language, from the end of its address. */
+export async function loadGuestName() {
+  const locale = await readStoredLocale()
+  return (suffix: string) => translateMessage('guest.name', locale, { suffix })
+}
+
 async function persistLocale(locale: Locale) {
   if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
     try {

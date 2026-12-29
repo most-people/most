@@ -35,6 +35,7 @@ import type {
   ShareFolderInput,
   ShareFolderResult,
   NativeScryptRun,
+  GuestMerge,
   MobileIdentity,
   AccountSyncStatus,
   QuickSendInput,
@@ -365,6 +366,16 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       COMMANDS.ACCOUNT_SYNC_UNREGISTER,
       { address },
       [EVENTS.ACCOUNT_SYNC_STATE],
+      30000
+    )
+  }
+
+  async mergeGuest(merge: GuestMerge): Promise<void> {
+    await this.#ensureStarted()
+    await this.#request(
+      COMMANDS.GUEST_MERGE,
+      { account: merge.account },
+      [EVENTS.GUEST_MERGED],
       30000
     )
   }

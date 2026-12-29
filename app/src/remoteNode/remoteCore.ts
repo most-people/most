@@ -17,6 +17,8 @@ import type {
   InspectLinkInput,
   MobileCoreSnapshot,
   MobileHolding,
+  GuestMerge,
+  MobileChannel,
   MobileIdentity,
   MobileLogEntry,
   MobileTransfer,
@@ -575,6 +577,20 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
 
   async unregisterAccountSync(_address?: string) {
     await this.#requestJson('DELETE', '/api/user/sync')
+  }
+
+  async listChannels(): Promise<MobileChannel[]> {
+    const channels = await this.#requestJson('GET', '/api/channels')
+    return Array.isArray(channels) ? channels : []
+  }
+
+  async mergeGuest(merge: GuestMerge) {
+    await this.#requestJson('POST', '/api/user/merge-guest', {
+      guest: merge.guest,
+      signature: merge.signature,
+    })
+    await this.#refreshFiles()
+    this.#emit()
   }
 
   async #requestJson(

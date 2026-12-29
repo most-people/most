@@ -235,6 +235,12 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.GUEST_MERGE) {
+      const result = await getCore().mergeGuest(payload)
+      send(EVENTS.GUEST_MERGED, result, requestId)
+      return
+    }
+
     // Quick send (docs/protocol/v2/chat.md §8.4).
     const quickSendCommands = {
       [COMMANDS.QUICK_SEND_LIST]: () => getCore().listQuickSend(payload),

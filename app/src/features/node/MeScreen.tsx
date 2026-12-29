@@ -28,6 +28,7 @@ import {
   useThemePreference,
   type ThemePreference,
 } from '../../ui/theme'
+import { MostButton } from '../../ui/components'
 
 export type MeScreenProps = {
   snapshot: MobileCoreSnapshot
@@ -106,14 +107,38 @@ export function MeScreen({
           <Text style={styles.address}>
             {snapshot.node.userAddress ||
               t(
-                PRODUCT_PROFILE.features.remoteNode
-                  ? 'me.localIdentity'
-                  : 'me.localIdentityOnly'
+                snapshot.node.loginExpired
+                  ? 'me.loginExpired'
+                  : PRODUCT_PROFILE.features.remoteNode
+                    ? 'me.localIdentity'
+                    : 'me.localIdentityOnly'
               )}
           </Text>
         </View>
         <ChevronRight size={20} color={theme.colors.textMuted} />
       </Pressable>
+
+      {snapshot.node.guest ? (
+        <View style={[styles.group, styles.notice]}>
+          <Text style={styles.noticeText}>
+            {t(Platform.OS === 'web' ? 'guest.warningWeb' : 'guest.warning')}
+          </Text>
+          <MostButton onPress={onSignIn} variant="primary">
+            {t('node.account.signIn')}
+          </MostButton>
+        </View>
+      ) : null}
+      {snapshot.node.guestMergeError ? (
+        <View style={[styles.group, styles.notice]}>
+          <Text accessibilityRole="alert" style={styles.noticeText}>
+            {t(
+              snapshot.node.guestMergeError === 'unsupported'
+                ? 'guest.mergeUnsupported'
+                : 'guest.mergeFailed'
+            )}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.group}>
         <MeRow
@@ -338,6 +363,12 @@ function meStyles(theme: ReturnType<typeof useMostBoxTheme>) {
       borderRadius: 10,
       borderWidth: StyleSheet.hairlineWidth,
       overflow: 'hidden',
+    } as const,
+    notice: { gap: 12, padding: 16 } as const,
+    noticeText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 19,
     } as const,
     row: {
       alignItems: 'center',

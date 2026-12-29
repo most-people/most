@@ -27,6 +27,7 @@ export const COMMANDS = Object.freeze({
   DEV_SCRYPT_BENCHMARK: 'dev.scrypt.benchmark',
   IDENTITY_DERIVE: 'identity.derive',
   ACCOUNT_SYNC_REGISTER: 'account.sync.register',
+  GUEST_MERGE: 'guest.merge',
   ACCOUNT_SYNC_UNREGISTER: 'account.sync.unregister',
   ACCOUNT_SYNC_STATUS: 'account.sync.status',
   QUICK_SEND_LIST: 'quickSend.list',
@@ -65,6 +66,7 @@ export const EVENTS = Object.freeze({
   CHANNEL_VOICE: 'channel.voice',
   CHANNEL_VOICE_SENT: 'channel.voice.sent',
   ACCOUNT_SYNC_STATE: 'account.sync.state',
+  GUEST_MERGED: 'guest.merged',
   QUICK_SEND_RESULT: 'quickSend.result',
   /** Reply to a gomoku command, and pushed on every Gomoku state change. */
   GOMOKU_STATE: 'gomoku.state',

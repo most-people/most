@@ -20,6 +20,27 @@ export type MobileIdentity = {
   address: string
   syncKey: string
   device: { publicKey: string; secretKey: string; cert: string }
+  /**
+   * Set for a guest: an identity made on this device without a password. The
+   * private key stays here so its certificate can be renewed.
+   */
+  guest?: {
+    secret: string
+    /** Nodes that may hold data of this guest: LOCAL_NODE or a node URL. */
+    nodes: string[]
+  }
+}
+
+/**
+ * A guest's signed permission to give its data to one account. Kept until
+ * every node the guest used has moved it; the guest's key is gone by then.
+ */
+export type GuestMerge = {
+  guest: string
+  account: string
+  signature: string
+  /** Nodes still to do. */
+  nodes: string[]
 }
 
 export type RemoteNodeConfig = {
@@ -164,6 +185,12 @@ export type NodeState = {
   authenticated?: boolean
   userAddress?: string
   username?: string
+  /** The identity is a guest made on this device. */
+  guest?: boolean
+  /** An account was signed in here, but it needs its password again. */
+  loginExpired?: boolean
+  /** Why the guest's data is not in the account yet on this node. */
+  guestMergeError?: 'unsupported' | 'failed'
   /** Device certificate expiry and when to remind about renewal (ms). */
   deviceCertExpiresAt?: number
   deviceCertRenewAt?: number
@@ -396,6 +423,8 @@ export type MostBoxMobileCore = {
   ) => Promise<void>
   unregisterAccountSync: (address: string) => Promise<void>
   getAccountSyncStatus: (address: string) => Promise<AccountSyncStatus>
+  /** Gives the guest's data on this node to the signed-in account. */
+  mergeGuest: (merge: GuestMerge) => Promise<void>
 }
 
 export type MostBoxMobileClient = MostBoxMobileCore & {

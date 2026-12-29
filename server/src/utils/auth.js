@@ -1,5 +1,6 @@
 import { HDNodeWallet, decodeBase64, encodeBase64, verifyMessage } from 'ethers'
 import nacl from 'tweetnacl'
+import { buildGuestMergeMessage } from '../core/guestMerge.js'
 import { normalizeAddress } from '../core/shared.js'
 import { mostMnemonic } from './mostWallet.js'
 
@@ -210,6 +211,22 @@ export function verifyDeviceCert(
     return { ok: true, address, devicePublicKey, expiresAt }
   } catch {
     return { ok: false, error: 'Invalid device certificate' }
+  }
+}
+
+/** True when `signature` is `guest` handing its data to `account`. */
+export function verifyGuestMerge({ guest, account, signature }) {
+  const from = normalizeAddress(guest)
+  const to = normalizeAddress(account)
+  if (!from || !to || from === to) return false
+  try {
+    return (
+      normalizeAddress(
+        verifyMessage(buildGuestMergeMessage(from, to), signature)
+      ) === from
+    )
+  } catch {
+    return false
   }
 }
 

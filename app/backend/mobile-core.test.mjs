@@ -1256,6 +1256,71 @@ describe('mobile accounts sharing one phone', () => {
     assert.deepEqual(names(core).channels, [])
   })
 
+  it('hands everything a guest has to the account they sign in to', async t => {
+    const { core, storagePath } = await startCore(t, 'mostbox-guest-merge-')
+    await core.registerAccountSync(alice)
+    await core.createChannel({ name: 'shared-group' })
+    await core.setChannelRemark({ name: 'shared-group', remark: 'by alice' })
+    // Alice leaves this one; the guest joins it again below.
+    await core.createChannel({ name: 'left-group' })
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    await core.leaveChannel({ name: 'left-group' })
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    assert.equal((await publishedKeys(storagePath, alice)).length, 1)
+    await core.unregisterAccountSync({})
+    assert.deepEqual(names(core).channels, [])
+
+    for (const name of ['guest-group', 'shared-group', 'left-group']) {
+      await core.createChannel({ name })
+      await core.setChannelRemark({ name, remark: `guest ${name}` })
+    }
+    await core.setChannelPinned({ name: 'guest-group', pinned: true })
+    await core.publishFile({
+      name: 'guest.txt',
+      contentBase64: text('from the guest'),
+    })
+
+    await core.registerAccountSync(alice)
+    assert.deepEqual(await core.mergeGuest({ account: alice.address }), {
+      groups: 3,
+      files: 1,
+    })
+    const remarks = () =>
+      Object.fromEntries(
+        core.getSnapshot().channels.map(item => [item.channelId, item.remark])
+      )
+    const merged = {
+      'guest-group': 'guest guest-group',
+      'shared-group': 'by alice',
+      'left-group': 'guest left-group',
+    }
+    assert.deepEqual(remarks(), merged)
+    assert.equal((await publishedKeys(storagePath, alice)).length, 4)
+
+    // Nothing is left for a second run or the next guest.
+    assert.deepEqual(await core.mergeGuest({ account: alice.address }), {
+      groups: 0,
+      files: 0,
+    })
+    await core.unregisterAccountSync({})
+    const empty = { files: [], channels: [], transfers: [] }
+    assert.deepEqual(names(core), empty)
+    await core.registerAccountSync(alice)
+    assert.deepEqual(names(core).files, ['guest.txt'])
+    assert.deepEqual(names(core).transfers, ['guest.txt'])
+    assert.deepEqual(remarks(), merged)
+  })
+
+  it('merges a guest for an account that is not signed in', async t => {
+    const { core } = await startCore(t, 'mostbox-guest-merge-later-')
+    await core.createChannel({ name: 'guest-group' })
+    await core.mergeGuest({ account: alice.address })
+    assert.deepEqual(names(core).channels, [])
+    await core.registerAccountSync(alice)
+    assert.deepEqual(names(core).channels, ['guest-group'])
+    await assert.rejects(core.mergeGuest({ account: '' }), /valid account/)
+  })
+
   it('gives records of older versions to the account signed in', async t => {
     const { core, storagePath } = await startCore(t, 'mostbox-legacy-items-')
     await core.registerAccountSync(alice)

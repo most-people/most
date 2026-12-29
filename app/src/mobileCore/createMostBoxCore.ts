@@ -14,5 +14,6 @@ export function createMostBoxCore({
     bundle: backendBundle,
     storagePath,
     remoteEnabled: PRODUCT_PROFILE.features.remoteNode,
+    guests: PRODUCT_PROFILE.features.chat,
   })
 }

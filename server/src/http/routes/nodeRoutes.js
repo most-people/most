@@ -1,6 +1,7 @@
 import { normalizeAddress } from '../../core/shared.js'
 import { evaluateStorageLimits } from '../../node/config.js'
 import { PersistenceError } from '../../utils/errors.js'
+import { verifyGuestMerge } from '../../utils/auth.js'
 import {
   isLoopbackRemoteAddress,
   isPublicListenHost,
@@ -355,6 +356,26 @@ export function registerNodeRoutes(
     try {
       const status = await engine.unregisterAccountSync(c.get('userAddress'))
       return c.json({ success: true, status })
+    } catch (err) {
+      return errorJson(c, err)
+    }
+  })
+
+  // The request proves the account; the body carries the guest's approval,
+  // which names that account, so nobody can claim someone else's data.
+  app.post('/api/user/merge-guest', async c => {
+    try {
+      const body = await c.req.json()
+      const account = c.get('userAddress')
+      const { guest, signature } = body || {}
+      if (!verifyGuestMerge({ guest, account, signature })) {
+        return c.json(
+          { error: 'Invalid guest approval', code: 'INVALID_GUEST_APPROVAL' },
+          403
+        )
+      }
+      const result = await engine.mergeGuestData(guest, account)
+      return c.json({ success: true, ...result })
     } catch (err) {
       return errorJson(c, err)
     }

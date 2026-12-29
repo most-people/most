@@ -778,14 +778,14 @@ export const nodeMessages = {
     en: 'Signing out',
   },
   'node.account.signOutConfirmTitle': {
-    'zh-CN': '退出远程节点账号？',
-    'zh-TW': '登出遠端節點帳號？',
-    en: 'Sign out of the remote node?',
+    'zh-CN': '退出登录？',
+    'zh-TW': '登出？',
+    en: 'Sign out?',
   },
   'node.account.signOutConfirmBody': {
-    'zh-CN': '退出后需要重新登录才能继续使用受保护的节点操作。',
-    'zh-TW': '登出後需要重新登入才能繼續使用受保護的節點操作。',
-    en: 'You will need to sign in again to use protected node operations.',
+    'zh-CN': '退出后会换成新的游客身份，看不到此账号的群和文件。',
+    'zh-TW': '登出後會換成新的遊客身分，看不到此帳號的群和檔案。',
+    en: 'You continue as a new guest and no longer see this account’s groups and files.',
   },
   'node.account.required': {
     'zh-CN': '登录后可使用远程文件',
