@@ -45,6 +45,15 @@ export function getAttachmentState(
   return { status, holding: undefined, transfer }
 }
 
+/** The core counts connecting as the first percents; no byte has arrived yet. */
+export function isFindingSender(transfer?: MobileTransfer) {
+  return (
+    !transfer ||
+    (!transfer.phase &&
+      /^(?:Connecting|Finding|Waiting)/.test(transfer.message))
+  )
+}
+
 export function formatAttachmentSize(size: number) {
   if (size < 1024) return `${size} B`
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`

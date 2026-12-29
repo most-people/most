@@ -41,6 +41,7 @@ import { PRODUCT_PROFILE } from '../../product/productProfile'
 import {
   formatAttachmentSize,
   getAttachmentState,
+  isFindingSender,
 } from '../chat/attachmentModel'
 import { BubbleMenu } from '../chat/BubbleMenu'
 import type { Rect } from '../chat/bubbleMenuPosition'
@@ -376,9 +377,11 @@ export function QuickSendScreen({
       !state || state.holding
         ? ''
         : running
-          ? t('chat.receivingAttachment', {
-              progress: Math.round(state.transfer?.progress || 0),
-            })
+          ? isFindingSender(state.transfer)
+            ? t('chat.findingSender')
+            : t('chat.receivingAttachment', {
+                progress: Math.round(state.transfer?.progress || 0),
+              })
           : t(
               state.status === 'failed'
                 ? 'chat.retryAttachment'

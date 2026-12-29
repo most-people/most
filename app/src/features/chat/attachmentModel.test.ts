@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getAttachmentState, getMessageAttachment } from './attachmentModel'
+import {
+  getAttachmentState,
+  getMessageAttachment,
+  isFindingSender,
+} from './attachmentModel'
 import type { MobileHolding, MobileTransfer } from '../../mobileCore/types'
 
 const CID = 'bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e'
@@ -81,4 +85,16 @@ test('shows active download progress and retries failures instead of duplicate d
     getAttachmentState(CID, [], [{ ...download, status: 'completed' }]).status,
     'ready'
   )
+})
+
+test('no percentage is shown before the sender is found', () => {
+  const at = (message: string, phase?: MobileTransfer['phase']) =>
+    isFindingSender({ message, phase, progress: 15 } as MobileTransfer)
+  assert.equal(isFindingSender(), true)
+  assert.equal(at('Connecting to CID topic'), true)
+  assert.equal(at('Waiting for seeds (54s)'), true)
+  assert.equal(at('Finding peers (54s)'), true)
+  assert.equal(at('Downloading file', 'downloading'), false)
+  assert.equal(at('Resuming downloaded bytes', 'downloading'), false)
+  assert.equal(at('Verifying CID', 'verifying'), false)
 })

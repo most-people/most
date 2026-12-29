@@ -414,6 +414,11 @@ export const chatMessages = {
     'zh-TW': '接收檔案',
     en: 'Receive file',
   },
+  'chat.findingSender': {
+    'zh-CN': '正在寻找发送方…',
+    'zh-TW': '正在尋找傳送方…',
+    en: 'Looking for the sender…',
+  },
   'chat.receivingAttachment': {
     'zh-CN': '接收中 {progress}%',
     'zh-TW': '接收中 {progress}%',

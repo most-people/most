@@ -107,6 +107,7 @@ import type {
 import {
   formatAttachmentSize,
   getAttachmentState,
+  isFindingSender,
   getMessageAttachment,
 } from './attachmentModel'
 import { useI18n } from '../../i18n'
@@ -2085,7 +2086,9 @@ export function ChatScreen({
                   state?.status === 'available'
                     ? 'chat.openAttachment'
                     : state?.status === 'running'
-                      ? 'chat.receivingAttachment'
+                      ? isFindingSender(state.transfer)
+                        ? 'chat.findingSender'
+                        : 'chat.receivingAttachment'
                       : state?.status === 'failed'
                         ? 'chat.retryAttachment'
                         : 'chat.receiveAttachment'
