@@ -12,6 +12,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- Desktop and nodes: with "Keep all my files on this device" on, different files that share a name are now all kept. Before, they failed every 10 minutes and were never stored on the device.
 - Nodes: saving settings no longer fails with a missing folder error when the current data folder has not been created yet.
 - Web: opening the site while an update is being published no longer leaves a blank page that stays for hours; reloading is enough.
 

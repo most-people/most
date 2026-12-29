@@ -308,3 +308,74 @@ it(
     await waitFor(hasGroup, 'the restarted phone to apply the entry', 30000)
   }
 )
+
+it(
+  'keeps every file of the account when several share a name',
+  { timeout: 240000 },
+  async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-acct-x-'))
+    const testnet = await createTestnet(3)
+    const bootstrap = testnet.bootstrap
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+
+    const desktop = new MostBoxEngine({
+      dataPath: path.join(directory, 'desktop'),
+      bootstrap,
+    })
+    await desktop.start()
+    nodes.push(desktop)
+    const mobile = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options => new Hyperswarm({ ...options, bootstrap }),
+    })
+    await mobile.start()
+    nodes.push(mobile)
+    await mobile.registerAccountSync({ address: ADDRESS, syncKey })
+
+    // The phone lets different files share a name.
+    const cids = []
+    for (const content of ['first photo', 'second photo', 'third photo']) {
+      const { holding } = await mobile.publishFile({
+        contentBase64: Buffer.from(content).toString('base64'),
+        name: 'photo.txt',
+      })
+      cids.push(holding.cid)
+    }
+    await desktop.registerAccountSync(ADDRESS, syncKey, { keepAllFiles: true })
+    const files = () => desktop.exportUserData(ADDRESS).files
+    await waitFor(
+      () => files().length === cids.length,
+      'the file records to reach the desktop'
+    )
+    await waitFor(
+      () => desktop.getAccountSyncStatus(ADDRESS).missingFiles === 0,
+      'the desktop to keep every file',
+      30000
+    )
+    const held = desktop.listHoldings().map(item => item.cid)
+    assert.deepEqual(
+      cids.filter(cid => !held.includes(cid)),
+      []
+    )
+    // Downloading does not rename the account's files.
+    assert.deepEqual(
+      files()
+        .map(file => [file.cid, file.fileName])
+        .sort(),
+      cids.map(cid => [cid, 'photo.txt']).sort()
+    )
+
+    // Other content still cannot be added under a name in use.
+    const other = path.join(directory, 'other.txt')
+    fs.writeFileSync(other, 'not in the account yet')
+    await assert.rejects(
+      desktop.publishFile(other, 'photo.txt', { ownerAddress: ADDRESS }),
+      /同名文件/
+    )
+  }
+)

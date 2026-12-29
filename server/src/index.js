@@ -6678,6 +6678,18 @@ export class MostBoxEngine extends EventEmitter {
     const files = this.#getPublishedBucket(ownerAddress)
     const folder = getDisplayPathFolder(safeFileName)
     const baseName = getPathBaseName(safeFileName)
+    // Files synced from other devices may share a name. One already listed
+    // under this name adds no conflict, so its content can still be fetched.
+    if (
+      options.excludeCid &&
+      files.some(
+        file =>
+          file.cid === options.excludeCid &&
+          sanitizeFilename(file.fileName) === safeFileName
+      )
+    ) {
+      return false
+    }
     return files.some(file => {
       if (options.excludeCid && file.cid === options.excludeCid) {
         return false
