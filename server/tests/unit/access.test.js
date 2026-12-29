@@ -27,6 +27,8 @@ describe('HTTP access boundary', () => {
       'http://127.0.0.1:2020',
       'http://localhost:2021',
       'http://127.0.0.1:2021',
+      'http://localhost:2022',
+      'http://127.0.0.1:2022',
       'https://most.box',
     ]) {
       assert.equal(isAllowedRequestOrigin(origin, origins), true)
