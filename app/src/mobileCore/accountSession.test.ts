@@ -8,9 +8,10 @@ import {
   readStoredIdentity,
 } from '../remoteNode/identity'
 import {
-  verifyDeviceCert,
-  verifyGuestMerge,
-} from '../../../server/src/utils/auth.js'
+  recoverPersonalSignAddress,
+  verifyDeviceCertP2P,
+} from '../../backend/device-cert.mjs'
+import { buildGuestMergeMessage } from '../../../server/src/core/guestMerge.js'
 import { AccountSession, LOCAL_NODE } from './accountSession'
 import type { GuestMerge, MobileIdentity } from './types'
 
@@ -85,7 +86,10 @@ describe('account session', () => {
       first.identity.username,
       `Guest ${first.identity.address.slice(-4).toLowerCase()}`
     )
-    assert.equal(verifyDeviceCert(first.identity.device.cert).ok, true)
+    const cert = verifyDeviceCertP2P(first.identity.device.cert)
+    assert.equal(cert.ok, true)
+    assert.equal(cert.address, first.identity.address.toLowerCase())
+    assert.equal(isUsableDevice(first.identity.device), true)
     const second = await device.start()
     assert.deepEqual(second.identity, first.identity)
     assert.equal(device.secrets, 1)
@@ -145,9 +149,14 @@ describe('account session', () => {
     const saved = device.saved.identity + device.saved.merges
     assert.equal(saved.includes(guest.guest!.secret.slice(2)), false)
     assert.equal(saved.includes(guest.device.secretKey), false)
-    assert.equal(verifyGuestMerge(merge), true)
+    const signerFor = (accountAddress: string) =>
+      recoverPersonalSignAddress(
+        buildGuestMergeMessage(merge.guest, accountAddress),
+        merge.signature
+      )
+    assert.equal(signerFor(merge.account), guest.address.toLowerCase())
     const bob = (await account('bob')).address
-    assert.equal(verifyGuestMerge({ ...merge, account: bob }), false)
+    assert.notEqual(signerFor(bob), guest.address.toLowerCase())
   })
 
   it('stays a guest when saving the sign-in fails', async () => {
