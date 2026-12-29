@@ -4,7 +4,7 @@ name: Docker test
 on:
   workflow_call:
   push:
-    branches: [main, pre, feat/store-packaging]
+    branches: [main, feat/store-packaging]
     paths:
       - Dockerfile
       - .dockerignore

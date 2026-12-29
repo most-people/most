@@ -1,10 +1,10 @@
 name: macOS build
 
 # Builds, signs, notarizes and verifies the DMGs without publishing them.
-# release.yml calls the same job, so a pre run tests the real release path.
+# release.yml calls the same job, so a run on main tests the real release path.
 on:
   push:
-    branches: [pre]
+    branches: [main]
     paths:
       - '.github/workflows/mac-build.yml'
       - 'packaging/mac/**'
