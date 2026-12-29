@@ -333,6 +333,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       cid: parsed.cid,
       link: input.link,
       ...(selectedFiles ? { selectedFiles } : {}),
+      ...(input.automatic ? { automatic: true } : {}),
       progress: 0,
       message: 'Starting remote download',
     }
@@ -702,6 +703,12 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       .filter((transfer): transfer is MobileTransfer => transfer !== null)
     const remoteIds = new Set(remoteTransfers.map(transfer => transfer.id))
     this.#activeRemoteTaskIds = remoteIds
+    for (const transfer of remoteTransfers) {
+      // The node does not know which downloads the app started by itself.
+      transfer.automatic = this.#snapshot.transfers.find(
+        item => item.id === transfer.id
+      )?.automatic
+    }
     this.#snapshot.transfers = [
       ...remoteTransfers,
       ...this.#snapshot.transfers.filter(

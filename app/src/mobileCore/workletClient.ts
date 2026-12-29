@@ -449,7 +449,11 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     await this.#ensureStarted()
     const result = await this.#request(
       COMMANDS.FILE_DOWNLOAD,
-      { link: input.link, selectedFiles: input.selectedFiles },
+      {
+        link: input.link,
+        selectedFiles: input.selectedFiles,
+        automatic: input.automatic,
+      },
       [EVENTS.DOWNLOAD_SUCCESS],
       getDownloadTimeout(input)
     )

@@ -1,11 +1,13 @@
 import type { MobileCoreSnapshot, RemoteNodeConfig } from './types'
 
+/** Transfers the user started and has to finish or cancel first. */
 export function hasActiveTransfers(snapshot: MobileCoreSnapshot) {
   return snapshot.transfers.some(
     transfer =>
-      transfer.status === 'queued' ||
-      transfer.status === 'running' ||
-      transfer.status === 'waitingCore'
+      !transfer.automatic &&
+      (transfer.status === 'queued' ||
+        transfer.status === 'running' ||
+        transfer.status === 'waitingCore')
   )
 }
 

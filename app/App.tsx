@@ -349,6 +349,7 @@ function MostBoxApp() {
   const { alert, toast } = useFeedback()
   const mailText = useMailText()
   const [signingOut, setSigningOut] = useState(false)
+  const autoReceiveRound = useRef(0)
   const confirmSignOut = () => {
     alert(
       t('node.account.signOutConfirmTitle'),
@@ -362,6 +363,8 @@ function MostBoxApp() {
             const client = coreRef.current
             if (!client) return
             setSigningOut(true)
+            // Attachments still waiting would go to the new guest.
+            autoReceiveRound.current += 1
             // Me stays, now with a new guest.
             void client
               .signOut()
@@ -1212,8 +1215,13 @@ function MostBoxApp() {
   const handleAutoReceiveAttachment = useCallback(
     (attachment: ChatAttachment) => {
       const intent = inspectReceiveLink(attachment.link)
+      const round = autoReceiveRound.current
       autoReceiveQueue.current = autoReceiveQueue.current
-        .then(() => core.downloadLink({ link: intent.link }))
+        .then(() =>
+          round === autoReceiveRound.current
+            ? core.downloadLink({ link: intent.link, automatic: true })
+            : null
+        )
         .then(
           () => {},
           () => {}

@@ -100,6 +100,8 @@ export type MobileTransfer = {
   selectedFiles?: FolderFileRef[]
   /** Chosen folder files that had no online seeder. */
   unavailablePaths?: string[]
+  /** Started by the app, not by a tap. */
+  automatic?: boolean
   progress: number
   message: string
 }
@@ -289,6 +291,8 @@ export type FolderFile = FolderFileRef & {
 export type DownloadLinkInput = {
   link: string
   selectedFiles?: FolderFileRef[]
+  /** Started by the app, not by a tap: never keeps the user from leaving. */
+  automatic?: boolean
 }
 
 export type InspectLinkInput = {
