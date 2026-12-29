@@ -704,10 +704,12 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     const remoteIds = new Set(remoteTransfers.map(transfer => transfer.id))
     this.#activeRemoteTaskIds = remoteIds
     for (const transfer of remoteTransfers) {
-      // The node does not know which downloads the app started by itself.
-      transfer.automatic = this.#snapshot.transfers.find(
+      // Known only to the node: started before the app was restarted or on
+      // another device, and it goes on there without this one.
+      const known = this.#snapshot.transfers.find(
         item => item.id === transfer.id
-      )?.automatic
+      )
+      transfer.automatic = known ? known.automatic : true
     }
     this.#snapshot.transfers = [
       ...remoteTransfers,
