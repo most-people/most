@@ -23,7 +23,7 @@ export const zhCNAdminMessages = {
   'admin.error.clearLogs': '清空日志失败',
   'admin.error.exportDiagnostics': '导出诊断失败',
   'admin.error.clearUserData': '清除用户数据失败',
-  'admin.error.localDaemonDisconnected': '未连接本地 daemon',
+  'admin.error.localDaemonDisconnected': '还没有连接节点',
   'admin.error.readAccess': '无法读取节点管理权限',
   'admin.lanUnavailable.title': '节点管理只能在本机打开',
   'admin.lanUnavailable.desc':
@@ -154,7 +154,7 @@ export const zhTWAdminMessages = {
   'admin.error.clearLogs': '清空日誌失敗',
   'admin.error.exportDiagnostics': '匯出診斷失敗',
   'admin.error.clearUserData': '清除使用者資料失敗',
-  'admin.error.localDaemonDisconnected': '未連線本機 daemon',
+  'admin.error.localDaemonDisconnected': '尚未連線節點',
   'admin.error.readAccess': '無法讀取節點管理權限',
   'admin.lanUnavailable.title': '節點管理只能在本機開啟',
   'admin.lanUnavailable.desc':
@@ -285,7 +285,7 @@ export const enAdminMessages = {
   'admin.error.clearLogs': 'Failed to clear logs',
   'admin.error.exportDiagnostics': 'Failed to export diagnostics',
   'admin.error.clearUserData': 'Failed to clear user data',
-  'admin.error.localDaemonDisconnected': 'Local daemon is not connected',
+  'admin.error.localDaemonDisconnected': 'No node connected',
   'admin.error.readAccess': 'Failed to read node admin access',
   'admin.lanUnavailable.title': 'Node admin is local only',
   'admin.lanUnavailable.desc':

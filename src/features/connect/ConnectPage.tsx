@@ -181,11 +181,11 @@ export default function ConnectPage() {
     if (hasBackend !== false) return
     const controller = new AbortController()
     void (async () => {
-      if (!(await detectSameOriginNode(controller.signal))) return
       const locked = await needsNodePassword(
         window.location.origin,
         controller.signal
       )
+      if (!locked && !(await detectSameOriginNode(controller.signal))) return
       if (controller.signal.aborted) return
       setLocalNodeLocked(locked)
       setLocalNodeHost(window.location.host)

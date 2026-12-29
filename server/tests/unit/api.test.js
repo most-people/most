@@ -11,6 +11,7 @@ import {
   getApiErrorPayload,
   getBackendConnectionCandidates,
   getBackendUrlExport,
+  getLocalInviteConnection,
   getNodeHistoryExport,
   getRemoteInviteExport,
   getRemoteNodesExport,
@@ -240,15 +241,31 @@ describe('api browser helpers', () => {
       )
     })
 
-    it('does not attach an invite to local WebSocket URLs', async () => {
+    // A node with an administration password asks its own computer too.
+    it('keeps and sends the invite of a node on this computer', async () => {
       configureBackend({
-        url: 'http://127.0.0.1:1976',
+        url: 'http://localhost:1976',
         invite: 'invite-code',
       })
 
-      const url = new URL(await getAuthenticatedWebSocketUrl('/ws'))
+      assert.deepStrictEqual(getLocalInviteConnection(), {
+        url: 'http://localhost:1976',
+        invite: 'invite-code',
+      })
+      assert.strictEqual(
+        await getAuthenticatedWebSocketUrl('/ws'),
+        'ws://localhost:1976/ws?invite=invite-code'
+      )
 
-      assert.strictEqual(url.toString(), 'ws://127.0.0.1:1976/ws')
+      configureBackend({ url: 'http://localhost:1976', invite: '' })
+      assert.strictEqual(getLocalInviteConnection(), null)
+      assert.strictEqual(
+        await getAuthenticatedWebSocketUrl('/ws'),
+        'ws://localhost:1976/ws'
+      )
+
+      configureBackend({ url: 'https://node.example.com', invite: 'other' })
+      assert.strictEqual(getLocalInviteConnection(), null)
     })
   })
 

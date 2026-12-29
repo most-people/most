@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -436,7 +437,6 @@ function bindShutdownSignals({ engine, wssRef, serverInstanceRef }) {
 // --- 主函数 ---
 export async function main() {
   console.log('[MostBox] Starting core daemon...')
-  cleanUploadTempDir()
 
   const configStore = createNodeConfigStore()
   const nodeLogger = createNodeLogger(configStore.configDir)
@@ -478,6 +478,8 @@ export async function main() {
   })
 
   await engine.start()
+  // Only now is it sure that no other running node is using these files.
+  cleanUploadTempDir()
   engineEvents.markReady()
   console.log('[MostBox] Engine ready')
   appRuntime.appendNodeLog({
@@ -509,9 +511,33 @@ export async function main() {
     cleanupWsSubscriptions: appRuntime.cleanupWsSubscriptions,
   })
 
+  try {
+    await once(serverInstanceRef.current, 'listening')
+  } catch (err) {
+    await engine.stop()
+    if (err.code !== 'EADDRINUSE') throw err
+    throw new Error(
+      `端口 ${port} 已被占用。MostBox 可能已经在运行，可直接打开 http://${getDisplayHost(host)}:${port}；否则请关闭占用该端口的程序后重试。\n` +
+        `Port ${port} is in use. MostBox may already be running: open http://${getDisplayHost(host)}:${port}. Otherwise close the program that uses the port and try again.`,
+      { cause: 'ALREADY_RUNNING' }
+    )
+  }
+
   bindShutdownSignals({ engine, wssRef, serverInstanceRef })
 
   return engine
+}
+
+/** Runs the daemon for the command line; a second start gets a plain message. */
+export function runFromCommandLine() {
+  main().catch(err => {
+    if (err.cause === 'ALREADY_RUNNING') {
+      console.error(`[MostBox] ${err.message}`)
+    } else {
+      console.error('[MostBox] Fatal error:', err)
+    }
+    process.exit(1)
+  })
 }
 
 // 仅在直接运行时执行 main（通过 node server/index.js 或 CLI）
@@ -519,9 +545,4 @@ const isMain =
   process.argv[1] &&
   (import.meta.url === new URL(process.argv[1], 'file://').href ||
     fileURLToPath(import.meta.url) === path.resolve(process.argv[1]))
-if (isMain) {
-  main().catch(err => {
-    console.error('[MostBox] Fatal error:', err)
-    process.exit(1)
-  })
-}
+if (isMain) runFromCommandLine()

@@ -335,6 +335,7 @@ if (!gotSingleInstanceLock) {
       })
     } catch (err) {
       console.error('[Electron] Failed to start server:', err)
+      dialog.showErrorBox('MostBox', err.message)
       isQuitting = true
       app.quit()
     }

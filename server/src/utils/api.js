@@ -261,10 +261,6 @@ export function isLocalBackendUrl(url) {
   }
 }
 
-function shouldAttachBackendInvite(url = getBackendUrl()) {
-  return Boolean(getBackendInvite()) && !isLocalBackendUrl(url)
-}
-
 function getAdminSessionKey(url) {
   return (
     ADMIN_SESSION_KEY + normalizeBackendUrl(url || getSameOriginBackendUrl())
@@ -331,7 +327,7 @@ function createApiInstance() {
         async ({ request }) => {
           const headers = new Headers(request.headers || {})
           const invite = getBackendInvite()
-          if (invite && shouldAttachBackendInvite(request.url)) {
+          if (invite) {
             headers.set('x-mostbox-invite', invite)
           }
           const adminToken = getAdminToken()
@@ -511,6 +507,16 @@ export function getRemoteInviteExport() {
   return getActiveRemoteNode()?.invite || ''
 }
 
+/**
+ * The chosen node when it runs on this computer and needs an invite, which is
+ * the case with an administration password; null otherwise.
+ */
+export function getLocalInviteConnection() {
+  const url = getConfiguredBackendUrl()
+  const invite = getBackendInvite()
+  return invite && isLocalBackendUrl(url) ? { url, invite } : null
+}
+
 export function getRemoteNodesExport() {
   return getRemoteNodes()
 }
@@ -528,7 +534,7 @@ export async function getApiRequestHeaders(method = 'GET', path = '/') {
   /** @type {Record<string, string>} */
   const headers = {}
   const invite = getBackendInvite()
-  if (invite && shouldAttachBackendInvite()) {
+  if (invite) {
     headers['x-mostbox-invite'] = invite
   }
   try {
@@ -556,7 +562,7 @@ export async function getAuthenticatedWebSocketUrl(
   const url = new URL(buildWebSocketUrl(base, path))
 
   const invite = getBackendInvite()
-  if (invite && shouldAttachBackendInvite(url.toString())) {
+  if (invite) {
     url.searchParams.set('invite', invite)
   }
   const adminToken = admin ? getAdminToken() : ''
