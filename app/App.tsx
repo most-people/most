@@ -841,6 +841,11 @@ function MostBoxApp() {
           allowsEditing: false,
           quality: 1,
           exif: false,
+          // iPhone photos are HEIC, which many Android phones and browsers
+          // cannot show: iOS hands them over as JPEG instead.
+          preferredAssetRepresentationMode:
+            ImagePicker.UIImagePickerPreferredAssetRepresentationMode
+              .Compatible,
         }
         const result =
           source === 'camera'

@@ -20,6 +20,7 @@ All notable changes to MostBox are documented in this file.
 ### Fixed
 
 - app.most.box: the connect page has a Disconnect button, like most.box.
+- iPhone: photos picked from the library are sent as JPEG, so they show in chats and Quick send on every device. Before, they went out as HEIC, which many Android phones and browsers cannot show. Files sent through Files stay as they are.
 - iPhone: the profile page, About MostBox, group sharing, full-screen pictures and voice rooms no longer lie under the status bar, where the back button could not be tapped.
 - Mobile: a file being received says that the sender is being looked for, instead of showing 15% while nobody is online.
 - Mobile: a chat picture, voice message or synced file being received no longer blocks signing out, signing in or switching nodes while it looks for a sender who is offline. Signing out stops these downloads.
