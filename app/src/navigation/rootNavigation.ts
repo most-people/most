@@ -49,6 +49,7 @@ export type RootBackAction =
   | 'closeDiscoverChild'
   | 'closeTransfers'
   | 'closeNodeStatus'
+  | 'closeLogin'
   | 'exit'
 
 export function getTabPressAction(
@@ -63,6 +64,7 @@ export function getRootBackAction(input: {
   downloadModalOpen: boolean
   transfersOpen?: boolean
   nodeStatusOpen?: boolean
+  loginOpen?: boolean
   filesLibraryOpen?: boolean
   languageModalOpen: boolean
   discoverRoute: 'home' | 'send' | 'games'
@@ -70,6 +72,7 @@ export function getRootBackAction(input: {
   if (input.languageModalOpen) return 'closeLanguage'
   if (input.downloadModalOpen) return 'closeReceive'
   if (input.transfersOpen) return 'closeTransfers'
+  if (input.loginOpen) return 'closeLogin'
   if (input.nodeStatusOpen) return 'closeNodeStatus'
   if (input.filesLibraryOpen) return 'closeFilesLibrary'
   if (input.activeTab === 'explore' && input.discoverRoute !== 'home') {

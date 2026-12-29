@@ -20,12 +20,22 @@ test('native store entry creates the profile-aware mobile node client', () => {
   assert.match(source, /remoteEnabled: PRODUCT_PROFILE\.features\.remoteNode/)
 })
 
-test('native node connection panel exposes profile-gated remote controls', () => {
-  const source = read('src/features/node/NodeConnectionPanel.tsx')
+test('native shares the web connect and sign-in pages, gated by profile', () => {
+  const appSource = read('App.tsx')
+  const nodeSource = read('src/features/node/NodeScreen.tsx')
+  const connectSource = read('src/features/node/ConnectScreen.tsx')
 
-  assert.match(source, /PRODUCT_PROFILE\.features\.remoteNode/)
-  assert.match(source, /client\.connectRemote/)
-  assert.match(source, /client\.signIn/)
+  assert.match(nodeSource, /<ConnectScreen\s[^>]*localNode/)
+  assert.match(appSource, /nodeView === 'login' \? \(\s+<LoginScreen/)
+  assert.match(
+    appSource,
+    /!PRODUCT_PROFILE\.features\.remoteNode\) \{\s+openNodeStatus/
+  )
+  assert.match(
+    connectSource,
+    /remoteEnabled = PRODUCT_PROFILE\.features\.remoteNode/
+  )
+  assert.match(connectSource, /\{remoteEnabled \? \(/)
 })
 
 test('native app configuration contains no remote identity storage plugin', () => {

@@ -1,7 +1,6 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -22,20 +21,14 @@ import type {
   MostBoxMobileClient,
 } from '../../mobileCore/types'
 import { getGlassSurfaceStyle } from '../../ui/components'
-import {
-  getFriendlyCoreError,
-  getFriendlyRemoteConnectionError,
-  usesAccessibilityLayout,
-} from '../../ui/presentation'
+import { usesAccessibilityLayout } from '../../ui/presentation'
 import {
   darkTheme,
   lightTheme,
   type MostBoxTheme,
   useMostBoxTheme,
 } from '../../ui/theme'
-import { NodeConnectionPanel } from './NodeConnectionPanel'
-import { NodeMetrics } from './NodeMetrics'
-import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
+import { ConnectScreen } from './ConnectScreen'
 import { ScryptBenchmarkPanel } from '../../devtools/ScryptBenchmarkPanel'
 import { BootstrapSection } from './BootstrapSection'
 import { RelaySection } from './RelaySection'
@@ -50,7 +43,6 @@ import { PRODUCT_PROFILE } from '../../product/productProfile'
 
 export type NodeScreenProps = {
   client: MostBoxMobileClient
-  reselectToken: number
   retryStartDisabled: boolean
   snapshot: MobileCoreSnapshot
   onOpenPrivacy: () => void | Promise<void>
@@ -58,6 +50,8 @@ export type NodeScreenProps = {
   onOpenAccountDeletion: () => void | Promise<void>
   onOpenTerms: () => void | Promise<void>
   onRetryStartCore: () => void | Promise<void>
+  onOpenUrl: (url: string) => void
+  onSignIn: () => void
 }
 
 const LOG_LEVEL_LABELS: Record<LogLevel, MessageKey> = {
@@ -104,7 +98,6 @@ function SectionTitle({
 
 export function NodeScreen({
   client,
-  reselectToken,
   retryStartDisabled,
   snapshot,
   onOpenPrivacy,
@@ -112,79 +105,37 @@ export function NodeScreen({
   onOpenAccountDeletion,
   onOpenTerms,
   onRetryStartCore,
+  onOpenUrl,
+  onSignIn,
 }: NodeScreenProps) {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const theme = useMostBoxTheme()
   const styles = nodeScreenStyles[theme.mode]
   const { fontScale } = useWindowDimensions()
   const accessibilityLayout = usesAccessibilityLayout(fontScale)
-  const scrollRef = useRef<ScrollView>(null)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const recentLogs = snapshot.logs.slice(0, 6)
   const pathEntries = connectionPathEntries(snapshot.node.connectionPaths)
   const isRemote = snapshot.node.mode === 'remote'
 
-  useEffect(() => {
-    if (reselectToken > 0) {
-      scrollRef.current?.scrollTo({ animated: true, y: 0 })
-    }
-  }, [reselectToken])
-
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      ref={scrollRef}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
+    <ConnectScreen
+      client={client}
+      snapshot={snapshot}
+      localNode
+      onConnected={() => {
+        if (client.getSnapshot().node.authenticated !== true) onSignIn()
+      }}
+      onContinue={
+        isRemote && !snapshot.node.authenticated ? onSignIn : undefined
+      }
+      onOpenUrl={onOpenUrl}
+      onRetry={() => void onRetryStartCore()}
+      retryDisabled={retryStartDisabled}
     >
-      <NodeConnectionPanel client={client} snapshot={snapshot} />
       <BackgroundServicePanel
-        localReady={
-          snapshot.node.mode !== 'remote' && snapshot.node.status === 'ready'
-        }
+        localReady={!isRemote && snapshot.node.status === 'ready'}
       />
-
-      <View style={styles.section}>
-        <SectionTitle
-          icon={<Radio size={18} color={theme.colors.accent} />}
-          title={t('node.section.status')}
-        />
-        <ConnectionStatusBar
-          node={snapshot.node}
-          chatConnected
-          hasChannels={false}
-          remote={isRemote}
-          flush
-        />
-        {snapshot.node.error ? (
-          <View
-            style={[
-              styles.errorBanner,
-              accessibilityLayout ? styles.errorBannerAccessibility : null,
-            ]}
-          >
-            <Text maxFontSizeMultiplier={2} style={styles.errorText}>
-              {isRemote
-                ? getFriendlyRemoteConnectionError(snapshot.node.error, locale)
-                : getFriendlyCoreError(snapshot.node.error, locale)}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: retryStartDisabled }}
-              disabled={retryStartDisabled}
-              onPress={onRetryStartCore}
-              style={({ pressed }) => [
-                styles.retryButton,
-                retryStartDisabled ? styles.disabled : null,
-                pressed ? styles.pressed : null,
-              ]}
-            >
-              <Text style={styles.retryText}>{t('common.retry')}</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <NodeMetrics snapshot={snapshot} />
-      </View>
 
       <View style={styles.section}>
         <Pressable
@@ -316,7 +267,7 @@ export function NodeScreen({
           ) : null}
         </View>
       </View>
-    </ScrollView>
+    </ConnectScreen>
   )
 }
 
@@ -357,15 +308,9 @@ function LinkRow({
 function createStyles(theme: MostBoxTheme) {
   const { colors, radii } = theme
   return StyleSheet.create({
-    content: {
-      flexGrow: 1,
-      gap: 16,
-      paddingBottom: 32,
-    },
     section: {
       ...getGlassSurfaceStyle(theme, 'subtle'),
       gap: 12,
-      marginHorizontal: 20,
       padding: 14,
     },
     sectionHeader: {
@@ -405,38 +350,6 @@ function createStyles(theme: MostBoxTheme) {
       fontSize: 14,
       fontWeight: '600',
     },
-    errorBanner: {
-      alignItems: 'center',
-      backgroundColor: colors.dangerSoft,
-      borderColor: colors.danger,
-      borderRadius: radii.medium,
-      borderWidth: 1,
-      flexDirection: 'row',
-      gap: 10,
-      minHeight: 52,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-    },
-    errorBannerAccessibility: {
-      alignItems: 'stretch',
-      flexDirection: 'column',
-    },
-    errorText: {
-      color: colors.danger,
-      flex: 1,
-      fontSize: 12,
-      fontWeight: '500',
-      lineHeight: 17,
-    },
-    retryButton: {
-      alignItems: 'center',
-      backgroundColor: colors.danger,
-      borderRadius: radii.medium,
-      justifyContent: 'center',
-      minHeight: 44,
-      paddingHorizontal: 14,
-    },
-    retryText: { color: colors.onAccent, fontSize: 12, fontWeight: '600' },
     diagnosticsToggle: {
       alignItems: 'center',
       backgroundColor: colors.glassSubtle,
@@ -488,7 +401,6 @@ function createStyles(theme: MostBoxTheme) {
       minWidth: 0,
     },
     linkText: { color: colors.text, fontSize: 14, fontWeight: '500' },
-    disabled: { opacity: 0.45 },
     pressed: { opacity: 0.68 },
   })
 }

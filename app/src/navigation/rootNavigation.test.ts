@@ -113,3 +113,16 @@ test('node status page closes before returning from Me', () => {
     'closeNodeStatus'
   )
 })
+
+test('sign-in page closes before returning to the page that opened it', () => {
+  assert.equal(
+    getRootBackAction({
+      activeTab: 'node',
+      downloadModalOpen: false,
+      languageModalOpen: false,
+      loginOpen: true,
+      discoverRoute: 'home',
+    }),
+    'closeLogin'
+  )
+})

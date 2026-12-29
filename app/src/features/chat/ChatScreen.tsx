@@ -305,6 +305,7 @@ export type ChatScreenProps = {
   openChannelRequest?: { channel: string; token: number } | null
   onDetailChange?: (open: boolean) => void
   onOpenNode?: () => void
+  onSignIn?: () => void
   active?: boolean
   joinRequest?: number
   onUnreadChange?: (count: number) => void
@@ -333,6 +334,7 @@ export function ChatScreen({
   openChannelRequest,
   onDetailChange,
   onOpenNode,
+  onSignIn,
   active = true,
   joinRequest = 0,
   onUnreadChange,
@@ -679,7 +681,7 @@ export function ChatScreen({
     <DeviceCertNotice
       expiresAt={snapshot.node.deviceCertExpiresAt}
       renewAt={snapshot.node.deviceCertRenewAt}
-      onPress={onOpenNode}
+      onPress={onSignIn}
     />
   )
 
@@ -1656,7 +1658,7 @@ export function ChatScreen({
     if (identity) return false
     alert(t('chat.signInRequired'), t('chat.signInRequiredBody'), [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('node.account.signIn'), onPress: onOpenNode },
+      { text: t('node.account.signIn'), onPress: onSignIn },
     ])
     return true
   }
@@ -2018,7 +2020,7 @@ export function ChatScreen({
           </View>
           {detailNotice}
           {!identity ? (
-            <MostButton onPress={onOpenNode} variant="ghost">
+            <MostButton onPress={onSignIn} variant="ghost">
               {t('chat.signInRequired')}
             </MostButton>
           ) : null}

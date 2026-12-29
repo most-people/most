@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
@@ -31,6 +31,9 @@ type LoginScreenProps = {
   /** Host of the connected node, shown with a way to change it. */
   nodeHost: string
   onChangeNode: () => void
+  /** Shown on its own: adds the page title the app header gives otherwise. */
+  standalone?: boolean
+  onSignedIn?: () => void
 }
 
 function shortAddress(value: string) {
@@ -38,15 +41,24 @@ function shortAddress(value: string) {
   return `${value.slice(0, 10)}...${value.slice(-6)}`
 }
 
+/** Lets the spinner paint before key derivation blocks the JS thread. */
+function afterPaint() {
+  return new Promise<void>(resolve =>
+    requestAnimationFrame(() => setTimeout(resolve, 0))
+  )
+}
+
 /**
- * Web: two-step sign-in after a node is connected. "Next" shows the avatar
+ * Two-step sign-in, shared by the web and native apps. "Next" shows the avatar
  * and address the credentials derive; "Sign in" then signs in with them.
- * Laid out like the /connect/ page.
+ * Laid out like ConnectScreen.
  */
 export function LoginScreen({
   client,
   nodeHost,
   onChangeNode,
+  standalone = false,
+  onSignedIn,
 }: LoginScreenProps) {
   const { locale, t } = useI18n()
   const theme = useMostBoxTheme()
@@ -58,6 +70,13 @@ export function LoginScreen({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const requestRef = useRef(0)
+  const mountedRef = useRef(false)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const avatarXml = useMemo(
     () => (previewAddress ? accountAvatarXml(previewAddress) : null),
     [previewAddress]
@@ -79,6 +98,7 @@ export function LoginScreen({
     setLoading(true)
     setError('')
     try {
+      await afterPaint()
       const address = await client.previewAddress({ username, password })
       if (request === requestRef.current) setPreviewAddress(address)
     } catch (nextError) {
@@ -93,8 +113,10 @@ export function LoginScreen({
     setLoading(true)
     setError('')
     try {
-      // Signed in: the app leaves this page on its own.
+      await afterPaint()
       await client.signIn({ username, password })
+      // On the web the app leaves this page on its own.
+      if (mountedRef.current) onSignedIn?.()
     } catch (nextError) {
       setError(getFriendlyRemoteConnectionError(nextError, locale))
       setLoading(false)
@@ -109,7 +131,7 @@ export function LoginScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.fill}
     >
       <ScrollView
@@ -117,9 +139,11 @@ export function LoginScreen({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.hero}>
-          <Text accessibilityRole="header" style={styles.heroTitle}>
-            {t('node.account.signIn')}
-          </Text>
+          {standalone ? (
+            <Text accessibilityRole="header" style={styles.heroTitle}>
+              {t('node.account.signIn')}
+            </Text>
+          ) : null}
           <Text style={styles.heroDesc}>{t('node.login.desc')}</Text>
         </View>
 
@@ -284,8 +308,13 @@ function createStyles(theme: MostBoxTheme) {
       paddingBottom: 40,
       width: '100%',
     },
-    hero: { gap: 8, paddingTop: 12 },
-    heroTitle: { color: colors.text, fontSize: 28, fontWeight: '700' },
+    hero: { gap: 8 },
+    heroTitle: {
+      color: colors.text,
+      fontSize: 28,
+      fontWeight: '700',
+      paddingTop: 12,
+    },
     heroDesc: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
     card: {
       ...getGlassSurfaceStyle(theme, 'subtle'),

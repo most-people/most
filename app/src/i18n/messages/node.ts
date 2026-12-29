@@ -142,11 +142,6 @@ export const nodeMessages = {
     'zh-TW': '接收檔案',
     en: 'Receive file',
   },
-  'node.section.status': {
-    'zh-CN': '节点状态',
-    'zh-TW': '節點狀態',
-    en: 'Node status',
-  },
   'node.metric.onlinePeers': {
     'zh-CN': '在线节点',
     'zh-TW': '上線節點',
@@ -336,40 +331,10 @@ export const nodeMessages = {
     'zh-TW': '刪除帳號與資料',
     en: 'Delete account and data',
   },
-  'node.connection.title': {
-    'zh-CN': '节点连接',
-    'zh-TW': '節點連線',
-    en: 'Node connection',
-  },
   'node.connection.local': {
     'zh-CN': '本机节点',
     'zh-TW': '本機節點',
     en: 'Local node',
-  },
-  'node.connection.remote': {
-    'zh-CN': '远程节点',
-    'zh-TW': '遠端節點',
-    en: 'Remote node',
-  },
-  'node.connection.manage': {
-    'zh-CN': '管理连接',
-    'zh-TW': '管理連線',
-    en: 'Manage connection',
-  },
-  'node.connection.modalTitle': {
-    'zh-CN': '连接节点',
-    'zh-TW': '連線節點',
-    en: 'Connect node',
-  },
-  'node.connection.invite': {
-    'zh-CN': '邀请码',
-    'zh-TW': '邀請碼',
-    en: 'Invite code',
-  },
-  'node.connection.connect': {
-    'zh-CN': '连接远程节点',
-    'zh-TW': '連線遠端節點',
-    en: 'Connect remote node',
   },
   'node.connection.connecting': {
     'zh-CN': '正在连接',
@@ -385,26 +350,6 @@ export const nodeMessages = {
     'zh-CN': '正在启动本机节点',
     'zh-TW': '正在啟動本機節點',
     en: 'Starting local node',
-  },
-  'node.connection.pleaseWait': {
-    'zh-CN': '请稍候，完成后会自动更新。',
-    'zh-TW': '請稍候，完成後會自動更新。',
-    en: 'Please wait. This screen will update when complete.',
-  },
-  'node.connection.history': {
-    'zh-CN': '历史节点',
-    'zh-TW': '歷史節點',
-    en: 'Node history',
-  },
-  'node.connection.current': {
-    'zh-CN': '当前',
-    'zh-TW': '目前',
-    en: 'Current',
-  },
-  'node.connection.fallback': {
-    'zh-CN': '远程节点不可达，当前已回退到本机',
-    'zh-TW': '遠端節點無法連線，目前已回退到本機',
-    en: 'Remote node unavailable; using the local node',
   },
   'node.connection.error.invalidUrl': {
     'zh-CN': '请输入有效的节点地址',
@@ -445,11 +390,6 @@ export const nodeMessages = {
     'zh-CN': '远程账号',
     'zh-TW': '遠端帳號',
     en: 'Remote account',
-  },
-  'node.account.signedOut': {
-    'zh-CN': '未登录',
-    'zh-TW': '未登入',
-    en: 'Signed out',
   },
   'node.account.username': {
     'zh-CN': '用户名',

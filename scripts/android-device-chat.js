@@ -30,8 +30,8 @@
 // Statistics only from the log:
 //   node scripts/android-device-chat.js --summarize device.jsonl
 //
-// Before: install the app, accept the privacy notice, log in (节点 → 管理连接
-// → 远程账号 with digits) and leave it on the chat list.
+// Before: install the app, accept the privacy notice, log in (我 → 点头像
+// → 登录 with digits) and leave it on the chat list.
 import { execFile, spawn } from 'node:child_process'
 import readline from 'node:readline'
 import fs from 'node:fs'

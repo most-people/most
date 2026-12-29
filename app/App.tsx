@@ -400,12 +400,19 @@ function MostBoxApp() {
   const [joinChannelRequest, setJoinChannelRequest] = useState(0)
   const [chatUnread, setChatUnread] = useState(0)
   const chatNotifications = useChatNotificationPreference()
-  const [nodeView, setNodeView] = useState<'me' | 'status' | 'transfers'>(
+  const [nodeView, setNodeView] = useState<
+    'me' | 'status' | 'login' | 'transfers'
+  >(
     () =>
       (Platform.OS === 'web' && typeof window !== 'undefined'
         ? getWebNodeView(window.location.pathname)
         : null) || 'me'
   )
+  // Native: the page that opened the sign-in page.
+  const loginReturnRef = useRef<{ tab: RootTab; nodeView: typeof nodeView }>({
+    tab: 'node',
+    nodeView: 'me',
+  })
   const [webPath, setWebPath] = useState(getWebPath)
   // Main-app address the web connect/sign-in pages stood in for; opened again
   // once the node is connected and signed in.
@@ -690,6 +697,25 @@ function MostBoxApp() {
   const closeNodeStatus = () => {
     setNodeView('me')
     updateRootTabRoute('node')
+  }
+
+  const openLogin = () => {
+    // The web shows /login/ on its own while signed out, and phones without
+    // remote nodes have no accounts.
+    if (Platform.OS === 'web' || !PRODUCT_PROFILE.features.remoteNode) {
+      openNodeStatus()
+      return
+    }
+    if (activeTab !== 'node' || nodeView !== 'login')
+      loginReturnRef.current = { tab: activeTab, nodeView }
+    setNodeView('login')
+    setActiveTab('node')
+  }
+
+  // Back to where signing in was asked for.
+  const closeLogin = () => {
+    setNodeView(loginReturnRef.current.nodeView)
+    setActiveTab(loginReturnRef.current.tab)
   }
 
   const openContactChannel = (channel: string) => {
@@ -1008,6 +1034,7 @@ function MostBoxApp() {
       downloadModalOpen,
       transfersOpen: activeTab === 'node' && nodeView === 'transfers',
       nodeStatusOpen: activeTab === 'node' && nodeView === 'status',
+      loginOpen: activeTab === 'node' && nodeView === 'login',
       filesLibraryOpen:
         PRODUCT_PROFILE.features.chat &&
         activeTab === 'files' &&
@@ -1029,6 +1056,10 @@ function MostBoxApp() {
     }
     if (action === 'closeTransfers') {
       closeTransfers()
+      return true
+    }
+    if (action === 'closeLogin') {
+      closeLogin()
       return true
     }
     if (action === 'closeNodeStatus') {
@@ -1577,28 +1608,40 @@ function MostBoxApp() {
   const isChatDetail = activeTab === 'chat' && chatDetailRoute
   const isTransfersPage = activeTab === 'node' && nodeView === 'transfers'
   const isNodeStatusPage = activeTab === 'node' && nodeView === 'status'
+  const isLoginPage = activeTab === 'node' && nodeView === 'login'
   const isSecondaryPage =
-    isDiscoverChild || isFilesLibrary || isTransfersPage || isNodeStatusPage
+    isDiscoverChild ||
+    isFilesLibrary ||
+    isTransfersPage ||
+    isNodeStatusPage ||
+    isLoginPage
   const hideTabBar =
     isDiscoverChild ||
     isChatDetail ||
     isFilesLibrary ||
     isTransfersPage ||
-    isNodeStatusPage
+    isNodeStatusPage ||
+    isLoginPage
   const headerTitle = isTransfersPage
     ? t('nav.transfers')
     : isNodeStatusPage
       ? t('me.nodeTitle')
-      : isDiscoverChild
-        ? t(discoverRoute === 'games' ? 'games.title' : 'quickSend.title')
-        : isFilesLibrary
-          ? t('nav.files')
-          : t(TAB_LABEL_KEYS[activeTab])
+      : isLoginPage
+        ? t('node.account.signIn')
+        : isDiscoverChild
+          ? t(discoverRoute === 'games' ? 'games.title' : 'quickSend.title')
+          : isFilesLibrary
+            ? t('nav.files')
+            : t(TAB_LABEL_KEYS[activeTab])
   const headerBackLabel = isSecondaryPage ? t('common.back') : ''
 
   const handleHeaderBack = () => {
     if (isTransfersPage) {
       closeTransfers()
+      return
+    }
+    if (isLoginPage) {
+      closeLogin()
       return
     }
     if (isNodeStatusPage) {
@@ -1642,6 +1685,7 @@ function MostBoxApp() {
           />
           {webGate === 'login' ? (
             <LoginScreen
+              standalone
               client={core}
               nodeHost={formatNodeHost(currentSnapshot.node.endpoint || '')}
               onChangeNode={() => updateWebRoute(CONNECT_PATH)}
@@ -1776,7 +1820,7 @@ function MostBoxApp() {
                       ? 'quickSend.signedOut'
                       : null
                 }
-                onSignIn={openNodeStatus}
+                onSignIn={openLogin}
                 revision={currentSnapshot.quickSendRevision || 0}
                 textEnabled={PRODUCT_PROFILE.features.quickSendText}
                 load={options => core.loadQuickSend(options)}
@@ -1822,6 +1866,7 @@ function MostBoxApp() {
                 openChannelRequest={openChannelRequest}
                 onDetailChange={setChatDetailRoute}
                 onOpenNode={openNodeStatus}
+                onSignIn={openLogin}
                 onReceiveFile={openDownloadModal}
                 onPublishAttachment={handlePublishChatAttachment}
                 onPublishVoiceMessage={handlePublishVoiceMessage}
@@ -1856,6 +1901,7 @@ function MostBoxApp() {
                 onOpenProfile={() => setProfileOpen(true)}
                 onOpenFiles={openFileLibrary}
                 onOpenNode={openNodeStatus}
+                onSignIn={openLogin}
                 onOpenTransfers={openTransfers}
                 onOpenLanguage={openLanguageMenu}
                 onOpenAbout={() => setAboutOpen(true)}
@@ -1904,6 +1950,17 @@ function MostBoxApp() {
                 onShowTransferDetails={handleShowTransferDetails}
                 onSendFeedback={handleSendFeedback}
               />
+            ) : nodeView === 'login' ? (
+              <LoginScreen
+                client={core}
+                nodeHost={
+                  isRemote
+                    ? formatNodeHost(currentSnapshot.node.endpoint || '')
+                    : t('node.connection.local')
+                }
+                onChangeNode={openNodeStatus}
+                onSignedIn={closeLogin}
+              />
             ) : Platform.OS === 'web' ? (
               <ConnectScreen
                 client={core}
@@ -1913,7 +1970,6 @@ function MostBoxApp() {
             ) : (
               <NodeScreen
                 client={core}
-                reselectToken={reselectTokens.node}
                 retryStartDisabled={isCoreBusy}
                 snapshot={currentSnapshot}
                 onOpenPrivacy={() => openExternalUrl(PRIVACY_URL)}
@@ -1923,6 +1979,8 @@ function MostBoxApp() {
                 }
                 onOpenTerms={() => openExternalUrl(TERMS_URL)}
                 onRetryStartCore={handleStartCore}
+                onOpenUrl={url => void openExternalUrl(url)}
+                onSignIn={openLogin}
               />
             )}
           </View>
@@ -2527,7 +2585,6 @@ function createStyles(theme: MostBoxTheme) {
     },
     mainHeaderTitle: {
       color: colors.text,
-      flex: 1,
       fontSize: 20,
       fontWeight: '700',
     },

@@ -236,9 +236,9 @@ export const coreMessages = {
     en: '{name} user',
   },
   'me.localIdentity': {
-    'zh-CN': '未登录 · 点击登录节点',
-    'zh-TW': '未登入 · 點擊登入節點',
-    en: 'Not signed in · Tap to sign in to the node',
+    'zh-CN': '未登录 · 点击登录',
+    'zh-TW': '未登入 · 點擊登入',
+    en: 'Not signed in · Tap to sign in',
   },
   'me.localIdentityOnly': {
     'zh-CN': '本地身份 · 点击查看详情',

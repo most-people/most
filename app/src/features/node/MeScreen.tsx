@@ -36,6 +36,7 @@ export type MeScreenProps = {
   onOpenLanguage: () => void
   onOpenFiles: () => void
   onOpenNode: () => void
+  onSignIn: () => void
   onOpenTransfers: () => void
   onOpenAbout: () => void
   notificationsEnabled: boolean
@@ -54,6 +55,7 @@ export function MeScreen({
   onOpenLanguage,
   onOpenFiles,
   onOpenNode,
+  onSignIn,
   onOpenTransfers,
   onOpenAbout,
   notificationsEnabled,
@@ -86,7 +88,7 @@ export function MeScreen({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('me.profile')}
-        onPress={address ? onOpenProfile : onOpenNode}
+        onPress={address ? onOpenProfile : onSignIn}
         style={({ pressed }) => [
           styles.profileCard,
           pressed ? styles.pressed : null,

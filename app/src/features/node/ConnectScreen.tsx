@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,7 +13,9 @@ import {
   ArrowRight,
   Download,
   History,
+  RotateCw,
   Server,
+  Smartphone,
   UserRound,
 } from 'lucide-react-native'
 import { useI18n, type MessageKey } from '../../i18n'
@@ -27,7 +29,12 @@ import {
   MostTextInput,
   getGlassSurfaceStyle,
 } from '../../ui/components'
-import { getFriendlyRemoteConnectionError } from '../../ui/presentation'
+import { ConnectionStatusBar } from '../../ui/ConnectionStatusBar'
+import { getConnectionStatus } from '../../ui/connectionStatus'
+import {
+  getFriendlyCoreError,
+  getFriendlyRemoteConnectionError,
+} from '../../ui/presentation'
 import { type MostBoxTheme, useMostBoxTheme } from '../../ui/theme'
 import { NodeMetrics } from './NodeMetrics'
 
@@ -40,6 +47,13 @@ type ConnectScreenProps = {
   /** Shown while connected but signed out: goes on to sign in. */
   onContinue?: () => void
   onOpenUrl: (url: string) => void
+  /** Native: the phone has its own node to go back to. */
+  localNode?: boolean
+  /** Native: starts the current node again after an error. */
+  onRetry?: () => void
+  retryDisabled?: boolean
+  /** Native: settings of the phone's own node, below the page. */
+  children?: ReactNode
 }
 
 // Nodes are always MostBox, whichever product this build is.
@@ -58,8 +72,9 @@ function normalizeNodeUrl(value: string) {
 }
 
 /**
- * Web: picks the node to use, mirroring the desktop web /connect/ page.
- * Signing in is a separate page (/login/) once a node is connected.
+ * Picks the node to use, mirroring the desktop web /connect/ page. The web
+ * and native apps share it; a phone also has its own node.
+ * Signing in is a separate page (LoginScreen).
  */
 export function ConnectScreen({
   client,
@@ -68,6 +83,10 @@ export function ConnectScreen({
   onConnected,
   onContinue,
   onOpenUrl,
+  localNode = false,
+  onRetry,
+  retryDisabled = false,
+  children,
 }: ConnectScreenProps) {
   const { locale, t } = useI18n()
   const theme = useMostBoxTheme()
@@ -75,21 +94,34 @@ export function ConnectScreen({
   const [urlInput, setUrlInput] = useState('')
   const [inviteInput, setInviteInput] = useState('')
   const [connectingUrl, setConnectingUrl] = useState('')
+  const [switchingLocal, setSwitchingLocal] = useState(false)
   const [error, setError] = useState('')
 
   const node = snapshot.node
+  const remoteEnabled = PRODUCT_PROFILE.features.remoteNode
+  const usingLocal = localNode && node.mode !== 'remote'
+  const busy = Boolean(connectingUrl) || switchingLocal
   const connected = node.status === 'ready'
-  const connectedUrl = connected ? normalizeNodeUrl(node.endpoint || '') : ''
+  const connectedUrl =
+    connected && !usingLocal ? normalizeNodeUrl(node.endpoint || '') : ''
+  const status = getConnectionStatus({
+    node,
+    chatConnected: true,
+    hasChannels: false,
+    remote: !usingLocal,
+  })
   const recentNodes = client
     .getNodeHistory()
     .filter(item => !item.local && normalizeNodeUrl(item.url) !== connectedUrl)
   const statusError =
     !connected && node.error
-      ? getFriendlyRemoteConnectionError(node.error, locale)
+      ? usingLocal
+        ? getFriendlyCoreError(node.error, locale)
+        : getFriendlyRemoteConnectionError(node.error, locale)
       : ''
 
   const connect = async (url: string, invite: string) => {
-    if (connectingUrl) return
+    if (busy) return
     const nextUrl = normalizeNodeUrl(url)
     if (!nextUrl) return
     setConnectingUrl(nextUrl)
@@ -105,6 +137,19 @@ export function ConnectScreen({
       setError(getFriendlyRemoteConnectionError(nextError, locale))
     } finally {
       setConnectingUrl('')
+    }
+  }
+
+  const switchToLocal = async () => {
+    if (busy) return
+    setSwitchingLocal(true)
+    setError('')
+    try {
+      await client.switchToLocal()
+    } catch (nextError) {
+      setError(getFriendlyRemoteConnectionError(nextError, locale))
+    } finally {
+      setSwitchingLocal(false)
     }
   }
 
@@ -138,7 +183,7 @@ export function ConnectScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.fill}
     >
       <ScrollView
@@ -174,7 +219,9 @@ export function ConnectScreen({
                   {t('connect.status.connected')}
                 </Text>
                 <Text numberOfLines={1} style={styles.statusHost}>
-                  {formatNodeHost(connectedUrl)}
+                  {usingLocal
+                    ? t('node.connection.local')
+                    : formatNodeHost(connectedUrl)}
                 </Text>
               </View>
             ) : null}
@@ -189,77 +236,125 @@ export function ConnectScreen({
             ) : null}
             {connected ? null : (
               <Text style={styles.statusHost}>
-                {t('connect.status.disconnected')}
+                {localNode
+                  ? t(status.titleKey, status.params)
+                  : t('connect.status.disconnected')}
               </Text>
             )}
           </View>
           {statusError ? <Text style={styles.error}>{statusError}</Text> : null}
+          {statusError && onRetry ? (
+            <MostButton
+              disabled={retryDisabled || busy}
+              icon={<RotateCw size={16} color={theme.colors.accent} />}
+              onPress={onRetry}
+            >
+              {t('common.retry')}
+            </MostButton>
+          ) : null}
           {connected && node.authenticated ? (
-            <NodeMetrics snapshot={snapshot} />
+            <>
+              {status.level === 'ok' ? null : (
+                <ConnectionStatusBar
+                  node={node}
+                  chatConnected
+                  hasChannels={false}
+                  remote={!usingLocal}
+                  flush
+                />
+              )}
+              <NodeMetrics snapshot={snapshot} />
+            </>
+          ) : null}
+          {localNode && !usingLocal ? (
+            <MostButton
+              disabled={busy}
+              icon={
+                switchingLocal ? (
+                  <ActivityIndicator color={theme.colors.accent} />
+                ) : (
+                  <Smartphone size={16} color={theme.colors.accent} />
+                )
+              }
+              onPress={() => void switchToLocal()}
+            >
+              {t(
+                switchingLocal
+                  ? 'node.connection.switchingLocal'
+                  : 'node.connection.switchLocal'
+              )}
+            </MostButton>
           ) : null}
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            {t(connected ? 'connect.form.switchTitle' : 'connect.form.title')}
-          </Text>
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>{t('connect.form.urlLabel')}</Text>
-            <MostTextInput
-              accessibilityLabel={t('connect.form.urlLabel')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!connectingUrl}
-              inputMode="url"
-              onChangeText={setUrlInput}
-              onSubmitEditing={() => void connect(urlInput, inviteInput)}
-              placeholder="node.example.com"
-              value={urlInput}
-            />
-            <Text style={styles.fieldHint}>{t('connect.form.urlHint')}</Text>
-          </View>
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>
-              {t('connect.form.inviteLabel')}
+        {remoteEnabled ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>
+              {t(connected ? 'connect.form.switchTitle' : 'connect.form.title')}
             </Text>
-            <MostTextInput
-              accessibilityLabel={t('connect.form.inviteLabel')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!connectingUrl}
-              onChangeText={setInviteInput}
-              onSubmitEditing={() => void connect(urlInput, inviteInput)}
-              secureTextEntry
-              value={inviteInput}
-            />
-            <Text style={styles.fieldHint}>{t('connect.form.inviteHint')}</Text>
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>
+                {t('connect.form.urlLabel')}
+              </Text>
+              <MostTextInput
+                accessibilityLabel={t('connect.form.urlLabel')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!busy}
+                inputMode="url"
+                onChangeText={setUrlInput}
+                onSubmitEditing={() => void connect(urlInput, inviteInput)}
+                placeholder="node.example.com"
+                value={urlInput}
+              />
+              <Text style={styles.fieldHint}>{t('connect.form.urlHint')}</Text>
+            </View>
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>
+                {t('connect.form.inviteLabel')}
+              </Text>
+              <MostTextInput
+                accessibilityLabel={t('connect.form.inviteLabel')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!busy}
+                onChangeText={setInviteInput}
+                onSubmitEditing={() => void connect(urlInput, inviteInput)}
+                secureTextEntry
+                value={inviteInput}
+              />
+              <Text style={styles.fieldHint}>
+                {t('connect.form.inviteHint')}
+              </Text>
+            </View>
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {error}
+              </Text>
+            ) : null}
+            <MostButton
+              disabled={busy || !urlInput.trim()}
+              icon={
+                connectingUrl &&
+                connectingUrl === normalizeNodeUrl(urlInput) ? (
+                  <ActivityIndicator color={theme.colors.onAccent} />
+                ) : (
+                  <Server size={16} color={theme.colors.onAccent} />
+                )
+              }
+              onPress={() => void connect(urlInput, inviteInput)}
+              variant="primary"
+            >
+              {t(
+                connectingUrl && connectingUrl === normalizeNodeUrl(urlInput)
+                  ? 'node.connection.connecting'
+                  : 'connect.form.submit'
+              )}
+            </MostButton>
           </View>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
-          <MostButton
-            disabled={Boolean(connectingUrl) || !urlInput.trim()}
-            icon={
-              connectingUrl && connectingUrl === normalizeNodeUrl(urlInput) ? (
-                <ActivityIndicator color={theme.colors.onAccent} />
-              ) : (
-                <Server size={16} color={theme.colors.onAccent} />
-              )
-            }
-            onPress={() => void connect(urlInput, inviteInput)}
-            variant="primary"
-          >
-            {t(
-              connectingUrl && connectingUrl === normalizeNodeUrl(urlInput)
-                ? 'node.connection.connecting'
-                : 'connect.form.submit'
-            )}
-          </MostButton>
-        </View>
+        ) : null}
 
-        {recentNodes.length ? (
+        {remoteEnabled && recentNodes.length ? (
           <View style={styles.section}>
             <View style={styles.sectionTitleRow}>
               <History size={14} color={theme.colors.textSecondary} />
@@ -275,7 +370,7 @@ export function ConnectScreen({
                     {formatNodeHost(item.url)}
                   </Text>
                   <MostButton
-                    disabled={Boolean(connectingUrl)}
+                    disabled={busy}
                     icon={
                       connectingUrl === url ? (
                         <ActivityIndicator color={theme.colors.accent} />
@@ -296,35 +391,41 @@ export function ConnectScreen({
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('connect.guide.title')}</Text>
-          <Text style={styles.fieldHint}>
-            {t(
-              PRODUCT_PROFILE.features.chat
-                ? 'connect.guide.desc'
-                : 'connect.guide.descFiles'
-            )}
-          </Text>
-          {guide.map(({ Icon, title, desc, action }) => (
-            <View key={title} style={styles.guideItem}>
-              <Icon size={18} color={theme.colors.accent} />
-              <View style={styles.guideText}>
-                <Text style={styles.guideTitle}>{t(title)}</Text>
-                <Text style={styles.guideDesc}>{t(desc)}</Text>
-                {action ? (
-                  <Pressable
-                    accessibilityRole="link"
-                    onPress={() => onOpenUrl(action.url)}
-                    style={styles.guideLink}
-                  >
-                    <Text style={styles.guideLinkText}>{t(action.label)}</Text>
-                    <ArrowRight size={14} color={theme.colors.accent} />
-                  </Pressable>
-                ) : null}
+        {/* A phone is a node already, so it needs no help getting one. */}
+        {localNode ? null : (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t('connect.guide.title')}</Text>
+            <Text style={styles.fieldHint}>
+              {t(
+                PRODUCT_PROFILE.features.chat
+                  ? 'connect.guide.desc'
+                  : 'connect.guide.descFiles'
+              )}
+            </Text>
+            {guide.map(({ Icon, title, desc, action }) => (
+              <View key={title} style={styles.guideItem}>
+                <Icon size={18} color={theme.colors.accent} />
+                <View style={styles.guideText}>
+                  <Text style={styles.guideTitle}>{t(title)}</Text>
+                  <Text style={styles.guideDesc}>{t(desc)}</Text>
+                  {action ? (
+                    <Pressable
+                      accessibilityRole="link"
+                      onPress={() => onOpenUrl(action.url)}
+                      style={styles.guideLink}
+                    >
+                      <Text style={styles.guideLinkText}>
+                        {t(action.label)}
+                      </Text>
+                      <ArrowRight size={14} color={theme.colors.accent} />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        )}
+        {children}
       </ScrollView>
     </KeyboardAvoidingView>
   )
