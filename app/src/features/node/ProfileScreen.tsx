@@ -17,7 +17,6 @@ import { FeedbackModalHost } from '../../ui/feedback'
 type ProfileScreenProps = {
   visible: boolean
   onClose: () => void
-  onOpenAccountDeletion: () => void | Promise<void>
   username?: string
   address: string
   client?: MostBoxMobileClient | null
@@ -31,7 +30,6 @@ type ProfileScreenProps = {
 export function ProfileScreen({
   visible,
   onClose,
-  onOpenAccountDeletion,
   username,
   address,
   client,
@@ -88,27 +86,20 @@ export function ProfileScreen({
               <AccountSyncRow client={client} refreshKey={address} />
             </View>
           ) : null}
-          {PRODUCT_PROFILE.features.remoteNode || onSignOut ? (
+          {onSignOut ? (
             <View style={styles.card}>
-              {PRODUCT_PROFILE.features.remoteNode ? (
-                <MostButton onPress={onOpenAccountDeletion}>
-                  {t('node.account.deleteAccount')}
-                </MostButton>
-              ) : null}
-              {onSignOut ? (
-                <MostButton
-                  disabled={signingOut}
-                  icon={<LogOut size={18} color={theme.colors.onAccent} />}
-                  onPress={onSignOut}
-                  variant="danger"
-                >
-                  {t(
-                    signingOut
-                      ? 'node.account.signingOut'
-                      : 'node.account.signOut'
-                  )}
-                </MostButton>
-              ) : null}
+              <MostButton
+                disabled={signingOut}
+                icon={<LogOut size={18} color={theme.colors.onAccent} />}
+                onPress={onSignOut}
+                variant="danger"
+              >
+                {t(
+                  signingOut
+                    ? 'node.account.signingOut'
+                    : 'node.account.signOut'
+                )}
+              </MostButton>
             </View>
           ) : null}
         </ScrollView>

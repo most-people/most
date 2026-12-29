@@ -1988,7 +1988,6 @@ function MostBoxApp() {
         <ProfileScreen
           visible={profileOpen}
           onClose={() => setProfileOpen(false)}
-          onOpenAccountDeletion={() => openExternalUrl(ACCOUNT_DELETION_URL)}
           username={currentSnapshot.node.username}
           address={currentSnapshot.node.userAddress || ''}
           client={core}
@@ -2006,6 +2005,7 @@ function MostBoxApp() {
           onOpenPrivacy={() => openExternalUrl(PRIVACY_URL)}
           onOpenTerms={() => openExternalUrl(TERMS_URL)}
           onOpenSupport={() => openExternalUrl(SUPPORT_URL)}
+          onOpenAccountDeletion={() => openExternalUrl(ACCOUNT_DELETION_URL)}
           onSendFeedback={() => handleSendFeedback()}
         />
 

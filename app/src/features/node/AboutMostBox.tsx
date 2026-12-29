@@ -23,6 +23,7 @@ type AboutMostBoxProps = {
   onOpenPrivacy: () => void
   onOpenTerms: () => void
   onOpenSupport: () => void
+  onOpenAccountDeletion: () => void
   onSendFeedback: () => void
 }
 
@@ -32,6 +33,7 @@ export function AboutMostBox({
   onOpenPrivacy,
   onOpenTerms,
   onOpenSupport,
+  onOpenAccountDeletion,
   onSendFeedback,
 }: AboutMostBoxProps) {
   const { t } = useI18n()
@@ -103,6 +105,15 @@ export function AboutMostBox({
             <MostButton variant="ghost" onPress={() => open(onOpenSupport)}>
               {t('node.about.support')}
             </MostButton>
+            {/* App stores require a way to delete the account in the app. */}
+            {PRODUCT_PROFILE.features.remoteNode ? (
+              <MostButton
+                variant="ghost"
+                onPress={() => open(onOpenAccountDeletion)}
+              >
+                {t('node.account.deleteAccount')}
+              </MostButton>
+            ) : null}
           </View>
         </ScrollView>
       </SafeAreaView>
