@@ -22,6 +22,8 @@ All notable changes to MostBox are documented in this file.
 - app.most.box: the connect page has a Disconnect button, like most.box.
 - iPhone: photos picked from the library are sent as JPEG, so they show in chats and Quick send on every device. Before, they went out as HEIC, which many Android phones and browsers cannot show. Files sent through Files stay as they are.
 - iPhone: the profile page, About MostBox, group sharing, full-screen pictures and voice rooms no longer lie under the status bar, where the back button could not be tapped.
+- Mobile: the transfer page no longer shows English status texts such as "Waiting for seeds" in other languages, a download that looks for another sender midway keeps its progress, and an interrupted transfer says that the sender may be offline.
+- 墨盒 on iPhone: the local network prompt names 墨盒 instead of MostBox.
 - Mobile: a file being received says that the sender is being looked for, instead of showing 15% while nobody is online.
 - Mobile: a chat picture, voice message or synced file being received no longer blocks signing out, signing in or switching nodes while it looks for a sender who is offline. Signing out stops these downloads.
 - Nodes with an administration password: the owner can sign in on the node's own computer, at `http://localhost:1976`. Before, that page asked for an invite code that only the owner could look up after signing in. The administration page now leads to the connect page when no node is connected.

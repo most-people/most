@@ -50,7 +50,7 @@ export function isFindingSender(transfer?: MobileTransfer) {
   return (
     !transfer ||
     (!transfer.phase &&
-      /^(?:Connecting|Finding|Waiting)/.test(transfer.message))
+      /^(?:Connecting|Finding|Waiting|Syncing)/.test(transfer.message))
   )
 }
 

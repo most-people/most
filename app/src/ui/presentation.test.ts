@@ -97,7 +97,20 @@ test('getFriendlyRemoteConnectionError localizes connection failures', () => {
 })
 
 test('getTransferDisplayMessage localizes stable core states', () => {
-  assert.equal(getTransferDisplayMessage('Finding peers'), '正在查找在线种子')
+  for (const message of [
+    'Finding peers',
+    'Finding peers (54s)',
+    'Waiting for seeds (24s)',
+    'Syncing metadata (3s)',
+  ])
+    assert.equal(getTransferDisplayMessage(message), '正在查找在线种子')
+  assert.equal(
+    getTransferDisplayMessage(
+      'Download stalled: no data received for 10s',
+      'failed'
+    ),
+    '接收中断，对方可能已离线。请稍后重试。'
+  )
   assert.equal(
     getTransferDisplayMessage('Downloaded and seeding'),
     '下载完成，正在做种'

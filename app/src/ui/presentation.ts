@@ -12,6 +12,8 @@ const TRANSFER_MESSAGE_KEYS: Record<string, MessageKey> = {
   'Connecting to CID topic': 'core.transfer.connecting',
   'Already available in local holdings': 'core.transfer.localAvailable',
   'Finding peers': 'core.transfer.findingPeers',
+  'Waiting for seeds': 'core.transfer.findingPeers',
+  'Syncing metadata': 'core.transfer.findingPeers',
   'Downloading file': 'core.transfer.downloading',
   'Resuming downloaded bytes': 'core.transfer.resuming',
   'Transfer interrupted by core restart; retry to continue':
@@ -72,6 +74,9 @@ export function getFriendlyCoreError(
     (normalized.includes('timed out') && normalized.includes('file.download'))
   ) {
     return translateMessage('core.error.seedUnavailable', locale)
+  }
+  if (normalized.includes('download stalled')) {
+    return translateMessage('core.error.sourceStalled', locale)
   }
   if (normalized.includes('download cancelled')) {
     return translateMessage('core.error.downloadCancelled', locale)
@@ -144,7 +149,7 @@ export function getTransferDisplayMessage(
   status?: MobileTransfer['status'],
   locale: Locale = DEFAULT_LOCALE
 ) {
-  const messageKey = TRANSFER_MESSAGE_KEYS[message]
+  const messageKey = TRANSFER_MESSAGE_KEYS[message.replace(/ \(\d+s\)$/, '')]
   if (messageKey) return translateMessage(messageKey, locale)
   if (message.startsWith('Downloaded to ')) {
     return translateMessage('core.transfer.downloadedSeeding', locale)

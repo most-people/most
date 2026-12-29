@@ -3789,8 +3789,12 @@ export class MobileP2PCore {
         if (!keyHex) {
           const hasPeers = this.#peerCount() > 0
           const elapsed = Math.round((deadline - Date.now()) / 1000)
+          const received = this.#transfers.find(
+            item => item.id === transferId
+          )?.completedBytes
           this.#patchTransfer(transferId, {
-            progress: hasPeers ? 15 : 10,
+            // Looking for another seed midway keeps the progress reached.
+            ...(received ? {} : { progress: hasPeers ? 15 : 10 }),
             message: hasPeers
               ? `Waiting for seeds (${elapsed}s)`
               : `Finding peers (${elapsed}s)`,

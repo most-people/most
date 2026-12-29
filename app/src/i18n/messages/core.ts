@@ -321,6 +321,11 @@ export const coreMessages = {
     'zh-TW': '暫未發現在線種子，請稍後重試。',
     en: 'No online seed was found. Try again later.',
   },
+  'core.error.sourceStalled': {
+    'zh-CN': '接收中断，对方可能已离线。请稍后重试。',
+    'zh-TW': '接收中斷，對方可能已離線。請稍後重試。',
+    en: 'The transfer was interrupted; the sender may be offline. Try again later.',
+  },
   'core.error.downloadCancelled': {
     'zh-CN': '下载已取消。',
     'zh-TW': '下載已取消。',

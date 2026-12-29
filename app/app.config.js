@@ -20,7 +20,16 @@ const productId =
     : 'most'
 const profile = profiles[productId]
 // 后台音频只用于语音通话。
-const { UIBackgroundModes, ...infoPlist } = baseConfig.ios.infoPlist
+const { UIBackgroundModes, ...baseInfoPlist } = baseConfig.ios.infoPlist
+// 系统弹出本地网络权限时会显示这句说明，名字要与应用一致。
+const infoPlist = {
+  ...baseInfoPlist,
+  NSLocalNetworkUsageDescription:
+    baseInfoPlist.NSLocalNetworkUsageDescription.replace(
+      'MostBox ',
+      productId === 'most' ? 'MostBox ' : profile.appName
+    ),
+}
 
 export default {
   expo: {
