@@ -324,6 +324,13 @@ describe('frontend smoke checks', () => {
       /copyFile\(clientShellPath, clientIndexPath\)/
     )
     assert.equal(readSource('public/_redirects').trim(), '/cid/* /_shell 200')
+    // Missing scripts must be a 404, not the home page; a top-level 404.html
+    // would instead break every route that relies on the fallback.
+    assert.ok(readSource('public/assets/404.html'))
+    assert.equal(
+      fs.existsSync(new URL('../../public/404.html', import.meta.url)),
+      false
+    )
     assert.match(
       readSource(SOURCE_PATHS.legacyAppRoute),
       /redirect\(\{ to: '\/file\/' \}\)/

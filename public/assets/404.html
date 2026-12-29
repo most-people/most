@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Makes Cloudflare Pages answer 404 for missing files in /assets/. Without
+it a missing script gets the home page, which browsers then cache as the script
+and show a blank page. Keep it out of the top level: that would turn off the
+fallback the other routes rely on. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Not found</title>
+  </head>
+  <body>
+    <p>Not found</p>
+  </body>
+</html>

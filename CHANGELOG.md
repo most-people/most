@@ -13,6 +13,7 @@ All notable changes to MostBox are documented in this file.
 ### Fixed
 
 - Nodes: saving settings no longer fails with a missing folder error when the current data folder has not been created yet.
+- Web: opening the site while an update is being published no longer leaves a blank page that stays for hours; reloading is enough.
 
 ## [0.9.4] - 2026-12-28
 
