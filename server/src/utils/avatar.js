@@ -109,8 +109,12 @@ export function createRandomAvatarValue(style = avatarStyles[0]) {
   return createStyleAvatarValue(style, seed)
 }
 
+// The seed is the lowercase address, as message authors are written
+// (docs/protocol/v2/chat.md §6.3): one account, one picture everywhere.
 export function createAddressAvatar(address) {
-  return new Avatar(addressStyle, { seed: 'most.box@' + address }).toDataUri()
+  return new Avatar(addressStyle, {
+    seed: 'most.box@' + String(address).toLowerCase(),
+  }).toDataUri()
 }
 
 // The built-in pictures (0.8.5 and earlier) are gone; profiles and member

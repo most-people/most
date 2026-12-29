@@ -1,21 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Image, StyleSheet, View } from 'react-native'
 import { AvatarSvg } from '../../ui/AvatarSvg'
-import { Avatar, Style } from '@dicebear/core'
-import planetsDefinition from '@dicebear/styles/planets.json'
-import { styleAvatarXml } from '../../ui/styleAvatar'
+import { accountAvatarXml, styleAvatarXml } from '../../ui/styleAvatar'
 
 type ChatAvatarProps = { address: string; avatar?: string }
 
 export function ChatAvatar({ address, avatar }: ChatAvatarProps) {
   const [failedUri, setFailedUri] = useState('')
-  const fallback = useMemo(
-    () =>
-      new Avatar(new Style(planetsDefinition), {
-        seed: 'most.box@' + address,
-      }).toString(),
-    [address]
-  )
+  const fallback = useMemo(() => accountAvatarXml(address), [address])
   const styleXml = useMemo(() => styleAvatarXml(avatar), [avatar])
   return (
     <View style={styles.avatar}>

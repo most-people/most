@@ -2,11 +2,10 @@ import { useMemo } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
-import { Avatar, Style } from '@dicebear/core'
-import planetsDefinition from '@dicebear/styles/planets.json'
 import * as Clipboard from 'expo-clipboard'
 import { useI18n } from '../../i18n'
 import { AvatarSvg } from '../../ui/AvatarSvg'
+import { accountAvatarXml } from '../../ui/styleAvatar'
 import { IconButton, MostButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
@@ -38,13 +37,7 @@ export function ProfileScreen({
   const { t } = useI18n()
   const theme = useMostBoxTheme()
   const styles = createStyles(theme.colors)
-  const xml = useMemo(
-    () =>
-      new Avatar(new Style(planetsDefinition), {
-        seed: 'most.box@' + address,
-      }).toString(),
-    [address]
-  )
+  const xml = useMemo(() => accountAvatarXml(address), [address])
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>

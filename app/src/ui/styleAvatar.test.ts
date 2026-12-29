@@ -44,5 +44,6 @@ test('account avatars are stable per address', () => {
   const a = accountAvatarXml('0xabc')
   assert.match(a, /^<svg/)
   assert.equal(accountAvatarXml('0xabc'), a)
+  assert.equal(accountAvatarXml('0xAbC'), a)
   assert.notEqual(accountAvatarXml('0xdef'), a)
 })

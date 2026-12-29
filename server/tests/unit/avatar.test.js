@@ -29,6 +29,14 @@ test('a style still loading shows the address avatar, then itself', async () => 
   assert.notEqual(generateAvatar(address, value), createAddressAvatar(address))
 })
 
+test('one account has one address avatar, however its address is written', () => {
+  const address = '0x' + 'aB'.repeat(20)
+  assert.equal(
+    createAddressAvatar(address),
+    createAddressAvatar(address.toLowerCase())
+  )
+})
+
 describe('generateAvatar', () => {
   before(() => Promise.all(avatarStyles.map(loadAvatarStyle)))
 

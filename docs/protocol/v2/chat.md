@@ -156,7 +156,7 @@ API 可将 `body.id` 投影成 `clientMessageId`、`ts` 投影成 `timestamp`；
 
 `avatar` 按下列顺序解释，图案均在本地绘制，不为头像发起网络请求（第 3 种除外）：
 
-1. 空：地址头像，DiceBear `planets` 风格，种子为 `most.box@` 加作者地址。
+1. 空：地址头像，DiceBear `planets` 风格，种子为 `most.box@` 加小写作者地址。
 2. 匹配 `^(lorelei|jonna|jonna-kids|waves|landscape):[0-9A-Za-z_-]{1,64}$`：风格头像，用冒号前的同名 DiceBear 风格、以冒号后的文本为种子绘制。参考客户端在用户点选风格时以小写地址末 16 位为种子，掷骰时用 16 位随机十六进制，用户也可手动填写种子。
 3. 其他：按图片 URL 加载；加载失败时由实现降级显示。
 

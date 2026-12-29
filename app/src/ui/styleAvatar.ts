@@ -43,8 +43,13 @@ export function styleAvatarXml(avatar?: string): string | null {
 
 let accountStyle: Style | null = null
 
-/** The planet avatar shown for an account address before a profile avatar is set. */
+/**
+ * The planet avatar shown for an account address before a profile avatar is
+ * set. The seed is the lowercase address, as message authors are written.
+ */
 export function accountAvatarXml(address: string): string {
   accountStyle ??= new Style(planetsDefinition)
-  return new Avatar(accountStyle, { seed: 'most.box@' + address }).toString()
+  return new Avatar(accountStyle, {
+    seed: 'most.box@' + address.toLowerCase(),
+  }).toString()
 }
