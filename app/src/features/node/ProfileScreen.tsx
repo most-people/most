@@ -90,9 +90,9 @@ export function ProfileScreen({
             <View style={styles.card}>
               <MostButton
                 disabled={signingOut}
-                icon={<LogOut size={18} color={theme.colors.onAccent} />}
+                icon={<LogOut size={18} color={theme.colors.danger} />}
                 onPress={onSignOut}
-                variant="danger"
+                labelStyle={styles.signOut}
               >
                 {t(
                   signingOut
@@ -138,6 +138,7 @@ function createStyles(colors: ReturnType<typeof useMostBoxTheme>['colors']) {
     },
     label: { color: colors.textSecondary, fontSize: 14 },
     value: { color: colors.text, fontSize: 20, fontWeight: '600' },
+    signOut: { color: colors.danger },
     address: { color: colors.text, fontSize: 14, flexShrink: 1 },
   })
 }
