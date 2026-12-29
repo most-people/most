@@ -13,6 +13,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- app.most.box: the connect page has a Disconnect button, like most.box.
 - Mobile: a chat picture, voice message or synced file being received no longer blocks signing out, signing in or switching nodes while it looks for a sender who is offline. Signing out stops these downloads.
 - Nodes with an administration password: the owner can sign in on the node's own computer, at `http://localhost:1976`. Before, that page asked for an invite code that only the owner could look up after signing in. The administration page now leads to the connect page when no node is connected.
 - Nodes shared by several people: files of a folder link that only someone else on the node has are no longer marked as already in your library and left out of the download.

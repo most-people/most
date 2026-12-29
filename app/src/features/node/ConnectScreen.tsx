@@ -16,6 +16,7 @@ import {
   RotateCw,
   Server,
   Smartphone,
+  Unplug,
   UserRound,
 } from 'lucide-react-native'
 import { useI18n, type MessageKey } from '../../i18n'
@@ -95,12 +96,13 @@ export function ConnectScreen({
   const [inviteInput, setInviteInput] = useState('')
   const [connectingUrl, setConnectingUrl] = useState('')
   const [switchingLocal, setSwitchingLocal] = useState(false)
+  const [disconnecting, setDisconnecting] = useState(false)
   const [error, setError] = useState('')
 
   const node = snapshot.node
   const remoteEnabled = PRODUCT_PROFILE.features.remoteNode
   const usingLocal = localNode && node.mode !== 'remote'
-  const busy = Boolean(connectingUrl) || switchingLocal
+  const busy = Boolean(connectingUrl) || switchingLocal || disconnecting
   const connected = node.status === 'ready'
   const connectedUrl =
     connected && !usingLocal ? normalizeNodeUrl(node.endpoint || '') : ''
@@ -153,6 +155,19 @@ export function ConnectScreen({
       setError(getFriendlyRemoteConnectionError(nextError, locale))
     } finally {
       setSwitchingLocal(false)
+    }
+  }
+
+  const disconnect = async () => {
+    if (busy) return
+    setDisconnecting(true)
+    setError('')
+    try {
+      await client.disconnect()
+    } catch (nextError) {
+      setError(getFriendlyRemoteConnectionError(nextError, locale))
+    } finally {
+      setDisconnecting(false)
     }
   }
 
@@ -268,6 +283,15 @@ export function ConnectScreen({
               )}
               <NodeMetrics snapshot={snapshot} />
             </>
+          ) : null}
+          {connected && !localNode ? (
+            <MostButton
+              disabled={busy}
+              icon={<Unplug size={16} color={theme.colors.accent} />}
+              onPress={() => void disconnect()}
+            >
+              {t('connect.status.disconnect')}
+            </MostButton>
           ) : null}
           {localNode && !usingLocal ? (
             <MostButton

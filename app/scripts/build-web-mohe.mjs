@@ -14,6 +14,8 @@ const result = spawnSync(
     'web',
     '--output-dir',
     'web-dist-mohe',
+    // Metro's cache would keep the product of an earlier build.
+    '--clear',
   ],
   {
     cwd: projectDir,

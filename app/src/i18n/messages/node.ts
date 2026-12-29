@@ -552,6 +552,11 @@ export const nodeMessages = {
     'zh-TW': '已連接到',
     en: 'Connected to',
   },
+  'connect.status.disconnect': {
+    'zh-CN': '断开连接',
+    'zh-TW': '斷開連線',
+    en: 'Disconnect',
+  },
   'connect.status.disconnected': {
     'zh-CN': '还没有连接节点',
     'zh-TW': '還沒有連接節點',

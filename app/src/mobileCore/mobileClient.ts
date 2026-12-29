@@ -205,6 +205,15 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#emit()
   }
 
+  async disconnect() {
+    this.#assertSwitchAllowed()
+    this.#nodes = clearPreferredRemote(this.#nodes)
+    await saveRemoteNodes(this.#nodes)
+    this.#fallbackFrom = ''
+    // On the web the built-in core is only a placeholder that never runs.
+    await this.#activate(this.#local, 'remote', null)
+  }
+
   previewAddress(input: { username: string; password: string }) {
     return deriveMobileAddress(input.username, input.password, {
       deriveChatSeed: (username, password) =>
@@ -648,7 +657,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     this.#subscribeActive()
     if (previous !== next) await previous.stop()
     this.#refresh()
-    void this.#settleAccount()
+    if (mode === 'local' || config) void this.#settleAccount()
   }
 
   #subscribeActive() {

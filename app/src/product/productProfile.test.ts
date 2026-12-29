@@ -4,6 +4,7 @@ import {
   getProductProfile,
   PRODUCT_PROFILE,
   resolveProductId,
+  withPlatformFeatures,
 } from './productProfile'
 
 test('resolves the international and mainland product profiles', () => {
@@ -30,6 +31,18 @@ test('resolves the international and mainland product profiles', () => {
     'https://most-people.com/mohe/privacy/'
   )
   assert.equal(inkbox.reportEmail, 'most-people@qq.com')
+})
+
+test('every product reaches a remote node on the web, only there', () => {
+  const inkbox = getProductProfile('inkbox')
+  assert.equal(withPlatformFeatures(inkbox, 'web').features.remoteNode, true)
+  assert.equal(withPlatformFeatures(inkbox, 'web').features.chat, false)
+  for (const platform of ['android', 'ios', undefined]) {
+    assert.equal(
+      withPlatformFeatures(inkbox, platform).features.remoteNode,
+      false
+    )
+  }
 })
 
 test('defaults to MostBox profile for invalid build values', () => {

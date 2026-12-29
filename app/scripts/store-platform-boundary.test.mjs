@@ -57,6 +57,7 @@ test('Expo Web keeps its remote node client and connection controls', () => {
   assert.match(coreSource, /remoteOnly: true/)
   assert.match(clientSource, /from '\.\.\/remoteNode\/storage'/)
   assert.match(connectSource, /client\.connectRemote/)
+  assert.match(connectSource, /client\.disconnect/)
   assert.match(loginSource, /client\.signIn/)
   // The invite code is a secret: never shown in clear text.
   assert.match(connectSource, /secureTextEntry\s+value=\{inviteInput\}/)

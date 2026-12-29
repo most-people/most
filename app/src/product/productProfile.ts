@@ -64,4 +64,17 @@ function readProductEnvironment() {
   return undefined
 }
 
-export const PRODUCT_PROFILE = getProductProfile()
+/** A web page has no node of its own: every product needs a remote one there. */
+export function withPlatformFeatures(
+  profile: ProductProfile,
+  platform?: string
+): ProductProfile {
+  if (platform !== 'web') return profile
+  return { ...profile, features: { ...profile.features, remoteNode: true } }
+}
+
+// Expo inlines EXPO_OS at bundle time.
+export const PRODUCT_PROFILE = withPlatformFeatures(
+  getProductProfile(),
+  process.env.EXPO_OS
+)
