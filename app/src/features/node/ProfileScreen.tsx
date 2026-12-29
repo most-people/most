@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { ModalSafeAreaView } from '../../ui/AppSafeAreaProvider'
 import { ArrowLeft, LogOut } from 'lucide-react-native'
 import * as Clipboard from 'expo-clipboard'
 import { useI18n } from '../../i18n'
@@ -44,7 +44,7 @@ export function ProfileScreen({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.page}>
+      <ModalSafeAreaView style={styles.page}>
         <View style={styles.header}>
           <IconButton
             accessibilityLabel={t('common.back')}
@@ -103,7 +103,7 @@ export function ProfileScreen({
             </View>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeAreaView>
       <FeedbackModalHost />
     </Modal>
   )

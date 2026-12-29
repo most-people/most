@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { ModalSafeAreaView } from '../../ui/AppSafeAreaProvider'
 import * as Clipboard from 'expo-clipboard'
 import { Check, Copy, X } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
@@ -105,7 +105,7 @@ export function ChannelShareSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
-        <SafeAreaView style={styles.fill}>
+        <ModalSafeAreaView style={styles.fill}>
           <ScrollView
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
@@ -268,7 +268,7 @@ export function ChannelShareSheet({
               </BottomSheetCard>
             )}
           </ScrollView>
-        </SafeAreaView>
+        </ModalSafeAreaView>
       </KeyboardAvoidingView>
       <FeedbackModalHost />
     </Modal>

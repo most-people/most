@@ -14,7 +14,8 @@ import {
   type TextInput,
   View,
 } from 'react-native'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ModalSafeAreaView } from '../../ui/AppSafeAreaProvider'
 import * as Clipboard from 'expo-clipboard'
 import {
   useCallback,
@@ -2553,7 +2554,7 @@ export function ChatScreen({
             onRequestClose={() => setCallSheetOpen(false)}
             visible={callSheetOpen}
           >
-            <SafeAreaView style={styles.voiceScreen}>
+            <ModalSafeAreaView style={styles.voiceScreen}>
               <View style={styles.voiceHeader}>
                 <Text style={styles.voiceTitle}>
                   {t('chat.voiceRoom')} · {channelTitle}
@@ -2686,7 +2687,7 @@ export function ChatScreen({
                   </MostButton>
                 )}
               </View>
-            </SafeAreaView>
+            </ModalSafeAreaView>
             <FeedbackModalHost />
           </Modal>
           <Modal

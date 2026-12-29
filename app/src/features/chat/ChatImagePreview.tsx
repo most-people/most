@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { ModalSafeAreaView } from '../../ui/AppSafeAreaProvider'
 import { ArrowLeft, RotateCcw } from 'lucide-react-native'
 import type { MostBoxMobileCore } from '../../mobileCore/types'
 import { useMostBoxTheme } from '../../ui/theme'
@@ -142,7 +142,7 @@ export function ChatImagePreview({
         animationType="fade"
         onRequestClose={() => setFullScreen(false)}
       >
-        <SafeAreaView style={styles.viewer}>
+        <ModalSafeAreaView style={styles.viewer}>
           <View style={styles.viewerHeader}>
             <Pressable
               accessibilityRole="button"
@@ -181,7 +181,7 @@ export function ChatImagePreview({
               {t('chat.openAttachment')}
             </MostButton>
           </View>
-        </SafeAreaView>
+        </ModalSafeAreaView>
         <FeedbackModalHost />
       </Modal>
     </>

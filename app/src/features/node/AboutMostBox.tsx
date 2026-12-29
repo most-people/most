@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { ModalSafeAreaView } from '../../ui/AppSafeAreaProvider'
 import { ArrowLeft } from 'lucide-react-native'
 import appConfig from '../../../app.json'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
@@ -45,7 +45,7 @@ export function AboutMostBox({
   }
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.page}>
+      <ModalSafeAreaView style={styles.page}>
         <View style={styles.header}>
           <IconButton
             accessibilityLabel={t('common.close')}
@@ -114,7 +114,7 @@ export function AboutMostBox({
             </MostButton>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeAreaView>
       <FeedbackModalHost />
     </Modal>
   )
