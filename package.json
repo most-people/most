@@ -32,6 +32,7 @@
     "postinstall": "node scripts/patch-unixfs-runtime.mjs && node scripts/patch-hyperswarm-runtime.mjs && node scripts/patch-hyperdht-runtime.mjs",
     "start": "vite --port 2020",
     "app": "cd app && npm start",
+    "mohe": "cd app && npm run mohe",
     "server": "node --watch server/index.js",
     "desktop": "npm run electron:dev",
     "build": "vite build && node scripts/prepare-start-static.mjs",

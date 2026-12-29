@@ -11,7 +11,7 @@
     "postinstall": "node ../scripts/patch-unixfs-runtime.mjs && node ../scripts/patch-hyperswarm-runtime.mjs && node ../scripts/patch-hyperdht-runtime.mjs",
     "start": "expo start --web --port 2021",
     "web": "expo start --web --port 2021",
-    "start:mohe": "node scripts/build-web-mohe.mjs --start",
+    "mohe": "node scripts/build-web-mohe.mjs --start",
     "start:ios": "npm run bundle:ios && expo start --dev-client --host lan",
     "ios": "npm run bundle:ios && node scripts/ensure-ios-debug-rncore.mjs && expo run:ios",
     "build": "node scripts/build-apk.mjs",
