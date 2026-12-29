@@ -788,9 +788,9 @@ export const nodeMessages = {
     en: 'Sign out?',
   },
   'node.account.signOutConfirmBody': {
-    'zh-CN': '退出后会换成新的游客身份，看不到此账号的群和文件。',
-    'zh-TW': '登出後會換成新的遊客身分，看不到此帳號的群和檔案。',
-    en: 'You continue as a new guest and no longer see this account’s groups and files.',
+    'zh-CN': '退出后会换成新的游客身份，看不到此账号的数据。',
+    'zh-TW': '登出後會換成新的遊客身分，看不到此帳號的資料。',
+    en: 'You continue as a new guest and no longer see this account’s data.',
   },
   'node.account.required': {
     'zh-CN': '登录后可使用远程文件',

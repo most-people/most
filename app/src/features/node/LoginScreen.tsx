@@ -13,6 +13,7 @@ import {
 import { ArrowRight, Eye, EyeOff, LogIn } from 'lucide-react-native'
 import type { MostBoxMobileClient } from '../../mobileCore/types'
 import { useI18n } from '../../i18n'
+import { PRODUCT_PROFILE } from '../../product/productProfile'
 import { isPasswordShort } from '../../remoteNode/identity'
 import { AvatarSvg } from '../../ui/AvatarSvg'
 import {
@@ -284,7 +285,7 @@ export function LoginScreen({
 
           {previewAddress && guestItems ? (
             <Text accessibilityRole="alert" style={styles.warningHint}>
-              {guestItems.groups === undefined
+              {guestItems.groups === undefined || !PRODUCT_PROFILE.features.chat
                 ? t('guest.mergeUnknown')
                 : t('guest.merge', {
                     groups: guestItems.groups,

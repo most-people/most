@@ -268,24 +268,23 @@ export const coreMessages = {
   },
   'guest.mergeUnknown': {
     'zh-CN':
-      '将把游客的群和文件并入此账号，合并后不能撤销。请确认这是你自己的账号。',
+      '将把游客的数据并入此账号，合并后不能撤销。请确认这是你自己的账号。',
     'zh-TW':
-      '將把遊客的群和檔案併入此帳號，合併後不能復原。請確認這是你自己的帳號。',
-    en: 'This moves your guest groups and files into the account and cannot be undone. Make sure the account is yours.',
+      '將把遊客的資料併入此帳號，合併後不能復原。請確認這是你自己的帳號。',
+    en: 'This moves your guest data into the account and cannot be undone. Make sure the account is yours.',
   },
   'guest.mergeUnsupported': {
     'zh-CN':
-      '此节点版本较旧，游客的群和文件还没有并入账号，数据仍保留在节点上。请升级节点后重新连接。',
+      '此节点版本较旧，游客的数据还没有并入账号，仍保留在节点上。请升级节点后重新连接。',
     'zh-TW':
-      '此節點版本較舊，遊客的群和檔案尚未併入帳號，資料仍保留在節點上。請升級節點後重新連線。',
-    en: 'This node is too old to move your guest groups and files into the account. They are still on the node: update it, then connect again.',
+      '此節點版本較舊，遊客的資料尚未併入帳號，仍保留在節點上。請升級節點後重新連線。',
+    en: 'This node is too old to move your guest data into the account. It is still on the node: update it, then connect again.',
   },
   'guest.mergeFailed': {
     'zh-CN':
-      '游客的群和文件还没有并入账号，数据没有丢失，下次连接此节点时会自动重试。',
-    'zh-TW':
-      '遊客的群和檔案尚未併入帳號，資料沒有遺失，下次連線此節點時會自動重試。',
-    en: 'Your guest groups and files are not in the account yet. Nothing was lost; it is tried again the next time you connect to this node.',
+      '游客的数据还没有并入账号，但没有丢失，下次连接此节点时会自动重试。',
+    'zh-TW': '遊客的資料尚未併入帳號，但沒有遺失，下次連線此節點時會自動重試。',
+    en: 'Your guest data is not in the account yet. Nothing was lost; it is tried again the next time you connect to this node.',
   },
   'me.loginExpired': {
     'zh-CN': '登录已过期 · 点击重新登录',

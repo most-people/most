@@ -14,6 +14,7 @@ export function createMostBoxCore({
     bundle: backendBundle,
     storagePath,
     remoteEnabled: PRODUCT_PROFILE.features.remoteNode,
-    guests: PRODUCT_PROFILE.features.chat,
+    // Where people can sign in; phones without remote nodes have no accounts.
+    guests: PRODUCT_PROFILE.features.remoteNode,
   })
 }
