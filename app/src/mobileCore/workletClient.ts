@@ -53,6 +53,8 @@ type BareWorkletMostBoxCoreOptions = {
   loadBootstrap?: () => Promise<string[]>
   /** Blind relay public key (hex) for the built-in node; read once at start. */
   loadRelayPublicKey?: () => Promise<string>
+  /** False: the built-in node leaves the groups of an account alone. */
+  chatEnabled?: boolean
 }
 
 type RpcEvent = {
@@ -282,6 +284,7 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
           bootstrap,
           relayPublicKey,
           distribution: DISTRIBUTION,
+          chatEnabled: this.#options.chatEnabled !== false,
         },
         [EVENTS.NODE_READY],
         30000

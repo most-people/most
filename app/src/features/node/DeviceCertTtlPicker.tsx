@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native'
+import { PRODUCT_PROFILE } from '../../product/productProfile'
 import { useI18n } from '../../i18n'
 import { MostButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
@@ -42,7 +43,11 @@ export function DeviceCertTtlPicker({
         ))}
       </View>
       <Text style={[styles.hint, { color: theme.colors.textMuted }]}>
-        {t('node.account.certTtlHint')}
+        {t(
+          PRODUCT_PROFILE.features.chat
+            ? 'node.account.certTtlHint'
+            : 'node.account.certTtlHintFiles'
+        )}
       </Text>
     </View>
   )

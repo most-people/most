@@ -179,9 +179,11 @@ export function LoginScreen({
                 {nodeHost}
               </Text>
             </View>
-            <MostButton disabled={loading} onPress={onChangeNode}>
-              {t('node.login.changeNode')}
-            </MostButton>
+            {PRODUCT_PROFILE.features.remoteNode ? (
+              <MostButton disabled={loading} onPress={onChangeNode}>
+                {t('node.login.changeNode')}
+              </MostButton>
+            ) : null}
           </View>
         </View>
 

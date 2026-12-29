@@ -424,6 +424,13 @@ export const nodeMessages = {
       '限制這台裝置存取節點的時長，修改時需要輸入密碼，到期前會提醒重新登入。它不影響聊天訊息的簽署驗證，不能阻止已外洩的裝置金鑰冒充你發言。',
     en: 'Limits how long this device can access the node (changing it asks for your password); you are reminded to sign in again before it ends. It does not affect how chat message signatures are checked and cannot stop a leaked device key from posting as you.',
   },
+  'node.account.certTtlHintFiles': {
+    'zh-CN':
+      '限制这台设备访问节点的时长，修改时需要输入密码，到期前会提醒重新登录。',
+    'zh-TW':
+      '限制這台裝置存取節點的時長，修改時需要輸入密碼，到期前會提醒重新登入。',
+    en: 'Limits how long this device can access the node (changing it asks for your password); you are reminded to sign in again before it ends.',
+  },
   'node.account.certTtlExpires': {
     'zh-CN': '当前授权到期时间：{time}',
     'zh-TW': '目前授權到期時間：{time}',
@@ -746,6 +753,13 @@ export const nodeMessages = {
     'zh-TW':
       '登入同一帳號的裝置會自動同步群、資料和檔案列表。換裝置時，只要還有一台舊裝置在線，登入就能恢復。',
     en: 'Devices signed in to the same account keep groups, profile and file list in sync. On a new device, sign in while any old device is online to get everything back.',
+  },
+  'node.sync.descFiles': {
+    'zh-CN':
+      '登录同一账号的设备会自动同步文件列表和快传。换设备时，只要还有一台旧设备在线，登录就能恢复。',
+    'zh-TW':
+      '登入同一帳號的裝置會自動同步檔案列表和快傳。換裝置時，只要還有一台舊裝置在線，登入就能恢復。',
+    en: 'Devices signed in to the same account keep the file list and Quick send in sync. On a new device, sign in while any old device is online to get everything back.',
   },
   'node.sync.devices': {
     'zh-CN': '已同步 {count} 台设备',

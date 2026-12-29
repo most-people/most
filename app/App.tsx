@@ -702,11 +702,6 @@ function MostBoxApp() {
   }
 
   const openLogin = () => {
-    // Phones without remote nodes have no accounts.
-    if (!PRODUCT_PROFILE.features.remoteNode) {
-      openNodeStatus()
-      return
-    }
     if (Platform.OS === 'web') {
       const { pathname, hash } = window.location
       if (!isLoginPath(pathname) && !isConnectPath(pathname))

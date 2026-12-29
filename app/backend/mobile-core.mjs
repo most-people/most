@@ -727,6 +727,7 @@ export class MobileP2PCore {
   // 'store' unless the app says 'direct': store builds save executables
   // with an inert '.1' suffix on every download path.
   #distribution = 'store'
+  #chatEnabled = true
   #bootstrap = SWARM_BOOTSTRAP
   #node = {
     status: 'idle',
@@ -749,6 +750,7 @@ export class MobileP2PCore {
       this.#maxFileSizeBytes = options.maxFileSizeBytes
     }
     this.#distribution = resolveDistribution(options.distribution)
+    this.#chatEnabled = options.chatEnabled !== false
     this.#bootstrap =
       Array.isArray(options.bootstrap) && options.bootstrap.length > 0
         ? options.bootstrap
@@ -4902,7 +4904,7 @@ export class MobileP2PCore {
   /** Same record shapes the desktop engine publishes for channel and file. */
   #accountSyncRecords(address) {
     const records = new Map()
-    for (const channel of this.#channels) {
+    for (const channel of this.#chatEnabled ? this.#channels : []) {
       const settings = channel.accounts?.[address]
       if (!settings) continue
       records.set(`channel:${channel.channelKey}`, {
@@ -5029,6 +5031,8 @@ export class MobileP2PCore {
         continue
       }
       if (entry.kind === 'channel') {
+        // A product without chat neither joins nor leaves the account's groups.
+        if (!this.#chatEnabled) continue
         const existing = this.#channels.find(
           channel => channel.channelKey === entry.id
         )

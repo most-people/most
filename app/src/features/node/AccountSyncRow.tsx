@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { StyleSheet, Switch, Text, View } from 'react-native'
 import { useI18n } from '../../i18n'
+import { PRODUCT_PROFILE } from '../../product/productProfile'
 import { useMostBoxTheme, type MostBoxTheme } from '../../ui/theme'
 import type {
   AccountSyncInfo,
@@ -53,7 +54,13 @@ export function AccountSyncRow({ client, refreshKey }: AccountSyncRowProps) {
   return (
     <View style={styles.section}>
       <Text style={styles.title}>{t('node.sync.title')}</Text>
-      <Text style={styles.note}>{t('node.sync.desc')}</Text>
+      <Text style={styles.note}>
+        {t(
+          PRODUCT_PROFILE.features.chat
+            ? 'node.sync.desc'
+            : 'node.sync.descFiles'
+        )}
+      </Text>
       {info.devices > 1 ? (
         <Text style={styles.note}>
           {t('node.sync.devices', { count: info.devices })}

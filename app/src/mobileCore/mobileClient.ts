@@ -73,6 +73,8 @@ type MobileNodeClientOptions = {
   storagePath: string
   remoteOnly?: boolean
   remoteEnabled?: boolean
+  /** False: the built-in node leaves the groups of an account alone. */
+  chatEnabled?: boolean
   /** Start as a guest until someone signs in. */
   guests?: boolean
 }

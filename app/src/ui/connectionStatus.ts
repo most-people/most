@@ -1,5 +1,6 @@
 import type { NodeState } from '../mobileCore/types'
 import type { MessageKey } from '../i18n/messages'
+import { PRODUCT_PROFILE } from '../product/productProfile'
 
 export type ConnectionLevel = 'ok' | 'pending' | 'idle' | 'warn' | 'error'
 
@@ -39,6 +40,14 @@ export function getConnectionSource(
   }
 }
 
+type ChatDetailKey = {
+  [K in MessageKey]: `${K}Files` extends MessageKey ? K : never
+}[MessageKey]
+
+/** Without chat, the wording about files instead of messages. */
+const detail = (key: ChatDetailKey): MessageKey =>
+  PRODUCT_PROFILE.features.chat ? key : `${key}Files`
+
 /** 把节点与聊天连接状态归并为用户可读的单一状态。 */
 export function getConnectionStatus({
   node,
@@ -67,7 +76,7 @@ export function getConnectionStatus({
     return make(
       'pending',
       'status.reconnecting.title',
-      'status.reconnecting.detail'
+      detail('status.reconnecting.detail')
     )
   if (node.status === 'starting')
     return make('pending', 'status.starting.title', 'status.starting.detail')
@@ -76,18 +85,18 @@ export function getConnectionStatus({
       'error',
       'status.offline.title',
       !remote
-        ? 'status.offline.localDetail'
+        ? detail('status.offline.localDetail')
         : params.source
-          ? 'status.offline.remoteDetail'
-          : 'status.offline.noNodeDetail'
+          ? detail('status.offline.remoteDetail')
+          : detail('status.offline.noNodeDetail')
     )
   if (remote && node.authenticated !== true)
-    return make('warn', 'status.login.title', 'status.login.detail')
+    return make('warn', 'status.login.title', detail('status.login.detail'))
   if (remote && hasChannels && !chatConnected)
     return make(
       'pending',
       'status.reconnecting.title',
-      'status.reconnecting.detail'
+      detail('status.reconnecting.detail')
     )
   if (node.fallbackFrom)
     return make(
@@ -96,12 +105,16 @@ export function getConnectionStatus({
       params.source ? 'status.fallback.detail' : 'status.fallback.localDetail'
     )
   if (node.networkOnline === false)
-    return make('error', 'status.network.title', 'status.network.detail')
+    return make(
+      'error',
+      'status.network.title',
+      detail('status.network.detail')
+    )
   if (params.count === 0)
     return make(
       'idle',
       inChannel ? 'status.channelAlone.title' : 'status.alone.title',
-      'status.alone.detail'
+      detail('status.alone.detail')
     )
   return make(
     'ok',

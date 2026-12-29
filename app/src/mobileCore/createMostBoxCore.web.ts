@@ -1,5 +1,4 @@
 import { MobileNodeClient } from './mobileClient'
-import { PRODUCT_PROFILE } from '../product/productProfile'
 import type { MostBoxMobileClient } from './types'
 
 type CreateMostBoxCoreOptions = {
@@ -13,7 +12,6 @@ export function createMostBoxCore({
     bundle: '',
     storagePath,
     remoteOnly: true,
-    // Where people can sign in; phones without remote nodes have no accounts.
-    guests: PRODUCT_PROFILE.features.remoteNode,
+    guests: true,
   })
 }

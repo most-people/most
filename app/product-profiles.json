@@ -11,6 +11,7 @@
       "terms": "https://most.box/terms/",
       "support": "https://most.box/support/"
     },
+    "privacyPolicyVersion": "2026-08-12",
     "reportEmail": "dev@most.box",
     "features": {
       "chat": true,
@@ -35,6 +36,7 @@
       "terms": "https://most-people.com/mohe/terms/",
       "support": "https://most-people.com/mohe/support/"
     },
+    "privacyPolicyVersion": "2026-12-30",
     "reportEmail": "most-people@qq.com",
     "appFilingNumber": "粤ICP备2020105439号-5A",
     "features": {
@@ -43,7 +45,7 @@
       "remoteNode": false,
       "backgroundSeeding": false,
       "relay": false,
-      "quickSend": false,
+      "quickSend": true,
       "quickSendText": true,
       "games": false
     }

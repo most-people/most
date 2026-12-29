@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- 墨盒 (phones and mohe.most.box): opens as a guest, and signing in is optional, like MostBox. Signed-in devices share the file list and Quick send. Groups of the account are neither joined nor synced, as 墨盒 has no chat.
+
 ### Changed
 
 - Chat pictures and voice messages are no longer downloaded by themselves; tap one to receive it. With the sender offline, the automatic download often failed and got in the way. On mobile they now arrive in the chat itself, without a confirmation and without leaving for the transfer page.

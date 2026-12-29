@@ -291,11 +291,6 @@ export const coreMessages = {
     'zh-TW': '登入已過期 · 點擊重新登入',
     en: 'Sign-in expired · Tap to sign in again',
   },
-  'me.localIdentityOnly': {
-    'zh-CN': '本地身份 · 点击查看详情',
-    'zh-TW': '本機身分 · 點擊查看詳情',
-    en: 'Local identity · Tap for details',
-  },
   'me.filesTitle': {
     'zh-CN': '文件库',
     'zh-TW': '檔案庫',

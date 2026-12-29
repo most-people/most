@@ -29,11 +29,13 @@ function getCore(
   storagePath = '',
   bootstrap = [],
   relayPublicKey = '',
-  distribution = ''
+  distribution = '',
+  chatEnabled = true
 ) {
   if (!core) {
     core = new MobileP2PCore({
       distribution,
+      chatEnabled,
       storagePath: storagePath || getInitialStoragePath(),
       send: (type, payload) => send(type, payload),
       bootstrap,
@@ -66,7 +68,8 @@ async function handleCommand(command) {
         storagePath,
         bootstrap,
         relayPublicKey,
-        typeof payload.distribution === 'string' ? payload.distribution : ''
+        typeof payload.distribution === 'string' ? payload.distribution : '',
+        payload.chatEnabled !== false
       ).start()
       send(EVENTS.NODE_READY, snapshot, requestId)
       return

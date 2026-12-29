@@ -106,14 +106,12 @@ export function AboutMostBox({
               {t('node.about.support')}
             </MostButton>
             {/* App stores require a way to delete the account in the app. */}
-            {PRODUCT_PROFILE.features.remoteNode ? (
-              <MostButton
-                variant="ghost"
-                onPress={() => open(onOpenAccountDeletion)}
-              >
-                {t('node.account.deleteAccount')}
-              </MostButton>
-            ) : null}
+            <MostButton
+              variant="ghost"
+              onPress={() => open(onOpenAccountDeletion)}
+            >
+              {t('node.account.deleteAccount')}
+            </MostButton>
           </View>
         </ScrollView>
       </SafeAreaView>

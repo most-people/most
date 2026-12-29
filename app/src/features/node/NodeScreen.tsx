@@ -258,13 +258,11 @@ export function NodeScreen({
             label={t('node.about.support')}
             onPress={onOpenSupport}
           />
-          {PRODUCT_PROFILE.features.remoteNode ? (
-            <LinkRow
-              external
-              label={t('node.account.deleteAccount')}
-              onPress={onOpenAccountDeletion}
-            />
-          ) : null}
+          <LinkRow
+            external
+            label={t('node.account.deleteAccount')}
+            onPress={onOpenAccountDeletion}
+          />
         </View>
       </View>
     </ConnectScreen>

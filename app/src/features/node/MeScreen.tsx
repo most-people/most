@@ -103,9 +103,7 @@ export function MeScreen({
               t(
                 snapshot.node.loginExpired
                   ? 'me.loginExpired'
-                  : PRODUCT_PROFILE.features.remoteNode
-                    ? 'me.localIdentity'
-                    : 'me.localIdentityOnly'
+                  : 'me.localIdentity'
               )}
           </Text>
         </View>

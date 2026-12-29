@@ -35,7 +35,7 @@ export const quickSendMessages = {
   'quickSend.placeholder': {
     'zh-CN': '输入文字',
     'zh-TW': '輸入文字',
-    en: 'Type a message',
+    en: 'Type text',
   },
   'quickSend.send': {
     'zh-CN': '发送',

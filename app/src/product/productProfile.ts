@@ -9,7 +9,7 @@ export type ProductFeatures = {
   backgroundSeeding: boolean
   /** 内置节点可配置盲中继；大陆商店版待合规评估（长期方案 3.7）。 */
   relay: boolean
-  /** 快传入口（chat.md §8.4）；墨盒需登录入口与合规确认后再开。 */
+  /** 快传入口（chat.md §8.4）；墨盒 2026-12-30 起打开。 */
   quickSend: boolean
   /** 快传可发文字（chat.md §8.4）；关掉后只传文件，供备案需要时使用。 */
   quickSendText: boolean
@@ -29,6 +29,8 @@ export type ProductProfile = {
     terms: string
     support: string
   }
+  /** Raised when the policy changes: people are asked to accept it again. */
+  privacyPolicyVersion: string
   reportEmail: string
   /** 中国大陆 APP 备案号，仅备案通过的发行版填写。 */
   appFilingNumber?: string

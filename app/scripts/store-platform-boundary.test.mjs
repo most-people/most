@@ -18,6 +18,8 @@ test('native store entry creates the profile-aware mobile node client', () => {
 
   assert.match(source, /from '\.\/mobileClient'/)
   assert.match(source, /remoteEnabled: PRODUCT_PROFILE\.features\.remoteNode/)
+  // Without chat, signing in must not bring in the groups of the account.
+  assert.match(source, /chatEnabled: PRODUCT_PROFILE\.features\.chat/)
 })
 
 test('native shares the web connect and sign-in pages, gated by profile', () => {
@@ -27,10 +29,6 @@ test('native shares the web connect and sign-in pages, gated by profile', () => 
 
   assert.match(nodeSource, /<ConnectScreen\s[^>]*localNode/)
   assert.match(appSource, /nodeView === 'login' \? \(\s+<LoginScreen/)
-  assert.match(
-    appSource,
-    /!PRODUCT_PROFILE\.features\.remoteNode\) \{\s+openNodeStatus/
-  )
   assert.match(
     connectSource,
     /remoteEnabled = PRODUCT_PROFILE\.features\.remoteNode/
