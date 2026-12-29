@@ -702,6 +702,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
       node: { ...snapshot.node },
       holdings: snapshot.holdings.map(item => ({ ...item })),
       transfers: snapshot.transfers.map(item => ({ ...item })),
+      channelsVersion: snapshot.channelsVersion,
       channels: (snapshot.channels || []).map(item => ({
         ...item,
         writerCoreKeys: [...item.writerCoreKeys],

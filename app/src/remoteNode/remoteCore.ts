@@ -589,6 +589,8 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       guest: merge.guest,
       signature: merge.signature,
     })
+    this.#snapshot.channelsVersion = (this.#snapshot.channelsVersion || 0) + 1
+    this.#emit()
     await this.#refreshFiles()
     this.#emit()
   }
@@ -930,6 +932,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
       holdings: this.#snapshot.holdings.map(item => ({ ...item })),
       transfers: this.#snapshot.transfers.map(item => ({ ...item })),
       logs: this.#snapshot.logs.map(item => ({ ...item })),
+      channelsVersion: this.#snapshot.channelsVersion,
     }
   }
 }

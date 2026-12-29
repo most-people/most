@@ -967,7 +967,14 @@ export function ChatScreen({
     return () => {
       active = false
     }
-  }, [api, bridge, localMode, setChannels, snapshot.node.status])
+  }, [
+    api,
+    bridge,
+    localMode,
+    setChannels,
+    snapshot.channelsVersion,
+    snapshot.node.status,
+  ])
 
   useEffect(() => {
     if (!localMode || !channel) return

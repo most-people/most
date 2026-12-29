@@ -261,6 +261,8 @@ export type MobileCoreSnapshot = {
   quickSendRevision?: number
   logs: MobileLogEntry[]
   channels?: MobileChannel[]
+  /** Goes up when a remote node's groups must be read again. */
+  channelsVersion?: number
   channelMessages?: Record<string, MobileChannelMessage[]>
   channelPresence?: Record<string, MobileChannelPresence[]>
 }
