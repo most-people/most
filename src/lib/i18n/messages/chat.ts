@@ -97,7 +97,7 @@ export const zhCNChatMessages = {
     '已为你生成私密聊天 ID，点“创建”后把邀请链接发给对方。要加入已有聊天，直接把 ID 或邀请链接粘贴到这里。',
   'chat.open.hint.join': '将加入这个私密聊天，拿到 ID 的人都能收发消息。',
   'chat.open.hint.joinPublic':
-    '公开聊天：任何知道这个名称的人都能加入和阅读。名称 3–30 位，可用字母、数字、下划线和连字符，不区分大小写；没有人用过时会新建。',
+    '公开聊天：任何知道这个名称的人都能加入和阅读。名称可用各国文字、数字和连字符，不区分大小写；没有人用过时会新建。',
   'chat.open.hint.open': '你已在这个聊天中，点“打开”进入。',
   'chat.open.generateId': '生成随机高熵聊天 ID',
   'chat.open.confirm': '加入',
@@ -155,11 +155,9 @@ export const zhCNChatMessages = {
   'chat.error.attachmentSend': '附件发送失败',
   'chat.error.remark': '设置备注失败',
   'chat.error.rename': '重命名失败',
-  'chat.validation.nameMin': '频道 ID 至少 {count} 个字符',
-  'chat.validation.nameMax': '频道 ID 最多 {count} 个字符',
   'chat.validation.invalidShareLink': '请输入频道 ID 或有效的 /chat/# 分享链接',
-  'chat.validation.dotReserved': '点号为系统保留，不能用于手动频道 ID',
-  'chat.validation.allowedChars': '频道 ID 只能包含字母、数字、下划线和连字符',
+  'chat.validation.invalidName':
+    '名称规则与域名相同：可用各国文字、数字和连字符，连字符不能在开头或结尾，不能有空格、点号或下划线；名称也不能太长（英文最多 63 个字符，中文约 16 个字）',
 } as const
 
 export const zhTWChatMessages = {
@@ -261,7 +259,7 @@ export const zhTWChatMessages = {
     '已為你產生私密聊天 ID，點「建立」後把邀請連結發給對方。要加入已有聊天，直接把 ID 或邀請連結貼到這裡。',
   'chat.open.hint.join': '將加入這個私密聊天，拿到 ID 的人都能收發訊息。',
   'chat.open.hint.joinPublic':
-    '公開聊天：任何知道這個名稱的人都能加入和閱讀。名稱 3–30 位，可用字母、數字、底線和連字號，不分大小寫；沒有人用過時會新建。',
+    '公開聊天：任何知道這個名稱的人都能加入和閱讀。名稱可用各國文字、數字和連字號，不分大小寫；沒有人用過時會新建。',
   'chat.open.hint.open': '你已在這個聊天中，點「開啟」進入。',
   'chat.open.generateId': '產生隨機高熵聊天 ID',
   'chat.open.confirm': '加入',
@@ -319,11 +317,9 @@ export const zhTWChatMessages = {
   'chat.error.attachmentSend': '附件傳送失敗',
   'chat.error.remark': '設定備註失敗',
   'chat.error.rename': '重新命名失敗',
-  'chat.validation.nameMin': '頻道 ID 至少 {count} 個字元',
-  'chat.validation.nameMax': '頻道 ID 最多 {count} 個字元',
   'chat.validation.invalidShareLink': '請輸入頻道 ID 或有效的 /chat/# 分享連結',
-  'chat.validation.dotReserved': '點號為系統保留，不能用於手動頻道 ID',
-  'chat.validation.allowedChars': '頻道 ID 只能包含字母、數字、下劃線和連字元',
+  'chat.validation.invalidName':
+    '名稱規則與網域名稱相同：可用各國文字、數字和連字號，連字號不能在開頭或結尾，不能有空格、點號或底線；名稱也不能太長（英文最多 63 個字元，中文約 16 個字）',
 } as const
 
 export const enChatMessages = {
@@ -428,7 +424,7 @@ export const enChatMessages = {
   'chat.open.hint.join':
     'You will join this private chat. Anyone with the ID can send and read messages.',
   'chat.open.hint.joinPublic':
-    'Public chat: anyone who knows this name can join and read. Names are 3–30 letters, digits, underscores or hyphens, case-insensitive; a new chat is created if nobody has used it.',
+    'Public chat: anyone who knows this name can join and read. Names can use letters of any language, digits and hyphens, case-insensitive; a new chat is created if nobody has used it.',
   'chat.open.hint.open': 'You are already in this chat. Tap Open to enter.',
   'chat.open.generateId': 'Generate random high-entropy chat ID',
   'chat.open.confirm': 'Join',
@@ -488,12 +484,8 @@ export const enChatMessages = {
   'chat.error.attachmentSend': 'Failed to send attachment',
   'chat.error.remark': 'Failed to set remark',
   'chat.error.rename': 'Failed to rename chat',
-  'chat.validation.nameMin': 'Channel ID must be at least {count} characters',
-  'chat.validation.nameMax': 'Channel ID must be at most {count} characters',
   'chat.validation.invalidShareLink':
     'Enter a channel ID or a valid /chat/# share link',
-  'chat.validation.dotReserved':
-    'Dots are reserved for the system and cannot be used in manual channel IDs',
-  'chat.validation.allowedChars':
-    'Channel IDs can only contain letters, numbers, underscores, and hyphens',
+  'chat.validation.invalidName':
+    'Names follow the rules for domain names: letters of any language, digits and hyphens, with no hyphen at the start or end and no spaces, dots or underscores. The limit is 63 characters in English, fewer in other scripts',
 } as const

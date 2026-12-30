@@ -61,7 +61,9 @@ account or transaction wallet.
 
 1. Check `GET /api/remote/capabilities` with the remote credentials.
 2. Call `POST /api/channels` with `{name, type, displayName, avatar?}` to create
-   or join a channel. `name` is the join value (handle). `type` is a free-form
+   or join a channel. `name` is the join value (handle): a private credential,
+   or a public name in ASCII form, so convert a name in another script first
+   ([channel keys](protocol/v2/channel-keys.md) §4). `type` is a free-form
    display label stored with the membership (clients use `public`, `group` or
    `personal`); whether a channel is private or public follows from the handle
    ([channel keys](protocol/v2/channel-keys.md) §3.1). Store the returned

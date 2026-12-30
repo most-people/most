@@ -74,8 +74,8 @@ import { getChannelMembers, withDistinctLabels } from './memberModel'
 import {
   createRandomChannelId,
   isChannelCredential,
-  parseChatChannelInput,
 } from '../../../../server/src/core/chatRoom.js'
+import { isJoinableId, parseChannelInput } from '../../chat/channelName'
 import {
   ChatApiClient,
   createClientMessageId,
@@ -1052,8 +1052,8 @@ export function ChatScreen({
 
   const joinChannel = async () => {
     if (!api && !localMode) return
-    const name = parseChatChannelInput(channelInput)
-    if (!name) return
+    const name = parseChannelInput(channelInput)
+    if (!isJoinableId(name)) return
     setLoading(true)
     const scope = conversationScope
     try {
@@ -2828,9 +2828,13 @@ export function ChatScreen({
               <Text style={styles.emptyBody}>
                 {t('chat.channelPlaceholder')}
               </Text>
-            ) : !parseChatChannelInput(channelInput) ? (
+            ) : !parseChannelInput(channelInput) ? (
               <Text accessibilityRole="alert" style={styles.emptyBody}>
                 {t('chat.invalidChannelLink')}
+              </Text>
+            ) : !isJoinableId(parseChannelInput(channelInput)) ? (
+              <Text accessibilityRole="alert" style={styles.emptyBody}>
+                {t('chat.invalidChannelName')}
               </Text>
             ) : null}
             {isChannelCredential(channelInput) ? (
@@ -2858,7 +2862,7 @@ export function ChatScreen({
               disabled={
                 loading ||
                 !conversation.ready ||
-                !parseChatChannelInput(channelInput)
+                !isJoinableId(parseChannelInput(channelInput))
               }
               onPress={() => void joinChannel()}
               variant="primary"

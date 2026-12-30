@@ -11,6 +11,7 @@
 | [v2/session.json](v2/session.json)                 | 能力声明与交集                               | [信封](../v2/envelope.md) §4.2；sig1 始终必选 |
 | [v2/file.json](v2/file.json)                       | 文件 topic、want 证明、drive 名和通道载荷    | [文件访问](../v2/file-privacy.md)             |
 | [v2/channel.json](v2/channel.json)                 | 加入值、频道派生、证明、writer key           | [频道密钥](../v2/channel-keys.md)             |
+| [v2/channel-name.json](v2/channel-name.json)       | 公开频道名与 ASCII 形式互转                  | [频道密钥](../v2/channel-keys.md) §4          |
 | [v2/writer-core.json](v2/writer-core.json)         | writer 公钥 → core key → discoveryKey        | [频道密钥](../v2/channel-keys.md) §6.1        |
 | [v2/canonical-json.json](v2/canonical-json.json)   | 规范化 JSON 的正反例                         | [用户签名](../v2/signatures.md) §3            |
 | [v2/device-cert.json](v2/device-cert.json)         | 设备证书及账号绑定                           | [用户签名](../v2/signatures.md) §5            |
@@ -21,7 +22,7 @@
 | [v2/voice.json](v2/voice.json)                     | 已签名语音与定向路由                         | [语音](../v2/voice.md)                        |
 | [v2/gomoku.json](v2/gomoku.json)                   | 五子棋大厅 topic、帧、开局与文字边界（草案） | [随机匹配五子棋](../v2/gomoku.md)             |
 
-account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs docs/protocol/vectors/v2/account-address.json` 只用上游 ethers 生成，输入取自 chat-identity.json。writer-core.json 由 `node scripts/protocol-vectors/v2_writer_core.mjs docs/protocol/vectors/v2/writer-core.json` 只用上游 hypercore 生成，输入取自 channel.json。gomoku.json 由 `node scripts/protocol-vectors/v2_gomoku.mjs docs/protocol/vectors/v2/gomoku.json` 只用 `node:crypto` 生成，开局算法按规范独立重写。v2 派生和签名向量由不依赖生产核心的 Python 脚本生成：`python scripts/protocol-vectors/v2_<名字>.py docs/protocol/vectors/v2/<名字>.json`，使用标准库，Ed25519 使用通过 RFC 8032 自检的参考算法；并非每个夹具都有同名生成脚本，实际以 `scripts/protocol-vectors/` 为准。修改后统一运行格式化及相应两端回归。独立生成向量不等于第三方节点互通验收。
+account-address.json 由 `node scripts/protocol-vectors/v2_account_address.mjs docs/protocol/vectors/v2/account-address.json` 只用上游 ethers 生成，输入取自 chat-identity.json。writer-core.json 由 `node scripts/protocol-vectors/v2_writer_core.mjs docs/protocol/vectors/v2/writer-core.json` 只用上游 hypercore 生成，输入取自 channel.json。channel-name.json 由 `node scripts/protocol-vectors/v2_channel_name.mjs docs/protocol/vectors/v2/channel-name.json` 用 Node.js 内置的 URL 解析器生成，不使用客户端所用的 tr46。gomoku.json 由 `node scripts/protocol-vectors/v2_gomoku.mjs docs/protocol/vectors/v2/gomoku.json` 只用 `node:crypto` 生成，开局算法按规范独立重写。v2 派生和签名向量由不依赖生产核心的 Python 脚本生成：`python scripts/protocol-vectors/v2_<名字>.py docs/protocol/vectors/v2/<名字>.json`，使用标准库，Ed25519 使用通过 RFC 8032 自检的参考算法；并非每个夹具都有同名生成脚本，实际以 `scripts/protocol-vectors/` 为准。修改后统一运行格式化及相应两端回归。独立生成向量不等于第三方节点互通验收。
 
 ## 基础工具与历史夹具
 

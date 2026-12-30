@@ -3,10 +3,8 @@ import { getFileSubtype, type FileSubtype } from '~/lib/filePreview'
 import { shortAddress } from '~/lib/format'
 import { messageMentionsAddress } from '~server/src/core/chatMentions.js'
 import type { MemberTag } from '~/lib/localizedTag'
-import {
-  getChannelIdFromHash,
-  isChannelCredential,
-} from '~server/src/core/chatRoom.js'
+import { parseChannelHash, toChannelName } from '~/lib/channelName'
+import { isChannelCredential } from '~server/src/core/chatRoom.js'
 
 export const CHAT_FILE_ROOT = 'chat-file'
 
@@ -112,13 +110,15 @@ export function getChannelTitle(
 ) {
   const id = getChannelId(channel)
   // A 52-character private credential is too long to read as a title.
-  const title = isChannelCredential(id) ? `${id.slice(0, 8)}…` : id
+  const title = isChannelCredential(id)
+    ? `${id.slice(0, 8)}…`
+    : toChannelName(id)
   return channel?.remark || title
 }
 
 export function getRequestedChannelNameFromLocation() {
   if (typeof window === 'undefined') return ''
-  return getChannelIdFromHash(window.location.hash)
+  return parseChannelHash(window.location.hash)
 }
 
 export function getAttachmentKind(file: File, fileName: string): FileSubtype {

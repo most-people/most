@@ -61,7 +61,7 @@ export const zhCNChatJoinMessages = {
   'chatJoin.demo.error.parseInvalidPayload':
     '链接已解析，但解密结果不是有效邀请 payload',
   'chatJoin.demo.error.channelInvalid':
-    '频道 ID 需要是 3-30 位字母、数字、_ 或 -',
+    '频道 ID 规则与域名相同：最长 63 位，可用文字、数字和 -，- 不能在开头或结尾',
   'chatJoin.demo.error.uidRequired': '用户 ID 不能为空',
   'chatJoin.demo.error.encryptFailed': '加密失败，请检查 payload',
 } as const
@@ -129,7 +129,7 @@ export const zhTWChatJoinMessages = {
   'chatJoin.demo.error.parseInvalidPayload':
     '連結已解析，但解密結果不是有效邀請 payload',
   'chatJoin.demo.error.channelInvalid':
-    '頻道 ID 需要是 3-30 位字母、數字、_ 或 -',
+    '頻道 ID 規則與網域名稱相同：最長 63 位，可用文字、數字和 -，- 不能在開頭或結尾',
   'chatJoin.demo.error.uidRequired': '使用者 ID 不可為空',
   'chatJoin.demo.error.encryptFailed': '加密失敗，請檢查 payload',
 } as const
@@ -200,7 +200,7 @@ export const enChatJoinMessages = {
   'chatJoin.demo.error.parseInvalidPayload':
     'The link was parsed, but the decrypted result is not a valid invite payload.',
   'chatJoin.demo.error.channelInvalid':
-    'Channel ID must be 3-30 letters, numbers, _ or -',
+    'Channel IDs follow the rules for domain names: up to 63 letters, digits or -, with no - at the start or end',
   'chatJoin.demo.error.uidRequired': 'User ID is required',
   'chatJoin.demo.error.encryptFailed': 'Encryption failed. Check the payload.',
 } as const

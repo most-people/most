@@ -94,16 +94,36 @@
       "key": "ea373818a08820d0860385af1843021fc5fa5ef5a91946786f23f8e9add0d143"
     },
     {
-      "name": "chatjoin_support",
-      "normalized": "chatjoin_support",
-      "key": "b66ba06b59dd354ac10d64d357fcbbad1cdf78b1ed66bbf842765f24d99efab4"
+      "name": "chatjoin-support",
+      "normalized": "chatjoin-support",
+      "key": "218e252e69aa1603062d0ba6dd9d2361bf794ed6ad2176421dd6fd2049e13c9c"
+    },
+    {
+      "name": "a",
+      "normalized": "a",
+      "key": "3c8d77b1da9d936d0333929e5ef5d800f31a2cb856b92243d6254ed3c18c27b8"
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "key": "8cb64dff6f5d7aedba63e13b7c248a8d0f202b2c2faa105bd9c721c718b276db"
+    },
+    {
+      "name": "xn--p3t50i",
+      "normalized": "xn--p3t50i",
+      "key": "d41073bcc5a8dcede22e34fec8b16f8d5842be468e6983fe430631f031c55af9"
     }
   ],
   "invalidPublicNames": [
-    "ab",
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chatjoin_support",
+    "-room",
+    "room-",
+    "ab--cd",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "has.dot",
     "has space",
+    "摄影",
     ""
   ],
   "handles": [
@@ -153,16 +173,40 @@
       }
     },
     {
-      "input": "chatjoin_support",
+      "input": "chatjoin-support",
       "result": {
-        "handle": "chatjoin_support",
+        "handle": "chatjoin-support",
         "kind": "public",
-        "key": "b66ba06b59dd354ac10d64d357fcbbad1cdf78b1ed66bbf842765f24d99efab4",
-        "channelKey": "269bf14a945cd681be743978c337a4d6751c8832281b8ec87a5fe70a34a92b49"
+        "key": "218e252e69aa1603062d0ba6dd9d2361bf794ed6ad2176421dd6fd2049e13c9c",
+        "channelKey": "9d0f6ded90d085704cd0eed219d216bdb4645b0cf127302e9fd9cd761a60419c"
       }
     },
-    { "input": "ab", "result": null },
+    {
+      "input": "ab",
+      "result": {
+        "handle": "ab",
+        "kind": "public",
+        "key": "a8717ab7feca4ae62b882fa6c4a96364005e7ea916ec7d5236c3eeb7f9649560",
+        "channelKey": "b980f08379c8042295284b90ad52e617ed661da093d57578446571e159d7608e"
+      }
+    },
+    {
+      "input": "xn--p3t50i",
+      "result": {
+        "handle": "xn--p3t50i",
+        "kind": "public",
+        "key": "d41073bcc5a8dcede22e34fec8b16f8d5842be468e6983fe430631f031c55af9",
+        "channelKey": "08e58e296f24938685ee55b1a4b2516b4dbb86e66cb6dbd0f70335314ea273e7"
+      }
+    },
+    { "input": "chatjoin_support", "result": null },
+    { "input": "room-", "result": null },
+    { "input": "ab--cd", "result": null },
     { "input": "has.dot", "result": null },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result": null
+    },
     {
       "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
       "result": null

@@ -10,7 +10,10 @@ export const CHANNEL_KEY_BYTES = 32
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'
 const CREDENTIAL_REGEX = /^[a-z2-7]{52}$/
-const PUBLIC_NAME_REGEX = /^[a-z0-9_-]{3,30}$/
+// One domain label in ASCII form: 1-63 letters, digits and hyphens, with no
+// hyphen at either end and "--" in positions 3-4 only after "xn". Clients
+// check the rest of the domain rules (channelName.js).
+const PUBLIC_NAME_REGEX = /^(?!(?!xn)..--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 const HEX32_REGEX = /^[0-9a-f]{64}$/
 
 function assertKey(key) {
@@ -79,6 +82,8 @@ export function normalizePublicChannelName(input) {
   const name = String(input || '')
     .trim()
     .toLowerCase()
+  // A mistyped credential must not open a public channel.
+  if (CREDENTIAL_REGEX.test(name)) return ''
   return PUBLIC_NAME_REGEX.test(name) ? name : ''
 }
 
@@ -153,7 +158,7 @@ export function channelWriterKeyPair(nodeSecret, channelIdHex, generation = 0) {
  * Resolves what a user typed or pasted to join a channel
  * (channel-keys.md §3, §4):
  * - a 52-character credential: a private channel;
- * - any other valid short name: a public channel anyone can derive.
+ * - any other valid name: a public channel anyone can derive.
  * `handle` is what the user shares; `channelKey` is the public channel ID.
  */
 export function resolveChannelHandle(input) {

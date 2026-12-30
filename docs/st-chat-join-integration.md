@@ -25,7 +25,7 @@ ST 后端只需要生成一个链接，不需要调用 MostBox API，也不需�
 
    export function createMostBoxInviteLink(payload: STInvitePayload) {
      if (!payload.uid.trim()) throw new Error('uid is required')
-     const channelIdPattern = /^[a-zA-Z0-9_-]{3,30}$/
+     const channelIdPattern = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/
      if (
        !payload.channels.length ||
        payload.channels.some(channel => !channelIdPattern.test(channel.id))
@@ -55,7 +55,7 @@ ST 后端只需要生成一个链接，不需要调用 MostBox API，也不需�
      name: 'Demo User',
      locale: 'zh-CN',
      theme: 'st',
-     channels: [{ id: 'chatjoin_support', name: 'Chat Join Demo' }],
+     channels: [{ id: 'chatjoin-support', name: 'Chat Join Demo' }],
    })
    ```
 

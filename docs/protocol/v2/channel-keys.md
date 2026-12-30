@@ -40,7 +40,7 @@ Web 分享地址形式不变：`<origin>/chat/#<频道凭证>`。
 | 输入                                       | 类别 | `K`                         |
 | ------------------------------------------ | ---- | --------------------------- |
 | 52 字符 base32 凭证（末尾 4 个填充位为 0） | 私有 | 凭证解码                    |
-| 其他符合公开频道名规则的短名               | 公开 | `H("channel/public", 输入)` |
+| 其他符合 §4 规则的名称                     | 公开 | `H("channel/public", 输入)` |
 | 其他                                       | 拒绝 | —                           |
 
 句柄用于用户分享及创建/加入的输入；线上 `channelId` 和 API 返回的规范 `channelKey` 是公开 ID。HTTP 路径参数可以接受加入值或已知的规范标识，具体见 [客户端接口](../../native-chat-protocol.md)。
@@ -49,13 +49,21 @@ Web 分享地址形式不变：`<origin>/chat/#<频道凭证>`。
 
 ## 4. 公开频道
 
-公开短名按 `trim().toLowerCase()` 规范化，必须匹配 `^[a-z0-9_-]{3,30}$`，并服从 §3.1 的输入识别优先级。
+公开频道名的规则与域名中一个标签（两个点号之间的一段）相同。客户端把用户输入的名称转为 ASCII 形式 `id` 再加入，节点只接受 `id`。
+
+客户端：去首尾空白后，按 [UTS #46](https://www.unicode.org/reports/tr46/) 的 ToASCII 处理，参数为 `CheckHyphens`、`CheckBidi`、`CheckJoiners`、`UseSTD3ASCIIRules`、`VerifyDnsLength` 均为 true，`Transitional_Processing` 与 `IgnoreInvalidPunycode` 为 false。失败或结果含 `.` 时拒绝。例如 `摄影` 与 `xn--p3t50i` 是同一个频道；`摄影` 与 `攝影` 是两个频道。输入符合 §3.1 的 52 字符凭证时不做此转换。
+
+节点：`trim().toLowerCase()` 后，`id` 必须是 1–63 个 `[a-z0-9-]`，不以 `-` 开头或结尾，第 3、4 位同时为 `-` 时必须以 `xn--` 开头，且不是 `^[a-z2-7]{52}$`（避免抄错的私有凭证变成公开频道）。节点不解码 Punycode，也不转换非 ASCII 名称，一律拒绝。
+
+显示：`id` 以 `xn--` 开头且通过上述客户端检查时，可显示 ToUnicode 的结果，否则原样显示 `id`。分享链接、复制的 ID 和 API 都使用 `id`。形近字（如西里尔字母 `а` 与拉丁字母 `a`）不作区分，界面不得把名称当作身份证明。
+
+2026-12-31 起采用此规则，此前的 `^[a-z0-9_-]{3,30}$` 停用：含 `_` 或以 `-` 开头、结尾的旧名称不能再加入。
 
 ```text
-K_public(name) = H("channel/public", UTF8(normalize(name)))
+K_public(name) = H("channel/public", id(name))
 ```
 
-任何人都可从短名算出密钥。界面应如实说明：任何知道名字的人都能加入、阅读和发言。新建频道默认生成随机加入值。第三方接入与 Web 分享均传递这同一个加入值，不增加单独的邀请码。
+任何人都可从名称算出密钥。界面应如实说明：任何知道名字的人都能加入、阅读和发言。新建频道默认生成随机加入值。第三方接入与 Web 分享均传递这同一个加入值，不增加单独的邀请码。
 
 ## 5. 持有证明与 hello
 
@@ -112,11 +120,13 @@ encryptionKey = KDF(K, "channel/encryption")
 
 2026-12-15 起不再支持从 v1 升级：所有节点均已升级到 v2。
 
-- 不再识别 v1 频道 ID：26 字符 `[a-z2-7]` 输入与其他短名一样按 §4 作为公开频道名派生，旧邀请链接不再进入原频道。派生用途 `channel/legacy` 已停用，不得复用。
+- 不再识别 v1 频道 ID：26 字符 `[a-z2-7]` 输入与其他名称一样按 §4 作为公开频道名派生，旧邀请链接不再进入原频道。派生用途 `channel/legacy` 已停用，不得复用。
 - 不再迁移没有 `secretKey` 的 v1 频道记录，加载时丢弃。
 - 不再显示 v1 未签名历史快照；节点不再读取升级时留下的快照文件，也不主动删除它们。
 
 ## 8. 测试向量
+
+`../vectors/v2/channel-name.json`：各国文字名称的 `id`、显示名称和公开频道 `K`，以及客户端必须拒绝的名称。
 
 `../vectors/v2/channel.json`：给定 `K` 的凭证文本、`channelId`、两个 topic、`proofKey` 与 `proof`；给定名字的公开频道 `K`；给定 `nodeSecret`、`channelId`、`generation` 的 writer 公钥。
 

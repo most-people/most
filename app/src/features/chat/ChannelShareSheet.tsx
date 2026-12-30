@@ -21,6 +21,7 @@ import {
 } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import { channelShareText, type JoinedChannel } from './conversationModel'
+import { toChannelName } from '../../chat/channelName'
 import type { ChannelMember } from './memberModel'
 import { ChatAvatar } from './ChatAvatar'
 import { FeedbackModalHost } from '../../ui/feedback'
@@ -160,6 +161,13 @@ export function ChannelShareSheet({
                     </Text>
                   </Pressable>
                 </View>
+                {toChannelName(channel.handle) !== channel.handle ? (
+                  <Text style={styles.hint}>
+                    {t('chat.channelInfo.channelName', {
+                      name: toChannelName(channel.handle),
+                    })}
+                  </Text>
+                ) : null}
                 {copyError ? (
                   <Text accessibilityRole="alert" style={styles.error}>
                     {copyError}

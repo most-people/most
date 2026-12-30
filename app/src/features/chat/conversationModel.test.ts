@@ -82,6 +82,15 @@ test('channels show and share the handle people type, never a private credential
   assert.equal(channelShareText(priv), `#${credential}`)
   // Without a handle the public ID is all there is.
   assert.equal(channelShareText({ name: publicId, handle: '' }), `#${publicId}`)
+  // A name in another script is shown decoded and shared as its ID.
+  const encoded = { name: publicId, handle: 'xn--p3t50i', remark: '' }
+  assert.equal(channelDisplayName(encoded), '#摄影')
+  assert.equal(channelShareText(encoded), '#xn--p3t50i')
+  // A long public name is not mistaken for a credential.
+  assert.equal(
+    channelLabel({ ...encoded, handle: 'z'.repeat(63) }),
+    'z'.repeat(63)
+  )
   // Re-normalizing an already joined channel keeps its handle for display.
   const [again] = getJoinedChannels([pub])
   assert.equal(again.handle, 'general')

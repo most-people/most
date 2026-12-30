@@ -132,9 +132,9 @@ vectors = {
     ],
     'publicChannels': [
         {'name': name, 'normalized': name.strip().lower(), 'key': H('channel/public', name.strip().lower().encode()).hex()}
-        for name in ['general', ' General ', 'chatjoin_support']
+        for name in ['general', ' General ', 'chatjoin-support', 'a', 'a' * 63, 'xn--p3t50i']
     ],
-    'invalidPublicNames': ['ab', 'a' * 31, 'has.dot', 'has space', ''],
+    'invalidPublicNames': ['chatjoin_support', '-room', 'room-', 'ab--cd', 'a' * 64, 'a' * 52, 'has.dot', 'has space', '摄影', ''],
 }
 import re
 
@@ -147,13 +147,14 @@ def resolve(text):
             key = raw
             return {'handle': handle, 'kind': 'private', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
         return None
-    if re.fullmatch(r'[a-z0-9_-]{3,30}', handle):
+    hyphens = handle[2:4] == '--' and not handle.startswith('xn--')
+    if re.fullmatch(r'[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?', handle) and not hyphens:
         key = H('channel/public', handle.encode())
         return {'handle': handle, 'kind': 'public', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
     return None
 
 
-handle_inputs = [credential(bytes(range(32))), ' ' + credential(bytes(range(32))).upper(), 'a2b3c4d5e6f7g8h9i0j1k2l3m4', 'aaisem2ekvthpcezvk54zxpo74', 'General', 'chatjoin_support', 'ab', 'has.dot', 'a' * 51 + 'b', '']
+handle_inputs = [credential(bytes(range(32))), ' ' + credential(bytes(range(32))).upper(), 'a2b3c4d5e6f7g8h9i0j1k2l3m4', 'aaisem2ekvthpcezvk54zxpo74', 'General', 'chatjoin-support', 'ab', 'xn--p3t50i', 'chatjoin_support', 'room-', 'ab--cd', 'has.dot', 'a' * 64, 'a' * 51 + 'b', '']
 vectors['handles'] = [{'input': text, 'result': resolve(text)} for text in handle_inputs]
 
 with open(sys.argv[1], 'w', encoding='utf-8') as f:

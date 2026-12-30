@@ -24,6 +24,11 @@ export const chatMessages = {
     'zh-TW': '頻道 ID',
     en: 'Channel ID',
   },
+  'chat.channelInfo.channelName': {
+    'zh-CN': '名称：{name}',
+    'zh-TW': '名稱：{name}',
+    en: 'Name: {name}',
+  },
   'chat.channelInfo.remark': {
     'zh-CN': '备注',
     'zh-TW': '備註',
@@ -375,6 +380,13 @@ export const chatMessages = {
     'zh-CN': '这不是有效的群分享链接',
     'zh-TW': '這不是有效的群分享連結',
     en: 'This is not a valid channel share link',
+  },
+  'chat.invalidChannelName': {
+    'zh-CN':
+      '名称规则与域名相同：可用各国文字、数字和连字符，连字符不能在开头或结尾，不能有空格、点号或下划线；名称也不能太长（英文最多 63 个字符，中文约 16 个字）',
+    'zh-TW':
+      '名稱規則與網域名稱相同：可用各國文字、數字和連字號，連字號不能在開頭或結尾，不能有空格、點號或底線；名稱也不能太長（英文最多 63 個字元，中文約 16 個字）',
+    en: 'Names follow the rules for domain names: letters of any language, digits and hyphens, with no hyphen at the start or end and no spaces, dots or underscores. The limit is 63 characters in English, fewer in other scripts',
   },
   'chat.join': { 'zh-CN': '加入', 'zh-TW': '加入', en: 'Join' },
   'chat.back': {

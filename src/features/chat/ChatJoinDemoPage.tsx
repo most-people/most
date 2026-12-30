@@ -14,8 +14,8 @@ import { CopyButton } from '~/components/CopyButton'
 import { AppTop } from '~/components/AppTop'
 import { SelectControl } from '~/components/ui'
 import { useI18n, type Locale } from '~/lib/i18n'
+import { isJoinableId, toChannelId } from '~/lib/channelName'
 import {
-  CHAT_JOIN_CHANNEL_ID_PATTERN,
   normalizeChatJoinInvitePayload,
   type ChatJoinInvitePayload,
 } from '~/lib/chatJoinInvite'
@@ -26,7 +26,7 @@ import {
   parseChatJoinTokenInput,
 } from '~/lib/chatJoinToken'
 
-const DEFAULT_CHANNEL_ID = 'chatjoin_support'
+const DEFAULT_CHANNEL_ID = 'chatjoin-support'
 const DEFAULT_CHANNEL_NAME = 'Chat Join Demo'
 
 const APPEARANCE_OPTIONS: Array<{
@@ -238,7 +238,7 @@ export default function ChatJoinDemoPage() {
       return
     }
 
-    if (!CHAT_JOIN_CHANNEL_ID_PATTERN.test(cleanedChannelId)) {
+    if (!isJoinableId(toChannelId(cleanedChannelId))) {
       setError(t('chatJoin.demo.error.channelInvalid'))
       return
     }

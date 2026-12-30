@@ -121,6 +121,7 @@ test('matches the documented ST compatibility vector', async () => {
     locale: 'zh-CN',
     channels: [
       {
+        // Only the encryption is checked; nodes no longer accept this name.
         id: 'chatjoin_support',
         name: 'Chat Join Demo',
       },
@@ -169,8 +170,9 @@ test('requires a uid and rejects every invalid channel id', async () => {
     null
   )
   for (const channel of [
-    { id: 'ab' },
-    { id: 'a'.repeat(31) },
+    { id: '-room' },
+    { id: 'bad_name' },
+    { id: 'a'.repeat(64) },
     { id: 'bad.name' },
     { id: 'bad!' },
     null,
@@ -196,7 +198,7 @@ test('creates and overrides the local identity from invite fields', async () => 
     theme: 'st',
     data: '{"source":"invite"}',
     tag: { 'zh-CN': '访客', en: 'Guest' },
-    channels: [{ id: 'chatjoin_support' }],
+    channels: [{ id: 'chatjoin-support' }],
   })
 
   assert.equal(identity.username, 'demo-user')

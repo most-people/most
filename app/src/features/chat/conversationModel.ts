@@ -5,6 +5,8 @@ import {
   withoutBlockedMessages,
 } from '../../../../server/src/core/chatBlocks.js'
 import { messageMentionsAddress } from '../../../../server/src/core/chatMentions.js'
+import { isChannelCredential } from '../../../../server/src/core/chatRoom.js'
+import { toChannelName } from '../../chat/channelName'
 import {
   getChatMessageTimestamp,
   isOwnChatMessage,
@@ -42,14 +44,13 @@ export type JoinedChannel = {
   public: boolean
 }
 
-// Public names are at most 30 characters; a 52-character private
-// credential is a secret and is never used as a label.
-const MAX_LABEL_HANDLE_LENGTH = 30
-
-/** Channel name to show: the handle people know, else the public ID. */
+/**
+ * Channel name to show: the name people know, else the public ID. A private
+ * credential is a secret and is never used as a label.
+ */
 export function channelLabel(channel: Pick<JoinedChannel, 'name' | 'handle'>) {
-  return channel.handle && channel.handle.length <= MAX_LABEL_HANDLE_LENGTH
-    ? channel.handle
+  return channel.handle && !isChannelCredential(channel.handle)
+    ? toChannelName(channel.handle)
     : channel.name
 }
 
@@ -363,7 +364,7 @@ export function getConversationSummaries(
     .filter(
       channel =>
         !search ||
-        `${channel.name} ${channel.remark} ${channel.lastMessage?.content || ''} ${channel.lastMessage?.attachment?.fileName || ''}`
+        `${channel.name} ${channelLabel(channel)} ${channel.remark} ${channel.lastMessage?.content || ''} ${channel.lastMessage?.attachment?.fileName || ''}`
           .toLocaleLowerCase()
           .includes(search)
     )

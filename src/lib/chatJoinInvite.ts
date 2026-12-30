@@ -1,3 +1,4 @@
+import { isJoinableId, toChannelId } from '~/lib/channelName'
 import { isLocale, type Locale } from '~/lib/i18n'
 import { normalizeLocalizedTag, type LocalizedTag } from '~/lib/localizedTag'
 
@@ -5,8 +6,6 @@ export interface ChatJoinInviteChannel {
   id: string
   name?: string
 }
-
-export const CHAT_JOIN_CHANNEL_ID_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/
 
 export interface ChatJoinInvitePayload {
   node_url?: string
@@ -77,8 +76,8 @@ export function normalizeChatJoinInvitePayload(
   const channels: ChatJoinInviteChannel[] = []
   for (const channel of rawChannels) {
     if (!isRecord(channel)) return null
-    const id = normalizeOptionalString(channel.id)
-    if (!CHAT_JOIN_CHANNEL_ID_PATTERN.test(id)) return null
+    const id = toChannelId(normalizeOptionalString(channel.id))
+    if (!isJoinableId(id)) return null
     channels.push({
       id,
       name: normalizeOptionalString(channel.name) || undefined,

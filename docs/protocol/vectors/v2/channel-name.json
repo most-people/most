@@ -1,0 +1,202 @@
+{
+  "description": "Public channel names (v2/channel-keys.md §4): id is what a client joins with, name is what it shows for that id, key is H(\"channel/public\", id). Clients reject invalidNames. IDs were computed with the URL parser of Node.js.",
+  "names": [
+    {
+      "input": "General",
+      "id": "general",
+      "name": "general",
+      "key": "ea373818a08820d0860385af1843021fc5fa5ef5a91946786f23f8e9add0d143"
+    },
+    {
+      "input": "a",
+      "id": "a",
+      "name": "a",
+      "key": "3c8d77b1da9d936d0333929e5ef5d800f31a2cb856b92243d6254ed3c18c27b8"
+    },
+    {
+      "input": "room-1",
+      "id": "room-1",
+      "name": "room-1",
+      "key": "e79bd13239ec435b7a2c144913403f08d0c0d66dd93ead6d5e73dc925ea29240"
+    },
+    {
+      "input": "摄影",
+      "id": "xn--p3t50i",
+      "name": "摄影",
+      "key": "d41073bcc5a8dcede22e34fec8b16f8d5842be468e6983fe430631f031c55af9"
+    },
+    {
+      "input": "攝影",
+      "id": "xn--p3t29j",
+      "name": "攝影",
+      "key": "b234820d9149f07eca5cd446d16379381739d3eea2426384f801baede4886188"
+    },
+    {
+      "input": "摄影爱好者",
+      "id": "xn--5us71l3reqqr0jq",
+      "name": "摄影爱好者",
+      "key": "3556dd266076c142d2a5aa8ea2c49b7e6d209c5e0e7c641788f084b8e823faa6"
+    },
+    {
+      "input": "我的Chat群",
+      "id": "xn--chat-f75h406hlmn",
+      "name": "我的chat群",
+      "key": "b3eab6afdf8e88224908c323a8fa7d25a28bcc5560cc62cda974cfb83caed556"
+    },
+    {
+      "input": "ＡＢＣ",
+      "id": "abc",
+      "name": "abc",
+      "key": "48fb35546a051b3c03f5bbe02c24700933ba319b06db99c4ded745d331c43222"
+    },
+    {
+      "input": "北京市朝阳区摄影爱好者周末交流群",
+      "id": "xn--tlqpa605abe93d90ompi63ct6pi8gtez29em9omn8bpgbr81r",
+      "name": "北京市朝阳区摄影爱好者周末交流群",
+      "key": "1c47091386ab72aa6ebfb9a9173b77da1fe0f7ffe67c78494df0ecc2096286f6"
+    },
+    {
+      "input": "日本語チャンネル",
+      "id": "xn--7ckya6d7a0b6763do4bc84j",
+      "name": "日本語チャンネル",
+      "key": "6e4fac15d1c814dc56f64a360db8aba62c651da8300ff5aa6e0862b4a30cb670"
+    },
+    {
+      "input": "ﾁｬﾝﾈﾙ",
+      "id": "xn--7ckya6d7a0b",
+      "name": "チャンネル",
+      "key": "4886ab8faa8330787339afa0922c7b8212d74292d659e14ea08201127f54f368"
+    },
+    {
+      "input": "한국어",
+      "id": "xn--3e0bk47br7k",
+      "name": "한국어",
+      "key": "38a0ef06e8b065a03eee48e99b62f5504fd4c2f989fc62fe68094ae425779ad1"
+    },
+    {
+      "input": "Café",
+      "id": "xn--caf-dma",
+      "name": "café",
+      "key": "b7ed86f083a19681a6a30950fbf38913d142d55f6eb8d0f8e84bc9f917fafc5c"
+    },
+    {
+      "input": "Café",
+      "id": "xn--caf-dma",
+      "name": "café",
+      "key": "b7ed86f083a19681a6a30950fbf38913d142d55f6eb8d0f8e84bc9f917fafc5c"
+    },
+    {
+      "input": "Straße",
+      "id": "xn--strae-oqa",
+      "name": "straße",
+      "key": "1d59ca51c7ad17669eb3bb4631d1459b9b57bb045fbd063fd1ad4a68cef61ddd"
+    },
+    {
+      "input": "STRAẞE",
+      "id": "xn--strae-oqa",
+      "name": "straße",
+      "key": "1d59ca51c7ad17669eb3bb4631d1459b9b57bb045fbd063fd1ad4a68cef61ddd"
+    },
+    {
+      "input": "İstanbul",
+      "id": "xn--istanbul-o0e",
+      "name": "i̇stanbul",
+      "key": "e8a6ebf90a5801620c690298b07b66d7aa5aec8b213a6b3cf98515663626d3ad"
+    },
+    {
+      "input": "Tiếng-Việt",
+      "id": "xn--ting-vit-e50d7c",
+      "name": "tiếng-việt",
+      "key": "e12ed338023d7ada4a1786018928262aa7e2de1d1cca24a6cf640ce266bd7f49"
+    },
+    {
+      "input": "Привет-мир",
+      "id": "xn----ctbjkdxqigq",
+      "name": "привет-мир",
+      "key": "937fbb885dc4043a25d1dbf51fc6fdb6ca0fb1e4c01813e9ba24515ee385cdcc"
+    },
+    {
+      "input": "ΟΔΟΣ",
+      "id": "xn--pxavbq",
+      "name": "οδοσ",
+      "key": "e58ca5987a3095729925bca1e6839f3841e2d77e14e124b50283dc91c0d03b0b"
+    },
+    {
+      "input": "ภาษาไทย",
+      "id": "xn--o3crh0a8bb0k",
+      "name": "ภาษาไทย",
+      "key": "4fc36a4663bb1fc5be5d4a966932dd96e13c245c063bd93df212a55073695cc6"
+    },
+    {
+      "input": "हिन्दी",
+      "id": "xn--j2bd4cyah0f",
+      "name": "हिन्दी",
+      "key": "1884a6348f0a7d4ceeeaaac0305850426be882b4a964f89137d776935e227829"
+    },
+    {
+      "input": "العربية",
+      "id": "xn--mgbcd4a2b0d2b",
+      "name": "العربية",
+      "key": "427bac21502fd48704f2f3ca654905cf278771cee68e7314cbf890db41fdf3c1"
+    },
+    {
+      "input": "עברית",
+      "id": "xn--5dbqzzl",
+      "name": "עברית",
+      "key": "46e302580a0daf3473eb7e478f4416ddf3a64e4b8c9c16d7637d27919305f023"
+    },
+    {
+      "input": "𠮷野家",
+      "id": "xn--fctt27jo60v",
+      "name": "𠮷野家",
+      "key": "ef4e7592ae3c20951dffa30a3614145056a7b2b24995a57efb21c6e30fb17761"
+    },
+    {
+      "input": "🎮",
+      "id": "xn--fl8h",
+      "name": "🎮",
+      "key": "0a1b39b8eb8ce39aa1f32efbcd55b9ace082adb0a6ff10a6b43614ab597c877f"
+    },
+    {
+      "input": "क्‍ष",
+      "id": "xn--11b2ezcw70k",
+      "name": "क्‍ष",
+      "key": "ec1524a32dc1f8a8fde0222571671e09c7a84c4a4f7d1d6a25ad923b366a4e67"
+    },
+    {
+      "input": "xn--p3t50i",
+      "id": "xn--p3t50i",
+      "name": "摄影",
+      "key": "d41073bcc5a8dcede22e34fec8b16f8d5842be468e6983fe430631f031c55af9"
+    },
+    {
+      "input": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "id": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "name": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "key": "adce2ba7c50f58fb3566c715538e3bef03e1d4061006c6df845c0947483eb884"
+    }
+  ],
+  "invalidNames": [
+    "",
+    "chatjoin_support",
+    "-room",
+    "room-",
+    "ab--cd",
+    "has space",
+    "has.dot",
+    "摄影 爱好者",
+    "摄_影",
+    "-摄影",
+    "摄影-",
+    "摄影.爱好者",
+    "摄影。爱好者",
+    "́摄影",
+    "a‌b",
+    "שלוםabc",
+    "xn--",
+    "xn--abc-",
+    "xn--99999999",
+    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "摄影爱好者摄影爱好者摄影爱好者摄影爱好者摄影爱好者摄影爱好者摄影爱好者摄影爱好者"
+  ]
+}

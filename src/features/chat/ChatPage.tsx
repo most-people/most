@@ -99,6 +99,11 @@ import {
 } from '~/features/chat/ChatInlineMedia'
 import { getLocalizedDownloadLinkValidationMessage } from '~/lib/i18n/downloadValidation'
 import { shortAddress } from '~/lib/format'
+import {
+  isJoinableId,
+  parseChannelInput,
+  toChannelName,
+} from '~/lib/channelName'
 import { buildProfileBody, isChannelId, signChatBody } from '~/lib/chatSigning'
 import { copyText } from '~/lib/copyText'
 import { ChatUserModal } from '~/features/chat/ChatUserModal'
@@ -157,13 +162,9 @@ import {
   getPublishFileLimitViolation,
 } from '~/lib/fileApi'
 import {
-  CHANNEL_ID_MAX_LENGTH,
-  CHANNEL_ID_MIN_LENGTH,
-  CHANNEL_ID_REGEX,
   buildChatSharePath,
   createRandomChannelId,
   isChannelCredential,
-  parseChatChannelInput,
 } from '~server/src/core/chatRoom.js'
 import {
   CHAT_FILE_ROOT,
@@ -1651,24 +1652,7 @@ function ChatPageContent() {
   }, [clearChannelMessages, userIdentity?.address])
 
   function getChannelNameValidationError(name) {
-    if (isChannelCredential(name)) return ''
-    if (name.length < CHANNEL_ID_MIN_LENGTH) {
-      return t('chat.validation.nameMin', {
-        count: CHANNEL_ID_MIN_LENGTH,
-      })
-    }
-    if (name.length > CHANNEL_ID_MAX_LENGTH) {
-      return t('chat.validation.nameMax', {
-        count: CHANNEL_ID_MAX_LENGTH,
-      })
-    }
-    if (name.includes('.')) {
-      return t('chat.validation.dotReserved')
-    }
-    if (!CHANNEL_ID_REGEX.test(name)) {
-      return t('chat.validation.allowedChars')
-    }
-    return ''
+    return isJoinableId(name) ? '' : t('chat.validation.invalidName')
   }
 
   async function refreshChannels() {
@@ -1944,7 +1928,7 @@ function ChatPageContent() {
     channelName: string,
     options: { replaceHistory?: boolean } = {}
   ) {
-    const name = parseChatChannelInput(
+    const name = parseChannelInput(
       channelName,
       typeof window === 'undefined' ? undefined : window.location.origin
     )
@@ -2003,7 +1987,7 @@ function ChatPageContent() {
   }
 
   function getOpenChannelValidationError(value: string) {
-    const channelId = parseChatChannelInput(
+    const channelId = parseChannelInput(
       value,
       typeof window === 'undefined' ? undefined : window.location.origin
     )
@@ -2012,7 +1996,7 @@ function ChatPageContent() {
   }
 
   function parseOpenChatInput(value: string) {
-    return parseChatChannelInput(
+    return parseChannelInput(
       value,
       typeof window === 'undefined' ? undefined : window.location.origin
     )
@@ -2896,6 +2880,7 @@ function ChatPageContent() {
         const displayName = getChannelTitle(channel)
         return [
           displayName,
+          toChannelName(getChannelId(channel)),
           getChannelId(channel),
           getChannelKey(channel),
         ].some(value => value.toLowerCase().includes(channelSearchQuery))
@@ -3458,6 +3443,15 @@ function ChatPageContent() {
                     <Hash size={14} />
                     <span>{t('chat.details.channelId')}</span>
                   </div>
+                  {toChannelName(getChannelId(activeChannel)) !==
+                    getChannelId(activeChannel) && (
+                    <div
+                      className="ui-meta-box channel-detail-value"
+                      translate="no"
+                    >
+                      {toChannelName(getChannelId(activeChannel))}
+                    </div>
+                  )}
                   <div
                     className="ui-meta-box channel-detail-value channel-detail-mono"
                     translate="no"

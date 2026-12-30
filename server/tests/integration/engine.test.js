@@ -4287,7 +4287,9 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
     })
 
     it('rejects invalid channel names', async () => {
-      await assert.rejects(engine.createChannel('ab'), /频道凭证或名称无效/)
+      for (const name of ['', '-room', 'room-', 'ab--cd', 'has_underscore']) {
+        await assert.rejects(engine.createChannel(name), /频道凭证或名称无效/)
+      }
     })
 
     it('rejects channel names with invalid characters', async () => {
@@ -4309,7 +4311,7 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
 
     it('rejects channel names that are too long', async () => {
       await assert.rejects(
-        engine.createChannel('a'.repeat(31)),
+        engine.createChannel('a'.repeat(64)),
         /频道凭证或名称无效/
       )
     })

@@ -2896,7 +2896,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       const res = await fetch(`${baseUrl}/api/channels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'ab' }),
+        body: JSON.stringify({ name: 'has_underscore' }),
       })
       assert.strictEqual(res.status, 400)
     })

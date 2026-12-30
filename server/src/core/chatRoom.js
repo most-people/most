@@ -1,6 +1,3 @@
-export const CHANNEL_ID_MIN_LENGTH = 3
-export const CHANNEL_ID_MAX_LENGTH = 30
-export const CHANNEL_ID_REGEX = /^[a-z0-9_-]+$/
 // Protocol v2 private channel credential: 32 random bytes in base32.
 export const CHANNEL_CREDENTIAL_REGEX = /^[a-z2-7]{52}$/
 
@@ -48,21 +45,29 @@ export function createRandomChannelId(getRandomValues) {
   return encodeBase32(bytes)
 }
 
-export function getChannelIdFromHash(hash) {
+// `toChannelId` turns a name into the ID to join with (channelName.js).
+export function getChannelIdFromHash(
+  hash,
+  toChannelId = normalizeChatChannelId
+) {
   const encodedId = String(hash || '').replace(/^#/, '')
   if (!encodedId) return ''
 
   try {
-    return normalizeChatChannelId(decodeURIComponent(encodedId))
+    return toChannelId(decodeURIComponent(encodedId))
   } catch {
     return ''
   }
 }
 
-export function parseChatChannelInput(value, baseUrl = 'http://localhost') {
+export function parseChatChannelInput(
+  value,
+  baseUrl = 'http://localhost',
+  toChannelId = normalizeChatChannelId
+) {
   const input = String(value || '').trim()
   if (!input) return ''
-  if (input.startsWith('#')) return getChannelIdFromHash(input)
+  if (input.startsWith('#')) return getChannelIdFromHash(input, toChannelId)
 
   if (input.includes('://') || input.startsWith('/')) {
     try {
@@ -73,17 +78,17 @@ export function parseChatChannelInput(value, baseUrl = 'http://localhost') {
       if (pathname === '/connect') {
         const target = new URLSearchParams(url.hash.slice(1)).get('to') || ''
         return target.startsWith('/chat/#')
-          ? getChannelIdFromHash(target.slice('/chat/'.length))
+          ? getChannelIdFromHash(target.slice('/chat/'.length), toChannelId)
           : ''
       }
       if (pathname !== '/chat') return ''
-      return getChannelIdFromHash(url.hash)
+      return getChannelIdFromHash(url.hash, toChannelId)
     } catch {
       return ''
     }
   }
 
-  return normalizeChatChannelId(input)
+  return toChannelId(input)
 }
 
 export function buildChatSharePath(channelId) {

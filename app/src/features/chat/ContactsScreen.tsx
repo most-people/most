@@ -72,7 +72,7 @@ export function ContactsScreen({
     [endpoint, identity, invite]
   )
   const filtered = getJoinedChannels(channels).filter(channel =>
-    `${channel.name} ${channel.remark}`
+    `${channel.name} ${channelLabel(channel)} ${channel.remark}`
       .toLocaleLowerCase()
       .includes(normalizeChatChannel(query))
   )
