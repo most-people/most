@@ -2,7 +2,7 @@
   "expo": {
     "name": "MostBox",
     "slug": "mostbox",
-    "version": "0.9.4",
+    "version": "0.9.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "most",
@@ -16,7 +16,7 @@
       "output": "single"
     },
     "android": {
-      "versionCode": 904,
+      "versionCode": 905,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon-foreground.png",
@@ -52,7 +52,7 @@
     },
     "ios": {
       "bundleIdentifier": "most.box",
-      "buildNumber": "904",
+      "buildNumber": "905",
       "supportsTablet": false,
       "infoPlist": {
         "UIBackgroundModes": ["audio"],

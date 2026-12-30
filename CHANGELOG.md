@@ -4,12 +4,18 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-30
+
+0.9.4 was published only as a Docker image, so for the apps and npm this release also brings everything listed under 0.9.4.
+
 ### Added
 
+- Mobile and app.most.box: the app opens as a guest, so chat and files work without signing in. Signing in moves the guest's groups, files and settings into the account and removes the guest; messages already sent keep the guest's name. Signing out continues as a new guest. A remote node must run 0.9.5 or later to take over a guest's data.
 - 墨盒 (phones and mohe.most.box): opens as a guest, and signing in is optional, like MostBox. Signed-in devices share the file list and Quick send. Groups of the account are neither joined nor synced, as 墨盒 has no chat.
 
 ### Changed
 
+- Mobile: connecting to a node and signing in use the same full pages as app.most.box, and switching nodes shows its progress until it is done.
 - Chat pictures and voice messages are no longer downloaded by themselves; tap one to receive it. With the sender offline, the automatic download often failed and got in the way. On mobile they now arrive in the chat itself, without a confirmation and without leaving for the transfer page.
 - Mobile and app.most.box: Sign out moved from the bottom of Me to the profile page, and Delete account and data moved from there to Me → About MostBox.
 - Mobile: sharing or copying a file link gives the web link (`https://most.box/cid/…`) instead of `most://`, so people without the app get a page that tells them what to install. `most://` links still work everywhere.

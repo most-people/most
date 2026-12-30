@@ -61,7 +61,7 @@ A machine that is always on keeps your files available. The image supports amd64
 ```yaml
 services:
   mostbox:
-    image: ghcr.io/most-people/most-box:0.9.4
+    image: ghcr.io/most-people/most-box:0.9.5
     container_name: mostbox
     network_mode: host
     restart: unless-stopped
