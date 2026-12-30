@@ -1,6 +1,8 @@
+import { Platform } from 'react-native'
 import type * as WebRTC from 'react-native-webrtc'
 import { NativeModule, requireOptionalNativeModule } from 'expo-modules-core'
 import { voiceIceServers } from '../../../../server/src/core/voicePeers.js'
+import { getNotificationsModule } from '../../notifications/expoNotifications'
 import { PRODUCT_PROFILE } from '../../product/productProfile'
 
 export type VoiceStream = WebRTC.MediaStream
@@ -29,6 +31,17 @@ export type VoiceMedia = {
 /** Speaker and headset choice; on Android also background microphone and audio focus. */
 export const voiceCallService =
   requireOptionalNativeModule<VoiceCallModule>('MostVoiceCall')
+
+/**
+ * Android 13+ hides the call's notification, and its hang-up button, without
+ * this permission. The call goes on whatever the answer is.
+ */
+export async function requestCallNotificationPermission() {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return
+  await getNotificationsModule()
+    ?.requestPermissionsAsync()
+    .catch(() => null)
+}
 
 let webrtc: typeof WebRTC | null | undefined
 

@@ -14,7 +14,12 @@ import {
 } from '../../chat/voiceProtocol'
 import { useI18n } from '../../i18n'
 import type { MobileIdentity, MostBoxMobileCore } from '../../mobileCore/types'
-import { getVoiceMedia, voiceCallService, type VoiceStream } from './voiceMedia'
+import {
+  getVoiceMedia,
+  requestCallNotificationPermission,
+  voiceCallService,
+  type VoiceStream,
+} from './voiceMedia'
 
 type UseVoiceCallOptions = {
   channel: string
@@ -227,6 +232,7 @@ export function useVoiceCall({
     try {
       stream = await media.getMicrophone()
       failure = t('chat.voiceFailed')
+      await requestCallNotificationPermission()
       await voiceCallService?.start(
         t('chat.voiceRoom'),
         t('chat.voiceNotification'),
