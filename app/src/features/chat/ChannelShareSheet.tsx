@@ -138,7 +138,9 @@ export function ChannelShareSheet({
                   {t('chat.channelInfo.channelId')}
                 </Text>
                 <View style={styles.nameRow}>
-                  <Text style={styles.name}>#{shortenChannelName(name.slice(1))}</Text>
+                  <Text style={styles.name}>
+                    #{shortenChannelName(name.slice(1))}
+                  </Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t(
