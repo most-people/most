@@ -50,9 +50,6 @@ export interface Channel {
   localWriterCoreKey?: string
   writerCoreKeys?: string[]
   type?: string
-  /** Protocol v2: private (credential) or public (name). */
-  kind?: 'private' | 'public'
-  public?: boolean
   peerCount?: number
   pinned?: boolean
   /** 手动折叠偏好；缺省表示按“无消息且未置顶”自动折叠。 */

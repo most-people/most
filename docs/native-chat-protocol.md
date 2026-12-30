@@ -61,12 +61,11 @@ account or transaction wallet.
 
 1. Check `GET /api/remote/capabilities` with the remote credentials.
 2. Call `POST /api/channels` with `{name, type, displayName, avatar?}` to create
-   or join a channel. `name` is the join value (handle): a private credential,
-   or a public name in ASCII form, so convert a name in another script first
+   or join a channel. `name` is the join value (handle) in ASCII
+   form, so convert a name in another script first
    ([channel keys](protocol/v2/channel-keys.md) §4). `type` is a free-form
    display label stored with the membership (clients use `public`, `group` or
-   `personal`); whether a channel is private or public follows from the handle
-   ([channel keys](protocol/v2/channel-keys.md) §3.1). Store the returned
+   `personal`). Store the returned
    canonical `channelKey`.
 3. Subscribe to the channel over WebSocket and wait for `channel:subscribed`.
 4. Load `GET /api/channels/:name/history?limit=50` and merge incoming live
@@ -79,8 +78,8 @@ channel and all memberships persist.
 Channel objects in responses use these names, which differ from the P2P
 specification: `channelId` and `name` are the **handle** as entered, while
 `channelKey` and `key` are the 64-hex public channel ID that the P2P protocol
-calls `channelId`. They also carry `kind` (`private` or `public`),
-`public`, `coreKey`/`localWriterCoreKey` (this node's writer core key),
+calls `channelId`. They also carry
+`coreKey`/`localWriterCoreKey` (this node's writer core key),
 `writerCoreKeys`, `peerCount`, `createdAt` (when this node joined),
 `lastMessageAt` (`""` before any message), `remark`, `pinned` and `folded`.
 

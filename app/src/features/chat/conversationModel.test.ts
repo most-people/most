@@ -47,7 +47,7 @@ test('invalid persisted conversation entries do not introduce fake channels', ()
 
 test('channel remarks preserve identity and pinned channels sort before ordinary channels', () => {
   const channels = getJoinedChannels([
-    { channelKey: '8848', remark: 'Team', pinned: false, public: true },
+    { channelKey: '8848', remark: 'Team', pinned: false },
     { channelKey: 'other', remark: 'Pinned team', pinned: true },
   ])
   assert.deepEqual(channels, [
@@ -56,41 +56,35 @@ test('channel remarks preserve identity and pinned channels sort before ordinary
       handle: '',
       remark: 'Pinned team',
       pinned: true,
-      public: false,
     },
-    { name: '8848', handle: '', remark: 'Team', pinned: false, public: true },
+    { name: '8848', handle: '', remark: 'Team', pinned: false },
   ])
   assert.deepEqual(getJoinedChannels([{ ...channels[1], remark: '' }]), [
-    { name: '8848', handle: '', remark: '', pinned: false, public: true },
+    { name: '8848', handle: '', remark: '', pinned: false },
   ])
 })
 
-test('channels show and share the handle people type, never a private credential', () => {
+test('channels show and share the handle people type, and cut a long one', () => {
   const publicId = 'a'.repeat(64)
-  const credential = 'b'.repeat(52)
-  const [pub, priv] = getJoinedChannels([
-    { channelKey: publicId, channelId: 'general', public: true },
-    { channelKey: 'c'.repeat(64), channelId: credential },
+  const randomId = 'b'.repeat(52)
+  const [pub, random] = getJoinedChannels([
+    { channelKey: publicId, channelId: 'general' },
+    { channelKey: 'c'.repeat(64), channelId: randomId },
   ])
   assert.equal(pub.name, publicId)
   assert.equal(channelLabel(pub), 'general')
   assert.equal(channelDisplayName(pub), '#general')
   assert.equal(channelShareText(pub), '#general')
   assert.equal(channelDisplayName({ ...pub, remark: 'Team' }), 'Team')
-  // The credential joins the channel, so it is shared but never shown.
-  assert.equal(channelLabel(priv), 'c'.repeat(64))
-  assert.equal(channelShareText(priv), `#${credential}`)
+  // Whoever has the whole random ID can join: shared, but not shown.
+  assert.equal(channelLabel(random), `${'b'.repeat(20)}…`)
+  assert.equal(channelShareText(random), `#${randomId}`)
   // Without a handle the public ID is all there is.
   assert.equal(channelShareText({ name: publicId, handle: '' }), `#${publicId}`)
   // A name in another script is shown decoded and shared as its ID.
   const encoded = { name: publicId, handle: 'xn--p3t50i', remark: '' }
   assert.equal(channelDisplayName(encoded), '#摄影')
   assert.equal(channelShareText(encoded), '#xn--p3t50i')
-  // A long public name is not mistaken for a credential.
-  assert.equal(
-    channelLabel({ ...encoded, handle: 'z'.repeat(63) }),
-    'z'.repeat(63)
-  )
   // Re-normalizing an already joined channel keeps its handle for display.
   const [again] = getJoinedChannels([pub])
   assert.equal(again.handle, 'general')
@@ -103,7 +97,7 @@ test('a joined channel shows its handle, also over an earlier entry without one'
     { channelKey: 'b'.repeat(64), channelId: 'pinned', pinned: true },
   ])
   const [placeholder] = getJoinedChannels([{ channelKey: id }])
-  const joined = { channelKey: id, channelId: 'general', public: true }
+  const joined = { channelKey: id, channelId: 'general' }
   for (const before of [[other], [other, placeholder]]) {
     const after = addJoinedChannel(before, joined)
     assert.deepEqual(after.map(channelDisplayName), ['#pinned', '#general'])

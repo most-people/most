@@ -5,7 +5,7 @@ import {
   withoutBlockedMessages,
 } from '../../../../server/src/core/chatBlocks.js'
 import { messageMentionsAddress } from '../../../../server/src/core/chatMentions.js'
-import { isChannelCredential } from '../../../../server/src/core/chatRoom.js'
+import { shortenChannelName } from '../../../../server/src/core/chatRoom.js'
 import { toChannelName } from '../../chat/channelName'
 import {
   getChatMessageTimestamp,
@@ -34,24 +34,17 @@ export type JoinedChannel = {
   /** Public channel ID (64 hex); the key the app uses for a conversation. */
   name: string
   /**
-   * What people type to join: a public name or a private credential.
+   * What people type to join: a name or a random ID.
    * Empty when unknown.
    */
   handle: string
   remark: string
   pinned: boolean
-  /** Public channel (channel-keys §4): anyone who knows the name can read. */
-  public: boolean
 }
 
-/**
- * Channel name to show: the name people know, else the public ID. A private
- * credential is a secret and is never used as a label.
- */
+/** Channel name to show: the name people know, else the public ID. */
 export function channelLabel(channel: Pick<JoinedChannel, 'name' | 'handle'>) {
-  return channel.handle && !isChannelCredential(channel.handle)
-    ? toChannelName(channel.handle)
-    : channel.name
+  return shortenChannelName(toChannelName(channel.handle || channel.name))
 }
 
 /** Remark if set, else `#label`. */
@@ -76,7 +69,6 @@ export function getJoinedChannels(
     name?: unknown
     remark?: unknown
     pinned?: unknown
-    public?: unknown
   }>
 ): JoinedChannel[] {
   const result = new Map<string, JoinedChannel>()
@@ -97,7 +89,6 @@ export function getJoinedChannels(
       handle,
       remark: typeof channel.remark === 'string' ? channel.remark : '',
       pinned: channel.pinned === true,
-      public: channel.public === true,
     })
   }
   return [...result.values()].sort(
@@ -364,7 +355,7 @@ export function getConversationSummaries(
     .filter(
       channel =>
         !search ||
-        `${channel.name} ${channelLabel(channel)} ${channel.remark} ${channel.lastMessage?.content || ''} ${channel.lastMessage?.attachment?.fileName || ''}`
+        `${channel.name} ${toChannelName(channel.handle)} ${channel.remark} ${channel.lastMessage?.content || ''} ${channel.lastMessage?.attachment?.fileName || ''}`
           .toLocaleLowerCase()
           .includes(search)
     )

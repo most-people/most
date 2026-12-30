@@ -1,8 +1,17 @@
-// Protocol v2 private channel credential: 32 random bytes in base32.
-export const CHANNEL_CREDENTIAL_REGEX = /^[a-z2-7]{52}$/
+const MAX_SHOWN_LENGTH = 20
 
-export function isChannelCredential(value) {
-  return CHANNEL_CREDENTIAL_REGEX.test(normalizeChatChannelId(value))
+/**
+ * A channel ID or name as shown on screen. Whoever has the whole ID can join,
+ * so a long one, such as a random ID, is cut; copying gives all of it.
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+export function shortenChannelName(name) {
+  const chars = Array.from(name)
+  return chars.length > MAX_SHOWN_LENGTH
+    ? `${chars.slice(0, MAX_SHOWN_LENGTH).join('')}…`
+    : name
 }
 
 const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'

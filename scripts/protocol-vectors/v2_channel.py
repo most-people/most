@@ -1,4 +1,3 @@
-import base64
 import hashlib
 import hmac
 import json
@@ -82,10 +81,6 @@ def MAC(key, purpose, *parts):
     return hmac.new(key, label(purpose) + b''.join(parts), hashlib.sha256).digest()
 
 
-def credential(key):
-    return base64.b32encode(key).decode().lower().rstrip('=')
-
-
 keys = [bytes(32), bytes(range(32)), bytes([0xFF] * 32)]
 node_secret = bytes([0x55] * 32)
 challenge = bytes([0x11] * 32)
@@ -99,7 +94,6 @@ for key in keys:
     proof_key = MAC(key, 'channel/proof-key')
     channels.append({
         'key': key.hex(),
-        'credential': credential(key),
         'channelId': channel_id.hex(),
         'replicationTopic': H('topic/channel-replication', key).hex(),
         'chatTopic': chat.hex(),
@@ -119,42 +113,32 @@ for key in keys:
         ],
     })
 
+# A random ID joins like any name; it is not decoded.
+RANDOM_ID = 'aaaqeayeaudaocajbifqydiob4ibceqtcqkrmfyydenbwha5dypq'
+
 vectors = {
-    'description': 'Protocol v2 channel keys (v2/channel-keys.md), computed independently in Python (hashlib, hmac, base64 and an RFC 8032 reference ed25519 checked against RFC 8032 test vectors).',
+    'description': 'Protocol v2 channel keys (v2/channel-keys.md), computed independently in Python (hashlib, hmac and an RFC 8032 reference ed25519 checked against RFC 8032 test vectors).',
     'nodeSecret': node_secret.hex(),
     'channels': channels,
-    'invalidCredentials': [
-        '',
-        'a' * 51,
-        'a' * 53,
-        'a' * 51 + '1',
-        'a' * 51 + 'b',
-    ],
-    'publicChannels': [
+    'names': [
         {'name': name, 'normalized': name.strip().lower(), 'key': H('channel/public', name.strip().lower().encode()).hex()}
-        for name in ['general', ' General ', 'chatjoin-support', 'a', 'a' * 63, 'xn--p3t50i']
+        for name in ['general', ' General ', 'chatjoin-support', 'a', 'a' * 63, 'xn--p3t50i', RANDOM_ID]
     ],
-    'invalidPublicNames': ['chatjoin_support', '-room', 'room-', 'ab--cd', 'a' * 64, 'a' * 52, 'has.dot', 'has space', '摄影', ''],
+    'invalidNames': ['chatjoin_support', '-room', 'room-', 'ab--cd', 'a' * 64, 'has.dot', 'has space', '摄影', ''],
 }
 import re
 
 
 def resolve(text):
     handle = text.strip().lower()
-    if re.fullmatch(r'[a-z2-7]{52}', handle):
-        raw = base64.b32decode(handle.upper() + '====')
-        if credential(raw) == handle:
-            key = raw
-            return {'handle': handle, 'kind': 'private', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
-        return None
     hyphens = handle[2:4] == '--' and not handle.startswith('xn--')
     if re.fullmatch(r'[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?', handle) and not hyphens:
         key = H('channel/public', handle.encode())
-        return {'handle': handle, 'kind': 'public', 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
+        return {'handle': handle, 'key': key.hex(), 'channelKey': H('channel/id', key).hex()}
     return None
 
 
-handle_inputs = [credential(bytes(range(32))), ' ' + credential(bytes(range(32))).upper(), 'a2b3c4d5e6f7g8h9i0j1k2l3m4', 'aaisem2ekvthpcezvk54zxpo74', 'General', 'chatjoin-support', 'ab', 'xn--p3t50i', 'chatjoin_support', 'room-', 'ab--cd', 'has.dot', 'a' * 64, 'a' * 51 + 'b', '']
+handle_inputs = [RANDOM_ID, ' ' + RANDOM_ID.upper(), 'a2b3c4d5e6f7g8h9i0j1k2l3m4', 'aaisem2ekvthpcezvk54zxpo74', 'General', 'chatjoin-support', 'ab', 'xn--p3t50i', 'chatjoin_support', 'room-', 'ab--cd', 'has.dot', 'a' * 64, 'a' * 51 + 'b', '']
 vectors['handles'] = [{'input': text, 'result': resolve(text)} for text in handle_inputs]
 
 with open(sys.argv[1], 'w', encoding='utf-8') as f:

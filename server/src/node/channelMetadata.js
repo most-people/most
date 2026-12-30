@@ -83,7 +83,6 @@ export function serializeChannelsMetadata(channels) {
       channelKey: channel.channelKey,
       name: channel.channelId,
       secretKey: channel.secretKey,
-      kind: channel.kind,
       type: channel.type,
       createdAt: channel.createdAt,
       lastMessageAt: channel.lastMessageAt || '',

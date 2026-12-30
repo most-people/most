@@ -92,7 +92,6 @@ test('marks a chat with an unread mention of the user', () => {
   const channel = {
     name: 'room',
     handle: 'room',
-    public: true,
     remark: '',
     pinned: false,
   }

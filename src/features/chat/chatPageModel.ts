@@ -4,7 +4,7 @@ import { shortAddress } from '~/lib/format'
 import { messageMentionsAddress } from '~server/src/core/chatMentions.js'
 import type { MemberTag } from '~/lib/localizedTag'
 import { parseChannelHash, toChannelName } from '~/lib/channelName'
-import { isChannelCredential } from '~server/src/core/chatRoom.js'
+import { shortenChannelName } from '~server/src/core/chatRoom.js'
 
 export const CHAT_FILE_ROOT = 'chat-file'
 
@@ -108,12 +108,9 @@ export function getSocketEventChannelKeys(data: unknown) {
 export function getChannelTitle(
   channel?: Pick<Channel, 'remark' | 'channelId' | 'name'> | null
 ) {
-  const id = getChannelId(channel)
-  // A 52-character private credential is too long to read as a title.
-  const title = isChannelCredential(id)
-    ? `${id.slice(0, 8)}…`
-    : toChannelName(id)
-  return channel?.remark || title
+  return (
+    channel?.remark || shortenChannelName(toChannelName(getChannelId(channel)))
+  )
 }
 
 export function getRequestedChannelNameFromLocation() {

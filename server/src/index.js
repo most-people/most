@@ -3083,6 +3083,12 @@ export class MostBoxEngine extends EventEmitter {
           if (channel && channelHasMember(channel, address)) {
             await this.leaveChannel(entry.id, { ownerAddress: address })
           }
+        } else if (
+          resolveChannelHandle(entry.data?.channelId)?.channelKey !== entry.id
+        ) {
+          // A group whose ID led to another key before 2026-12-31: joining by
+          // ID now would add an empty group next to the one it names.
+          continue
         } else {
           channels.push({
             ...entry.data,
@@ -5101,7 +5107,6 @@ export class MostBoxEngine extends EventEmitter {
       channelKey: resolved.channelKey,
       name: resolved.handle,
       secretKey: b4a.toString(resolved.key, 'hex'),
-      kind: resolved.kind,
       type: String(type || 'personal').trim() || 'personal',
       createdAt: options.createdAt || new Date().toISOString(),
       lastMessageAt: options.lastMessageAt || '',
@@ -5314,8 +5319,6 @@ export class MostBoxEngine extends EventEmitter {
       createdAt: channel.createdAt,
       lastMessageAt: channel.lastMessageAt || '',
       type: channel.type,
-      kind: channel.kind,
-      public: channel.kind === 'public',
       peerCount: (this.#channelPeers.get(channel.channelKey) || new Map()).size,
       remark: owner && channel.remarks ? channel.remarks[owner] || '' : '',
       pinned: Boolean(owner && channel.pinnedBy?.[owner]),
@@ -5768,7 +5771,6 @@ export class MostBoxEngine extends EventEmitter {
         channelKey,
         name: resolved.handle,
         secretKey: b4a.toString(resolved.key, 'hex'),
-        kind: resolved.kind,
         createdAt:
           typeof record.createdAt === 'string'
             ? record.createdAt

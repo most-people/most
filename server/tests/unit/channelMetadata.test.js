@@ -11,10 +11,7 @@ import {
   loadChannelsMetadata,
   serializeChannelsMetadata,
 } from '../../src/node/channelMetadata.js'
-import {
-  channelIdFromKey,
-  encodeChannelCredential,
-} from '../../src/core/channelKeysV2.js'
+import { channelIdFromKey } from '../../src/core/channelKeysV2.js'
 
 function withTempDir(run) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-channels-'))
@@ -54,10 +51,9 @@ describe('channel metadata', () => {
             writerCoreKeys: ['remote-core'],
           },
           {
-            channelId: encodeChannelCredential(v2Key),
+            channelId: 'before-the-rules_changed',
             channelKey: channelIdFromKey(v2Key),
             secretKey: v2Key.toString('hex'),
-            kind: 'private',
             writerGeneration: 2,
             localWriterCoreKey: 'v2-core',
             writerCoreKeys: [' v2-core ', 'v2-core', ''],
@@ -73,11 +69,10 @@ describe('channel metadata', () => {
 
       assert.deepEqual(loadChannelsMetadata(directory), [
         {
-          channelId: encodeChannelCredential(v2Key),
+          channelId: 'before-the-rules_changed',
           channelKey: channelIdFromKey(v2Key),
-          name: encodeChannelCredential(v2Key),
+          name: 'before-the-rules_changed',
           secretKey: v2Key.toString('hex'),
-          kind: 'private',
           writerGeneration: 2,
           localWriterCoreKey: 'v2-core',
           writerCoreKeys: ['v2-core'],
@@ -101,7 +96,6 @@ describe('channel metadata', () => {
         channelId: 'team-room',
         channelKey: 'a'.repeat(64),
         secretKey: 'b'.repeat(64),
-        kind: 'public',
         type: 'group',
         createdAt: '2026-08-31T00:00:00.000Z',
         writerGeneration: 1,
@@ -118,7 +112,6 @@ describe('channel metadata', () => {
         channelKey: 'a'.repeat(64),
         name: 'team-room',
         secretKey: 'b'.repeat(64),
-        kind: 'public',
         type: 'group',
         createdAt: '2026-08-31T00:00:00.000Z',
         lastMessageAt: '',

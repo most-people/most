@@ -71,10 +71,7 @@ import { PersonCard, type Person } from './PersonCard'
 import { getMentionTrigger } from '../../../../server/src/core/chatMentions.js'
 import { getRandomValues } from 'expo-crypto'
 import { getChannelMembers, withDistinctLabels } from './memberModel'
-import {
-  createRandomChannelId,
-  isChannelCredential,
-} from '../../../../server/src/core/chatRoom.js'
+import { createRandomChannelId } from '../../../../server/src/core/chatRoom.js'
 import { isJoinableId, parseChannelInput } from '../../chat/channelName'
 import {
   ChatApiClient,
@@ -1014,7 +1011,6 @@ export function ChatScreen({
                   handle: '',
                   remark: '',
                   pinned: false,
-                  public: false,
                 },
               ]
         )
@@ -2837,8 +2833,8 @@ export function ChatScreen({
                 {t('chat.invalidChannelName')}
               </Text>
             ) : null}
-            {isChannelCredential(channelInput) ? (
-              <Text style={styles.emptyBody}>{t('chat.randomIdHint')}</Text>
+            {isJoinableId(parseChannelInput(channelInput)) ? (
+              <Text style={styles.emptyBody}>{t('chat.joinHint')}</Text>
             ) : null}
             {randomIdFailed ? (
               <Text accessibilityRole="alert" style={styles.emptyBody}>

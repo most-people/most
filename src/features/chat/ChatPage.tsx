@@ -164,7 +164,7 @@ import {
 import {
   buildChatSharePath,
   createRandomChannelId,
-  isChannelCredential,
+  shortenChannelName,
 } from '~server/src/core/chatRoom.js'
 import {
   CHAT_FILE_ROOT,
@@ -2003,7 +2003,7 @@ function ChatPageContent() {
   }
 
   // What confirming the join dialog will do with this input: open a chat we
-  // already have, create the private chat we just generated, or join one.
+  // already have, create the chat whose ID we just generated, or join one.
   function getOpenChatIntent(value: string) {
     const channelId = parseOpenChatInput(value)
     if (!channelId) return 'join'
@@ -2011,14 +2011,13 @@ function ChatPageContent() {
       return 'open'
     }
     if (channelId === lastGeneratedChatIdRef.current) return 'create'
-    return isChannelCredential(channelId) ? 'join' : 'joinPublic'
+    return 'join'
   }
 
   function getOpenChatHint(value: string) {
     const intent = getOpenChatIntent(value)
     if (intent === 'open') return t('chat.open.hint.open')
     if (intent === 'create') return t('chat.open.hint.create')
-    if (intent === 'joinPublic') return t('chat.open.hint.joinPublic')
     return t('chat.open.hint.join')
   }
 
@@ -3449,20 +3448,20 @@ function ChatPageContent() {
                       className="ui-meta-box channel-detail-value"
                       translate="no"
                     >
-                      {toChannelName(getChannelId(activeChannel))}
+                      {shortenChannelName(
+                        toChannelName(getChannelId(activeChannel))
+                      )}
                     </div>
                   )}
                   <div
                     className="ui-meta-box channel-detail-value channel-detail-mono"
                     translate="no"
                   >
-                    {getChannelId(activeChannel)}
+                    {shortenChannelName(getChannelId(activeChannel))}
                   </div>
-                  {activeChannel?.public && (
-                    <p className="channel-detail-public-notice">
-                      {t('chat.details.publicNotice')}
-                    </p>
-                  )}
+                  <p className="channel-detail-public-notice">
+                    {t('chat.details.joinNotice')}
+                  </p>
                   <div className="channel-detail-copy-actions">
                     <CopyButton
                       text={getChannelId(activeChannel)}

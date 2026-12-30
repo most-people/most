@@ -21,6 +21,7 @@ import {
 } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
 import { channelShareText, type JoinedChannel } from './conversationModel'
+import { shortenChannelName } from '../../../../server/src/core/chatRoom.js'
 import { toChannelName } from '../../chat/channelName'
 import type { ChannelMember } from './memberModel'
 import { ChatAvatar } from './ChatAvatar'
@@ -137,9 +138,7 @@ export function ChannelShareSheet({
                   {t('chat.channelInfo.channelId')}
                 </Text>
                 <View style={styles.nameRow}>
-                  <Text selectable style={styles.name}>
-                    {name}
-                  </Text>
+                  <Text style={styles.name}>#{shortenChannelName(name.slice(1))}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t(
@@ -164,7 +163,7 @@ export function ChannelShareSheet({
                 {toChannelName(channel.handle) !== channel.handle ? (
                   <Text style={styles.hint}>
                     {t('chat.channelInfo.channelName', {
-                      name: toChannelName(channel.handle),
+                      name: shortenChannelName(toChannelName(channel.handle)),
                     })}
                   </Text>
                 ) : null}
@@ -174,11 +173,7 @@ export function ChannelShareSheet({
                   </Text>
                 ) : null}
                 <Text style={styles.hint}>
-                  {t(
-                    channel.public
-                      ? 'chat.channelInfo.publicHint'
-                      : 'chat.channelInfo.privateHint'
-                  )}
+                  {t('chat.channelInfo.joinHint')}
                 </Text>
 
                 <Text style={styles.sectionLabel}>

@@ -9,15 +9,10 @@ export const chatMessages = {
     'zh-TW': '頻道資訊',
     en: 'Channel info',
   },
-  'chat.channelInfo.privateHint': {
+  'chat.channelInfo.joinHint': {
     'zh-CN': '发给朋友，对方输入后就能加入。拿到它的人都能看到消息。',
     'zh-TW': '傳給朋友，對方輸入後就能加入。拿到它的人都能看到訊息。',
     en: 'Send it to friends so they can join. Anyone who has it can read the messages.',
-  },
-  'chat.channelInfo.publicHint': {
-    'zh-CN': '公开频道，任何人输入这个 ID 都能加入并看到消息。',
-    'zh-TW': '公開頻道，任何人輸入這個 ID 都能加入並看到訊息。',
-    en: 'Public channel: anyone who enters this ID can join and read the messages.',
   },
   'chat.channelInfo.channelId': {
     'zh-CN': '频道 ID',
@@ -69,12 +64,12 @@ export const chatMessages = {
     'zh-TW': '產生隨機 ID',
     en: 'Generate a random ID',
   },
-  'chat.randomIdHint': {
+  'chat.joinHint': {
     'zh-CN':
-      '随机 ID：只有拿到它的人能加入。进入后可在频道信息里复制，发给朋友。',
+      '任何知道这个 ID 或名称的人都能加入。进入后可在频道信息里复制，发给朋友。',
     'zh-TW':
-      '隨機 ID：只有拿到它的人能加入。進入後可在頻道資訊裡複製，傳給朋友。',
-    en: 'Random ID: only people who have it can join. Copy it from Channel info to share it with friends.',
+      '任何知道這個 ID 或名稱的人都能加入。進入後可在頻道資訊裡複製，傳給朋友。',
+    en: 'Anyone who knows this ID or name can join. Copy it from Channel info to share it with friends.',
   },
   'chat.randomIdFailed': {
     'zh-CN': '无法生成安全的随机 ID',

@@ -30,10 +30,6 @@ import {
   channelTopics,
   channelWriterKeyPair,
   createChannelProof,
-  decodeChannelCredential,
-  encodeChannelCredential,
-  normalizePublicChannelName,
-  publicChannelKey,
   resolveChannelHandle,
   verifyChannelProof,
 } from '../../src/core/channelKeysV2.js'
@@ -94,22 +90,13 @@ describe('protocol v2 channel keys (desktop)', () => {
   const vectors = readVectors('channel.json')
   const nodeSecret = fromHex(vectors.nodeSecret)
 
-  it('encodes credentials and derives channel IDs and topics', () => {
+  it('derives channel IDs and topics', () => {
     for (const item of vectors.channels) {
       const key = fromHex(item.key)
-      assert.equal(encodeChannelCredential(key), item.credential)
-      assert.equal(hex(decodeChannelCredential(item.credential)), item.key)
-      assert.equal(
-        hex(decodeChannelCredential(item.credential.toUpperCase())),
-        item.key
-      )
       assert.equal(channelIdFromKey(key), item.channelId)
       const topics = channelTopics(key)
       assert.equal(hex(topics.replication), item.replicationTopic)
       assert.equal(hex(topics.chat), item.chatTopic)
-    }
-    for (const credential of vectors.invalidCredentials) {
-      assert.equal(decodeChannelCredential(credential), null, credential)
     }
   })
 
@@ -140,13 +127,13 @@ describe('protocol v2 channel keys (desktop)', () => {
   })
 
   it('derives public and writer keys', () => {
-    for (const item of vectors.publicChannels) {
-      assert.equal(normalizePublicChannelName(item.name), item.normalized)
-      assert.equal(hex(publicChannelKey(item.name)), item.key)
+    for (const item of vectors.names) {
+      const { handle, key } = resolveChannelHandle(item.name)
+      assert.equal(handle, item.normalized)
+      assert.equal(hex(key), item.key)
     }
-    for (const name of vectors.invalidPublicNames) {
-      assert.equal(normalizePublicChannelName(name), '', name)
-      assert.throws(() => publicChannelKey(name), TypeError)
+    for (const name of vectors.invalidNames) {
+      assert.equal(resolveChannelHandle(name), null, name)
     }
     for (const item of vectors.channels) {
       for (const writer of item.writers) {

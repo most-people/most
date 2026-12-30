@@ -5,7 +5,6 @@
 // files it does not hold. Local hyperdht testnet only.
 import { it } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,10 +13,8 @@ import createTestnet from 'hyperdht/testnet.js'
 import { MostBoxEngine } from '../server/src/index.js'
 import { MobileP2PCore } from '../app/backend/mobile-core.mjs'
 import { chatAccountFromSeed } from '../server/src/utils/chatIdentity.js'
-import {
-  encodeChannelCredential,
-  resolveChannelHandle,
-} from '../server/src/core/channelKeysV2.js'
+import { resolveChannelHandle } from '../server/src/core/channelKeysV2.js'
+import { createRandomChannelId } from '../server/src/core/chatRoom.js'
 
 const ADDRESS = `0x${'ab'.repeat(20)}`
 const { syncKey } = chatAccountFromSeed(`0x${'6c'.repeat(32)}`)
@@ -59,7 +56,7 @@ it(
     nodes.push(mobile)
 
     // Desktop side: a group and a published file before the phone signs in.
-    const desktopGroup = encodeChannelCredential(randomBytes(32))
+    const desktopGroup = createRandomChannelId()
     await desktop.createChannel(desktopGroup, 'group', {
       ownerAddress: ADDRESS,
     })
@@ -100,7 +97,7 @@ it(
     assert.equal(listed.fileName, 'from-desktop.txt')
 
     // Phone → desktop: a group made on the phone and a file it publishes.
-    const phoneGroup = encodeChannelCredential(randomBytes(32))
+    const phoneGroup = createRandomChannelId()
     await mobile.createChannel({ name: phoneGroup, type: 'group' })
     const phoneFile = await mobile.publishFile({
       contentBase64: Buffer.from('a file published on the phone').toString(
@@ -288,7 +285,7 @@ it(
     await desktop.registerAccountSync(ADDRESS, syncKey)
     await mobile.registerAccountSync({ address: ADDRESS, syncKey })
 
-    const group = encodeChannelCredential(randomBytes(32))
+    const group = createRandomChannelId()
     const { channelKey } = resolveChannelHandle(group)
     await desktop.createChannel(group, 'group', { ownerAddress: ADDRESS })
     const hasGroup = () =>

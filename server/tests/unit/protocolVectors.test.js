@@ -176,24 +176,13 @@ describe('protocol vectors (desktop)', () => {
     assert.equal(wallet.address, vectors.address)
   })
 
-  it('creates random channel IDs as v2 credentials', () => {
-    // Protocol v2: a new channel is 32 random bytes encoded as a credential.
-    const v2 = JSON.parse(
-      fs.readFileSync(
-        new URL(
-          '../../../docs/protocol/vectors/v2/channel.json',
-          import.meta.url
-        ),
-        'utf8'
-      )
+  it('creates random channel IDs as 32 bytes in base32', () => {
+    assert.equal(
+      createRandomChannelId(target =>
+        target.forEach((_, i) => (target[i] = i))
+      ),
+      'aaaqeayeaudaocajbifqydiob4ibceqtcqkrmfyydenbwha5dypq'
     )
-    for (const item of v2.channels) {
-      const bytes = b4a.from(item.key, 'hex')
-      assert.equal(
-        createRandomChannelId(target => target.set(bytes)),
-        item.credential
-      )
-    }
   })
 
   it('derives both swarm key pairs from the node secret', async () => {

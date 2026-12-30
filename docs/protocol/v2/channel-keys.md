@@ -8,12 +8,12 @@
 
 ## 2. 安全边界
 
-随机加入值保密时可用于私密交流；短名或主动公开的加入值供公开讨论。加入值泄露后新建群，旧群及已传播副本仍存在。当前内容不加密，存储节点运营者可读；不能据此承诺端到端加密或对运营者隐藏正文。
+频道只有一种，不分公开与私密：知道加入值即可加入、阅读和发言。随机加入值猜不到，保密时可用于私密交流；容易猜到或主动公开的加入值供公开讨论。加入值泄露后新建群，旧群及已传播副本仍存在。当前内容不加密，存储节点运营者可读；不能据此承诺端到端加密或对运营者隐藏正文。
 
 ## 3. 派生
 
 ```
-K          = 32 字节 CSPRNG                                  // 频道凭证
+K          = H("channel/public", id)                         // id 为加入值，规则见 §4
 channelId  = H("channel/id", K)                              // 32 字节，公开 ID
 replTopic  = H("topic/channel-replication", K)               // 文件 swarm
 chatTopic  = H("topic/channel-chat", K)                      // 聊天 swarm
@@ -21,49 +21,42 @@ chatTopic  = H("topic/channel-chat", K)                      // 聊天 swarm
 
 文本形式：
 
-| 名称        | 编码                                            | 长度    |
-| ----------- | ----------------------------------------------- | ------- |
-| 频道凭证    | RFC 4648 base32 小写、无填充（字母表 `a-z2-7`） | 52 字符 |
-| 频道公开 ID | 64 位小写十六进制                               | 64 字符 |
+| 名称        | 编码                  | 长度      |
+| ----------- | --------------------- | --------- |
+| 加入值 `id` | 符合 §4 的 ASCII 名称 | 1–63 字符 |
+| 频道公开 ID | 64 位小写十六进制     | 64 字符   |
 
-- 分享与加入只用凭证；凭证不得出现在日志、hello、presence 或消息里。
+- 标签 `channel/public` 沿用旧名，所有频道都用它。
+- 分享与加入只用 `id`；`id` 与 `K` 不得出现在日志、hello、presence 里，节点也不得写入消息。
 - `channelId` 由 `K` 单向派生，知道 `channelId` 不能加入频道，也找不到 topic。
 - topic 直接由 `K` 派生而非由 `channelId` 派生，使 `channelId` 公开后仍不能用来在 DHT 上找到成员。
 - 只有复制与聊天两个 topic，没有频道候选 topic；加入时直接加入两者。
 
-Web 分享地址形式不变：`<origin>/chat/#<频道凭证>`。
+Web 分享地址形式不变：`<origin>/chat/#<id>`。
 
 ### 3.1 加入时的输入识别
 
-用户输入或粘贴的「频道句柄」按以下顺序识别（去首尾空白、转小写后）：
-
-| 输入                                       | 类别 | `K`                         |
-| ------------------------------------------ | ---- | --------------------------- |
-| 52 字符 base32 凭证（末尾 4 个填充位为 0） | 私有 | 凭证解码                    |
-| 其他符合 §4 规则的名称                     | 公开 | `H("channel/public", 输入)` |
-| 其他                                       | 拒绝 | —                           |
+用户输入或粘贴的「频道句柄」按 §4 转为 `id`，不符合规则的拒绝。随机 `id` 与自己起的名称走同一条规则，不解码、不特殊识别。
 
 句柄用于用户分享及创建/加入的输入；线上 `channelId` 和 API 返回的规范 `channelKey` 是公开 ID。HTTP 路径参数可以接受加入值或已知的规范标识，具体见 [客户端接口](../../native-chat-protocol.md)。
 
 实现：`server/src/core/channelKeysV2.js`、`app/backend/channel-keys-v2.mjs` 的 `resolveChannelHandle`。
 
-## 4. 公开频道
+## 4. 加入值的规则
 
-公开频道名的规则与域名中一个标签（两个点号之间的一段）相同。客户端把用户输入的名称转为 ASCII 形式 `id` 再加入，节点只接受 `id`。
+加入值的规则与域名中一个标签（两个点号之间的一段）相同。客户端把用户输入的名称转为 ASCII 形式 `id` 再加入，节点只接受 `id`。
 
-客户端：去首尾空白后，按 [UTS #46](https://www.unicode.org/reports/tr46/) 的 ToASCII 处理，参数为 `CheckHyphens`、`CheckBidi`、`CheckJoiners`、`UseSTD3ASCIIRules`、`VerifyDnsLength` 均为 true，`Transitional_Processing` 与 `IgnoreInvalidPunycode` 为 false。失败或结果含 `.` 时拒绝。例如 `摄影` 与 `xn--p3t50i` 是同一个频道；`摄影` 与 `攝影` 是两个频道。输入符合 §3.1 的 52 字符凭证时不做此转换。
+客户端：去首尾空白后，按 [UTS #46](https://www.unicode.org/reports/tr46/) 的 ToASCII 处理，参数为 `CheckHyphens`、`CheckBidi`、`CheckJoiners`、`UseSTD3ASCIIRules`、`VerifyDnsLength` 均为 true，`Transitional_Processing` 与 `IgnoreInvalidPunycode` 为 false。失败或结果含 `.` 时拒绝。例如 `摄影` 与 `xn--p3t50i` 是同一个频道；`摄影` 与 `攝影` 是两个频道。
 
-节点：`trim().toLowerCase()` 后，`id` 必须是 1–63 个 `[a-z0-9-]`，不以 `-` 开头或结尾，第 3、4 位同时为 `-` 时必须以 `xn--` 开头，且不是 `^[a-z2-7]{52}$`（避免抄错的私有凭证变成公开频道）。节点不解码 Punycode，也不转换非 ASCII 名称，一律拒绝。
+节点：`trim().toLowerCase()` 后，`id` 必须是 1–63 个 `[a-z0-9-]`，不以 `-` 开头或结尾，第 3、4 位同时为 `-` 时必须以 `xn--` 开头。节点不解码 Punycode，也不转换非 ASCII 名称，一律拒绝。
 
 显示：`id` 以 `xn--` 开头且通过上述客户端检查时，可显示 ToUnicode 的结果，否则原样显示 `id`。分享链接、复制的 ID 和 API 都使用 `id`。形近字（如西里尔字母 `а` 与拉丁字母 `a`）不作区分，界面不得把名称当作身份证明。
 
-2026-12-31 起采用此规则，此前的 `^[a-z0-9_-]{3,30}$` 停用：含 `_` 或以 `-` 开头、结尾的旧名称不能再加入。
+2026-12-31 起采用此规则，此前的 `^[a-z0-9_-]{3,30}$` 停用：含 `_` 或以 `-` 开头、结尾的旧名称不能再加入。同日取消“52 字符凭证直接解码为 `K`”的规则：此前的随机加入值现在得到不同的 `K`，凭它加入会进入另一个频道，原频道须重建。账号同步的 `channel` 条目中，`data.channelId` 推出的公开 ID 与条目 `id` 不一致时必须忽略。
 
-```text
-K_public(name) = H("channel/public", id(name))
-```
+新建频道默认生成随机加入值：32 字节 CSPRNG，按 RFC 4648 base32 小写、无填充编码为 52 字符。只有随机性影响安全，其他客户端可用别的写法，但不得少于 128 位随机。
 
-任何人都可从名称算出密钥。界面应如实说明：任何知道名字的人都能加入、阅读和发言。新建频道默认生成随机加入值。第三方接入与 Web 分享均传递这同一个加入值，不增加单独的邀请码。
+界面应如实说明：任何知道加入值的人都能加入、阅读和发言。界面上过长的加入值应截断显示，避免截图泄露，复制时给出完整值。第三方接入与 Web 分享均传递这同一个加入值，不增加单独的邀请码。
 
 ## 5. 持有证明与 hello
 
@@ -120,15 +113,15 @@ encryptionKey = KDF(K, "channel/encryption")
 
 2026-12-15 起不再支持从 v1 升级：所有节点均已升级到 v2。
 
-- 不再识别 v1 频道 ID：26 字符 `[a-z2-7]` 输入与其他名称一样按 §4 作为公开频道名派生，旧邀请链接不再进入原频道。派生用途 `channel/legacy` 已停用，不得复用。
+- 不再识别 v1 频道 ID：26 字符 `[a-z2-7]` 输入与其他名称一样按 §4 按加入值派生，旧邀请链接不再进入原频道。派生用途 `channel/legacy` 已停用，不得复用。
 - 不再迁移没有 `secretKey` 的 v1 频道记录，加载时丢弃。
 - 不再显示 v1 未签名历史快照；节点不再读取升级时留下的快照文件，也不主动删除它们。
 
 ## 8. 测试向量
 
-`../vectors/v2/channel-name.json`：各国文字名称的 `id`、显示名称和公开频道 `K`，以及客户端必须拒绝的名称。
+`../vectors/v2/channel-name.json`：各国文字名称的 `id`、显示名称和 `K`，以及客户端必须拒绝的名称。
 
-`../vectors/v2/channel.json`：给定 `K` 的凭证文本、`channelId`、两个 topic、`proofKey` 与 `proof`；给定名字的公开频道 `K`；给定 `nodeSecret`、`channelId`、`generation` 的 writer 公钥。
+`../vectors/v2/channel.json`：给定 `K` 的 `channelId`、两个 topic、`proofKey` 与 `proof`；给定加入值的 `K`；给定 `nodeSecret`、`channelId`、`generation` 的 writer 公钥。
 
 ---
 

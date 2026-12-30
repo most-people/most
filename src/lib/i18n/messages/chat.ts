@@ -94,10 +94,9 @@ export const zhCNChatMessages = {
   'chat.openChannelList': '打开聊天列表',
   'chat.open.placeholder': '粘贴聊天 ID 或 /chat/# 分享链接',
   'chat.open.hint.create':
-    '已为你生成私密聊天 ID，点“创建”后把邀请链接发给对方。要加入已有聊天，直接把 ID 或邀请链接粘贴到这里。',
-  'chat.open.hint.join': '将加入这个私密聊天，拿到 ID 的人都能收发消息。',
-  'chat.open.hint.joinPublic':
-    '公开聊天：任何知道这个名称的人都能加入和阅读。名称可用各国文字、数字和连字符，不区分大小写；没有人用过时会新建。',
+    '已为你生成随机聊天 ID，点“创建”后把邀请链接发给对方。要加入已有聊天，直接把 ID 或邀请链接粘贴到这里。',
+  'chat.open.hint.join':
+    '任何知道这个 ID 或名称的人都能加入和阅读。名称可用各国文字、数字和连字符，不区分大小写；没有人用过时会新建。',
   'chat.open.hint.open': '你已在这个聊天中，点“打开”进入。',
   'chat.open.generateId': '生成随机高熵聊天 ID',
   'chat.open.confirm': '加入',
@@ -116,8 +115,7 @@ export const zhCNChatMessages = {
   'chat.details.members': '成员 ({count})',
   'chat.details.showAddressSuffix': '显示 #地址后四位',
   'chat.details.channelId': '频道 ID',
-  'chat.details.publicNotice':
-    '公开频道：任何知道这个名字的人都能加入和阅读。私密聊天请新建频道，它会使用随机凭证。',
+  'chat.details.joinNotice': '任何知道这个 ID 的人都能加入和阅读。',
   'chat.details.copyId': '复制 ID',
   'chat.details.copyLink': '复制链接',
   'chat.voiceClip.play': '播放语音',
@@ -256,10 +254,9 @@ export const zhTWChatMessages = {
   'chat.openChannelList': '開啟聊天列表',
   'chat.open.placeholder': '貼上聊天 ID 或 /chat/# 分享連結',
   'chat.open.hint.create':
-    '已為你產生私密聊天 ID，點「建立」後把邀請連結發給對方。要加入已有聊天，直接把 ID 或邀請連結貼到這裡。',
-  'chat.open.hint.join': '將加入這個私密聊天，拿到 ID 的人都能收發訊息。',
-  'chat.open.hint.joinPublic':
-    '公開聊天：任何知道這個名稱的人都能加入和閱讀。名稱可用各國文字、數字和連字號，不分大小寫；沒有人用過時會新建。',
+    '已為你產生隨機聊天 ID，點「建立」後把邀請連結發給對方。要加入已有聊天，直接把 ID 或邀請連結貼到這裡。',
+  'chat.open.hint.join':
+    '任何知道這個 ID 或名稱的人都能加入和閱讀。名稱可用各國文字、數字和連字號，不分大小寫；沒有人用過時會新建。',
   'chat.open.hint.open': '你已在這個聊天中，點「開啟」進入。',
   'chat.open.generateId': '產生隨機高熵聊天 ID',
   'chat.open.confirm': '加入',
@@ -278,8 +275,7 @@ export const zhTWChatMessages = {
   'chat.details.members': '成員 ({count})',
   'chat.details.showAddressSuffix': '顯示 #地址後四位',
   'chat.details.channelId': '頻道 ID',
-  'chat.details.publicNotice':
-    '公開頻道：任何知道這個名稱的人都能加入和閱讀。私密聊天請新建頻道，它會使用隨機憑證。',
+  'chat.details.joinNotice': '任何知道這個 ID 的人都能加入和閱讀。',
   'chat.details.copyId': '複製 ID',
   'chat.details.copyLink': '複製連結',
   'chat.voiceClip.play': '播放語音',
@@ -420,11 +416,9 @@ export const enChatMessages = {
   'chat.openChannelList': 'Open chat list',
   'chat.open.placeholder': 'Paste a chat ID or /chat/# share link',
   'chat.open.hint.create':
-    'A private chat ID has been generated for you. Tap Create, then send the invite link. To join an existing chat, paste its ID or invite link here.',
+    'A random chat ID has been generated for you. Tap Create, then send the invite link. To join an existing chat, paste its ID or invite link here.',
   'chat.open.hint.join':
-    'You will join this private chat. Anyone with the ID can send and read messages.',
-  'chat.open.hint.joinPublic':
-    'Public chat: anyone who knows this name can join and read. Names can use letters of any language, digits and hyphens, case-insensitive; a new chat is created if nobody has used it.',
+    'Anyone who knows this ID or name can join and read. Names can use letters of any language, digits and hyphens, case-insensitive; a new chat is created if nobody has used it.',
   'chat.open.hint.open': 'You are already in this chat. Tap Open to enter.',
   'chat.open.generateId': 'Generate random high-entropy chat ID',
   'chat.open.confirm': 'Join',
@@ -443,8 +437,7 @@ export const enChatMessages = {
   'chat.details.members': 'Members ({count})',
   'chat.details.showAddressSuffix': 'Show #address suffix',
   'chat.details.channelId': 'Channel ID',
-  'chat.details.publicNotice':
-    'Public channel: anyone who knows this name can join and read it. For a private chat, create a new channel; it uses a random credential.',
+  'chat.details.joinNotice': 'Anyone who knows this ID can join and read.',
   'chat.details.copyId': 'Copy ID',
   'chat.details.copyLink': 'Copy link',
   'chat.voiceClip.play': 'Play voice message',

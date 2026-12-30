@@ -111,7 +111,7 @@ most://bafkreifzjut3te2nhyekklss27nh3k72ysco7y32koao5eei66wof36n5e?filename=hell
 
 ## 3. 频道标识
 
-产品只向用户提供一个 `channelId`，作为群标识与加入值。现行代码把这个输入称为 `handle`；线上 JSON 的 `channelId` 则是 `H("channel/id", K)` 的 64 位小写十六进制字符串，不能用它替代加入值。随机、公开短名和旧输入的完整识别顺序见 [频道密钥](channel-keys.md) §3–4。
+产品只向用户提供一个 `channelId`，作为群标识与加入值。现行代码把这个输入称为 `handle`；线上 JSON 的 `channelId` 则是 `H("channel/id", K)` 的 64 位小写十六进制字符串，不能用它替代加入值。加入值的规则见 [频道密钥](channel-keys.md) §3–4。
 
 用户分享 `<origin>/chat/#<handle>`。群内不设管理员，知道加入值即可尝试加入、读到仍可取得的历史并发言；节点访问控制是另一层，见 [群聊模型](../../chat-model.md)。
 

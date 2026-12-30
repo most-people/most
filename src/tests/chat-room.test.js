@@ -5,13 +5,13 @@ import {
   buildChatShareUrl,
   createRandomChannelId,
   getChannelIdFromHash,
-  isChannelCredential,
   normalizeChatChannelId,
   parseChatChannelInput,
+  shortenChannelName,
 } from '../../server/src/core/chatRoom.js'
 import { buildNodeInviteLink } from '../lib/nodeInviteLink.ts'
 
-test('creates a 52-character private channel credential from 32 random bytes', () => {
+test('creates a 52-character random channel ID from 32 random bytes', () => {
   let requestedLength = 0
   const id = createRandomChannelId(bytes => {
     requestedLength = bytes.length
@@ -20,10 +20,7 @@ test('creates a 52-character private channel credential from 32 random bytes', (
 
   assert.equal(requestedLength, 32)
   assert.equal(id.length, 52)
-  assert.equal(isChannelCredential(id), true)
-  // Matches the v2 credential encoding (docs/protocol/vectors/v2/channel.json).
   assert.equal(id, `${'7'.repeat(51)}q`)
-  assert.equal(isChannelCredential('room_123'), false)
 })
 
 test('normalizes case when building and parsing chat share links', () => {
@@ -61,4 +58,9 @@ test('normalizes case when building and parsing chat share links', () => {
     parseChatChannelInput('https://most.example/files/#room_123'),
     ''
   )
+})
+
+test('cuts long names and IDs on screen', () => {
+  assert.equal(shortenChannelName('摄'.repeat(20)), '摄'.repeat(20))
+  assert.equal(shortenChannelName('𠮷'.repeat(21)), `${'𠮷'.repeat(20)}…`)
 })

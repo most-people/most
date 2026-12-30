@@ -14,6 +14,7 @@ import type {
   MobileCoreSnapshot,
   MostBoxMobileClient,
 } from '../../mobileCore/types'
+import { toChannelName } from '../../chat/channelName'
 import {
   ChatApiClient,
   ChatRequestTimeoutError,
@@ -72,7 +73,7 @@ export function ContactsScreen({
     [endpoint, identity, invite]
   )
   const filtered = getJoinedChannels(channels).filter(channel =>
-    `${channel.name} ${channelLabel(channel)} ${channel.remark}`
+    `${channel.name} ${toChannelName(channel.handle)} ${channel.remark}`
       .toLocaleLowerCase()
       .includes(normalizeChatChannel(query))
   )

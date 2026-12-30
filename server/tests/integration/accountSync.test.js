@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MostBoxEngine } from '../../src/index.js'
+import { resolveChannelHandle } from '../../src/core/channelKeysV2.js'
 import { chatAccountFromSeed } from '../../src/utils/chatIdentity.js'
 import { calculateCid } from '../../src/core/cid.js'
 
@@ -529,6 +530,36 @@ describe('engine account sync reconcile scope', () => {
     }
     return { engine, created, exported }
   }
+
+  it('does not join by ID a group whose ID leads to another key', async t => {
+    const fx = await fixture(t)
+    const first = await fx.engine()
+    const second = await fx.engine()
+    await first.registerAccountSync(ADDRESS, syncKey)
+    await second.registerAccountSync(ADDRESS, syncKey)
+    fx.connect(first, second)
+
+    const { channelKey } = resolveChannelHandle('current-room')
+    for (const [id, channelId] of [
+      ['f'.repeat(64), 'old-room'],
+      [channelKey, 'current-room'],
+    ]) {
+      await first.appendAccountSyncEntry(ADDRESS, {
+        kind: 'channel',
+        id,
+        data: { channelId, type: 'group' },
+      })
+    }
+    const joined = () =>
+      second
+        .listChannels({ ownerAddress: ADDRESS })
+        .map(channel => channel.channelId)
+    await waitFor(
+      () => joined().includes('current-room'),
+      'the current group to reach the second engine'
+    )
+    assert.deepEqual(joined(), ['current-room'])
+  })
 
   it('reconciles only the account whose channel settings changed', async t => {
     const { engine, created, exported } = await trackedEngine(t)

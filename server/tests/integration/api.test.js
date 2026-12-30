@@ -2839,7 +2839,6 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
         data.channelKey,
         resolveChannelHandle('test-channel').channelKey
       )
-      assert.strictEqual(data.public, true)
     })
 
     it('creates a channel with a localized member tag', async () => {

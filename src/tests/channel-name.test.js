@@ -28,7 +28,6 @@ test('turns names in any script into IDs nodes accept, and back', () => {
     assert.equal(toChannelName(id), name, input)
     assert.equal(toChannelId(name), id, input)
     const resolved = resolveChannelHandle(id)
-    assert.equal(resolved.kind, 'public', input)
     assert.equal(resolved.key.toString('hex'), key, input)
   }
 })
@@ -41,12 +40,11 @@ test('refuses names a domain cannot have and shows them as they are', () => {
   }
 })
 
-test('keeps private credentials and rejects mistyped ones', () => {
-  const credential = `${'7'.repeat(51)}q`
-  assert.equal(toChannelId(` ${credential.toUpperCase()} `), credential)
-  assert.equal(isJoinableId(credential), true)
-  assert.equal(toChannelName(credential), credential)
-  assert.equal(resolveChannelHandle(`${'a'.repeat(51)}b`), null)
+test('a random ID joins like any other name', () => {
+  const id = `${'7'.repeat(51)}q`
+  assert.equal(toChannelId(` ${id.toUpperCase()} `), id)
+  assert.equal(isJoinableId(id), true)
+  assert.equal(toChannelName(id), id)
 })
 
 test('parses names in links, before and after encoding', () => {

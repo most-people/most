@@ -4,7 +4,6 @@
 // docs/protocol/vectors/v2/channel-name.json. Shared by the web page and the
 // mobile app; each passes in its own tr46, because a file outside app/ cannot
 // import packages the app installed.
-import { isChannelCredential } from './chatRoom.js'
 
 // UTS #46 as for registering a domain, not the lenient form for lookups.
 const DOMAIN_RULES = {
@@ -26,7 +25,6 @@ const MAX_INPUT_LENGTH = 253
 export function createChannelNames({ toASCII, toUnicode }) {
   function encode(input) {
     const text = String(input || '').trim()
-    if (isChannelCredential(text)) return text.toLowerCase()
     if (text.length > MAX_INPUT_LENGTH) return ''
     const id = toASCII(text, DOMAIN_RULES)
     return id && !id.includes('.') ? id : ''
@@ -49,7 +47,7 @@ export function createChannelNames({ toASCII, toUnicode }) {
   }
 
   /**
-   * A private credential, or a public name in the form nodes accept.
+   * Whether nodes accept this as a channel ID.
    *
    * @param {string} id
    * @returns {boolean}

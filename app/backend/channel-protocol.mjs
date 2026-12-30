@@ -332,7 +332,6 @@ export function createChannelRecord(resolved, type = 'public', options = {}) {
     channelId: resolved.handle,
     channelKey: resolved.channelKey,
     secretKey: b4a.toString(resolved.key, 'hex'),
-    kind: resolved.kind,
     type: String(type || 'public').trim() || 'public',
     createdAt: options.createdAt || new Date().toISOString(),
     lastMessageAt: options.lastMessageAt || '',
@@ -380,7 +379,6 @@ export function normalizeChannelRecord(record = {}) {
     channelId,
     channelKey,
     secretKey: record.secretKey,
-    kind: String(record.kind || 'private'),
     writerGeneration: Number.isInteger(record.writerGeneration)
       ? record.writerGeneration
       : 0,
@@ -399,8 +397,6 @@ export function formatChannelForResponse(channel, peerCount = 0) {
     channelKey: channel.channelKey,
     key: channel.channelKey,
     type: channel.type,
-    kind: channel.kind,
-    public: channel.kind === 'public',
     createdAt: channel.createdAt,
     lastMessageAt: channel.lastMessageAt || '',
     remark: channel.remark || '',

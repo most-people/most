@@ -48,7 +48,7 @@ messages.
 In channels, a user can block or report a person from their profile. The block
 list is kept only on that device, and the blocked person is not told. A report
 is a text the user reviews and then copies or sends by email. It contains the
-channel name (a private channel's ID is left out), the reported person's name
+channel name (a long one, such as a random ID, is cut short), the reported person's name
 and address, the reason, the messages the user selected, and an optional note.
 MostBox receives nothing unless the user sends it.
 

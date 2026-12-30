@@ -30,9 +30,9 @@ import {
 import { getCidInfo } from '../server/src/core/cidTopic.js'
 import {
   channelTopics,
-  encodeChannelCredential,
   resolveChannelHandle,
 } from '../server/src/core/channelKeysV2.js'
+import { createRandomChannelId } from '../server/src/core/chatRoom.js'
 
 // createSwarm below gives the mobile core this package's Hyperswarm.
 const DHT = createRequire(createRequire(import.meta.url).resolve('hyperswarm'))(
@@ -250,8 +250,8 @@ it(
       await mobile.start()
       nodes.push(mobile)
 
-      const credential = encodeChannelCredential(randomBytes(32))
-      for (const handle of [credential, 'cross-core-public']) {
+      const randomId = createRandomChannelId()
+      for (const handle of [randomId, 'cross-core-named']) {
         const desktopChannel = await desktop.createChannel(handle, 'group', {
           ownerAddress: owner,
         })

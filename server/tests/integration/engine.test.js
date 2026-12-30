@@ -4263,7 +4263,6 @@ describe('MostBoxEngine (integration)', { timeout: 900000 }, () => {
         resolveChannelHandle(`test-${uid}`).channelKey
       )
       assert.match(result.channelKey, /^[0-9a-f]{64}$/)
-      assert.strictEqual(result.public, true)
     })
 
     it('uses one canonical channel identity regardless of input case', async () => {

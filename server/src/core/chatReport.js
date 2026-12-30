@@ -1,4 +1,4 @@
-import { isChannelCredential } from './chatRoom.js'
+import { shortenChannelName } from './chatRoom.js'
 import { REPORT_EMAIL } from './reportEmail.js'
 
 /** In the order they are offered; the text is what the report says. */
@@ -33,7 +33,7 @@ export function buildCopiedMailHref(subject, body, pasteHint, options = {}) {
 
 /**
  * The attachment to pass on outside its channel. The web page names a chat
- * file `chat-file/<channel ID>/<name>`, and a private channel's ID is what
+ * file `chat-file/<channel ID>/<name>`, and that ID is what
  * lets people join, so only the name itself may leave.
  *
  * @template {{ cid: string, fileName: string, link: string }} T
@@ -80,8 +80,8 @@ export function buildChatReport({
   const id = String(channel || '')
     .trim()
     .toLowerCase()
-  const isPrivate = isChannelCredential(id)
-  const channelLabel = isPrivate ? 'private channel' : `#${id}`
+  const shortId = shortenChannelName(id)
+  const channelLabel = `#${shortId}`
   const quoted = messages.map(({ timestamp, content, attachment }) => {
     const time = timestamp ? `[${new Date(timestamp).toISOString()}] ` : ''
     return `${time}${attachment ? toShareableAttachment(attachment).link : content || ''}`
@@ -98,8 +98,6 @@ export function buildChatReport({
   return {
     subject: `MostBox report: ${channelLabel}`,
     // Someone may have pasted the invite link into the chat.
-    body: isPrivate
-      ? body.replace(new RegExp(id, 'gi'), '[private channel ID]')
-      : body,
+    body: shortId === id ? body : body.replace(new RegExp(id, 'gi'), shortId),
   }
 }

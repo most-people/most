@@ -10,7 +10,7 @@ import {
 } from '../../server/src/core/chatReport.js'
 import { buildFeedbackReport } from '../lib/report.js'
 
-const CREDENTIAL = 'a'.repeat(52)
+const RANDOM_ID = 'a'.repeat(52)
 
 describe('report about a person', () => {
   it('quotes the chosen messages, the reason and the note', () => {
@@ -56,27 +56,27 @@ describe('report about a person', () => {
     assert.equal(isReportMailUrl(href), true)
   })
 
-  it('leaves the join credential of a private channel out everywhere', () => {
+  it('never contains the whole of a long channel ID', () => {
     const { subject, body } = buildChatReport({
-      channel: CREDENTIAL,
+      channel: RANDOM_ID,
       author: '0xabc',
       reason: 'other',
       messages: [
-        { content: `join https://most.box/chat/#${CREDENTIAL.toUpperCase()}` },
+        { content: `join https://most.box/chat/#${RANDOM_ID.toUpperCase()}` },
         {
           attachment: {
             cid: 'bafy',
-            fileName: `chat-file/${CREDENTIAL}/a.png`,
-            link: `most://bafy?filename=chat-file%2F${CREDENTIAL}%2Fa.png`,
+            fileName: `chat-file/${RANDOM_ID}/a.png`,
+            link: `most://bafy?filename=chat-file%2F${RANDOM_ID}%2Fa.png`,
           },
         },
       ],
-      note: CREDENTIAL,
+      note: RANDOM_ID,
     })
 
     const text = `${subject}\n${body}`.toLowerCase()
-    assert.equal(text.includes(CREDENTIAL), false)
-    assert.match(body, /Channel: private channel/)
+    assert.equal(text.includes(RANDOM_ID), false)
+    assert.match(body, /Channel: #a{20}…\n/)
     assert.match(body, /a\.png/)
   })
 
@@ -95,8 +95,8 @@ describe('attachment passed on outside its channel', () => {
       toShareableAttachment({
         kind: 'file',
         cid: 'bafy',
-        fileName: `chat-file/${CREDENTIAL}/报告.pdf`,
-        link: `most://bafy?filename=chat-file%2F${CREDENTIAL}%2F1.pdf`,
+        fileName: `chat-file/${RANDOM_ID}/报告.pdf`,
+        link: `most://bafy?filename=chat-file%2F${RANDOM_ID}%2F1.pdf`,
         size: 3,
       }),
       {

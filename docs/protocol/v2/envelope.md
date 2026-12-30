@@ -42,7 +42,7 @@ KDF(key, purpose)          = HMAC-SHA256(key, label(purpose))          // 32 字
 | `cid-drive/name`                                         | 本节点 CID drive 名                               | file-privacy §6 |
 | `swarm/chat`                                             | 聊天 swarm 密钥种子                               | connection §2.2 |
 | `channel/id`                                             | 频道公开 ID                                       | channel-keys §3 |
-| `channel/public`                                         | 公开频道凭证（由名字派生）                        | channel-keys §4 |
+| `channel/public`                                         | 频道密钥 `K`（由加入值派生）                      | channel-keys §4 |
 | `channel/legacy`                                         | 已停用（原 v1 频道迁移），不得复用                | channel-keys §7 |
 | `topic/channel-replication`                              | 频道复制 topic（文件 swarm）                      | channel-keys §3 |
 | `topic/channel-chat`                                     | 频道聊天 topic（聊天 swarm）                      | channel-keys §3 |

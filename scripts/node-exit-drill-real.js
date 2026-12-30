@@ -38,10 +38,8 @@ import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { buildAuthHeaders } from '../server/src/utils/auth.js'
 import { createLoginSession } from '../server/src/utils/userIdentity.js'
-import {
-  encodeChannelCredential,
-  resolveChannelHandle,
-} from '../server/src/core/channelKeysV2.js'
+import { resolveChannelHandle } from '../server/src/core/channelKeysV2.js'
+import { createRandomChannelId } from '../server/src/core/chatRoom.js'
 import { calculateCid } from '../server/src/core/cid.js'
 import { signedMessage } from '../server/tests/helpers/signedMessage.js'
 
@@ -279,7 +277,7 @@ async function runOnce(run, options, log) {
     const registerSync = (who, session) =>
       who.call('PUT', '/api/user/sync', { syncKey: session.identity.syncKey })
     await registerSync(alice, aliceSession)
-    const handle = encodeChannelCredential(crypto.randomBytes(32))
+    const handle = createRandomChannelId()
     const channelId = resolveChannelHandle(handle).channelKey
     await alice.call('POST', '/api/channels', { name: handle, type: 'group' })
     await bob.call('POST', '/api/channels', { name: handle, type: 'group' })
