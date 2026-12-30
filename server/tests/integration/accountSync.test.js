@@ -104,6 +104,43 @@ describe('engine account sync', () => {
     assert.equal(attempts.length, 1)
   })
 
+  it('does not fetch a file deleted while keep-all downloads others', async t => {
+    const fx = await fixture(t)
+    const engine = await fx.engine('deleted')
+    const files = []
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+      const { cid } = await calculateCid(Buffer.from(name))
+      files.push({ cid: cid.toString(), fileName: name, size: 5 })
+    }
+    await engine.importUserData(ADDRESS, {
+      type: 'mostbox.account-backup',
+      schemaVersion: 1,
+      ownerAddress: ADDRESS,
+      profile: null,
+      channels: [],
+      files,
+    })
+    const attempts = []
+    let release
+    const gate = new Promise(resolve => {
+      release = resolve
+    })
+    engine.downloadFile = async link => {
+      attempts.push(files.find(file => link.includes(file.cid)).cid)
+      await gate
+    }
+    await engine.registerAccountSync(ADDRESS, syncKey, { keepAllFiles: true })
+    await waitFor(() => attempts.length === 1, 'the first download')
+    const [deleted, kept] = files
+      .map(file => file.cid)
+      .filter(cid => cid !== attempts[0])
+    await engine.deletePublishedFile(deleted, { ownerAddress: ADDRESS })
+    release()
+    await waitFor(() => attempts.includes(kept), 'the file that was kept')
+    await new Promise(resolve => setTimeout(resolve, 500))
+    assert.equal(attempts.includes(deleted), false)
+  })
+
   it('ignores a device registered with a different sync key', async t => {
     const fx = await fixture(t)
     const first = await fx.engine()

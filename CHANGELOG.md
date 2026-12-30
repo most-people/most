@@ -19,6 +19,7 @@ All notable changes to MostBox are documented in this file.
 
 ### Fixed
 
+- With "Keep all my files on this device" on, a file deleted while others were still being downloaded no longer comes back, on this device or in the account's file list.
 - app.most.box: the connect page has a Disconnect button, like most.box.
 - iPhone: photos picked from the library are sent as JPEG, so they show in chats and Quick send on every device. Before, they went out as HEIC, which many Android phones and browsers cannot show. Files sent through Files stay as they are.
 - iPhone: the profile page, About MostBox, group sharing, full-screen pictures and voice rooms no longer lie under the status bar, where the back button could not be tapped.

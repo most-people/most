@@ -3245,6 +3245,12 @@ export class MostBoxEngine extends EventEmitter {
         if (!this.#initialized || !this.#accountSync?.keepsAllFiles(address)) {
           return
         }
+        // Deleted while the files before it were being downloaded.
+        if (
+          !this.#getPublishedBucket(address).some(item => item.cid === file.cid)
+        ) {
+          continue
+        }
         try {
           await this.downloadFile(
             buildMostLink(file.cid, file.fileName),

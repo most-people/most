@@ -4868,6 +4868,10 @@ export class MobileP2PCore {
       if (!this.#accountSync.keepsAllFiles(address)) continue
       for (const file of this.#keepAllCandidates(address)) {
         if (!this.#accountSync?.keepsAllFiles(address)) return
+        // Deleted while the files before it were being downloaded.
+        const entry = this.#accountSync.current(address, 'file', file.cid)
+        if (!entry || entry.deleted || this.#getKeepAllSkipped().has(file.cid))
+          continue
         try {
           await this.downloadLink({ link: file.shareLink, background: true })
         } catch (err) {
