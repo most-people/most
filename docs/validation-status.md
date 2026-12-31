@@ -35,7 +35,7 @@
   | 20 s / 1（原）        | 13 / 30     | 超过 75 s            | 114                            |
   | 1 s / 3（采用）       | 30 / 30     | 12.1 s（P90 29.1 s） | 15                             |
 
-  两端现在共用 `server/src/core/randomPunch.js`。日志与脚本 `docs/evidence/2026-12-31-desktop-cellular-punch.tar.gz`，解压后 `node simsum.mjs .` 重算（最后一轮采集中断，不计入）。边界：5 个身份在同一部手机、同一运营商出口上，不等于 5 部真机；电脑端是相同参数的裸 Hyperswarm，不是完整 daemon；电脑在随机端口 NAT 后时两端都随机，仍无法直连。
+  两端现在共用 `server/src/core/randomPunch.js`。日志与脚本 `docs/evidence/2026-12-31-desktop-cellular-punch.tar.gz`，解压后 `node simsum.mjs .` 重算（最后一轮采集中断，不计入）。提交 `f73264f9` 后用完整桌面节点复测：手机包 SHA-256 `0feecad043e87efa2ababa665eaf6eed4699b6da739ef137e8704c540f4b2f64`，切到 5G 约 4 s 后发消息，3 次里 2 次在 5G 下送达（从切换算起 18、32 s），第 1 次 45 s 内未送达，约在切回 Wi-Fi 时才到；没有连接日志，原因未查。边界：5 个身份在同一部手机、同一运营商出口上，不等于 5 部真机；电脑端是相同参数的裸 Hyperswarm，不是完整 daemon；电脑在随机端口 NAT 后时两端都随机，仍无法直连。
 
 未验证：iPhone 真机、两台真机之间互通。
 
