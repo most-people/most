@@ -104,6 +104,8 @@ npm run test:protocol   # publish, download, verify and share again
 npm test                # all backend tests
 ```
 
+If this repository is ever unavailable, every MostBox app contains the source code it was built from: About → Download source code on desktop and web, Me → About MostBox → Save source code on phones. Building still needs the dependencies from npm.
+
 The mobile app is in `app/`:
 
 ```bash

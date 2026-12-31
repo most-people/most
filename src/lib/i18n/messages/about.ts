@@ -54,6 +54,7 @@ export const zhCNAboutMessages = {
   'about.opensource.body':
     '源代码与开发过程公开，并采用 MIT License。你可以检查实现、提出问题，或参与改进这个由用户共同运行的网络。',
   'about.opensource.cta': '查看源代码',
+  'about.opensource.download': '下载源代码',
   'about.related.kicker': '向同行者致意',
   'about.related.title': '这些项目也在把通信交还给用户',
   'about.future.kicker': '从今天走向未来',
@@ -118,6 +119,7 @@ export const zhTWAboutMessages = {
   'about.opensource.body':
     '原始碼與開發過程公開，並採用 MIT License。你可以檢查實作、提出問題，或參與改進這個由使用者共同運行的網路。',
   'about.opensource.cta': '查看原始碼',
+  'about.opensource.download': '下載原始碼',
   'about.related.kicker': '向同行者致意',
   'about.related.title': '這些專案也在把通訊交還給使用者',
   'about.future.kicker': '從今天走向未來',
@@ -185,6 +187,7 @@ export const enAboutMessages = {
   'about.opensource.body':
     'The source code and development process are public under the MIT License. Inspect the implementation, raise issues, or help improve this user-run network.',
   'about.opensource.cta': 'View source code',
+  'about.opensource.download': 'Download source code',
   'about.related.kicker': 'With respect to fellow travelers',
   'about.related.title':
     'These projects are also returning communication to users.',

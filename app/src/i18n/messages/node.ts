@@ -326,6 +326,11 @@ export const nodeMessages = {
     'zh-TW': '說明與支援',
     en: 'Support',
   },
+  'node.about.source': {
+    'zh-CN': '保存源代码',
+    'zh-TW': '儲存原始碼',
+    en: 'Save source code',
+  },
   'node.account.deleteAccount': {
     'zh-CN': '删除账号与数据',
     'zh-TW': '刪除帳號與資料',

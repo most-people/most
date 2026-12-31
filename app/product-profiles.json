@@ -21,7 +21,8 @@
       "relay": true,
       "quickSend": true,
       "quickSendText": true,
-      "games": true
+      "games": true,
+      "sourceCode": true
     }
   },
   "inkbox": {
@@ -47,7 +48,8 @@
       "relay": false,
       "quickSend": true,
       "quickSendText": true,
-      "games": false
+      "games": false,
+      "sourceCode": false
     }
   }
 }

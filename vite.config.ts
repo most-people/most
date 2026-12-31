@@ -38,6 +38,8 @@ export default defineConfig({
         autoSubfolderIndex: true,
         concurrency: 1,
         crawlLinks: true,
+        // The source archive is added after the build; it is not a page.
+        filter: ({ path }) => !path.endsWith('.zip'),
         failOnError: true,
       },
     }),

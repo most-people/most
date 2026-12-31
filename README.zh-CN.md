@@ -399,6 +399,12 @@ Expo Web 生产入口由 Cloudflare Pages 直接连接 `most-people/most` 仓库
 
 墨盒网页版用同一份代码、按 `inkbox` 配置构建：`npm run build:web:mohe`，输出到 `web-dist-mohe`，由另一个 Cloudflare Pages 项目从 `main` 发布到 `https://mohe.most.box`（Root directory 同为 `app`）。它仍须连接 MostBox 节点，节点要在 `MOSTBOX_ALLOWED_ORIGINS` 追加 `https://mohe.most.box`；墨盒的 APP 备案号只用于 APP，网页不显示。
 
+### 安装包自带源码
+
+每个 MostBox 安装包都带有构建它的那份源码，GitHub 仓库不可用时仍可取得：桌面端、网页、npm 和 Docker 在「关于」页点「下载源代码」，手机 App 与 app.most.box 在「我」→「关于 MostBox」点「保存源代码」（手机 App 无需联网）。墨盒不带源码。
+
+源码包由 `scripts/pack-source.mjs` 在构建时自动生成，无需手动操作：网页构建写入 `out/mostbox-source.zip`，移动端由 `app/metro.config.cjs` 写入 `app/assets/source.zip`。在 git 仓库里只打包已提交的文件，因此正式包要在提交后构建；没有 `.git` 时（Docker，或直接用源码包再构建）按 `.gitignore` 取文件，这时仍需安装 git。不含 git 历史、`docs/evidence` 和 `app/store-assets`；依赖仍要从 npm 安装。
+
 ### Code signing policy
 
 MostBox 的 Windows 发布签名按 [代码签名政策](CODE_SIGNING_POLICY.md) 管理。项目正在申请 SignPath Foundation 开源代码签名；只有带有有效 Authenticode 签名的产物才会标记为已签名。Free code signing provided by SignPath.io, certificate by SignPath Foundation.

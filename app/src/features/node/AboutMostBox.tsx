@@ -25,6 +25,7 @@ type AboutMostBoxProps = {
   onOpenSupport: () => void
   onOpenAccountDeletion: () => void
   onSendFeedback: () => void
+  onSaveSource: () => void
 }
 
 export function AboutMostBox({
@@ -35,6 +36,7 @@ export function AboutMostBox({
   onOpenSupport,
   onOpenAccountDeletion,
   onSendFeedback,
+  onSaveSource,
 }: AboutMostBoxProps) {
   const { t } = useI18n()
   const theme = useMostBoxTheme()
@@ -105,6 +107,11 @@ export function AboutMostBox({
             <MostButton variant="ghost" onPress={() => open(onOpenSupport)}>
               {t('node.about.support')}
             </MostButton>
+            {PRODUCT_PROFILE.features.sourceCode ? (
+              <MostButton variant="ghost" onPress={() => open(onSaveSource)}>
+                {t('node.about.source')}
+              </MostButton>
+            ) : null}
             {/* App stores require a way to delete the account in the app. */}
             <MostButton
               variant="ghost"

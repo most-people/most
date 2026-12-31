@@ -26,6 +26,8 @@ test('resolves the international and mainland product profiles', () => {
   assert.equal(inkbox.iosBundleIdentifier, 'most.people')
   assert.equal(inkbox.features.chat, false)
   assert.equal(inkbox.features.relay, false)
+  assert.equal(most.features.sourceCode, true)
+  assert.equal(inkbox.features.sourceCode, false)
   assert.equal(
     inkbox.legalUrls.privacy,
     'https://most-people.com/mohe/privacy/'

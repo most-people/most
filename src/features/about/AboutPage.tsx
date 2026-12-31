@@ -229,15 +229,25 @@ export default function AboutPage() {
               <p>{t('about.opensource.body')}</p>
               <FeedbackLink />
             </div>
-            <a
-              className="btn btn-secondary"
-              href="https://github.com/most-people/most"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Code2 size={16} />
-              {t('about.opensource.cta')}
-            </a>
+            <div className="about-open-source-actions">
+              <a
+                className="btn btn-secondary"
+                href="https://github.com/most-people/most"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Code2 size={16} />
+                {t('about.opensource.cta')}
+              </a>
+              <a
+                className="btn btn-secondary"
+                href="/mostbox-source.zip"
+                download="mostbox-source.zip"
+              >
+                <Download size={16} />
+                {t('about.opensource.download')}
+              </a>
+            </div>
           </div>
         </section>
 

@@ -15,6 +15,8 @@ export type ProductFeatures = {
   quickSendText: boolean
   /** 游戏入口（随机匹配五子棋，gomoku.md）；与陌生人对弈和聊天，墨盒不开。 */
   games: boolean
+  /** 安装包自带源码；墨盒不带：源码含该发行版没有的聊天等功能。 */
+  sourceCode: boolean
 }
 
 export type ProductProfile = {

@@ -375,6 +375,10 @@
   border-radius: 8px;
 }
 
+.about-open-source-actions {
+  display: grid;
+  gap: 12px;
+}
 .about-open-source-copy {
   max-width: 720px;
 }
@@ -623,9 +627,8 @@
     height: 48px;
   }
 
-  .about-open-source-layout .btn {
+  .about-open-source-actions {
     grid-column: 1 / -1;
-    width: 100%;
   }
 
   .about-related-layout {

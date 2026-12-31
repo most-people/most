@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { requiredStaticEntries, staticShellFile } from './static-routes.mjs'
 
 const requiredDirectories = ['assets']
+const sourceArchive = 'mostbox-source.zip'
 const maxClientChunkBytes = 500_000
 const allowedTopLevelEntries = new Set(requiredDirectories)
 allowedTopLevelEntries.add(staticShellFile)
+allowedTopLevelEntries.add(sourceArchive)
 
 for (const { file } of requiredStaticEntries) {
   allowedTopLevelEntries.add(file.split('/')[0])
@@ -24,6 +26,10 @@ const oversizedChunks = []
 
 if (!existsSync(join('out', staticShellFile))) {
   missing.push(`out/${staticShellFile}`)
+}
+
+if (!existsSync(join('out', sourceArchive))) {
+  missing.push(`out/${sourceArchive}`)
 }
 
 for (const { route, file } of requiredStaticEntries) {

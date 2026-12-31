@@ -4,6 +4,10 @@ All notable changes to MostBox are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Every MostBox app carries its own source code, so it stays available if the GitHub repository does not. Desktop, web, npm and Docker: About → Download source code. Mobile and app.most.box: Me → About MostBox → Save source code, which works offline in the phone app. The archive holds the version the app was built from, without git history, test evidence and store screenshots; building it still needs the packages from npm. 墨盒 does not include it.
+
 ## [0.9.5] - 2026-12-30
 
 0.9.4 was published only as a Docker image, so for the apps and npm this release also brings everything listed under 0.9.4.

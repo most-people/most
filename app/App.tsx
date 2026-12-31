@@ -28,6 +28,10 @@ import * as IntentLauncher from 'expo-intent-launcher'
 import * as Sharing from 'expo-sharing'
 import * as SplashScreen from 'expo-splash-screen'
 import { saveFileToDirectory } from './src/files/nativeFileExport'
+import {
+  getSourceArchiveUri,
+  SOURCE_FILE_NAME,
+} from './src/files/sourceArchive'
 import b4a from 'b4a'
 import {
   Check,
@@ -1504,6 +1508,78 @@ function MostBoxApp() {
     }).catch(() => {})
   }
 
+  // Returns the saved name, or null when there is nothing to report: the user
+  // cancelled, or the browser or share sheet shows the result itself.
+  const saveFileToDevice = async (file: {
+    fileUri: string
+    fileName: string
+    mimeType: string
+    size: number
+  }): Promise<string | null> => {
+    if (Platform.OS === 'web') {
+      triggerWebFile(file.fileUri, file.fileName)
+      return null
+    }
+    if (Platform.OS === 'ios') {
+      const { Directory, File } = await import('expo-file-system')
+      let destination: InstanceType<typeof Directory>
+      try {
+        destination = await Directory.pickDirectoryAsync()
+      } catch (pickError) {
+        if (pickError instanceof Error && /cancel/i.test(pickError.message)) {
+          return null
+        }
+        throw pickError
+      }
+      const target = new File(destination, file.fileName)
+      await new File(file.fileUri).copy(target, { overwrite: true })
+      return file.fileName
+    }
+    if (Platform.OS !== 'android') {
+      if (!(await Sharing.isAvailableAsync())) {
+        throw new Error(t('app.device.exportUnavailable'))
+      }
+      await Sharing.shareAsync(file.fileUri, {
+        mimeType: file.mimeType,
+        dialogTitle: t('app.file.saveDialog', { fileName: file.fileName }),
+      })
+      return null
+    }
+
+    const initialUri =
+      FileSystem.StorageAccessFramework.getUriForDirectoryInRoot('Download')
+    const permission =
+      await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync(
+        initialUri
+      )
+    if (!permission.granted) return null
+
+    const saved = await saveFileToDirectory(
+      file.fileUri,
+      permission.directoryUri,
+      file.fileName,
+      file.mimeType,
+      file.size
+    )
+    return saved.fileName
+  }
+
+  const alertSaved = (fileName: string) =>
+    alert(
+      t('app.file.saveSuccessTitle'),
+      t('app.file.saveSuccessBody', { fileName })
+    )
+
+  const alertSaveFailed = (error: unknown) =>
+    alert(
+      t('app.file.saveFailedTitle'),
+      error instanceof Error &&
+        'code' in error &&
+        error.code === 'ERR_EXPORT_INCOMPLETE'
+        ? t('app.file.saveIncompleteBody')
+        : t('app.file.saveFailedBody')
+    )
+
   const handleSaveHolding = async (holding: MobileHolding) => {
     if (!guardReady()) return
     setExportingCid(holding.cid)
@@ -1511,76 +1587,38 @@ function MostBoxApp() {
     try {
       const exported = await prepareHoldingFile(holding)
       saveSource = exported
-      if (Platform.OS === 'web') {
-        triggerWebFile(exported.fileUri, exported.fileName)
-        return
-      }
-      if (Platform.OS === 'ios') {
-        const { Directory, File } = await import('expo-file-system')
-        let destination: InstanceType<typeof Directory>
-        try {
-          destination = await Directory.pickDirectoryAsync()
-        } catch (pickError) {
-          if (pickError instanceof Error && /cancel/i.test(pickError.message)) {
-            return
-          }
-          throw pickError
-        }
-        const target = new File(destination, exported.fileName)
-        await new File(exported.fileUri).copy(target, { overwrite: true })
-        alert(
-          t('app.file.saveSuccessTitle'),
-          t('app.file.saveSuccessBody', { fileName: exported.fileName })
-        )
-        return
-      }
-      if (Platform.OS !== 'android') {
-        if (!(await Sharing.isAvailableAsync())) {
-          throw new Error(t('app.device.exportUnavailable'))
-        }
-        await Sharing.shareAsync(exported.fileUri, {
-          mimeType: exported.mimeType,
-          dialogTitle: t('app.file.saveDialog', {
-            fileName: exported.fileName,
-          }),
-        })
-        return
-      }
-
-      const initialUri =
-        FileSystem.StorageAccessFramework.getUriForDirectoryInRoot('Download')
-      const permission =
-        await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync(
-          initialUri
-        )
-      if (!permission.granted) return
-
-      const saveFileName = getSafeSaveFileName(exported.fileName, holding.cid)
-      const saved = await saveFileToDirectory(
-        exported.fileUri,
-        permission.directoryUri,
-        saveFileName,
-        exported.mimeType,
-        exported.size
-      )
-      alert(
-        t('app.file.saveSuccessTitle'),
-        t('app.file.saveSuccessBody', { fileName: saved.fileName })
-      )
+      const savedName = await saveFileToDevice({
+        ...exported,
+        fileName:
+          Platform.OS === 'android'
+            ? getSafeSaveFileName(exported.fileName, holding.cid)
+            : exported.fileName,
+      })
+      if (savedName) alertSaved(savedName)
     } catch (error) {
-      alert(
-        t('app.file.saveFailedTitle'),
-        error instanceof Error &&
-          'code' in error &&
-          error.code === 'ERR_EXPORT_INCOMPLETE'
-          ? t('app.file.saveIncompleteBody')
-          : t('app.file.saveFailedBody')
-      )
+      alertSaveFailed(error)
     } finally {
       if (saveSource) {
         await releaseExportedFile(saveSource)
       }
       setExportingCid(null)
+    }
+  }
+
+  const handleSaveSource = async () => {
+    try {
+      const fileUri = await getSourceArchiveUri()
+      const info =
+        Platform.OS === 'web' ? null : await FileSystem.getInfoAsync(fileUri)
+      const savedName = await saveFileToDevice({
+        fileUri,
+        fileName: SOURCE_FILE_NAME,
+        mimeType: 'application/zip',
+        size: info?.exists ? info.size : 0,
+      })
+      if (savedName) alertSaved(savedName)
+    } catch (error) {
+      alertSaveFailed(error)
     }
   }
 
@@ -2012,6 +2050,7 @@ function MostBoxApp() {
           onOpenSupport={() => openExternalUrl(SUPPORT_URL)}
           onOpenAccountDeletion={() => openExternalUrl(ACCOUNT_DELETION_URL)}
           onSendFeedback={() => handleSendFeedback()}
+          onSaveSource={() => void handleSaveSource()}
         />
 
         {!hideTabBar ? (

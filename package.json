@@ -35,7 +35,7 @@
     "mohe": "cd app && npm run mohe",
     "server": "node --watch server/index.js",
     "desktop": "npm run electron:dev",
-    "build": "vite build && node scripts/prepare-start-static.mjs",
+    "build": "vite build && node scripts/prepare-start-static.mjs && node scripts/pack-source.mjs out/mostbox-source.zip",
     "preview": "vite preview",
     "serve": "npm run build && node server/index.js",
     "test": "node --test server/tests/**/*.test.js",
