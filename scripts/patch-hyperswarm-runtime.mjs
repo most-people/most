@@ -32,6 +32,43 @@ export function patchHyperswarmSource(source, version) {
         '    }\n' +
         '  }\n\n  async resume(',
     ],
+    // A dial to a peer that moved to cellular can hang for 20 s. Upstream, the
+    // side with the larger key refuses that peer's own connection meanwhile
+    // (real 5G network, 2026-12-31, docs/validation-status.md).
+    [
+      '      if (keepNew === false) {\n        existing.sendKeepAlive()',
+      '      if (keepNew === false) {\n' +
+        '        // MostBox: an open connection beats a dial that stays pending.\n' +
+        '        if (!this.connections.has(existing)) {\n' +
+        '          this._holdServerConnection(existing, conn)\n' +
+        '          return\n' +
+        '        }\n' +
+        '        existing.sendKeepAlive()',
+    ],
+    [
+      '  // Called when the DHT receives a new server connection.\n',
+      '  // MostBox: when both sides dial at once, each would drop its own dial for\n' +
+        '  // the other and lose both. So give our dial a moment to open first.\n' +
+        '  _holdServerConnection(existing, conn) {\n' +
+        '    if (existing.heldConnection) {\n' +
+        '      existing.heldConnection.destroy(new Error(ERR_DUPLICATE))\n' +
+        '    }\n' +
+        '    existing.heldConnection = conn\n' +
+        "    existing.on('error', noop)\n" +
+        '    this._handleServerConnectionSwap(existing, conn)\n' +
+        '    const timer = setTimeout(() => {\n' +
+        '      existing.destroy(new Error(ERR_DUPLICATE))\n' +
+        '    }, 1000)\n' +
+        '    const stop = () => clearTimeout(timer)\n' +
+        "    conn.on('close', stop)\n" +
+        "    existing.on('close', stop)\n" +
+        "    existing.on('open', () => {\n" +
+        '      stop()\n' +
+        '      conn.destroy(new Error(ERR_DUPLICATE))\n' +
+        '    })\n' +
+        '  }\n\n' +
+        '  // Called when the DHT receives a new server connection.\n',
+    ],
   ]
   let patched = source
   for (const [before, after] of replacements) {
