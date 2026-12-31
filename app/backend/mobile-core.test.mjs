@@ -9,6 +9,7 @@ import b4a from 'b4a'
 import Corestore from 'corestore'
 import Hypercore from 'hypercore'
 import Hyperdrive from 'hyperdrive'
+import HyperDHT from 'hyperdht'
 import { CHANNELS_FILE, sortChannelMessages } from './channel-protocol.mjs'
 import {
   channelTopics,
@@ -209,6 +210,36 @@ function deferred() {
   })
   return { promise, resolve, reject }
 }
+
+it('lets a phone on cellular punch to several peers at once', async t => {
+  const storagePath = await fs.mkdtemp(path.join(os.tmpdir(), 'mostbox-punch-'))
+  const swarms = []
+  const factory = createRecordingSwarmFactory(swarms)
+  // The limit is a private HyperDHT field: fail here if an upgrade drops it.
+  const dht = new HyperDHT({ bootstrap: [] })
+  const core = new MobileP2PCore({
+    storagePath,
+    createSwarm: options => {
+      const swarm = factory(options)
+      swarm.dht = Object.assign(new EventEmitter(), {
+        _randomPunchLimit: dht._randomPunchLimit,
+      })
+      return swarm
+    },
+  })
+  t.after(async () => {
+    await core.stop()
+    await dht.destroy()
+    await fs.rm(storagePath, { recursive: true, force: true })
+  })
+  assert.equal(dht._randomPunchLimit, 1)
+  await core.start()
+  assert.equal(swarms.length, 2)
+  for (const swarm of swarms) {
+    assert.equal(swarm.createOptions.randomPunchInterval, 1000)
+    assert.equal(swarm.dht._randomPunchLimit, 3)
+  }
+})
 
 describe('mobile CID announcement diagnostics', () => {
   for (const outcome of ['false', 'rejection']) {
