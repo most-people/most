@@ -18,7 +18,6 @@ export const MAX_PEERS = 64
 // them (2026-12-07, real network).
 export const MAX_PARALLEL_CONNECTS = 16
 export const SWARM_KEEP_ALIVE_INTERVAL = 5000
-export const SWARM_RANDOM_PUNCH_INTERVAL = 20000
 
 // 驱动器超时（毫秒）
 export const DRIVE_ENTRY_TIMEOUT = 60000

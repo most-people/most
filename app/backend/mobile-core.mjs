@@ -16,6 +16,10 @@ import {
   countChannelPeers,
   countNodesWithEntry,
 } from '../../server/src/core/channelPeers.js'
+import {
+  RANDOM_PUNCH_INTERVAL,
+  allowRandomPunches,
+} from '../../server/src/core/randomPunch.js'
 import { isDhtOnline } from '../../server/src/core/networkStatus.js'
 import {
   freeDriveEntry,
@@ -165,13 +169,6 @@ const MAX_PEERS = 64
 export const MAX_DOWNLOAD_FILE_BYTES = 10 * 1024 * 1024 * 1024
 // Same as the desktop engine (server/src/config.js MAX_PARALLEL_CONNECTS).
 const MAX_PARALLEL_CONNECTS = 16
-// On cellular the phone's NAT usually maps ports at random, so every peer needs
-// a random hole punch. HyperDHT starts one at a time, 20 s apart, and fails the
-// other dials at once: after a switch to 5G, 102 of 116 were refused and the
-// connection that carries messages took 69 s to return (median). With these it
-// took 15 s (2026-12-31, docs/validation-status.md).
-const RANDOM_PUNCH_INTERVAL = 1000
-const RANDOM_PUNCH_LIMIT = 3
 const CONNECTION_TIMEOUT = 120000
 // How long a download looks for a seed: 60 s, the time limit for the "no
 // online seed" message (AGENTS.md) and the desktop default. With 30 s a phone
@@ -655,11 +652,6 @@ function idleGomokuState() {
     messages: [],
     game: null,
   }
-}
-
-// HyperDHT has no option for how many random punches may run at once.
-function allowRandomPunches(swarm) {
-  if (swarm.dht) swarm.dht._randomPunchLimit = RANDOM_PUNCH_LIMIT
 }
 
 export class MobileP2PCore {

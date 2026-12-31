@@ -23,7 +23,7 @@
 | 文件  | 由持久节点 secret 派生（connection §2.1）；用于文件与 core 复制                        | Corestore 复制与 `most-cid-drive/3` |
 | 聊天  | 由同一 secret 派生（connection §2.2）；用于频道授权、hello、在线状态、语音和账号 hello | 换行分隔 JSON                       |
 
-两个长期 swarm 的本地参数为 `maxPeers: 64`、`firewall: () => false`、`connectionKeepAlive: 5000`、`handshakeTimeout: 120000`、`maxParallel: 16`（原因见 §4）。随机打洞（一端 NAT 端口随机时需要，蜂窝网络常见）的间隔与同时次数：桌面为 `randomPunchInterval: 20000`、1 次（HyperDHT 默认），移动内置节点为 1000、3 次。HyperDHT 对超出名额的拨号不排队，直接以 `HOLEPUNCH_ABORTED` 失败，手机切到蜂窝后要同时重连多个对端，用默认值会让其余对端等几十秒（2026-12-31 真机对照，见[验证状态](../../validation-status.md)）。这是本地策略，不改变线上字节。接受连接不等于授予频道权限。同一对端可在两个 swarm 中分别建立连接；文件公钥和聊天公钥不能混用。
+两个长期 swarm 的本地参数为 `maxPeers: 64`、`firewall: () => false`、`connectionKeepAlive: 5000`、`handshakeTimeout: 120000`、`maxParallel: 16`（原因见 §4）。随机打洞（一端 NAT 端口随机时需要，蜂窝网络常见）为 `randomPunchInterval: 1000`、最多同时 3 次，桌面与移动内置节点相同（HyperDHT 默认为 20000、1 次）。HyperDHT 对超出名额的拨号不排队，直接以 `HOLEPUNCH_ABORTED` 失败；名额在拨号和被拨两端都检查，用默认值时，手机切到蜂窝后同时重连多个对端、多部蜂窝手机同时连一台电脑，都会有对端等几十秒或连不上（2026-12-31 真实 5G 对照，见[验证状态](../../validation-status.md)）。这是本地策略，不改变线上字节。接受连接不等于授予频道权限。同一对端可在两个 swarm 中分别建立连接；文件公钥和聊天公钥不能混用。
 
 ## 3. Topic
 

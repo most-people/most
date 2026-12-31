@@ -62,6 +62,10 @@ import { GomokuSessions } from './node/gomokuSessions.js'
 import { ChannelStreamAuth } from './node/channelStreamAuth.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { countChannelPeers, countNodesWithEntry } from './core/channelPeers.js'
+import {
+  RANDOM_PUNCH_INTERVAL,
+  allowRandomPunches,
+} from './core/randomPunch.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
   countConnectionPaths,
@@ -172,7 +176,6 @@ import {
   MAX_PEERS,
   MAX_PARALLEL_CONNECTS,
   SWARM_KEEP_ALIVE_INTERVAL,
-  SWARM_RANDOM_PUNCH_INTERVAL,
   DRIVE_ENTRY_TIMEOUT,
   STREAM_READ_TIMEOUT,
   SOURCE_STALL_RETRIES,
@@ -699,10 +702,11 @@ export class MostBoxEngine extends EventEmitter {
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
-        randomPunchInterval: SWARM_RANDOM_PUNCH_INTERVAL,
+        randomPunchInterval: RANDOM_PUNCH_INTERVAL,
         handshakeTimeout: CONNECTION_TIMEOUT,
         relayThrough: this.#options.relayThrough,
       })
+      allowRandomPunches(this.#swarm)
     }
 
     this.#swarm.on('error', err => {
@@ -740,10 +744,11 @@ export class MostBoxEngine extends EventEmitter {
         bootstrap: this.#options.bootstrap,
         firewall: () => false,
         connectionKeepAlive: SWARM_KEEP_ALIVE_INTERVAL,
-        randomPunchInterval: SWARM_RANDOM_PUNCH_INTERVAL,
+        randomPunchInterval: RANDOM_PUNCH_INTERVAL,
         handshakeTimeout: CONNECTION_TIMEOUT,
         relayThrough: this.#options.relayThrough,
       })
+      allowRandomPunches(this.#chatSwarm)
     }
 
     // Random-match Gomoku (docs/protocol/v2/gomoku.md): every lobby visit
