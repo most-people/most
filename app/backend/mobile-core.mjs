@@ -12,6 +12,7 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { countChannelPeers } from '../../server/src/core/channelPeerCount.js'
 import { isDhtOnline } from '../../server/src/core/networkStatus.js'
 import {
   freeDriveEntry,
@@ -4105,7 +4106,10 @@ export class MobileP2PCore {
     return {
       ...formatChannelForResponse(
         channel,
-        (this.#channelPeers.get(channel.channelKey) || new Map()).size
+        countChannelPeers(
+          this.#channelPeers.get(channel.channelKey)?.size || 0,
+          this.#channelCores.get(channel.channelKey)?.values() || []
+        )
       ),
       remark: settings?.remark || '',
       pinned: settings?.pinned === true,

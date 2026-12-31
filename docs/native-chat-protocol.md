@@ -82,6 +82,8 @@ calls `channelId`. They also carry
 `coreKey`/`localWriterCoreKey` (this node's writer core key),
 `writerCoreKeys`, `peerCount`, `createdAt` (when this node joined),
 `lastMessageAt` (`""` before any message), `remark`, `pinned` and `folded`.
+`peerCount` is the number of members' nodes connected now, over the chat or the
+file swarm.
 
 The history response is:
 

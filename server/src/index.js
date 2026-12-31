@@ -61,6 +61,7 @@ import { GOMOKU_MAX_PARALLEL, GomokuMatch } from './core/gomokuMatch.js'
 import { GomokuSessions } from './node/gomokuSessions.js'
 import { ChannelStreamAuth } from './node/channelStreamAuth.js'
 import { freshLookup } from './core/topicRefresh.js'
+import { countChannelPeers } from './core/channelPeerCount.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
   countConnectionPaths,
@@ -5319,7 +5320,10 @@ export class MostBoxEngine extends EventEmitter {
       createdAt: channel.createdAt,
       lastMessageAt: channel.lastMessageAt || '',
       type: channel.type,
-      peerCount: (this.#channelPeers.get(channel.channelKey) || new Map()).size,
+      peerCount: countChannelPeers(
+        this.#channelPeers.get(channel.channelKey)?.size || 0,
+        this.#channelCores.get(channel.channelKey)?.values() || []
+      ),
       remark: owner && channel.remarks ? channel.remarks[owner] || '' : '',
       pinned: Boolean(owner && channel.pinnedBy?.[owner]),
       folded: getOwnerFolded(channel, owner),

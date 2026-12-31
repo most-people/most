@@ -976,6 +976,67 @@ it('mobile core reconnects after a network change', async t => {
   assert.ok(await waitFor(() => has('after the change'), 20000))
 })
 
+it('both cores count a member whose chat connection is down', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-count-'))
+  const testnet = await createTestnet(3)
+  const nodes = []
+  t.after(async () => {
+    await Promise.allSettled(nodes.map(node => node.stop()))
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const channel = 'peer-count-room'
+  const desktop = new MostBoxEngine({
+    dataPath: path.join(directory, 'desktop'),
+    bootstrap: testnet.bootstrap,
+  })
+  await desktop.start()
+  nodes.push(desktop)
+  await desktop.createChannel(channel, 'public')
+  const swarms = []
+  const mobile = new MobileP2PCore({
+    storagePath: path.join(directory, 'mobile'),
+    createSwarm: options => {
+      const swarm = new Hyperswarm({ ...options, bootstrap: testnet.bootstrap })
+      swarms.push(swarm)
+      return swarm
+    },
+  })
+  await mobile.start()
+  nodes.push(mobile)
+  await mobile.createChannel({ name: channel })
+  const [fileSwarm, chatSwarm] = swarms
+  const counts = async () => [
+    desktop.listChannels()[0].peerCount,
+    (await mobile.listChannels())[0].peerCount,
+  ]
+  const waitFor = async check => {
+    const deadline = Date.now() + 20000
+    while (!(await check())) {
+      assert.ok(Date.now() < deadline, String(check))
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
+  await sendTestMessage(desktop, channel, 'hello')
+  await waitFor(async () =>
+    (await mobile.getChannelMessages({ channelName: channel })).some(
+      message => message.content === 'hello'
+    )
+  )
+  await waitFor(() => chatSwarm.connections.size > 0)
+  // Connected on both swarms, each still counts the other once.
+  assert.deepEqual(await counts(), [1, 1])
+
+  // The state after a network change, before the chat swarm has reconnected.
+  await chatSwarm.suspend()
+  await waitFor(() => desktop.getNetworkStatus().chatPeers === 0)
+  assert.equal(chatSwarm.connections.size, 0)
+  assert.deepEqual(await counts(), [1, 1])
+
+  await fileSwarm.suspend()
+  await waitFor(async () => (await counts()).every(count => count === 0))
+})
+
 it(
   'mobile core lists a folder link and downloads only the chosen files',
   { timeout: 120000 },
