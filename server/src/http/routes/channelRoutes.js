@@ -73,6 +73,19 @@ export function registerChannelRoutes(app, { engine }) {
     }
   })
 
+  app.get('/api/channels/:name/messages/:id/delivery', async c => {
+    try {
+      const nodes = await engine.getMessageDelivery(
+        c.req.param('name'),
+        c.req.param('id'),
+        { ownerAddress: c.get('userAddress') }
+      )
+      return c.json({ nodes })
+    } catch (err) {
+      return badRequestOrAppError(c, err)
+    }
+  })
+
   app.get('/api/channels/:name/history', async c => {
     try {
       const page = await engine.getChannelHistory(c.req.param('name'), {

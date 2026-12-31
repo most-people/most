@@ -1037,6 +1037,110 @@ it('both cores count a member whose chat connection is down', async t => {
   await waitFor(async () => (await counts()).every(count => count === 0))
 })
 
+it('both cores count only nodes that hold a sent message', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'most-cross-sent-'))
+  const testnet = await createTestnet(3)
+  const nodes = []
+  t.after(async () => {
+    await Promise.allSettled(nodes.map(node => node.stop()))
+    await testnet.destroy()
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+  const channel = 'delivery-room'
+  const ownerAddress = defaultWallet.address.toLowerCase()
+  const desktop = new MostBoxEngine({
+    dataPath: path.join(directory, 'desktop'),
+    bootstrap: testnet.bootstrap,
+  })
+  await desktop.start()
+  nodes.push(desktop)
+  await desktop.createChannel(channel, 'public', { ownerAddress })
+  const swarms = []
+  const createMobile = async () => {
+    swarms.length = 0
+    const core = new MobileP2PCore({
+      storagePath: path.join(directory, 'mobile'),
+      createSwarm: options => {
+        const swarm = new Hyperswarm({
+          ...options,
+          bootstrap: testnet.bootstrap,
+        })
+        swarms.push(swarm)
+        return swarm
+      },
+    })
+    await core.start()
+    nodes.push(core)
+    return core
+  }
+  const mobile = await createMobile()
+  await mobile.registerAccountSync({
+    address: ownerAddress,
+    syncKey: 'ab'.repeat(32),
+  })
+  await mobile.createChannel({ name: channel })
+  const waitFor = async check => {
+    const deadline = Date.now() + 30000
+    while (!(await check())) {
+      assert.ok(Date.now() < deadline, String(check))
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
+  const send = async content =>
+    (
+      await mobile.sendChannelMessage(
+        await signedInput(mobile, { channelName: channel, content })
+      )
+    ).clientMessageId
+  const sentByMobile = (messageId, core = mobile) =>
+    core.getMessageDelivery({ channelName: channel, messageId })
+
+  const first = await send('first')
+  await waitFor(async () => (await sentByMobile(first)) === 1)
+  const [fileSwarm, chatSwarm] = swarms
+  await waitFor(() => chatSwarm.connections.size > 0)
+
+  // Online over the chat swarm only: no message gets through.
+  await fileSwarm.suspend()
+  await waitFor(() => desktop.getNetworkStatus().appPeers === 0)
+  const second = await send('second')
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  assert.equal((await mobile.listChannels())[0].peerCount, 1)
+  assert.equal(await sentByMobile(second), 0)
+  assert.equal(await sentByMobile(first), 1)
+
+  await fileSwarm.resume()
+  await waitFor(async () => (await sentByMobile(second)) === 1)
+  assert.ok(
+    (await desktop.getChannelMessages(channel, { ownerAddress })).some(
+      message => message.clientMessageId === second
+    )
+  )
+
+  // The desktop reports its own messages, and no one else's.
+  const sent = await sendTestMessage(desktop, channel, 'from desktop', {
+    signer: defaultWallet,
+    ownerAddress,
+  })
+  const sentByDesktop = messageId =>
+    desktop.getMessageDelivery(channel, messageId, { ownerAddress })
+  await waitFor(async () => (await sentByDesktop(sent.clientMessageId)) === 1)
+  assert.equal(await sentByDesktop(second), null)
+  assert.equal(await sentByMobile(sent.clientMessageId), null)
+
+  // Still delivered once the other node is gone, also after a restart.
+  await desktop.stop()
+  await waitFor(() => fileSwarm.connections.size === 0)
+  assert.equal(await sentByMobile(second), 1)
+  await mobile.stop()
+  const restarted = await createMobile()
+  await restarted.registerAccountSync({
+    address: ownerAddress,
+    syncKey: 'ab'.repeat(32),
+  })
+  assert.equal(await sentByMobile(second, restarted), 1)
+})
+
 it(
   'mobile core lists a folder link and downloads only the chosen files',
   { timeout: 120000 },

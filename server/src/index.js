@@ -61,7 +61,7 @@ import { GOMOKU_MAX_PARALLEL, GomokuMatch } from './core/gomokuMatch.js'
 import { GomokuSessions } from './node/gomokuSessions.js'
 import { ChannelStreamAuth } from './node/channelStreamAuth.js'
 import { freshLookup } from './core/topicRefresh.js'
-import { countChannelPeers } from './core/channelPeerCount.js'
+import { countChannelPeers, countNodesWithEntry } from './core/channelPeers.js'
 import { chatSwarmSeed } from './core/swarmKeys.js'
 import {
   countConnectionPaths,
@@ -5003,6 +5003,29 @@ export class MostBoxEngine extends EventEmitter {
     }))
   }
 
+  /**
+   * How many other nodes hold a message the caller sent from this node; null
+   * when this node did not write it.
+   * @returns {Promise<number | null>}
+   */
+  async getMessageDelivery(channelKeyInput, messageId, options = {}) {
+    this.#ensureInitialized()
+    this.#assertChannelMember(channelKeyInput, options.ownerAddress)
+    const channel = this.#resolveChannel(channelKeyInput, options.ownerAddress)
+    const key = `${normalizeOwnerAddress(options.ownerAddress)}:${messageId}`
+    // In the write queue: the history index is scanned by one task at a time.
+    const index = await this.#enqueueChannelWrite(channel.channelKey, () =>
+      this.#refreshChannelHistoryIndex(channel)
+    )
+    const message = index.byClientId.get(key)
+    const localKeyHex = this.#channelLocalCoreKey.get(channel.channelKey)
+    if (!message || message._coreKey !== localKeyHex) return null
+    const core = this.#channelCores.get(channel.channelKey)?.get(localKeyHex)
+    if (!core) return null
+    if (index.delivery.key !== key) index.delivery = { key, nodes: new Set() }
+    return countNodesWithEntry(core, message._index, index.delivery.nodes)
+  }
+
   getChannelMemberProfiles(channelKeyInput, options = {}) {
     this.#ensureInitialized()
     this.#assertChannelMember(channelKeyInput, options.ownerAddress)
@@ -5455,6 +5478,7 @@ export class MostBoxEngine extends EventEmitter {
         maxTimestamp: 0,
         timestamps: [],
         byClientId: new Map(),
+        delivery: { key: '', nodes: new Set() },
       }
       this.#channelHistoryIndex.set(channelKey, index)
     }

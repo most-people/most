@@ -341,6 +341,17 @@ export class ChatApiClient {
     return values.map(asRecord)
   }
 
+  /** Nodes that hold a message sent from this one; null when unknown. */
+  async getMessageDelivery(channel: string, messageId: string) {
+    const { nodes } = asRecord(
+      await this.#request(
+        'GET',
+        `/api/channels/${encodeURIComponent(channel)}/messages/${encodeURIComponent(messageId)}/delivery`
+      )
+    )
+    return typeof nodes === 'number' ? nodes : null
+  }
+
   async leaveChannel(channel: string) {
     await this.#request('DELETE', '/api/channels', { channelKey: channel })
   }

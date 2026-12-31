@@ -636,11 +636,11 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
           )
           .map(([, operation]) => operation)
       )
-      assert.strictEqual(documentedOperations.length, 56)
+      assert.strictEqual(documentedOperations.length, 57)
       assert.strictEqual(
         new Set(documentedOperations.map(operation => operation.operationId))
           .size,
-        56
+        57
       )
       assert.ok(
         documentedOperations.every(
@@ -673,6 +673,7 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.ok(spec.paths['/api/channels/{name}/messages'].post)
       assert.strictEqual(spec.paths['/api/channels/{name}/members'], undefined)
       assert.ok(spec.paths['/api/channels/{name}/peers'])
+      assert.ok(spec.paths['/api/channels/{name}/messages/{id}/delivery'].get)
       assert.ok(spec.paths['/api/channels/{name}/presence'])
       assert.ok(spec.paths['/api/channels/{name}/member-profiles'])
       assert.ok(spec.paths['/api/channels/{name}/member-profile'])
@@ -3324,6 +3325,18 @@ describe('HTTP API (integration)', { timeout: 180000 }, () => {
       assert.strictEqual(res.status, 200)
       assert.ok(Array.isArray(data))
       assert.strictEqual(data.length, 0)
+    })
+  })
+
+  describe('GET /api/channels/:name/messages/:id/delivery', () => {
+    it('knows nothing about a message this node did not write', async () => {
+      await engine.createChannel(`delivery-${uid}`)
+      const url = name =>
+        `${baseUrl}/api/channels/${name}/messages/550e8400-e29b-41d4-a716-446655440000/delivery`
+      const res = await fetch(url(`delivery-${uid}`))
+      assert.strictEqual(res.status, 200)
+      assert.deepStrictEqual(await res.json(), { nodes: null })
+      assert.notStrictEqual((await fetch(url(`missing-${uid}`))).status, 200)
     })
   })
 

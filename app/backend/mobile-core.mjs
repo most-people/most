@@ -12,7 +12,10 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
-import { countChannelPeers } from '../../server/src/core/channelPeerCount.js'
+import {
+  countChannelPeers,
+  countNodesWithEntry,
+} from '../../server/src/core/channelPeers.js'
 import { isDhtOnline } from '../../server/src/core/networkStatus.js'
 import {
   freeDriveEntry,
@@ -1150,6 +1153,22 @@ export class MobileP2PCore {
     return this.#toMobileChannel(channel)
   }
 
+  // How many other nodes hold a message the current account sent from this
+  // device; null when this device did not write it.
+  async getMessageDelivery({ channelName, messageId }) {
+    this.#ensureReady()
+    const { channelKey } = this.#resolveChannel(channelName)
+    const key = `${this.#currentAccount()}:${messageId}`
+    const index = await this.#refreshChannelHistoryIndex(channelKey)
+    const own = index.ownEntries.get(key)
+    const core = this.#channelCores
+      .get(channelKey)
+      ?.get(this.#channelLocalCoreKey.get(channelKey))
+    if (!own || !core) return null
+    if (index.delivery.key !== key) index.delivery = { key, nodes: new Set() }
+    return countNodesWithEntry(core, own.index, index.delivery.nodes)
+  }
+
   async getChannelMessages(input = {}) {
     this.#ensureReady()
     const channelName =
@@ -1290,7 +1309,7 @@ export class MobileP2PCore {
     const { body } = signed
 
     const index = await this.#refreshChannelHistoryIndex(channel.channelKey)
-    const existing = index.ownEntries.get(`${body.author}:${body.id}`)
+    const existing = index.ownEntries.get(`${body.author}:${body.id}`)?.entry
     if (existing) {
       if (canonicalJson(existing.body) !== canonicalJson(body))
         throw new Error('clientMessageId already identifies another message')
@@ -2533,6 +2552,7 @@ export class MobileP2PCore {
         // search whatever the clock says at send time.
         timestamps: [],
         ownEntries: new Map(),
+        delivery: { key: '', nodes: new Set() },
         refreshing: Promise.resolve(),
       }
       this.#channelHistoryIndex.set(channelKey, index)
@@ -2568,7 +2588,10 @@ export class MobileP2PCore {
           insertSorted(index.timestamps, entry.ts)
         }
         if (coreKeyHex === localKeyHex && isSignedEntry(entry)) {
-          index.ownEntries.set(`${entry.body?.author}:${entry.body?.id}`, entry)
+          index.ownEntries.set(`${entry.body?.author}:${entry.body?.id}`, {
+            entry,
+            index: i,
+          })
         }
       }
       index.scanned.set(coreKeyHex, i)

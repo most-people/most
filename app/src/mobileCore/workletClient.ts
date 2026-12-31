@@ -584,6 +584,22 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     )
   }
 
+  async getMessageDelivery(
+    channelName: string,
+    messageId: string
+  ): Promise<number | null> {
+    await this.#ensureStarted()
+    const { nodes } = asRecord(
+      await this.#request(
+        COMMANDS.CHANNEL_MESSAGE_DELIVERY,
+        { channelName, messageId },
+        [EVENTS.CHANNEL_STATUS],
+        10000
+      )
+    )
+    return typeof nodes === 'number' ? nodes : null
+  }
+
   async getChannelMemberProfiles(
     channelName: string
   ): Promise<MobileMemberProfile[]> {

@@ -500,6 +500,14 @@ export class MobileNodeClient implements MostBoxMobileClient {
     return this.#active.getChannelMessages(channelName, options)
   }
 
+  getMessageDelivery(
+    channelName: string,
+    messageId: string
+  ): Promise<number | null> {
+    if (!this.#active.getMessageDelivery) return Promise.resolve(null)
+    return this.#active.getMessageDelivery(channelName, messageId)
+  }
+
   getChannelMemberProfiles(channelName: string) {
     if (!this.#active.getChannelMemberProfiles)
       throw new Error('Member profiles unavailable')

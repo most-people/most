@@ -160,13 +160,13 @@ export const statusMessages = {
     en: 'Saved on this node only; syncs when others come online',
   },
   'status.delivery.peers': {
-    'zh-CN': '已发给 {count} 个在线节点',
-    'zh-TW': '已發給 {count} 個上線節點',
-    en: 'Sent to {count} online peers',
+    'zh-CN': '已发给 {count} 个节点',
+    'zh-TW': '已發給 {count} 個節點',
+    en: 'Sent to {count} peers',
   },
   'status.delivery.peers.one': {
-    'zh-CN': '已发给 {count} 个在线节点',
-    'zh-TW': '已發給 {count} 個上線節點',
-    en: 'Sent to {count} online peer',
+    'zh-CN': '已发给 {count} 个节点',
+    'zh-TW': '已發給 {count} 個節點',
+    en: 'Sent to {count} peer',
   },
 } as const

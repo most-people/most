@@ -392,6 +392,11 @@ export type MostBoxMobileCore = {
     channelName: string,
     options?: { limit?: number; offset?: number }
   ) => Promise<MobileChannelMessage[]>
+  /** Nodes that hold a message sent from this one; null when unknown. */
+  getMessageDelivery?: (
+    channelName: string,
+    messageId: string
+  ) => Promise<number | null>
   sendChannelPresence?: (input: ChannelPresenceInput) => Promise<void>
   sendChannelVoice?: (input: SendChannelMessageInput) => Promise<void>
   subscribeChannelVoice?: (listener: ChannelVoiceListener) => () => void

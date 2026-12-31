@@ -195,6 +195,12 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.CHANNEL_MESSAGE_DELIVERY) {
+      const nodes = await getCore().getMessageDelivery(payload)
+      send(EVENTS.CHANNEL_STATUS, { nodes }, requestId)
+      return
+    }
+
     if (command.type === COMMANDS.CHANNEL_MEMBER_PROFILES) {
       const members = await getCore().getChannelMemberProfiles(payload)
       send(EVENTS.CHANNEL_STATUS, { members }, requestId)

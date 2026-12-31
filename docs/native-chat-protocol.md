@@ -83,7 +83,12 @@ calls `channelId`. They also carry
 `writerCoreKeys`, `peerCount`, `createdAt` (when this node joined),
 `lastMessageAt` (`""` before any message), `remark`, `pinned` and `folded`.
 `peerCount` is the number of members' nodes connected now, over the chat or the
-file swarm.
+file swarm. It does not say that a message arrived: for that, call
+`GET /api/channels/:name/messages/:id/delivery` with the `clientMessageId` of a
+message you sent. It returns `{ "nodes": n }`, the nodes that confirmed holding
+the message, or `null` when this node did not write it. After the node restarts,
+`n` is 1 for a delivered message until its peers reconnect. A node holding a
+message does not mean that anyone has read it.
 
 The history response is:
 

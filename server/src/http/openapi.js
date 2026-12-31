@@ -2119,6 +2119,35 @@ export function createOpenApiSpec({
           ),
         }),
       },
+      '/api/channels/{name}/messages/{id}/delivery': {
+        get: operation({
+          tag: 'Channels',
+          operationId: 'getMessageDelivery',
+          summary: 'Count the other nodes that hold a message you sent',
+          security: signedSecurity,
+          parameters: [
+            channelNameParameter,
+            pathParameter('id', 'clientMessageId of the message.'),
+          ],
+          responses: responses(
+            {
+              200: jsonResponse('Message delivery', {
+                type: 'object',
+                required: ['nodes'],
+                properties: {
+                  nodes: {
+                    type: ['integer', 'null'],
+                    minimum: 0,
+                    description:
+                      'Nodes that confirmed holding the message; null when this node did not write it',
+                  },
+                },
+              }),
+            },
+            [400, 401, 403, 404, 500]
+          ),
+        }),
+      },
       '/api/channels/{name}/member-profiles': {
         get: operation({
           tag: 'Channels',

@@ -430,6 +430,7 @@ export function ChatScreen({
   const leaveSocketPresenceRef = useRef<(() => void) | undefined>(undefined)
   const [sending, setSending] = useState(false)
   const [channelPeers, setChannelPeers] = useState<number | null>(null)
+  const [deliveredTo, setDeliveredTo] = useState<number | null>(null)
   const [peerMap, setPeerMap] = useState<Record<string, number>>({})
   const [callSheetOpen, setCallSheetOpen] = useState(false)
   const [actionSheetOpen, setActionSheetOpen] = useState(false)
@@ -713,6 +714,42 @@ export function ChatScreen({
       clearInterval(timer)
     }
   }, [active, api, bridge, chatOpen, localMode, snapshot.node.status])
+
+  // The note under the latest own message: how many nodes hold it.
+  const latestOwnMessageId = latestOwnMessage?.clientMessageId || ''
+  useEffect(() => {
+    setDeliveredTo(null)
+    if (!chatOpen || !channel || snapshot.node.status !== 'ready') return
+    if (!latestOwnMessageId || (!api && !localMode)) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let delay = 1000
+    const refresh = async () => {
+      const nodes = await (
+        (localMode ? bridge : api)?.getMessageDelivery?.(
+          channel,
+          latestOwnMessageId
+        ) ?? Promise.resolve(null)
+      ).catch(() => undefined)
+      if (!active) return
+      if (nodes !== undefined) setDeliveredTo(nodes)
+      timer = setTimeout(refresh, nodes ? 8000 : delay)
+      delay = Math.min(delay * 2, 8000)
+    }
+    void refresh()
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [
+    api,
+    bridge,
+    channel,
+    chatOpen,
+    latestOwnMessageId,
+    localMode,
+    snapshot.node.status,
+  ])
 
   useEffect(() => {
     setChannelPeers(null)
@@ -2306,15 +2343,15 @@ export function ChatScreen({
                         </Pressable>
                         {mine &&
                         item === latestOwnMessage &&
-                        channelPeers !== null ? (
+                        deliveredTo !== null ? (
                           <Text style={styles.deliveryNote}>
                             {t(
-                              channelPeers === 1
+                              deliveredTo === 1
                                 ? 'status.delivery.peers.one'
-                                : channelPeers > 0
+                                : deliveredTo > 0
                                   ? 'status.delivery.peers'
                                   : 'status.delivery.localOnly',
-                              { count: channelPeers }
+                              { count: deliveredTo }
                             )}
                           </Text>
                         ) : null}
