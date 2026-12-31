@@ -1159,14 +1159,22 @@ export class MobileP2PCore {
     return this.#toMobileChannel(channel)
   }
 
-  // How many other nodes hold a message the current account sent from this
-  // device; null when this device did not write it.
+  // How many other nodes hold a message the current account, or the guest, sent
+  // from this device; null when this device did not write it.
   async getMessageDelivery({ channelName, messageId }) {
     this.#ensureReady()
     const { channelKey } = this.#resolveChannel(channelName)
-    const key = `${this.#currentAccount()}:${messageId}`
+    const account = this.#currentAccount()
+    const key = `${account}:${messageId}`
     const index = await this.#refreshChannelHistoryIndex(channelKey)
-    const own = index.ownEntries.get(key)
+    // A guest does not register for account sync, so the core does not know the
+    // address it signs with; the message id alone finds the entry.
+    const own =
+      account === LOCAL_ACCOUNT
+        ? [...index.ownEntries.values()].find(
+            ({ entry }) => entry.body?.id === messageId
+          )
+        : index.ownEntries.get(key)
     const core = this.#channelCores
       .get(channelKey)
       ?.get(this.#channelLocalCoreKey.get(channelKey))

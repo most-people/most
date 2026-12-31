@@ -1074,10 +1074,6 @@ it('both cores count only nodes that hold a sent message', async t => {
     return core
   }
   const mobile = await createMobile()
-  await mobile.registerAccountSync({
-    address: ownerAddress,
-    syncKey: 'ab'.repeat(32),
-  })
   await mobile.createChannel({ name: channel })
   const waitFor = async check => {
     const deadline = Date.now() + 30000
@@ -1095,6 +1091,16 @@ it('both cores count only nodes that hold a sent message', async t => {
   const sentByMobile = (messageId, core = mobile) =>
     core.getMessageDelivery({ channelName: channel, messageId })
 
+  // A guest: no account is registered with the core.
+  const asGuest = await send('as guest')
+  await waitFor(async () => (await sentByMobile(asGuest)) === 1)
+  assert.equal(await sentByMobile('unknown'), null)
+
+  await mobile.registerAccountSync({
+    address: ownerAddress,
+    syncKey: 'ab'.repeat(32),
+  })
+  await mobile.createChannel({ name: channel })
   const first = await send('first')
   await waitFor(async () => (await sentByMobile(first)) === 1)
   const [fileSwarm, chatSwarm] = swarms
