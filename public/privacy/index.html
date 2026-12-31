@@ -76,7 +76,7 @@
     <main>
       <header>
         <h1>MostBox Privacy Policy</h1>
-        <p class="updated">Last updated: December 24, 2026</p>
+        <p class="updated">Last updated: December 31, 2026</p>
       </header>
 
       <p class="notice">
@@ -94,6 +94,20 @@
         records, transfer status, and basic runtime logs. This data is used for
         chat, publishing, downloading, integrity checks, resuming seeding, and
         troubleshooting.
+      </p>
+      <p>
+        The mobile app starts with a guest identity: a random key made and kept
+        on your device, not derived from any device identifier. If you sign in
+        to an account, the guest's groups and file list move into that account
+        on the device and on the nodes the guest used, and the guest's key is
+        deleted. Messages the guest sent keep the guest's address and name, so
+        members of those groups can see both the guest and the account.
+      </p>
+      <p>
+        There is no account backup file and no MostBox cloud copy. Devices
+        signed in to the same account sync their groups, file list, and profile
+        directly with each other, encrypted with a key derived from the account
+        password.
       </p>
 
       <h2>2. P2P network data</h2>
@@ -119,6 +133,16 @@
       <p>
         Someone who knows a file's CID can use DHT discovery to find IP
         addresses of peers seeding it. MostBox does not promise anonymity.
+      </p>
+      <p>
+        Voice calls in a channel go directly between the participants' devices,
+        encrypted by WebRTC, and are not recorded. Participants can see each
+        other's IP address, and channel members can see who is in the call and
+        whether their microphone is on. Connection setup data, which may include
+        IP addresses, passes through the participating nodes. To find a direct
+        path, each device asks a STUN server for its public address, by default
+        <code>stun.l.google.com</code> run by Google, which sees that IP
+        address.
       </p>
       <p>
         Games (random-match Gomoku) connect you directly to a random player.
@@ -172,9 +196,10 @@
           Notifications do not show message text or attachments.
         </li>
         <li>
-          Microphone: requested only when you press and hold to talk, used to
-          record voice messages. Recording in progress is cancelled when the app
-          goes to the background.
+          Microphone: requested only when you record a voice message or join a
+          voice call. Recording a voice message is cancelled when the app goes
+          to the background. A call continues in the background or with the
+          screen locked until you leave it, and the microphone is then released.
         </li>
       </ul>
       <p>
@@ -206,15 +231,6 @@
         your IP address and request times.
       </p>
       <p>
-        While the app is connected to a remote node, it periodically saves a
-        copy of that node's account backup for the signed-in account (channels
-        and the chat history the node can read) in the app's private storage on
-        your device, so you can restore it on another node if this one goes
-        away. This on-device copy is not encrypted and is not sent anywhere
-        else; clearing the app data removes it. Backups you export yourself are
-        encrypted.
-      </p>
-      <p>
         MostBox supports both HTTP and HTTPS remote node addresses, with
         corresponding WebSocket connections. HTTP connections are not encrypted
         in transit. Use a trusted node with HTTPS where available; MostBox does
@@ -226,12 +242,12 @@
       <p>
         Data on your device is kept until you delete the corresponding holding
         or clear the app data. Deleting a local holding stops local seeding;
-        exported files and backups must be deleted separately. Signing out,
-        leaving a channel, or deleting a chat list entry does not erase all
-        associated data. Remote operators control retention on their nodes;
-        request deletion from every node you used. Messages and files already
-        held by independent peers cannot be recalled, and leaked share links
-        cannot be invalidated.
+        exported files must be deleted separately. Signing out, leaving a
+        channel, or deleting a chat list entry does not erase all associated
+        data. Remote operators control retention on their nodes; request
+        deletion from every node you used. Messages and files already held by
+        independent peers cannot be recalled, and leaked share links cannot be
+        invalidated.
       </p>
       <p>
         Use
