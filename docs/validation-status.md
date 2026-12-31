@@ -26,7 +26,7 @@
   | 1 s / 1         | 49 / 81         | 33.7 s                      | 0                | 25.4 s                      | 0                |
   | 1 s / 3（采用） | 8 / 39          | 15.1 s                      | 0                | 11.4 s                      | 0                |
 
-  时间从发出切换命令算起。只改移动内置节点。代价：一次随机打洞最多开 256 个 UDP 端口，现在每个 swarm 最多同时 3 次。日志 `docs/evidence/2026-12-31-android-cellular-punch.tar.gz`，解压后 `node sum.mjs ab` 或 `node sum.mjs baseline` 重算。未覆盖：其他运营商与机型、iPhone、耗电、桌面端参数（多部手机同时连同一桌面节点时，桌面一侧仍受 20 s / 1 次限制）。
+  时间从发出切换命令算起。只改移动内置节点。代价：一次随机打洞最多开 256 个 UDP 端口，现在每个 swarm 最多同时 3 次。日志 `docs/evidence/2026-12-31-android-cellular-punch.tar.gz`，解压后 `node sum.mjs ab` 或 `node sum.mjs baseline` 重算。提交 `cdf273fc` 的正式参数包（SHA-256 `bb8e3d20d0e06a6f4596dd4cc373afb53be5c5c4c22ae17de3eee6196ecc829d`）装回同一台手机，切到 5G 约 4 s 后发消息给模拟器，3 次都在 5G 下送达，从切换算起 30、41、18 s；修复前同样做法 7 次里 3 次在 31–77 s 的观察时间内未送达。只有 3 次，不作为成功率。未覆盖：其他运营商与机型、iPhone、耗电、桌面端参数（多部手机同时连同一桌面节点时，桌面一侧仍受 20 s / 1 次限制）。
 
 未验证：iPhone 真机、两台真机之间互通。
 
