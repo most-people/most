@@ -3,6 +3,9 @@ import type {
   CancelDownloadInput,
   CoreListener,
   DeleteHoldingInput,
+  MoveFilesInput,
+  RenameFolderInput,
+  SetStarredInput,
   DownloadLinkInput,
   InspectLinkInput,
   ExportHoldingInput,
@@ -454,6 +457,18 @@ export class MobileNodeClient implements MostBoxMobileClient {
 
   deleteHolding(input: DeleteHoldingInput) {
     return this.#active.deleteHolding(input)
+  }
+
+  moveFiles(input: MoveFilesInput) {
+    return this.#active.moveFiles(input)
+  }
+
+  renameFolder(input: RenameFolderInput) {
+    return this.#active.renameFolder(input)
+  }
+
+  setStarred(input: SetStarredInput) {
+    return this.#active.setStarred(input)
   }
 
   createChannel(input: CreateChannelInput) {

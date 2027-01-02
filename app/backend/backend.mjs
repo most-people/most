@@ -148,6 +148,24 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.FILE_MOVE) {
+      const result = await getCore().moveFiles(payload)
+      send(EVENTS.FILE_LIBRARY_UPDATED, result, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.FILE_RENAME_FOLDER) {
+      const result = await getCore().renameFolder(payload)
+      send(EVENTS.FILE_LIBRARY_UPDATED, result, requestId)
+      return
+    }
+
+    if (command.type === COMMANDS.FILE_STAR) {
+      const result = await getCore().setStarred(payload)
+      send(EVENTS.FILE_LIBRARY_UPDATED, result, requestId)
+      return
+    }
+
     if (command.type === COMMANDS.CHANNEL_CREATE) {
       const channel = await getCore().createChannel(payload)
       send(

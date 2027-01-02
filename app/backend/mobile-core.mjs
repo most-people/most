@@ -12,6 +12,7 @@ import {
   logConnectionPath,
 } from '../../server/src/core/connectionPath.js'
 import { freshLookup } from '../../server/src/core/topicRefresh.js'
+import { getPathBaseName } from '../../server/src/core/displayPath.js'
 import {
   countChannelPeers,
   countNodesWithEntry,
@@ -33,6 +34,11 @@ import {
 } from '../../server/src/core/voiceRouting.js'
 import { keepUnrecognizedRecords } from '../../server/src/core/keepUnrecognized.js'
 import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
+import {
+  planFileMoves,
+  planFolderRename,
+  sanitizeLibraryName,
+} from './file-library.mjs'
 import {
   MAX_DIRECTORY_BLOCK_BYTES,
   isDagPbCid,
@@ -321,15 +327,6 @@ function sanitizeFilename(name) {
   return cleaned || 'mostbox-file'
 }
 
-// Files are saved flat, so the folder and subfolders become part of the name.
-// sanitizeFilename cuts long names at the end, which would lose the extension.
-function folderFileName(folderName, filePath) {
-  const fullName = `${folderName}/${filePath}`
-  return fullName.length <= MAX_FILE_NAME_LENGTH
-    ? fullName
-    : filePath.split('/').at(-1)
-}
-
 function noSeedError() {
   const error = new Error('No online seed was found for this CID')
   error.code = 'NO_SEED'
@@ -381,7 +378,7 @@ export function splitMostLink(link) {
 
   return {
     cid,
-    fileName: sanitizeFilename(query.fileName || cid),
+    fileName: sanitizeLibraryName(query.fileName || cid),
   }
 }
 
@@ -1451,7 +1448,7 @@ export class MobileP2PCore {
 
   async publishFile(input = {}, requestId = createId('publish')) {
     this.#ensureReady()
-    const fileName = sanitizeFilename(input.name || input.fileName)
+    const fileName = sanitizeLibraryName(input.name || input.fileName)
     const transfer = this.#upsertTransfer({
       id: requestId,
       kind: 'publish',
@@ -1695,10 +1692,7 @@ export class MobileP2PCore {
         try {
           await this.#downloadFile(
             {
-              link: buildMostLink(
-                file.cid,
-                folderFileName(fileName, file.path)
-              ),
+              link: buildMostLink(file.cid, `${fileName}/${file.path}`),
               timeout: input.timeout,
             },
             childId,
@@ -1755,7 +1749,7 @@ export class MobileP2PCore {
     const parsed = splitMostLink(input.link)
     const cid = parsed.cid
     const fileName = storeReceivedFileName(
-      sanitizeFilename(parsed.fileName),
+      sanitizeLibraryName(parsed.fileName),
       this.#distribution
     )
     const { driveName } = this.#getCidInfo(cid)
@@ -2129,6 +2123,72 @@ export class MobileP2PCore {
     }
   }
 
+  // The file library works as on the desktop node: a folder is a path in the
+  // file names, so moving and renaming change the list, never the content.
+  #libraryFiles() {
+    const account = this.#currentAccount()
+    return [
+      ...this.#visibleHoldings().map(item => this.#holdingView(item, account)),
+      ...this.#syncedFiles(account),
+    ]
+  }
+
+  async #updateLibraryFiles(updates) {
+    const account = this.#currentAccount()
+    for (const { cid, ...settings } of updates) {
+      const holding = this.#visibleHoldings().find(item => item.cid === cid)
+      if (holding) {
+        Object.assign(claimItem(holding, account), settings)
+        continue
+      }
+      // Only another device has it: change the account's record.
+      await this.#accountSync.append(account, {
+        kind: 'file',
+        id: cid,
+        data: { ...this.#accountFile(account, cid), ...settings },
+      })
+    }
+    this.#saveHoldings()
+    this.#emitSnapshot()
+    return { snapshot: this.getSnapshot() }
+  }
+
+  /** The store's rule for names of received files holds for new names too. */
+  #storeMovedName({ cid, fileName }) {
+    const holding = this.#visibleHoldings().find(item => item.cid === cid)
+    const received =
+      holding && this.#holdingView(holding).source === 'downloaded'
+    return {
+      cid,
+      fileName: received
+        ? storeReceivedFileName(fileName, this.#distribution)
+        : fileName,
+    }
+  }
+
+  /** Moves or renames files: `{ files: [{ cid, fileName }] }`. */
+  async moveFiles(input = {}) {
+    this.#ensureReady()
+    const moves = (input.files || []).map(move => this.#storeMovedName(move))
+    return this.#updateLibraryFiles(planFileMoves(this.#libraryFiles(), moves))
+  }
+
+  async renameFolder(input = {}) {
+    this.#ensureReady()
+    return this.#updateLibraryFiles(
+      planFolderRename(this.#libraryFiles(), input.oldPath, input.newPath)
+    )
+  }
+
+  async setStarred(input = {}) {
+    this.#ensureReady()
+    const known = new Set(this.#libraryFiles().map(file => file.cid))
+    const cids = [...new Set(input.cids || [])]
+    if (!cids.every(cid => known.has(cid))) throw new Error('File not found')
+    const starred = input.starred === true
+    return this.#updateLibraryFiles(cids.map(cid => ({ cid, starred })))
+  }
+
   async exportHolding(input = {}) {
     this.#ensureReady()
     const { cid, driveName } = this.#getCidInfo(input.cid)
@@ -2140,7 +2200,9 @@ export class MobileP2PCore {
     }
 
     const { fileName: ownName } = this.#holdingView(existing)
-    const fileName = sanitizeFilename(input.fileName || ownName || cid)
+    const fileName = sanitizeFilename(
+      getPathBaseName(input.fileName || ownName || cid)
+    )
     const drive = await this.#getOrCreateDrive(driveName)
     if (!(await this.#hasLocalCidContent(drive, `/${cid}`))) {
       await this.#leaveCidTopic(cid)
@@ -4052,7 +4114,7 @@ export class MobileP2PCore {
     }
     return {
       cid,
-      fileName: sanitizeFilename(record.fileName || cid),
+      fileName: sanitizeLibraryName(record.fileName || cid),
       size,
       topic: topicHex,
       driveName,
@@ -4087,6 +4149,7 @@ export class MobileP2PCore {
     } else {
       this.#holdings[index] = next
     }
+    this.#matchAccountFile(next)
 
     this.#saveHoldings()
     this.#emitSnapshot()
@@ -4111,9 +4174,10 @@ export class MobileP2PCore {
     const account = this.#currentAccount()
     if (ownsItem(holding, account)) return
     const settings = claimItem(holding, account)
-    settings.fileName ||= sanitizeFilename(fileName || holding.cid)
+    settings.fileName ||= sanitizeLibraryName(fileName || holding.cid)
     settings.source ||= source === 'published' ? 'published' : 'downloaded'
     settings.createdAt ||= nowIso()
+    this.#matchAccountFile(holding)
     this.#saveHoldings()
   }
 
@@ -4135,6 +4199,7 @@ export class MobileP2PCore {
       source: holding.source,
       shareLink: buildMostLink(holding.cid, holding.fileName),
       localPath: holding.localPath || '',
+      starred: holding.starred === true,
     }
   }
 
@@ -4279,7 +4344,7 @@ export class MobileP2PCore {
             id: record.id,
             kind: record.kind,
             status: interrupted ? 'failed' : record.status,
-            fileName: sanitizeFilename(record.fileName),
+            fileName: sanitizeLibraryName(record.fileName),
             phase: ['downloading', 'verifying', 'completed'].includes(
               record.phase
             )
@@ -4974,6 +5039,9 @@ export class MobileP2PCore {
         size: Number(holding.size) || 0,
         source: holding.source || 'published',
         publishedAt: holding.createdAt,
+        ...(typeof holding.starred === 'boolean'
+          ? { starred: holding.starred }
+          : {}),
       })
     }
     return records
@@ -4985,6 +5053,7 @@ export class MobileP2PCore {
 
   async #reconcileAccountSync(address) {
     if (!this.#accountSync?.has(address)) return
+    this.#adoptAccountFiles(address)
     const records = this.#accountSyncRecords(address)
     const published = this.#accountSync.getPublished(address)
     const adopted = []
@@ -5007,7 +5076,11 @@ export class MobileP2PCore {
       // A first publish leaves out empty remark/pinned so a new device does
       // not overwrite the settings other devices already have (last writer
       // wins). Later changes, including clearing, are published as is.
-      const data = { ...record }
+      // What this phone does not track of a file stays as the account has it.
+      const data = {
+        ...(kind === 'file' ? this.#accountFile(address, record.cid) : null),
+        ...record,
+      }
       if (kind === 'channel' && !published.has(key)) {
         if (!data.remark) delete data.remark
         if (!data.pinned) delete data.pinned
@@ -5040,6 +5113,101 @@ export class MobileP2PCore {
     if (adopted.length > 0) {
       await this.#applyAccountSyncChange({ address, changed: adopted }, true)
     }
+  }
+
+  /** What the account's file list says about a file; null when it has none. */
+  #accountFile(address, cid) {
+    if (!this.#accountSync?.has(address)) return null
+    const entry = this.#accountSync.current(address, 'file', cid)
+    return entry && !entry.deleted ? entry.data || {} : null
+  }
+
+  /** The name this phone gives a file the account lists as `fileName`. */
+  #heldFileName(fileName, source) {
+    const name = sanitizeLibraryName(fileName)
+    return source === 'downloaded'
+      ? storeReceivedFileName(name, this.#distribution)
+      : name
+  }
+
+  /**
+   * A file just added here that the account lists already: take over its star.
+   * Under the same name there is nothing to publish, and doing so would undo
+   * a move made on another device meanwhile.
+   */
+  #matchAccountFile(holding) {
+    const address = this.#currentAccount()
+    const data = this.#accountFile(address, holding.cid)
+    const settings = holding.accounts?.[address]
+    if (!data || !settings) return
+    if (typeof data.starred === 'boolean') settings.starred ??= data.starred
+    if (
+      settings.fileName !==
+        this.#heldFileName(data.fileName, settings.source) ||
+      Boolean(settings.starred) !== Boolean(data.starred)
+    ) {
+      return
+    }
+    const key = `file:${holding.cid}`
+    const record = this.#accountSyncRecords(address).get(key)
+    const published = this.#accountSync.getPublished(address)
+    published.set(key, this.#hashAccountSyncRecord(record))
+    this.#accountSync.setPublished(address, published)
+  }
+
+  #hasUnpublishedFileChange(address, holding) {
+    const key = `file:${holding.cid}`
+    const record = this.#accountSyncRecords(address).get(key)
+    return (
+      this.#accountSync.getPublished(address).get(key) !==
+      this.#hashAccountSyncRecord(record)
+    )
+  }
+
+  /** Takes over the path and star the account gives a held file. */
+  #adoptAccountFile(holding, address, data) {
+    const settings = holding.accounts?.[address]
+    if (!settings || !data) return false
+    const before = canonicalJson(settings)
+    if (data.fileName) {
+      settings.fileName = this.#heldFileName(data.fileName, settings.source)
+    }
+    if (typeof data.starred === 'boolean') settings.starred = data.starred
+    return canonicalJson(settings) !== before
+  }
+
+  /**
+   * Older versions did not follow renames made on other devices. Where this
+   * phone has no change of its own waiting, the account's list is right.
+   */
+  #adoptAccountFiles(address) {
+    const records = this.#accountSyncRecords(address)
+    const published = this.#accountSync.getPublished(address)
+    const localDevice = this.#accountSync.deviceIdFor(address)
+    const adopted = []
+    for (const holding of this.#holdings) {
+      const key = `file:${holding.cid}`
+      const record = records.get(key)
+      if (
+        !record ||
+        published.get(key) !== this.#hashAccountSyncRecord(record)
+      ) {
+        continue
+      }
+      const entry = this.#accountSync.current(address, 'file', holding.cid)
+      if (!entry || entry.deleted || entry.deviceId === localDevice) continue
+      if (this.#adoptAccountFile(holding, address, entry.data)) {
+        adopted.push(key)
+      }
+    }
+    if (adopted.length === 0) return
+    const current = this.#accountSyncRecords(address)
+    for (const key of adopted) {
+      published.set(key, this.#hashAccountSyncRecord(current.get(key)))
+    }
+    this.#accountSync.setPublished(address, published)
+    this.#saveHoldings()
+    this.#emitSnapshot()
   }
 
   /** When a guest brought this group or file along; 0 when none did. */
@@ -5109,12 +5277,18 @@ export class MobileP2PCore {
         // Already here for another account of this phone: use that copy.
         const holding = this.#holdings.find(item => item.cid === entry.id)
         if (holding && !entry.deleted) {
-          this.#claimHolding(holding, entry.data || {})
           const settings = holding.accounts?.[address]
-          if (settings?.mergedAt && entry.data?.fileName) {
-            settings.fileName = sanitizeFilename(entry.data.fileName)
-            this.#saveHoldings()
+          // Renamed or starred here a moment ago: that is published next.
+          if (
+            settings &&
+            !settings.mergedAt &&
+            this.#hasUnpublishedFileChange(address, holding)
+          ) {
+            continue
           }
+          this.#claimHolding(holding, entry.data || {})
+          this.#adoptAccountFile(holding, address, entry.data)
+          this.#saveHoldings()
         }
       } else {
         continue
@@ -5146,7 +5320,8 @@ export class MobileP2PCore {
       .list(address, { kind: 'file' })
       .filter(entry => !held.has(entry.id))
       .map(entry => {
-        const fileName = sanitizeFilename(entry.data?.fileName || entry.id)
+        const data = entry.data || {}
+        const fileName = sanitizeLibraryName(data.fileName || entry.id)
         return {
           cid: entry.id,
           fileName,
@@ -5159,6 +5334,11 @@ export class MobileP2PCore {
           shareLink: buildMostLink(entry.id, fileName),
           localAvailable: false,
           accountOnly: true,
+          starred: data.starred === true,
+          ...(data.kind === 'collection'
+            ? { kind: 'collection', fileCount: Number(data.fileCount) || 0 }
+            : {}),
+          ...(data.libraryVisible === false ? { folderShare: true } : {}),
         }
       })
   }

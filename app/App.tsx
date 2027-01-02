@@ -50,13 +50,12 @@ import { useFolderFiles } from './src/features/files/useFolderFiles'
 import type { JoinedChannel } from './src/features/chat/conversationModel'
 import { ContactsScreen } from './src/features/chat/ContactsScreen'
 import { DiscoverScreen } from './src/features/discover/DiscoverScreen'
-import {
-  WebFilePreview,
-  type WebFilePreviewFile,
-} from './src/features/files/WebFilePreview'
+import { FilePreview } from './src/features/files/FilePreview'
+import { canPreviewFile, getMimeType } from './src/features/files/previewModel'
 import {
   getFolderShareState,
   normalizeFileDisplayPath,
+  parseFileDisplayPath,
   type FileFolder,
 } from './src/features/files/filesModel'
 import {
@@ -166,22 +165,6 @@ import type {
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
 // Names listed when folder files could not be downloaded.
 const UNAVAILABLE_FILES_SHOWN = 10
-const MIME_BY_EXTENSION: Record<string, string> = {
-  csv: 'text/csv',
-  gif: 'image/gif',
-  jpeg: 'image/jpeg',
-  jpg: 'image/jpeg',
-  json: 'application/json',
-  md: 'text/markdown',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-  pdf: 'application/pdf',
-  png: 'image/png',
-  txt: 'text/plain',
-  webp: 'image/webp',
-  zip: 'application/zip',
-}
-
 const TAB_LABEL_KEYS: Record<RootTab, MessageKey> = {
   files: 'nav.contacts',
   explore: 'nav.discover',
@@ -264,11 +247,6 @@ function getCoreStoragePath() {
     return decodeURIComponent(storageUri.slice('file://'.length))
   }
   return storageUri
-}
-
-function getMimeType(fileName: string) {
-  const extension = fileName.split('.').pop()?.toLowerCase() || ''
-  return MIME_BY_EXTENSION[extension] || 'application/octet-stream'
 }
 
 function toFileUri(filePath: string) {
@@ -434,8 +412,13 @@ function MostBoxApp() {
     null
   )
   const [exportingCid, setExportingCid] = useState<string | null>(null)
-  const [webFilePreview, setWebFilePreview] =
-    useState<WebFilePreviewFile | null>(null)
+  const [previewHolding, setPreviewHolding] = useState<MobileHolding | null>(
+    null
+  )
+  const previewSourceRef = useRef<(SaveSource & { fileUri: string }) | null>(
+    null
+  )
+  const previewCidRef = useRef('')
   const [deletingCid, setDeletingCid] = useState<string | null>(null)
   const [copiedCid, setCopiedCid] = useState<string | null>(null)
   const [holdingDetailRequest, setHoldingDetailRequest] = useState<{
@@ -1328,6 +1311,87 @@ function MostBoxApp() {
     )
   }
 
+  const handleDeleteHoldings = (
+    holdings: MobileHolding[],
+    onDone: () => void
+  ) => {
+    if (!guardReady()) return
+    const deleteAll = async () => {
+      try {
+        for (const holding of holdings) {
+          setDeletingCid(holding.cid)
+          await core.deleteHolding({ cid: holding.cid })
+        }
+        toast(t('app.holding.deleted'), 'success')
+        onDone()
+      } catch (error) {
+        alert(
+          t('app.holding.deleteFailedTitle'),
+          getFriendlyCoreError(error, locale)
+        )
+      } finally {
+        setDeletingCid(null)
+      }
+    }
+    alert(
+      t('files.deleteSelected.title'),
+      t('files.deleteSelected.body', { count: holdings.length }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => void deleteAll(),
+        },
+      ]
+    )
+  }
+
+  const updateLibrary = async (
+    update: () => Promise<void>,
+    success: MessageKey
+  ) => {
+    if (!guardReady()) return false
+    try {
+      await update()
+      toast(t(success), 'success')
+      return true
+    } catch (error) {
+      const code =
+        error instanceof Error && 'code' in error ? String(error.code) : ''
+      alert(
+        t('files.error.updateTitle'),
+        code === 'FILE_NAME_CONFLICT' || code === 'CONFLICT'
+          ? t('files.error.nameConflict')
+          : code === 'INVALID_FILE_NAME' || code === 'HTTP_400'
+            ? t('files.error.invalidName')
+            : getFriendlyCoreError(error, locale)
+      )
+      return false
+    }
+  }
+
+  const handleMoveFiles = (
+    files: Array<{ cid: string; fileName: string }>,
+    renamed: boolean
+  ) =>
+    updateLibrary(
+      () => core.moveFiles({ files }),
+      renamed ? 'files.toast.renamed' : 'files.toast.moved'
+    )
+
+  const handleRenameFolder = (oldPath: string, newPath: string) =>
+    updateLibrary(
+      () => core.renameFolder({ oldPath, newPath }),
+      'files.toast.renamed'
+    )
+
+  const handleSetStarred = (cids: string[], starred: boolean) =>
+    updateLibrary(
+      () => core.setStarred({ cids, starred }),
+      starred ? 'files.toast.starred' : 'files.toast.unstarred'
+    )
+
   const handleCopyHoldingLink = async (holding: MobileHolding) => {
     await Clipboard.setStringAsync(buildWebShareLink(holding.shareLink))
     markCopied(holding.cid)
@@ -1401,9 +1465,11 @@ function MostBoxApp() {
       mimeType,
     })
     const fileUri = toFileUri(exported.filePath)
+    const { name: fileName } = parseFileDisplayPath(exported.fileName)
     if (Platform.OS === 'web') {
       return {
         ...exported,
+        fileName,
         fileUri,
         mimeType,
       }
@@ -1413,8 +1479,9 @@ function MostBoxApp() {
 
     return {
       ...exported,
+      fileName,
       fileUri,
-      mimeType: getMimeType(exported.fileName),
+      mimeType: getMimeType(fileName),
     }
   }
 
@@ -1442,19 +1509,50 @@ function MostBoxApp() {
     }
   }
 
-  const handleOpenHolding = async (holding: MobileHolding) => {
+  const handleOpenHolding = (holding: MobileHolding) => {
     if (!guardReady()) return
+    if (
+      Platform.OS !== 'web' &&
+      !canPreviewFile(holding.fileName, holding.size)
+    ) {
+      return handleOpenExternally(holding)
+    }
+    previewCidRef.current = holding.cid
+    setPreviewHolding(holding)
+  }
+
+  const loadPreviewUri = async (holding: MobileHolding) => {
+    const source = await prepareHoldingFile(holding)
+    if (previewCidRef.current !== holding.cid) {
+      await releasePreviewSource(source)
+      throw new Error('The preview was closed')
+    }
+    previewSourceRef.current = source
+    return source.fileUri
+  }
+
+  const releasePreviewSource = async (
+    source: SaveSource & { fileUri: string }
+  ) => {
+    if (source.fileUri.startsWith('blob:')) URL.revokeObjectURL(source.fileUri)
+    else await releaseExportedFile(source)
+  }
+
+  const closePreview = () => {
+    const source = previewSourceRef.current
+    previewSourceRef.current = null
+    previewCidRef.current = ''
+    setPreviewHolding(null)
+    if (source) void releasePreviewSource(source)
+  }
+
+  const handleOpenExternally = async (holding: MobileHolding) => {
+    if (!guardReady()) return
+    // The other app reads the file after the preview is gone.
+    if (previewCidRef.current === holding.cid) previewSourceRef.current = null
     setExportingCid(holding.cid)
     try {
       const exported = await prepareHoldingFile(holding)
-      if (Platform.OS === 'web') {
-        setWebFilePreview({
-          fileName: exported.fileName,
-          fileUri: exported.fileUri,
-          mimeType: exported.mimeType,
-        })
-        return
-      }
       if (Platform.OS === 'android') {
         const contentUri = exported.fileUri.startsWith('content://')
           ? exported.fileUri
@@ -1598,7 +1696,7 @@ function MostBoxApp() {
     } catch (error) {
       alertSaveFailed(error)
     } finally {
-      if (saveSource) {
+      if (saveSource && previewCidRef.current !== holding.cid) {
         await releaseExportedFile(saveSource)
       }
       setExportingCid(null)
@@ -1620,13 +1718,6 @@ function MostBoxApp() {
     } catch (error) {
       alertSaveFailed(error)
     }
-  }
-
-  const closeWebFilePreview = () => {
-    if (webFilePreview?.fileUri.startsWith('blob:')) {
-      URL.revokeObjectURL(webFilePreview.fileUri)
-    }
-    setWebFilePreview(null)
   }
 
   const openExternalUrl = async (url: string) => {
@@ -1840,6 +1931,13 @@ function MostBoxApp() {
                 onDeleteHolding={handleDeleteHolding}
                 onDownloadHolding={handleDownloadHolding}
                 onOpenHolding={handleOpenHolding}
+                onOpenExternally={
+                  Platform.OS === 'web' ? undefined : handleOpenExternally
+                }
+                onMoveFiles={handleMoveFiles}
+                onRenameFolder={handleRenameFolder}
+                onSetStarred={handleSetStarred}
+                onDeleteHoldings={handleDeleteHoldings}
                 onPublishFile={handlePublishFile}
                 onReceiveLink={openDownloadModal}
                 onSaveHolding={handleSaveHolding}
@@ -1928,7 +2026,14 @@ function MostBoxApp() {
                 onReceiveAttachment={attachment =>
                   void handleReceiveAttachment(attachment)
                 }
-                onOpenAttachment={handleOpenHolding}
+                onOpenAttachment={holding =>
+                  // The chat shows pictures itself; "open" there means
+                  // another app.
+                  Platform.OS !== 'web' &&
+                  getMimeType(holding.fileName).startsWith('image/')
+                    ? handleOpenExternally(holding)
+                    : handleOpenHolding(holding)
+                }
                 snapshot={currentSnapshot}
               />
             </View>
@@ -2134,7 +2239,23 @@ function MostBoxApp() {
           </View>
         ) : null}
 
-        <WebFilePreview file={webFilePreview} onClose={closeWebFilePreview} />
+        <FilePreview
+          busy={Boolean(exportingCid)}
+          file={
+            previewHolding && {
+              cid: previewHolding.cid,
+              fileName: parseFileDisplayPath(previewHolding.fileName).name,
+            }
+          }
+          loadUri={() => loadPreviewUri(previewHolding!)}
+          onClose={closePreview}
+          onOpenExternally={
+            Platform.OS === 'web'
+              ? undefined
+              : () => void handleOpenExternally(previewHolding!)
+          }
+          onSave={() => void handleSaveHolding(previewHolding!)}
+        />
 
         <Modal
           animationType="fade"

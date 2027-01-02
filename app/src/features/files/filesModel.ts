@@ -1,6 +1,6 @@
 import type { MobileHolding } from '../../mobileCore/types'
 
-export type FileFilter = 'all' | 'active' | 'attention'
+export type FileFilter = 'all' | 'starred' | 'active' | 'attention'
 export type FileFolder = {
   name: string
   path: string
@@ -133,10 +133,26 @@ export function filterHoldings(
         .includes(normalizedQuery) ||
       holding.cid.toLocaleLowerCase().includes(normalizedQuery)
     if (!matchesQuery) return false
+    if (filter === 'starred') return holding.starred === true
     if (filter === 'active') return holding.status === 'active'
     if (filter === 'attention') {
       return holding.status === 'error' || !holding.topicJoined
     }
     return true
   })
+}
+
+/** `folder` is '' for the top level. */
+export function getMovedFiles(
+  holdings: MobileHolding[],
+  cids: string[],
+  folder: string
+) {
+  const target = normalizeFileDisplayPath(folder)
+  return holdings
+    .filter(holding => cids.includes(holding.cid))
+    .map(({ cid, fileName }) => {
+      const { name } = parseFileDisplayPath(fileName)
+      return { cid, fileName: target ? `${target}/${name}` : name }
+    })
 }

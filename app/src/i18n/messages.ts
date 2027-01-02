@@ -6,6 +6,7 @@ import { chatMessages } from './messages/chat'
 import { discoverMessages } from './messages/discover'
 import { statusMessages } from './messages/status'
 import { quickSendMessages } from './messages/quickSend'
+import { filesMessages } from './messages/files'
 import { gamesMessages } from './messages/games'
 import { reportMessages } from './messages/report'
 
@@ -17,6 +18,7 @@ export const messageDefinitions = {
   ...discoverMessages,
   ...statusMessages,
   ...quickSendMessages,
+  ...filesMessages,
   ...gamesMessages,
   ...reportMessages,
 } as const

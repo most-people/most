@@ -10,6 +10,9 @@ import type {
   CancelDownloadResult,
   CoreListener,
   DeleteHoldingInput,
+  MoveFilesInput,
+  RenameFolderInput,
+  SetStarredInput,
   DeleteHoldingResult,
   DownloadLinkInput,
   ExportHoldingInput,
@@ -509,6 +512,23 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
       30000
     )
     return extractDeleteResult(result)
+  }
+
+  async moveFiles(input: MoveFilesInput) {
+    await this.#updateLibrary(COMMANDS.FILE_MOVE, input)
+  }
+
+  async renameFolder(input: RenameFolderInput) {
+    await this.#updateLibrary(COMMANDS.FILE_RENAME_FOLDER, input)
+  }
+
+  async setStarred(input: SetStarredInput) {
+    await this.#updateLibrary(COMMANDS.FILE_STAR, input)
+  }
+
+  async #updateLibrary(type: string, payload: Record<string, unknown>) {
+    await this.#ensureStarted()
+    await this.#request(type, payload, [EVENTS.FILE_LIBRARY_UPDATED], 30000)
   }
 
   async createChannel(input: CreateChannelInput): Promise<MobileChannel> {

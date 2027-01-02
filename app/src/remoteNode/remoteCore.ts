@@ -9,6 +9,9 @@ import type {
   CancelDownloadResult,
   CoreListener,
   DeleteHoldingInput,
+  MoveFilesInput,
+  RenameFolderInput,
+  SetStarredInput,
   DeleteHoldingResult,
   DownloadLinkInput,
   ExportHoldingInput,
@@ -527,6 +530,39 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
     )
     await this.#refreshFiles()
     return { cid: input.cid, snapshot: this.getSnapshot() }
+  }
+
+  async moveFiles({ files }: MoveFilesInput) {
+    await this.#updateFiles(files, ({ cid, fileName }) =>
+      this.#requestJson('POST', '/api/move', { cid, newFileName: fileName })
+    )
+  }
+
+  async renameFolder({ oldPath, newPath }: RenameFolderInput) {
+    await this.#updateFiles([newPath], () =>
+      this.#requestJson('POST', '/api/folder/rename', { oldPath, newPath })
+    )
+  }
+
+  async setStarred({ cids, starred }: SetStarredInput) {
+    // The node only toggles, so leave out files that are already right.
+    const changing = this.#snapshot.holdings.filter(
+      holding =>
+        cids.includes(holding.cid) && (holding.starred === true) !== starred
+    )
+    await this.#updateFiles(changing, ({ cid }) =>
+      this.#requestJson('POST', `/api/files/${encodeURIComponent(cid)}/star`)
+    )
+  }
+
+  /** One request per item; the list is read again also after a failure. */
+  async #updateFiles<T>(items: T[], update: (item: T) => Promise<unknown>) {
+    await this.#ensureAuthenticated()
+    try {
+      for (const item of items) await update(item)
+    } finally {
+      await this.#refreshFiles().catch(() => {})
+    }
   }
 
   getSnapshot() {

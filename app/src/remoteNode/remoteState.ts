@@ -83,6 +83,7 @@ export function normalizeRemoteHolding(value: unknown): MobileHolding | null {
         ? 'downloaded'
         : 'published',
     shareLink: readString(record, 'link') || buildMostLink(cid, fileName),
+    starred: record.starred === true,
     ...(typeof record.localAvailable === 'boolean'
       ? { localAvailable: record.localAvailable }
       : {}),

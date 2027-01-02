@@ -84,6 +84,7 @@ export type MobileHolding = {
   localPath?: string
   /** Only in the account's file list: another device has the file. */
   accountOnly?: boolean
+  starred?: boolean
 }
 
 export type MobileTransfer = {
@@ -328,6 +329,21 @@ export type DeleteHoldingInput = {
   cid: string
 }
 
+export type MoveFilesInput = {
+  /** New names with their folders, such as `Photos/2026/a.jpg`. */
+  files: Array<{ cid: string; fileName: string }>
+}
+
+export type RenameFolderInput = {
+  oldPath: string
+  newPath: string
+}
+
+export type SetStarredInput = {
+  cids: string[]
+  starred: boolean
+}
+
 export type DeleteHoldingResult = {
   cid: string
   snapshot: MobileCoreSnapshot
@@ -381,6 +397,9 @@ export type MostBoxMobileCore = {
   cancelDownload: (input: CancelDownloadInput) => Promise<CancelDownloadResult>
   exportHolding: (input: ExportHoldingInput) => Promise<ExportHoldingResult>
   deleteHolding: (input: DeleteHoldingInput) => Promise<DeleteHoldingResult>
+  moveFiles: (input: MoveFilesInput) => Promise<void>
+  renameFolder: (input: RenameFolderInput) => Promise<void>
+  setStarred: (input: SetStarredInput) => Promise<void>
   getSnapshot: () => MobileCoreSnapshot
   subscribe: (listener: CoreListener) => () => void
   createChannel?: (input: CreateChannelInput) => Promise<MobileChannel>

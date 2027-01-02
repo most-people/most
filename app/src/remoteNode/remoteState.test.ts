@@ -33,6 +33,7 @@ test('maps remote single-file state into the mobile holding model', () => {
       topicJoined: true,
       peerCount: 3,
       shareLink: `most://${CID}?filename=report.txt`,
+      starred: false,
       localAvailable: true,
     }
   )
@@ -69,6 +70,7 @@ test('maps directory collections and active remote downloads', () => {
       localAvailable: false,
       peerCount: 0,
       shareLink: `most://${CID}?filename=folder`,
+      starred: false,
       size: 64,
       source: 'published',
       status: 'queued',

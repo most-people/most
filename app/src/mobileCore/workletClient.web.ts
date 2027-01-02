@@ -4,6 +4,9 @@ import type {
   CancelDownloadResult,
   CoreListener,
   DeleteHoldingInput,
+  MoveFilesInput,
+  RenameFolderInput,
+  SetStarredInput,
   DeleteHoldingResult,
   DownloadLinkInput,
   ExportHoldingInput,
@@ -90,6 +93,18 @@ export class BareWorkletMostBoxCore {
   async deleteHolding(
     _input: DeleteHoldingInput
   ): Promise<DeleteHoldingResult> {
+    throw createRemoteRequiredError()
+  }
+
+  async moveFiles(_input: MoveFilesInput): Promise<void> {
+    throw createRemoteRequiredError()
+  }
+
+  async renameFolder(_input: RenameFolderInput): Promise<void> {
+    throw createRemoteRequiredError()
+  }
+
+  async setStarred(_input: SetStarredInput): Promise<void> {
     throw createRemoteRequiredError()
   }
 

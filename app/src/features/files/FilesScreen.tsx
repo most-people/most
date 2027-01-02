@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -16,15 +17,25 @@ import {
   Copy,
   Download,
   ExternalLink,
-  FileCheck,
+  Eye,
+  File,
+  FileText,
+  Film,
   Filter,
   Files,
   Folder,
+  FolderInput,
   HardDriveDownload,
+  Image as ImageIcon,
   MoreHorizontal,
+  Music,
+  Pencil,
   Save,
   Search,
   Share2,
+  Square,
+  SquareCheckBig,
+  Star,
   Trash2,
   Upload,
   Wifi,
@@ -57,10 +68,13 @@ import {
   getFileBreadcrumbs,
   getFileFolders,
   getHoldingsForPath,
+  getMovedFiles,
   parseFileDisplayPath,
   type FileFilter,
   type FileFolder,
 } from './filesModel'
+import { MoveSheet, RenameSheet } from './LibrarySheets'
+import { canPreviewFile, getPreviewKind } from './previewModel'
 import { FeedbackModalHost } from '../../ui/feedback'
 
 export type FilesScreenProps = {
@@ -76,12 +90,37 @@ export type FilesScreenProps = {
   onPublishFile: (targetPath?: string) => void | Promise<void>
   onReceiveLink: () => void
   onOpenHolding: (holding: MobileHolding) => void | Promise<void>
+  /** Native only: hands the file to another app. */
+  onOpenExternally?: (holding: MobileHolding) => void | Promise<void>
+  /** These resolve to whether it worked, after telling the user if not. */
+  onMoveFiles: (
+    files: Array<{ cid: string; fileName: string }>,
+    renamed: boolean
+  ) => Promise<boolean>
+  onRenameFolder: (oldPath: string, newPath: string) => Promise<boolean>
+  onSetStarred: (cids: string[], starred: boolean) => Promise<boolean>
+  onDeleteHoldings: (holdings: MobileHolding[], onDone: () => void) => void
   onCopyHoldingLink: (holding: MobileHolding) => void | Promise<void>
   onDeleteHolding: (holding: MobileHolding) => void
   onDownloadHolding: (holding: MobileHolding) => void
   onShareFolder: (folder: FileFolder) => void | Promise<void>
   onSaveHolding: (holding: MobileHolding) => void | Promise<void>
   onShareHolding: (holding: MobileHolding) => void | Promise<void>
+}
+
+type LibraryAction =
+  | { type: 'move'; cids: string[] }
+  | { type: 'renameFile'; holding: MobileHolding }
+  | { type: 'renameFolder'; path: string }
+
+const FILE_ICONS = {
+  image: ImageIcon,
+  video: Film,
+  audio: Music,
+  pdf: FileText,
+  docx: FileText,
+  text: FileText,
+  unknown: File,
 }
 
 const SEED_LABELS: Record<SeedStatus, MessageKey> = {
@@ -104,6 +143,14 @@ function formatBytes(size: number) {
   return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`
 }
 
+function canPreview(holding: MobileHolding) {
+  return (
+    holding.kind !== 'collection' &&
+    holding.localAvailable !== false &&
+    canPreviewFile(holding.fileName, holding.size)
+  )
+}
+
 function getSeedTone(status: SeedStatus) {
   if (status === 'active') return 'success' as const
   if (status === 'error') return 'danger' as const
@@ -124,6 +171,11 @@ export function FilesScreen({
   onPublishFile,
   onReceiveLink,
   onOpenHolding,
+  onOpenExternally,
+  onMoveFiles,
+  onRenameFolder,
+  onSetStarred,
+  onDeleteHoldings,
   onCopyHoldingLink,
   onDeleteHolding,
   onDownloadHolding,
@@ -140,6 +192,8 @@ export function FilesScreen({
   const [filter, setFilter] = useState<FileFilter>('all')
   const [currentPath, setCurrentPath] = useState('')
   const [selectedCid, setSelectedCid] = useState('')
+  const [action, setAction] = useState<LibraryAction | null>(null)
+  const [checkedCids, setCheckedCids] = useState<string[]>([])
   const isRemote = snapshot.node.mode === 'remote'
   const holdings = snapshot.holdings
   const libraryHoldings = useMemo(
@@ -181,29 +235,30 @@ export function FilesScreen({
     [allFolders, currentPath]
   )
   const filteredHoldings = useMemo(
-    () => filterHoldings(libraryHoldings, query, isRemote ? 'all' : filter),
-    [filter, isRemote, libraryHoldings, query]
+    () => filterHoldings(libraryHoldings, query, filter),
+    [filter, libraryHoldings, query]
   )
   const visibleHoldings = useMemo(
     () =>
-      query.trim()
+      query.trim() || filter === 'starred'
         ? filteredHoldings
         : getHoldingsForPath(filteredHoldings, currentPath),
-    [currentPath, filteredHoldings, query]
+    [currentPath, filter, filteredHoldings, query]
   )
   const visibleFolders = useMemo(() => {
+    if (filter === 'starred') return []
     const normalizedQuery = query.trim().toLocaleLowerCase()
     if (!normalizedQuery) return currentFolders
     return currentFolders.filter(folder =>
       folder.name.toLocaleLowerCase().includes(normalizedQuery)
     )
-  }, [currentFolders, query])
+  }, [currentFolders, filter, query])
   const folderSharesByPath = useMemo(
     () => new Map(folderShares.map(holding => [holding.fileName, holding])),
     [folderShares]
   )
   const orphanFolderShares = useMemo(() => {
-    if (currentPath) return []
+    if (currentPath || filter === 'starred') return []
     const normalizedQuery = query.trim().toLocaleLowerCase()
     return folderShares.filter(
       holding =>
@@ -211,7 +266,7 @@ export function FilesScreen({
         (!normalizedQuery ||
           holding.fileName.toLocaleLowerCase().includes(normalizedQuery))
     )
-  }, [allFolders, currentPath, folderShares, query])
+  }, [allFolders, currentPath, filter, folderShares, query])
   const displayedHoldings = useMemo(
     () => [...visibleHoldings, ...orphanFolderShares],
     [orphanFolderShares, visibleHoldings]
@@ -223,6 +278,7 @@ export function FilesScreen({
 
   useEffect(() => {
     setCurrentPath('')
+    setFilter('all')
   }, [isRemote])
 
   useEffect(() => {
@@ -230,6 +286,36 @@ export function FilesScreen({
   }, [allFolders, currentPath])
 
   const closeDetails = () => setSelectedCid('')
+
+  // Only what is still in the library counts as selected.
+  const checkedHoldings = useMemo(
+    () => libraryHoldings.filter(item => checkedCids.includes(item.cid)),
+    [checkedCids, libraryHoldings]
+  )
+  const checking = checkedHoldings.length > 0
+  const toggleChecked = (cid: string) =>
+    setCheckedCids(current =>
+      current.includes(cid)
+        ? current.filter(item => item !== cid)
+        : [...current, cid]
+    )
+  const allStarred = checkedHoldings.every(item => item.starred)
+
+  const openFolder = (path: string) => {
+    setCheckedCids([])
+    setCurrentPath(path)
+  }
+
+  const startAction = (next: LibraryAction) => {
+    closeDetails()
+    setAction(next)
+  }
+
+  const pressHolding = (holding: MobileHolding) => {
+    if (checking && !holding.folderShare) toggleChecked(holding.cid)
+    else if (canPreview(holding)) void onOpenHolding(holding)
+    else setSelectedCid(holding.cid)
+  }
 
   const requestDelete = (holding: MobileHolding) => {
     onDeleteHolding(holding)
@@ -247,7 +333,7 @@ export function FilesScreen({
           <MostButton
             disabled={actionDisabled}
             icon={<Upload size={19} color={theme.colors.onAccent} />}
-            onPress={() => onPublishFile(isRemote ? currentPath : '')}
+            onPress={() => onPublishFile(currentPath)}
             style={styles.primaryAction}
             variant="primary"
           >
@@ -321,37 +407,41 @@ export function FilesScreen({
                 ) : null}
               </View>
 
-              {!isRemote ? (
-                <View accessibilityRole="tablist" style={styles.filters}>
-                  {(['all', 'active', 'attention'] as const).map(item => (
-                    <Pressable
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: filter === item }}
-                      key={item}
-                      onPress={() => setFilter(item)}
-                      style={({ pressed }) => [
-                        styles.filter,
-                        filter === item ? styles.filterActive : null,
-                        pressed ? styles.pressed : null,
+              <View accessibilityRole="tablist" style={styles.filters}>
+                {(isRemote
+                  ? (['all', 'starred'] as const)
+                  : (['all', 'starred', 'active', 'attention'] as const)
+                ).map(item => (
+                  <Pressable
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: filter === item }}
+                    key={item}
+                    onPress={() => {
+                      setCheckedCids([])
+                      setFilter(item)
+                    }}
+                    style={({ pressed }) => [
+                      styles.filter,
+                      filter === item ? styles.filterActive : null,
+                      pressed ? styles.pressed : null,
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.filterText,
+                        filter === item ? styles.filterTextActive : null,
                       ]}
                     >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.filterText,
-                          filter === item ? styles.filterTextActive : null,
-                        ]}
-                      >
-                        {t(`files.filter.${item}` as MessageKey)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
+                      {t(`files.filter.${item}` as MessageKey)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ) : null}
 
-          {breadcrumbs.length ? (
+          {breadcrumbs.length && filter !== 'starred' ? (
             <ScrollView
               contentContainerStyle={styles.breadcrumbs}
               horizontal
@@ -370,7 +460,7 @@ export function FilesScreen({
                     <Pressable
                       accessibilityRole="button"
                       disabled={current}
-                      onPress={() => setCurrentPath(breadcrumb.path)}
+                      onPress={() => openFolder(breadcrumb.path)}
                       style={({ pressed }) => [
                         styles.crumbButton,
                         pressed ? styles.pressed : null,
@@ -389,6 +479,21 @@ export function FilesScreen({
                         {breadcrumb.name}
                       </Text>
                     </Pressable>
+                    {current ? (
+                      <IconButton
+                        accessibilityLabel={t('files.rename.folderTitle')}
+                        onPress={() =>
+                          startAction({
+                            type: 'renameFolder',
+                            path: currentPath,
+                          })
+                        }
+                        style={styles.crumbEdit}
+                        variant="ghost"
+                      >
+                        <Pencil size={14} color={theme.colors.accent} />
+                      </IconButton>
+                    ) : null}
                   </View>
                 )
               })}
@@ -404,7 +509,7 @@ export function FilesScreen({
                     <Pressable
                       accessibilityHint={t('files.folder.openHint')}
                       accessibilityRole="button"
-                      onPress={() => setCurrentPath(folder.path)}
+                      onPress={() => openFolder(folder.path)}
                       style={({ pressed }) => [
                         styles.folderPressTarget,
                         pressed ? styles.pressed : null,
@@ -455,48 +560,97 @@ export function FilesScreen({
                   </View>
                 )
               })}
-              {displayedHoldings.map(holding => (
-                <Pressable
-                  accessibilityHint={t('files.details.hint')}
-                  accessibilityRole="button"
-                  key={holding.cid}
-                  onPress={() => setSelectedCid(holding.cid)}
-                  style={({ pressed }) => [
-                    styles.fileRow,
-                    pressed ? styles.pressed : null,
-                  ]}
-                >
-                  <View style={styles.fileIcon}>
-                    {holding.kind === 'collection' ? (
-                      <Folder size={21} color={theme.colors.accent} />
-                    ) : (
-                      <FileCheck size={20} color={theme.colors.accent} />
+              {displayedHoldings.map(holding => {
+                const { name } = parseFileDisplayPath(holding.fileName)
+                const checked = checkedCids.includes(holding.cid)
+                const FileIcon =
+                  holding.kind === 'collection'
+                    ? Folder
+                    : FILE_ICONS[getPreviewKind(name)]
+                return (
+                  <View
+                    key={holding.cid}
+                    style={[
+                      styles.fileRow,
+                      checked ? styles.fileRowChecked : null,
+                    ]}
+                  >
+                    <Pressable
+                      accessibilityHint={t(
+                        canPreview(holding)
+                          ? 'files.previewHint'
+                          : 'files.details.hint'
+                      )}
+                      accessibilityRole={checking ? 'checkbox' : 'button'}
+                      accessibilityState={checking ? { checked } : undefined}
+                      onLongPress={() => {
+                        if (!holding.folderShare) toggleChecked(holding.cid)
+                      }}
+                      onPress={() => pressHolding(holding)}
+                      style={({ pressed }) => [
+                        styles.folderPressTarget,
+                        pressed ? styles.pressed : null,
+                      ]}
+                    >
+                      <View style={styles.fileIcon}>
+                        {checking && !holding.folderShare ? (
+                          checked ? (
+                            <SquareCheckBig
+                              size={20}
+                              color={theme.colors.accent}
+                            />
+                          ) : (
+                            <Square size={20} color={theme.colors.textMuted} />
+                          )
+                        ) : (
+                          <FileIcon size={20} color={theme.colors.accent} />
+                        )}
+                      </View>
+                      <View style={styles.fileMain}>
+                        <Text numberOfLines={2} style={styles.fileName}>
+                          {name}
+                        </Text>
+                        <View style={styles.fileMetaRow}>
+                          {holding.starred ? (
+                            <Star
+                              size={12}
+                              color={theme.colors.warning}
+                              fill={theme.colors.warning}
+                            />
+                          ) : null}
+                          <Text numberOfLines={1} style={styles.fileMeta}>
+                            {holding.kind === 'collection'
+                              ? t('files.collection.meta', {
+                                  count: holding.fileCount || 0,
+                                  size: formatBytes(holding.size),
+                                })
+                              : formatBytes(holding.size)}
+                          </Text>
+                        </View>
+                      </View>
+                      {!isRemote ? (
+                        <StatusBadge
+                          label={t(SEED_LABELS[holding.status])}
+                          tone={getSeedTone(holding.status)}
+                        />
+                      ) : null}
+                    </Pressable>
+                    {checking ? null : (
+                      <IconButton
+                        accessibilityLabel={t('files.details.open', { name })}
+                        onPress={() => setSelectedCid(holding.cid)}
+                        style={styles.folderActionButton}
+                        variant="ghost"
+                      >
+                        <MoreHorizontal
+                          size={18}
+                          color={theme.colors.textMuted}
+                        />
+                      </IconButton>
                     )}
                   </View>
-                  <View style={styles.fileMain}>
-                    <Text numberOfLines={2} style={styles.fileName}>
-                      {parseFileDisplayPath(holding.fileName).name}
-                    </Text>
-                    <Text numberOfLines={1} style={styles.fileMeta}>
-                      {holding.kind === 'collection'
-                        ? t('files.collection.meta', {
-                            count: holding.fileCount || 0,
-                            size: formatBytes(holding.size),
-                          })
-                        : formatBytes(holding.size)}
-                    </Text>
-                  </View>
-                  <View style={styles.fileTrailing}>
-                    {!isRemote ? (
-                      <StatusBadge
-                        label={t(SEED_LABELS[holding.status])}
-                        tone={getSeedTone(holding.status)}
-                      />
-                    ) : null}
-                    <MoreHorizontal size={18} color={theme.colors.textMuted} />
-                  </View>
-                </Pressable>
-              ))}
+                )
+              })}
             </View>
           ) : (
             <View style={styles.emptyState}>
@@ -528,6 +682,82 @@ export function FilesScreen({
         </View>
       </ScrollView>
 
+      {checking ? (
+        <View style={styles.batchBar}>
+          <IconButton
+            accessibilityLabel={t('files.select.cancel')}
+            onPress={() => setCheckedCids([])}
+            variant="ghost"
+          >
+            <X size={20} color={theme.colors.textSecondary} />
+          </IconButton>
+          <Text
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            style={styles.batchCount}
+          >
+            {t('files.select.count', { count: checkedHoldings.length })}
+          </Text>
+          <IconButton
+            accessibilityLabel={t(
+              allStarred ? 'files.action.unstar' : 'files.action.star'
+            )}
+            onPress={() => {
+              void onSetStarred(
+                checkedHoldings.map(item => item.cid),
+                !allStarred
+              ).then(done => {
+                if (done) setCheckedCids([])
+              })
+            }}
+          >
+            <Star
+              size={18}
+              color={theme.colors.accent}
+              fill={allStarred ? theme.colors.accent : 'none'}
+            />
+          </IconButton>
+          <IconButton
+            accessibilityLabel={t('files.action.move')}
+            onPress={() =>
+              startAction({
+                type: 'move',
+                cids: checkedHoldings.map(item => item.cid),
+              })
+            }
+          >
+            <FolderInput size={18} color={theme.colors.accent} />
+          </IconButton>
+          <IconButton
+            accessibilityLabel={t('common.delete')}
+            disabled={Boolean(deletingCid)}
+            onPress={() =>
+              onDeleteHoldings(checkedHoldings, () => setCheckedCids([]))
+            }
+          >
+            <Trash2 size={18} color={theme.colors.danger} />
+          </IconButton>
+        </View>
+      ) : null}
+
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setAction(null)}
+        transparent
+        visible={Boolean(action)}
+      >
+        <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
+          <Pressable
+            accessibilityLabel={t('common.close')}
+            accessibilityRole="button"
+            onPress={() => setAction(null)}
+            style={StyleSheet.absoluteFill}
+          />
+          {action ? renderAction(action) : null}
+        </KeyboardAvoidingView>
+        <FeedbackModalHost />
+      </Modal>
+
       <Modal
         animationType="slide"
         onRequestClose={closeDetails}
@@ -547,7 +777,7 @@ export function FilesScreen({
                 {selectedFileIsCollection ? (
                   <Folder size={21} color={theme.colors.accent} />
                 ) : (
-                  <FileCheck size={20} color={theme.colors.accent} />
+                  <File size={20} color={theme.colors.accent} />
                 )}
                 <Text numberOfLines={2} style={styles.detailsTitle}>
                   {selectedHolding
@@ -689,19 +919,37 @@ export function FilesScreen({
                       </MostButton>
                     ) : (
                       <>
-                        <MostButton
-                          disabled={exportingCid === selectedHolding.cid}
-                          icon={
-                            <ExternalLink
-                              size={17}
-                              color={theme.colors.accent}
-                            />
-                          }
-                          onPress={() => onOpenHolding(selectedHolding)}
-                          style={styles.detailAction}
-                        >
-                          {t('files.action.open')}
-                        </MostButton>
+                        {canPreview(selectedHolding) ? (
+                          <MostButton
+                            disabled={exportingCid === selectedHolding.cid}
+                            icon={
+                              <Eye size={17} color={theme.colors.onAccent} />
+                            }
+                            onPress={() => {
+                              closeDetails()
+                              void onOpenHolding(selectedHolding)
+                            }}
+                            style={styles.detailAction}
+                            variant="primary"
+                          >
+                            {t('files.action.preview')}
+                          </MostButton>
+                        ) : null}
+                        {onOpenExternally ? (
+                          <MostButton
+                            disabled={exportingCid === selectedHolding.cid}
+                            icon={
+                              <ExternalLink
+                                size={17}
+                                color={theme.colors.accent}
+                              />
+                            }
+                            onPress={() => onOpenExternally(selectedHolding)}
+                            style={styles.detailAction}
+                          >
+                            {t('files.action.open')}
+                          </MostButton>
+                        ) : null}
                         <MostButton
                           icon={
                             copiedCid === selectedHolding.cid ? (
@@ -744,6 +992,67 @@ export function FilesScreen({
                         </MostButton>
                       </>
                     )}
+                    {selectedHolding.folderShare ? null : (
+                      <>
+                        <MostButton
+                          icon={
+                            <Star
+                              size={17}
+                              color={theme.colors.accent}
+                              fill={
+                                selectedHolding.starred
+                                  ? theme.colors.accent
+                                  : 'none'
+                              }
+                            />
+                          }
+                          onPress={() =>
+                            void onSetStarred(
+                              [selectedHolding.cid],
+                              !selectedHolding.starred
+                            )
+                          }
+                          style={styles.detailAction}
+                        >
+                          {t(
+                            selectedHolding.starred
+                              ? 'files.action.unstar'
+                              : 'files.action.star'
+                          )}
+                        </MostButton>
+                        <MostButton
+                          icon={
+                            <Pencil size={17} color={theme.colors.accent} />
+                          }
+                          onPress={() =>
+                            startAction({
+                              type: 'renameFile',
+                              holding: selectedHolding,
+                            })
+                          }
+                          style={styles.detailAction}
+                        >
+                          {t('files.action.rename')}
+                        </MostButton>
+                        <MostButton
+                          icon={
+                            <FolderInput
+                              size={17}
+                              color={theme.colors.accent}
+                            />
+                          }
+                          onPress={() =>
+                            startAction({
+                              type: 'move',
+                              cids: [selectedHolding.cid],
+                            })
+                          }
+                          style={styles.detailAction}
+                        >
+                          {t('files.action.move')}
+                        </MostButton>
+                      </>
+                    )}
                   </View>
 
                   <MostButton
@@ -770,6 +1079,52 @@ export function FilesScreen({
       </Modal>
     </>
   )
+
+  function renderAction(current: LibraryAction) {
+    const close = () => setAction(null)
+    if (current.type === 'move') {
+      return (
+        <MoveSheet
+          allFolders={allFolders}
+          count={current.cids.length}
+          currentPath={currentPath}
+          onClose={close}
+          onSubmit={async folder => {
+            const files = getMovedFiles(holdings, current.cids, folder)
+            const moved = await onMoveFiles(files, false)
+            if (moved) setCheckedCids([])
+            return moved
+          }}
+        />
+      )
+    }
+    const path =
+      current.type === 'renameFolder' ? current.path : current.holding.fileName
+    const { folder, name } = parseFileDisplayPath(path)
+    return (
+      <RenameSheet
+        currentName={name}
+        onClose={close}
+        onSubmit={async newName => {
+          const newPath = folder ? `${folder}/${newName}` : newName
+          if (current.type === 'renameFile') {
+            return onMoveFiles(
+              [{ cid: current.holding.cid, fileName: newPath }],
+              true
+            )
+          }
+          const renamed = await onRenameFolder(path, newPath)
+          if (renamed) setCurrentPath(newPath)
+          return renamed
+        }}
+        title={t(
+          current.type === 'renameFolder'
+            ? 'files.rename.folderTitle'
+            : 'files.rename.fileTitle'
+        )}
+      />
+    )
+  }
 }
 
 function createStyles(theme: MostBoxTheme) {
@@ -905,6 +1260,19 @@ function createStyles(theme: MostBoxTheme) {
       minHeight: 72,
       padding: 12,
     },
+    fileRowChecked: { borderColor: colors.accent },
+    fileMetaRow: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+    crumbEdit: { height: 34, width: 34 },
+    batchBar: {
+      ...getGlassSurfaceStyle(theme, 'elevated'),
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 10,
+      marginHorizontal: 20,
+      padding: 8,
+    },
+    batchCount: { color: colors.text, flex: 1, fontSize: 14 },
     fileIcon: {
       alignItems: 'center',
       backgroundColor: colors.accentSoft,
@@ -947,10 +1315,6 @@ function createStyles(theme: MostBoxTheme) {
     fileMeta: {
       color: colors.textSecondary,
       fontSize: 12,
-    },
-    fileTrailing: {
-      alignItems: 'flex-end',
-      gap: 6,
     },
     emptyState: {
       alignItems: 'center',

@@ -6,6 +6,8 @@ MostBox 的 iOS / Android 全功能开发版和共享 Bare Worklet P2P 核心，
 
 - iOS / Android 使用原生 React Native 界面，MostBox 底栏为“聊天 / 通讯录 / 发现 / 我”；频道管理在通讯录，文件和传输入口在发现，节点与账号入口在我。墨盒保持文件入口。
 - 用户可选择文件发布，得到 `most://<cid>?filename=...` 链接并在前台做种。
+- 文件库与桌面端一致：文件夹（即文件名里的 `/` 路径，没有空文件夹）、移动、重命名、收藏、多选删除，随账号同步。手机内置节点不能分享整个文件夹，连接远程节点时可以。
+- 应用内预览图片、PDF、视频、音频、`.docx` 和文本（最多显示前 256 KB）；其他类型交给系统应用。PDF 使用 `app/modules/most-pdf-preview`（Android `PdfRenderer`、iOS PDFKit），视频和音频使用 `expo-video`，都需要重新构建安装包。`.docx` 上限与桌面端相同，只读取文件内嵌的图片，不访问外部链接。
 - 外部 `most://` 深链只打开下载确认页，不会自动开始下载。
 - 手工下载输入与桌面端一致，支持 `most://`、尾部为 CID 的网页入口和裸 CID。
 - 下载完成后重算 UnixFS CID v1，校验通过才写入 holding 并加入 CID topic。
