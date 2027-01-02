@@ -60,6 +60,7 @@ import { attachCidDriveChannel, cidDriveName } from './core/cidDriveExchange.js'
 import { GOMOKU_MAX_PARALLEL, GomokuMatch } from './core/gomokuMatch.js'
 import { GomokuSessions } from './node/gomokuSessions.js'
 import { ChannelStreamAuth } from './node/channelStreamAuth.js'
+import { queueTopicLookups } from './core/topicQueue.js'
 import { freshLookup } from './core/topicRefresh.js'
 import { countChannelPeers, countNodesWithEntry } from './core/channelPeers.js'
 import {
@@ -707,6 +708,7 @@ export class MostBoxEngine extends EventEmitter {
         relayThrough: this.#options.relayThrough,
       })
       allowRandomPunches(this.#swarm)
+      queueTopicLookups(this.#swarm)
     }
 
     this.#swarm.on('error', err => {
@@ -749,6 +751,7 @@ export class MostBoxEngine extends EventEmitter {
         relayThrough: this.#options.relayThrough,
       })
       allowRandomPunches(this.#chatSwarm)
+      queueTopicLookups(this.#chatSwarm)
     }
 
     // Random-match Gomoku (docs/protocol/v2/gomoku.md): every lobby visit
@@ -832,7 +835,7 @@ export class MostBoxEngine extends EventEmitter {
       for (const channel of this.#channels) {
         try {
           await this.#openChannelRuntime(channel)
-          await this.#joinChannelDiscoveryTopics(channel)
+          await this.#joinChannelDiscoveryTopics(channel, { restored: true })
           console.log(`[MostBox] Rejoined channel: ${channel.channelKey}`)
         } catch (err) {
           console.warn(
@@ -5246,11 +5249,11 @@ export class MostBoxEngine extends EventEmitter {
     return changed
   }
 
-  async #joinChannelDiscoveryTopics(channel) {
+  async #joinChannelDiscoveryTopics(channel, { restored = false } = {}) {
     if (!this.#channelDiscoveries.has(channel.channelKey)) {
       const appDiscovery = this.#swarm.join(
         this.#generateChannelDiscoveryKey(channel.channelKey),
-        { server: true, client: true }
+        { server: true, client: true, restored }
       )
       this.#channelDiscoveries.set(channel.channelKey, appDiscovery)
     }
@@ -5258,7 +5261,7 @@ export class MostBoxEngine extends EventEmitter {
     if (!this.#channelChatDiscoveries.has(channel.channelKey)) {
       const chatDiscovery = this.#chatSwarm.join(
         this.#generateChannelChatDiscoveryKey(channel.channelKey),
-        { server: true, client: true }
+        { server: true, client: true, restored }
       )
       this.#channelChatDiscoveries.set(channel.channelKey, chatDiscovery)
       this.#channelStreamAuth.invalidateTopicMap()
@@ -6058,7 +6061,9 @@ export class MostBoxEngine extends EventEmitter {
                 })
                 return
               }
-              await this.#joinCidTopicInternal(holding.cid)
+              await this.#joinCidTopicInternal(holding.cid, {
+                restored: true,
+              })
               this.emit('holding:resume', {
                 cid: holding.cid,
                 topic: holding.topic,
@@ -6179,7 +6184,10 @@ export class MostBoxEngine extends EventEmitter {
 
   // `lookupOnly` until the content is held: a node still looking for a file
   // must not show up as one of its seeds.
-  async #joinCidTopicInternal(cid, { lookupOnly = false } = {}) {
+  async #joinCidTopicInternal(
+    cid,
+    { lookupOnly = false, restored = false } = {}
+  ) {
     const { topic, topicHex, driveName } = this.#getCidInfo(cid)
     this.#setSeedState(cid, {
       status: 'joining',
@@ -6227,7 +6235,10 @@ export class MostBoxEngine extends EventEmitter {
       const joinOptions = lookupOnly
         ? CID_TOPIC_LOOKUP_OPTIONS
         : CID_TOPIC_JOIN_OPTIONS
-      const discovery = this.#swarm.join(topic, joinOptions)
+      const discovery = this.#swarm.join(topic, {
+        ...joinOptions,
+        restored,
+      })
 
       this.#fileDiscoveries.set(cid, {
         discovery,

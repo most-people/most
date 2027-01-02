@@ -106,7 +106,8 @@ function mockDiscovery(context) {
   const swarms = []
   context.mock.method(Hyperswarm.prototype, 'join', function () {
     if (!swarms.includes(this)) swarms.push(this)
-    return {}
+    const noop = async () => {}
+    return { discovery: { _refresh: noop, _abort: noop }, refresh: noop }
   })
   context.mock.method(Hyperswarm.prototype, 'leave', async () => {})
   return { swarms }
