@@ -10,15 +10,24 @@
 // server/tests/unit/topicQueue.test.js checks them against the real package.
 
 /** Lookups at the same time for topics that were there before. */
-const BACKGROUND_LOOKUPS = 12
+const BACKGROUND_LOOKUPS = 8
 /** Lookups at the same time, besides those, for topics just added. */
 const URGENT_LOOKUPS = 8
 /** A topic counts as just added while its scheduled re-lookups run. */
 const URGENT_MS = 90_000
-// HyperDHT's default of 80 sent about 55 requests per second on that server, so
-// one round over 600 topics, at some 75 requests each, would take a quarter of
-// an hour; the DHT forgets an announce after 20 minutes.
-const REQUEST_WINDOW = 240
+
+// The DHT forgets an announce after 20 minutes. Announcing takes some 150
+// requests, most of them to find the 20 nodes closest to the topic, so a swarm
+// with more topics than this renews at the nodes it found before, with some 40.
+const MANY_TOPICS = 100
+/** Every so many announces, search again: closer nodes may have come up. */
+const SEARCH_EVERY = 6
+/** Search again when fewer of the 20 nodes still answer. */
+const MIN_NODES = 12
+/** HyperDHT repeats a request 5 times, which for hundreds of topics adds up. */
+const RETRIES = 2
+/** With lookups waiting, a topic looked up this recently is not due again. */
+const RECENT_MS = 5 * 60_000
 
 class Lane {
   #free
@@ -46,6 +55,10 @@ class Lane {
     return entry
   }
 
+  get busy() {
+    return this.#lines.some(line => line.length > 0)
+  }
+
   done() {
     this.#free += 1
     this.#next()
@@ -62,20 +75,29 @@ class Lane {
 }
 
 /**
- * Queues the topic lookups of a swarm. Join a topic with `restored: true`
- * when it was there before this start, so new ones go first.
+ * Queues the topic lookups of a swarm. Options for `swarm.join`:
+ * - `restored`: the topic was there before this start, so new ones go first.
+ * - `priority`: never wait for the other topics, not even to renew.
  */
 export function queueTopicLookups(swarm) {
-  swarm.dht.io.congestion._maxWindow = REQUEST_WINDOW
   const urgent = new Lane(URGENT_LOOKUPS, 1)
-  // Topics never announced since the start go before those due again.
+  // An announce that would lapse goes before topics never announced: renewing
+  // is cheap, and a long first round must not undo its own beginning.
   const background = new Lane(BACKGROUND_LOOKUPS, 2)
   const join = swarm.join.bind(swarm)
+  const announce = swarm.dht.announce.bind(swarm.dht)
+  const announceOptions = new Map()
+
+  swarm.dht.announce = (topic, keyPair, relayAddresses, options) =>
+    announce(topic, keyPair, relayAddresses, {
+      ...options,
+      ...announceOptions.get(topic),
+    })
 
   swarm.join = (topic, options = {}) => {
     const existing = swarm.status(topic)
     if (existing && !existing.destroyed) return join(topic, options)
-    const { server = true, client = true, limit, restored = false } = options
+    const { server = true, client = true, limit } = options
     // Neither server nor client: creates the topic without a lookup.
     const session = join(topic, {
       ...options,
@@ -83,30 +105,72 @@ export function queueTopicLookups(swarm) {
       client: false,
       onerror: () => {},
     })
-    queueLookups(session.discovery, restored)
+    queueLookups(session.discovery, options)
     session.refresh({ server, client, limit }).catch(options.onerror || noop)
     return session
   }
 
-  function queueLookups(discovery, restored) {
+  function queueLookups(discovery, { restored = false, priority = false }) {
     const urgentUntil = restored ? 0 : Date.now() + URGENT_MS
     const lookUp = discovery._refresh.bind(discovery)
     const abort = discovery._abort.bind(discovery)
+    const { topic } = discovery
     let waiting = null
+    let calls = 0
+    let announcedAt = 0
+    let renewals = 0
+
+    const lookUpWith = async options => {
+      announceOptions.set(topic, options)
+      try {
+        await lookUp()
+      } finally {
+        announceOptions.delete(topic)
+      }
+    }
+
+    const announceCheaply = async isCurrent => {
+      const known = discovery._closestNodes?.length || 0
+      if (known >= MIN_NODES && renewals < SEARCH_EVERY - 1) {
+        renewals += 1
+        try {
+          await lookUpWith({ onlyClosestNodes: true, retries: RETRIES })
+          if (discovery._closestNodes.length >= MIN_NODES) return
+        } catch {
+          // None of them answered; search below.
+        }
+        if (!isCurrent()) return
+      }
+      renewals = 0
+      await lookUpWith({ retries: RETRIES })
+    }
 
     discovery._refresh = async () => {
+      const call = ++calls
+      const isCurrent = () =>
+        call === calls && !discovery.destroyed && !discovery.suspended
       // A lookup in another mode replaces the one still waiting.
       waiting?.cancel()
+      const { isServer } = discovery
       // Without `server` someone is waiting for a download.
-      const isUrgent = !discovery.isServer || Date.now() < urgentUntil
+      const isUrgent = priority || !isServer || Date.now() < urgentUntil
+      const manyTopics = swarm._discovery.size > MANY_TOPICS
+      // The re-lookups of hundreds of quiet channels would fill the queue. The
+      // timer of the last lookup stays, so the topic is still renewed in time.
+      const isRecent = Date.now() - announcedAt < RECENT_MS
+      if (!isUrgent && manyTopics && isRecent && background.busy) return
+
       const lane = isUrgent ? urgent : background
-      const turn = lane.wait(isUrgent || !discovery._closestNodes ? 0 : 1)
+      const turn = lane.wait(isUrgent || announcedAt ? 0 : 1)
       waiting = turn
       const granted = await turn.granted
       if (waiting === turn) waiting = null
       if (!granted) return
       try {
-        if (!discovery.destroyed && !discovery.suspended) await lookUp()
+        if (discovery.destroyed || discovery.suspended) return
+        if (isUrgent || !manyTopics) await lookUp()
+        else await announceCheaply(isCurrent)
+        announcedAt = isServer ? Date.now() : 0
       } finally {
         lane.done()
       }

@@ -556,7 +556,10 @@ export class AccountSyncLog {
   }
 
   #join(account) {
-    const options = { server: true, client: true }
+    // Devices find each other only through these two topics, so they are not
+    // queued behind hundreds of channels (topicQueue.js; the mobile core has no
+    // queue and ignores this).
+    const options = { server: true, client: true, priority: true }
     this.#swarm?.join?.(account.topic, options)
     const discovery = this.#chatSwarm?.join?.(account.helloTopic, options)
     this.#scheduleRefresh(account, discovery)

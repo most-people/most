@@ -4,9 +4,15 @@
 // 559 channels, 2027-01-02, docs/validation-status.md).
 //
 //   node scripts/many-channels-bench.js [--channels 600] [--seconds 60]
+//   node scripts/many-channels-bench.js --renew
 //
 // The DHT is a local testnet. To resemble the public one, every packet the
-// measured node sends is delayed and one DHT node in four never answers.
+// measured node sends is delayed, one DHT node in four never answers, and
+// packets beyond a rate are lost. The public DHT lost more the more the node
+// sent; the rate here is an assumption, not a measurement.
+//
+// An announce lapses after 20 minutes. --renew waits until all topics are
+// announced, moves the clock ahead and measures one round of renewals.
 import { fork } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
@@ -17,16 +23,25 @@ import { parseArgs } from 'node:util'
 
 const require = createRequire(import.meta.url)
 const DELAY_MS = 120
+const MAX_PACKETS_PER_SECOND = 400
 const NEW_CHANNELS = 3
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 function slowDownPackets() {
   const UDX = require('udx-native')
   const createSocket = UDX.prototype.createSocket
+  let second = 0
+  let sent = 0
   UDX.prototype.createSocket = function (...args) {
     const socket = createSocket.apply(this, args)
     const trySend = socket.trySend.bind(socket)
     socket.trySend = (buffer, port, ...rest) => {
+      const now = Math.floor(performance.now() / 1000)
+      if (now !== second) {
+        second = now
+        sent = 0
+      }
+      if (++sent > MAX_PACKETS_PER_SECOND) return
       if (port % 4 === 0) return
       setTimeout(() => {
         if (!socket.closing) trySend(buffer, port, ...rest)
@@ -36,7 +51,7 @@ function slowDownPackets() {
   }
 }
 
-async function runNode({ dataPath, channels, bootstrap, seconds }) {
+async function runNode({ dataPath, channels, bootstrap, seconds, renew }) {
   console.log = () => {}
   const Hyperswarm = require('hyperswarm')
   const { MostBoxEngine } = await import('../server/src/index.js')
@@ -78,6 +93,29 @@ async function runNode({ dataPath, channels, bootstrap, seconds }) {
   }
   const timer = setInterval(report, 10_000)
 
+  if (renew) {
+    const all = [...swarms].flatMap(swarm => [...swarm._discovery.values()])
+    while (!all.every(item => item._closestNodes)) await sleep(500)
+    report()
+    const now = Date.now.bind(Date)
+    Date.now = () => now() + 10 * 60_000
+    const before = new Map(all.map(item => [item, item._closestNodes]))
+    for (const item of all) item.refresh().catch(() => {})
+    const renewedAt = performance.now()
+    while (!all.every(item => item._closestNodes !== before.get(item))) {
+      await sleep(500)
+    }
+    clearInterval(timer)
+    report()
+    process.send({
+      event: 'renewed',
+      topics: all.length,
+      seconds: Math.round((performance.now() - renewedAt) / 1000),
+    })
+    await sleep(100)
+    process.exit()
+  }
+
   for (let i = 0; i < NEW_CHANNELS; i += 1) {
     await sleep(i === 0 ? 5000 : (seconds * 1000) / (NEW_CHANNELS + 1))
     const before = joined.length
@@ -99,6 +137,7 @@ async function main() {
     options: {
       channels: { type: 'string', default: '600' },
       seconds: { type: 'string', default: '60' },
+      renew: { type: 'boolean', default: false },
     },
   })
   const createTestnet = require('hyperdht/testnet')
@@ -137,6 +176,7 @@ async function main() {
         bootstrap,
         channels: Number(values.channels),
         seconds: Number(values.seconds),
+        renew: values.renew,
       }),
     },
   })
