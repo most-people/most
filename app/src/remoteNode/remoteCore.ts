@@ -48,6 +48,7 @@ import {
   normalizeQuickSendPage,
   normalizeRemoteDownloadTask,
   normalizeRemoteHolding,
+  numberFileName,
   readNumber,
   readString,
   type JsonRecord,
@@ -58,6 +59,7 @@ const DOWNLOAD_TIMEOUT_MS = 15 * 60_000
 // How long the node may look for a seeder before the file list fails.
 const INSPECT_TIMEOUT_MS = 60_000
 const INSPECT_REQUEST_GRACE_MS = 5_000
+const MAX_NAME_ATTEMPTS = 50
 const FILE_READ_CHUNK_BYTES = 256 * 1024
 type DownloadWaiter = {
   /** What must be held for the download to count as done. */
@@ -272,7 +274,7 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
         } catch {
           payload = {}
         }
-        result = asRecord(payload)
+        result = await this.#nameUploadedFile(input, asRecord(payload))
       }
       transfer.status = 'completed'
       transfer.progress = 100
@@ -288,6 +290,33 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
         error instanceof Error ? error.message : 'Publish failed'
       this.#emit()
       throw error
+    }
+  }
+
+  /**
+   * The native upload API always sends the name of the file on disk, which is
+   * a random one for picked files, so the real name is set afterwards.
+   */
+  async #nameUploadedFile(input: PublishFileInput, result: JsonRecord) {
+    const cid = readString(result, 'cid')
+    const currentName = readString(result, 'fileName')
+    const sentName = input.uri.split('/').pop() || ''
+    if (!cid || currentName === input.name) return result
+    // The library had this content before, under a name of its own.
+    if (result.alreadyExists === true && currentName !== sentName) return result
+    for (let n = 0; ; n += 1) {
+      try {
+        const moved = asRecord(
+          await this.#requestJson('POST', '/api/move', {
+            cid,
+            newFileName: numberFileName(input.name, n),
+          })
+        )
+        return { ...result, ...moved }
+      } catch (error) {
+        const code = (error as { code?: string }).code
+        if (code !== 'CONFLICT' || n >= MAX_NAME_ATTEMPTS) throw error
+      }
     }
   }
 

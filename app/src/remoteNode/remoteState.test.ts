@@ -7,6 +7,7 @@ import {
   normalizeQuickSendPage,
   normalizeRemoteDownloadTask,
   normalizeRemoteHolding,
+  numberFileName,
 } from './remoteState'
 import type {
   MobileHolding,
@@ -15,6 +16,13 @@ import type {
 } from '../mobileCore/types'
 
 const CID = 'bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku'
+
+test('numbers a file name before its extension', () => {
+  assert.equal(numberFileName('a.txt', 0), 'a.txt')
+  assert.equal(numberFileName('a.b.txt', 1), 'a.b (1).txt')
+  assert.equal(numberFileName('v1.0/readme', 2), 'v1.0/readme (2)')
+  assert.equal(numberFileName('dir/.env', 1), 'dir/.env (1)')
+})
 
 test('reads a quick send page and rejects any other answer', () => {
   assert.deepEqual(

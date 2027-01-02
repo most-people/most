@@ -25,6 +25,15 @@ export function readNumber(value: JsonRecord, key: string) {
   return Number.isFinite(number) ? number : 0
 }
 
+/** `folder/name (n).ext`, for a name the library already uses; 0 keeps it. */
+export function numberFileName(fileName: string, n: number) {
+  if (n === 0) return fileName
+  const base = fileName.lastIndexOf('/') + 1
+  const dot = fileName.lastIndexOf('.')
+  const end = dot > base ? dot : fileName.length
+  return `${fileName.slice(0, end)} (${n})${fileName.slice(end)}`
+}
+
 /** One page of `GET /api/send`; null when the node answered anything else. */
 export function normalizeQuickSendPage(value: unknown): QuickSendPage | null {
   const record = asRecord(value)
