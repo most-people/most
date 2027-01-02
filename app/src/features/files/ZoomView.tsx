@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { ZoomIn, ZoomOut } from 'lucide-react-native'
 import { useI18n } from '../../i18n'
 import { IconButton } from '../../ui/components'
 import { useMostBoxTheme } from '../../ui/theme'
+import { useZoomScroll } from './useZoomScroll'
 
 const ZOOM_LEVELS = [1, 1.5, 2, 3, 4]
 
@@ -19,6 +20,10 @@ export function ZoomView({ children }: ZoomViewProps) {
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [level, setLevel] = useState(0)
   const zoom = ZOOM_LEVELS[level]
+  const scrollRef = useRef<ScrollView>(null)
+  const zoomScroll = useZoomScroll('x', zoom, size.width, x =>
+    scrollRef.current?.scrollTo({ x, animated: false })
+  )
   return (
     <View style={styles.root}>
       <View
@@ -28,7 +33,12 @@ export function ZoomView({ children }: ZoomViewProps) {
         style={styles.root}
       >
         {size.width > 0 ? (
-          <ScrollView horizontal scrollEnabled={zoom > 1}>
+          <ScrollView
+            {...zoomScroll}
+            horizontal
+            ref={scrollRef}
+            scrollEnabled={zoom > 1}
+          >
             {children({
               width: size.width * zoom,
               height: size.height,
@@ -67,7 +77,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     justifyContent: 'center',
-    paddingTop: 8,
+    paddingVertical: 8,
   },
   zoom: { fontSize: 13, minWidth: 48, textAlign: 'center' },
 })

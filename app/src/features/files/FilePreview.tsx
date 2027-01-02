@@ -37,6 +37,7 @@ import {
   splitTextPreview,
   trimPartialCharacter,
 } from './textPreview'
+import { useZoomScroll } from './useZoomScroll'
 import { ZoomView } from './ZoomView'
 
 export type FilePreviewFile = { cid: string; fileName: string }
@@ -203,16 +204,13 @@ function PreviewPanel({
     if (shown.kind === 'image') {
       return (
         <ZoomView>
-          {({ width, height, zoom }) => (
-            <ScrollView style={{ height, width }}>
-              <Image
-                accessibilityLabel={file.fileName}
-                onError={unsupported}
-                resizeMode="contain"
-                source={{ uri: shown.uri }}
-                style={{ height: height * zoom, width }}
-              />
-            </ScrollView>
+          {size => (
+            <ImagePage
+              {...size}
+              label={file.fileName}
+              onError={unsupported}
+              uri={shown.uri}
+            />
           )}
         </ZoomView>
       )
@@ -269,6 +267,38 @@ function PreviewPanel({
       />
     )
   }
+}
+
+function ImagePage({
+  uri,
+  label,
+  width,
+  height,
+  zoom,
+  onError,
+}: {
+  uri: string
+  label: string
+  width: number
+  height: number
+  zoom: number
+  onError: () => void
+}) {
+  const scrollRef = useRef<ScrollView>(null)
+  const zoomScroll = useZoomScroll('y', zoom, height, y =>
+    scrollRef.current?.scrollTo({ y, animated: false })
+  )
+  return (
+    <ScrollView {...zoomScroll} ref={scrollRef} style={{ height, width }}>
+      <Image
+        accessibilityLabel={label}
+        onError={onError}
+        resizeMode="contain"
+        source={{ uri }}
+        style={{ height: height * zoom, width }}
+      />
+    </ScrollView>
+  )
 }
 
 function DocxBlockView({ block }: { block: DocxBlock }) {

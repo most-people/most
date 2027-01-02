@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native'
 import { requireOptionalNativeModule } from 'expo-modules-core'
+import { useZoomScroll } from './useZoomScroll'
 import { ZoomView } from './ZoomView'
 
 export type PdfPreviewProps = {
@@ -25,7 +26,8 @@ type NativePdfPreview = {
 }
 
 const MAX_RENDER_WIDTH = 2400
-const PAGE_GAP = 8
+// Relative to the width, so that zooming scales the whole document alike.
+const PAGE_GAP = 0.02
 
 const nativePdf =
   requireOptionalNativeModule<NativePdfPreview>('MostPdfPreview')
@@ -56,25 +58,57 @@ export function PdfPreview({ uri, onFailed }: PdfPreviewProps) {
   if (!pages) return <ActivityIndicator style={styles.loading} />
   return (
     <ZoomView>
-      {({ width, height }) => (
-        <FlatList
-          data={pages}
-          initialNumToRender={2}
-          keyExtractor={(_page, index) => String(index)}
-          maxToRenderPerBatch={2}
-          renderItem={({ item, index }) => (
-            <PdfPage
-              height={(width * item.height) / item.width}
-              index={index}
-              uri={uri}
-              width={width}
-            />
-          )}
-          style={{ height, width }}
-          windowSize={5}
+      {size => <PdfPages {...size} pages={pages} uri={uri} />}
+    </ZoomView>
+  )
+}
+
+function PdfPages({
+  uri,
+  pages,
+  width,
+  height,
+  zoom,
+}: {
+  uri: string
+  pages: PageSize[]
+  width: number
+  height: number
+  zoom: number
+}) {
+  const listRef = useRef<FlatList<PageSize>>(null)
+  const zoomScroll = useZoomScroll('y', zoom, height, offset =>
+    listRef.current?.scrollToOffset({ offset, animated: false })
+  )
+  const layouts = useMemo(() => {
+    let offset = 0
+    return pages.map((page, index) => {
+      const length = (width * page.height) / page.width + width * PAGE_GAP
+      const layout = { index, length, offset }
+      offset += length
+      return layout
+    })
+  }, [pages, width])
+  return (
+    <FlatList
+      {...zoomScroll}
+      data={pages}
+      getItemLayout={(_pages, index) => layouts[index]}
+      initialNumToRender={2}
+      keyExtractor={(_page, index) => String(index)}
+      maxToRenderPerBatch={2}
+      ref={listRef}
+      renderItem={({ item, index }) => (
+        <PdfPage
+          height={(width * item.height) / item.width}
+          index={index}
+          uri={uri}
+          width={width}
         />
       )}
-    </ZoomView>
+      style={{ height, width }}
+      windowSize={5}
+    />
   )
 }
 
@@ -107,7 +141,9 @@ function PdfPage({
     }
   }, [uri, index, pixels])
   return (
-    <View style={[styles.page, { height, width }]}>
+    <View
+      style={[styles.page, { height, marginBottom: width * PAGE_GAP, width }]}
+    >
       {image ? (
         <Image
           fadeDuration={0}
@@ -127,6 +163,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffffff',
     justifyContent: 'center',
-    marginBottom: PAGE_GAP,
   },
 })
