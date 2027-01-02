@@ -1322,7 +1322,14 @@ function MostBoxApp() {
           setDeletingCid(holding.cid)
           await core.deleteHolding({ cid: holding.cid })
         }
-        toast(t('app.holding.deleted'), 'success')
+        toast(
+          t(
+            holdings.every(holding => holding.accountOnly)
+              ? 'app.holding.recordDeleted'
+              : 'app.holding.deleted'
+          ),
+          'success'
+        )
         onDone()
       } catch (error) {
         alert(

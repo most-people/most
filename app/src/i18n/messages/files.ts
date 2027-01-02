@@ -101,9 +101,11 @@ export const filesMessages = {
     en: 'Delete the selected files?',
   },
   'files.deleteSelected.body': {
-    'zh-CN': '将删除 {count} 个文件，删除后不能恢复。',
-    'zh-TW': '將刪除 {count} 個檔案，刪除後無法復原。',
-    en: 'This deletes {count} files. It cannot be undone.',
+    'zh-CN':
+      '将从本机移除 {count} 个文件并停止做种。其中本机没有的文件，会从你所有设备的文件列表中删除记录。已另存的副本不会被删除。',
+    'zh-TW':
+      '將從本機移除 {count} 個檔案並停止做種。其中本機沒有的檔案，會從你所有裝置的檔案列表中刪除記錄。已另存的副本不會被刪除。',
+    en: 'This removes {count} files from this device and stops seeding them. For files that are not on this device, the record is deleted from the file list on all your devices. Copies saved elsewhere will not be deleted.',
   },
   'files.preview.openExternally': {
     'zh-CN': '用其他应用打开',
