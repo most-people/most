@@ -191,6 +191,7 @@ describe('calculateDirectoryCid inputs', () => {
     ])
     assert.strictEqual(result.totalSize, 17)
     assert.ok(result.size > result.totalSize)
+    assert.ok([...result.blocks.values()].every(Buffer.isBuffer))
   })
 
   // Also rebuilt by hand with @ipld/dag-pb and ipfs-unixfs (directory
