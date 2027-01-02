@@ -41,11 +41,11 @@
 
 桌面：`server/tests/integration/cid.test.js:84-110`；移动：`app/src/mobileCore/cid.test.ts:28-63`。共享样本见 `../vectors/cid.json`，由两端测试读取。
 
-### 1.3 目录 CID（仅桌面）
+### 1.3 目录 CID
 
 目录集合用同一组参数导入多个文件，路径按 `localeCompare` 排序，根为 UnixFS 目录（dag-pb）。路径必须是相对路径，不得含 `..`，`.` 与空段被丢弃，重复路径报错。所有文件必须位于同一个顶层目录下（共同的第一段），以它为根目录名；否则报错（2026-12-24 起：此前不报错，但 CID 只包含最后一个顶层目录）。
 
-桌面：`server/src/core/cid.js:31-69`、`149` 起。移动端不生成目录 CID。
+两端共用：`server/src/core/unixfsDirectory.js`。
 
 ### 1.4 字符串形式
 

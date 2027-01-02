@@ -165,6 +165,12 @@ import type {
 const DEV_CID_MAX_BYTES = 20 * 1024 * 1024
 // Names listed when folder files could not be downloaded.
 const UNAVAILABLE_FILES_SHOWN = 10
+const FOLDER_SHARE_ERRORS: Record<string, MessageKey | undefined> = {
+  FOLDER_EMPTY: 'files.folder.shareEmpty',
+  FOLDER_FILES_MISSING: 'files.folder.shareNotHeld',
+  FOLDER_ALREADY_LISTED: 'files.folder.shareAlreadyListed',
+  FILE_NAME_CONFLICT: 'files.error.nameConflict',
+}
 const TAB_LABEL_KEYS: Record<RootTab, MessageKey> = {
   files: 'nav.contacts',
   explore: 'nav.discover',
@@ -1269,14 +1275,21 @@ function MostBoxApp() {
   const handleDeleteHolding = (holding: MobileHolding) => {
     if (!guardReady()) return
     const accountOnly = holding.accountOnly === true
+    const sharedHere = holding.folderShare === true && !accountOnly
     alert(
       t(
         accountOnly
           ? 'app.holding.deleteRecordTitle'
-          : 'app.holding.deleteTitle'
+          : sharedHere
+            ? 'files.folder.unshareTitle'
+            : 'app.holding.deleteTitle'
       ),
       t(
-        accountOnly ? 'app.holding.deleteRecordBody' : 'app.holding.deleteBody',
+        accountOnly
+          ? 'app.holding.deleteRecordBody'
+          : sharedHere
+            ? 'files.folder.unshareBody'
+            : 'app.holding.deleteBody',
         { fileName: holding.fileName }
       ),
       [
@@ -1293,7 +1306,9 @@ function MostBoxApp() {
                   t(
                     accountOnly
                       ? 'app.holding.recordDeleted'
-                      : 'app.holding.deleted'
+                      : sharedHere
+                        ? 'files.folder.unshared'
+                        : 'app.holding.deleted'
                   ),
                   'success'
                 )
@@ -1414,12 +1429,13 @@ function MostBoxApp() {
   }
 
   const handleShareFolder = async (folder: FileFolder) => {
-    if (!guardReady() || !isRemote) return
-    const shareState = getFolderShareState(
-      currentSnapshot.holdings,
-      folder.path
-    )
-    if (!shareState.canShare) {
+    if (!guardReady()) return
+    // The phone's own node checks its files itself: right after a start the
+    // list does not yet say which of them are there.
+    const shareState = isRemote
+      ? getFolderShareState(currentSnapshot.holdings, folder.path)
+      : null
+    if (shareState && !shareState.canShare) {
       alert(
         t('files.folder.shareFailedTitle'),
         t(
@@ -1442,9 +1458,16 @@ function MostBoxApp() {
         },
       ])
     } catch (error) {
+      const code =
+        error instanceof Error && 'code' in error ? String(error.code) : ''
+      const known = FOLDER_SHARE_ERRORS[code]
       alert(
         t('files.folder.shareFailedTitle'),
-        error instanceof Error ? error.message : t('app.file.shareFailedBody')
+        known
+          ? t(known)
+          : error instanceof Error
+            ? error.message
+            : t('app.file.shareFailedBody')
       )
     } finally {
       setSharingFolderPath(null)
@@ -1518,6 +1541,10 @@ function MostBoxApp() {
 
   const handleOpenHolding = (holding: MobileHolding) => {
     if (!guardReady()) return
+    if (holding.kind === 'collection') {
+      showHoldingDetails(holding)
+      return
+    }
     if (
       Platform.OS !== 'web' &&
       !canPreviewFile(holding.fileName, holding.size)

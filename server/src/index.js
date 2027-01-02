@@ -1348,12 +1348,15 @@ export class MostBoxEngine extends EventEmitter {
       throw new ValidationError('folder has no files')
     }
 
+    // Receivers save the files under the link's file name, the whole path, so
+    // the list itself starts at the shared folder and not at its parents.
+    const folderName = safeFolderPath.split('/').pop()
     const files = []
     for (const file of folderRecords) {
       const safeFileName = sanitizeFilename(file.fileName || '')
       const relativePath = safeFileName.slice(prefix.length)
       files.push({
-        path: `${safeFolderPath}/${relativePath}`,
+        path: `${folderName}/${relativePath}`,
         content: this.#streamFolderFileContent(file.cid, {
           ownerAddress,
           fileName: safeFileName,

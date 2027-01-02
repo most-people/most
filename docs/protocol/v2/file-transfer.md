@@ -57,7 +57,9 @@ drive 中只能有精确的 `/<cid>`；文件名、用户路径和 metadata 不�
 
 移动：`app/backend/folder-links.mjs`（解析与校验）、`app/backend/mobile-core.mjs` 的 `inspectLink`（取清单）和 `#downloadFolder`（按各自 CID 逐个下载选中的文件）。
 
-两端差异：桌面下载后也做种目录清单；移动端只做种下载到的文件，不做种清单，也不发布目录集合。因此只剩移动端在线时，已有文件仍可按各自 CID 下载，但文件夹链接本身打不开。
+两端都能发布目录集合（`shareFolder`，共用 `server/src/core/unixfsDirectory.js`，同一文件夹得到同一 CID）。清单的路径从被分享的文件夹本身算起，不含它的上级；链接的 `filename` 是完整路径，接收方保存为 `<filename>/<清单路径>`。
+
+两端差异：桌面下载后也做种目录清单；移动端只做种下载到的文件和自己发布的清单，不做种下载来的清单。因此发布者和下载过的桌面节点都离线后，已有文件仍可按各自 CID 下载，但文件夹链接本身打不开。
 
 ## 6. 下载流程
 

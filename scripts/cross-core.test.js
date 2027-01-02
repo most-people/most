@@ -1290,3 +1290,86 @@ it(
     assert.deepEqual(restored.selectedFiles, chosen)
   }
 )
+
+it(
+  'both cores share a folder under one link that the other can download',
+  { timeout: 120000 },
+  async t => {
+    const directory = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'most-cross-share-')
+    )
+    const testnet = await createTestnet(3)
+    const nodes = []
+    t.after(async () => {
+      await Promise.allSettled(nodes.map(node => node.stop()))
+      await testnet.destroy()
+      fs.rmSync(directory, { recursive: true, force: true })
+    })
+    const start = async node => {
+      await node.start()
+      nodes.push(node)
+      return node
+    }
+    const engine = name =>
+      start(
+        new MostBoxEngine({
+          dataPath: path.join(directory, name),
+          bootstrap: testnet.bootstrap,
+        })
+      )
+    const phone = name =>
+      start(
+        new MobileP2PCore({
+          storagePath: path.join(directory, name),
+          bootstrap: testnet.bootstrap,
+        })
+      )
+
+    // A folder inside another, with a subfolder, a file of several blocks and an
+    // empty file.
+    const contents = new Map([
+      ['day 1/图.txt', Buffer.from('first')],
+      ['big.bin', randomBytes(2500 * 1024)],
+      ['empty.txt', Buffer.alloc(0)],
+    ])
+    const mobile = await phone('mobile')
+    const desktop = await engine('desktop')
+    for (const [name, content] of contents) {
+      const fileName = `Work/Trip/${name}`
+      const filePath = path.join(directory, 'source')
+      fs.writeFileSync(filePath, content)
+      await mobile.publishFile({ name: fileName, filePath })
+      await desktop.publishFile(content, fileName)
+    }
+    const shared = await mobile.shareFolder({ path: 'Work/Trip' })
+    const fromDesktop = await desktop.shareFolder('Work/Trip')
+    assert.equal(shared.cid, fromDesktop.cid)
+    assert.equal(shared.link, fromDesktop.link)
+    await desktop.stop()
+
+    // Only the phone is left. Files land where they were in the folder.
+    const names = [...contents.keys()].map(name => `Work/Trip/${name}`).sort()
+    const receiver = await engine('receiver')
+    await receiver.downloadFile(shared.link)
+    assert.deepEqual(
+      receiver
+        .listPublishedFiles()
+        .filter(file => file.kind !== 'collection')
+        .map(file => file.fileName)
+        .sort(),
+      names
+    )
+    // And from a desktop that downloaded it, once the phone is gone as well.
+    await mobile.stop()
+    const second = await phone('second')
+    const { files } = await second.inspectLink({ link: shared.link })
+    await second.downloadLink({ link: shared.link, selectedFiles: files })
+    assert.deepEqual(
+      second
+        .listHoldings()
+        .map(holding => holding.fileName)
+        .sort(),
+      names
+    )
+  }
+)

@@ -8,7 +8,12 @@ All notable changes to MostBox are documented in this file.
 
 - Every MostBox app carries its own source code, so it stays available if the GitHub repository does not. Desktop, web, npm and Docker: About → Download source code. Mobile and app.most.box: Me → About MostBox → Save source code, which works offline in the phone app. The archive holds the version the app was built from, without git history, test evidence and store screenshots; building it still needs the packages from npm. 墨盒 does not include it.
 - MostBox and 墨盒 on phones, app.most.box and mohe.most.box: the file library works like the one on the desktop. Files can be put in folders, moved, renamed and marked as favorites, folders can be renamed, and a long press selects several files to move, mark or delete. This is saved on the phone's own node and follows the account to other devices.
+- MostBox and 墨盒 on phones share a whole folder with one link, without a remote node. All of its files must be on the phone; sharing again after a change replaces the old link.
 - The same apps open files themselves: pictures and PDF with zoom, video, audio, Word documents (.docx) and text. Other types, and files the phone cannot decode, are still handed to another app.
+
+### Fixed
+
+- Sharing a folder inside another one, such as Work/2026, no longer makes receivers save its files one folder too deep (Work/2026/2026). The link of such a folder changes when it is shared again.
 
 ## [0.9.5] - 2026-12-30
 

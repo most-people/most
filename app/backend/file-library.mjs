@@ -57,6 +57,40 @@ export function planFileMoves(files, moves) {
   return changed.map(([cid, fileName]) => ({ cid, fileName }))
 }
 
+/** The files a folder link would list; all of them must be on this phone. */
+export function planFolderShare(files, folderPath) {
+  const path = String(folderPath || '').replace(/^\/+|\/+$/g, '')
+  const prefix = `${path}/`
+  const inside = files.filter(
+    file => !file.folderShare && file.fileName.startsWith(prefix)
+  )
+  if (!path || inside.length === 0) {
+    throw libraryError('This folder has no files', 'FOLDER_EMPTY')
+  }
+  if (inside.some(file => file.accountOnly)) {
+    throw libraryError(
+      'Some files of this folder are not on this device',
+      'FOLDER_FILES_MISSING'
+    )
+  }
+  if (new Set(inside.map(file => file.fileName)).size !== inside.length) {
+    throw libraryError(
+      'Two files of this folder have the same name',
+      'FILE_NAME_CONFLICT'
+    )
+  }
+  // Receivers save the files under the link's file name, the whole path, so
+  // the list itself starts at the shared folder and not at its parents.
+  const name = path.split('/').pop()
+  return {
+    path,
+    files: inside.map(file => ({
+      cid: file.cid,
+      path: `${name}/${file.fileName.slice(prefix.length)}`,
+    })),
+  }
+}
+
 export function planFolderRename(files, oldPath, newPath) {
   const prefix = `${String(oldPath || '').replace(/^\/+|\/+$/g, '')}/`
   const target = requireName(newPath)

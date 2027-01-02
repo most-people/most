@@ -443,12 +443,15 @@ export class BareWorkletMostBoxCore implements MostBoxMobileCore {
     return extractTransfer(result)
   }
 
-  async shareFolder(_input: ShareFolderInput): Promise<ShareFolderResult> {
-    const error = new Error(
-      'Folder sharing requires a connected desktop MostBox node'
-    ) as Error & { code?: string }
-    error.code = 'REMOTE_NODE_REQUIRED'
-    throw error
+  async shareFolder(input: ShareFolderInput): Promise<ShareFolderResult> {
+    await this.#ensureStarted()
+    // Every file of the folder is read, so a large one takes minutes.
+    return (await this.#request(
+      COMMANDS.FILE_SHARE_FOLDER,
+      input,
+      [EVENTS.FILE_FOLDER_SHARED],
+      3600000
+    )) as ShareFolderResult
   }
 
   async downloadLink(input: DownloadLinkInput): Promise<MobileTransfer> {

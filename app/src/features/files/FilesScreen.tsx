@@ -523,24 +523,26 @@ export function FilesScreen({
                           {folder.name}
                         </Text>
                         <Text style={styles.fileMeta}>
-                          {t('files.folder.type')}
+                          {t(
+                            sharingFolderPath === folder.path
+                              ? 'files.folder.sharing'
+                              : 'files.folder.type'
+                          )}
                         </Text>
                       </View>
                       <ChevronRight size={18} color={theme.colors.textMuted} />
                     </Pressable>
-                    {isRemote ? (
-                      <IconButton
-                        accessibilityLabel={t('files.folder.shareLabel', {
-                          name: folder.name,
-                        })}
-                        disabled={sharingFolderPath === folder.path}
-                        onPress={() => onShareFolder(folder)}
-                        style={styles.folderActionButton}
-                        variant="ghost"
-                      >
-                        <Share2 size={17} color={theme.colors.accent} />
-                      </IconButton>
-                    ) : null}
+                    <IconButton
+                      accessibilityLabel={t('files.folder.shareLabel', {
+                        name: folder.name,
+                      })}
+                      disabled={Boolean(sharingFolderPath)}
+                      onPress={() => onShareFolder(folder)}
+                      style={styles.folderActionButton}
+                      variant="ghost"
+                    >
+                      <Share2 size={17} color={theme.colors.accent} />
+                    </IconButton>
                     {folderShare ? (
                       <IconButton
                         accessibilityLabel={t(

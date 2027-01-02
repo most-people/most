@@ -4,7 +4,11 @@
   "commandRunner": {
     "command": "node --test server/tests/unit/cid.test.js server/tests/unit/cidInputs.test.js server/tests/integration/cid.test.js server/tests/unit/protocolVectors.test.js server/tests/unit/unixfsEncoding.test.js"
   },
-  "mutate": ["server/src/core/cid.js", "server/src/core/mostLink.js"],
+  "mutate": [
+    "server/src/core/cid.js",
+    "server/src/core/unixfsDirectory.js",
+    "server/src/core/mostLink.js"
+  ],
   "ignorePatterns": [
     "/*",
     "!/server",

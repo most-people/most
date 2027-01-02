@@ -876,6 +876,38 @@ export const nodeMessages = {
     'zh-TW': '這個資料夾裡沒有可分享的本機檔案。',
     en: 'This folder has no local files to share.',
   },
+  'files.folder.shareNotHeld': {
+    'zh-CN': '文件夹中有本机还没有的文件，请先下载后再分享。',
+    'zh-TW': '資料夾中有本機還沒有的檔案，請先下載後再分享。',
+    en: 'Some files in this folder are not on this device. Download them before sharing it.',
+  },
+  'files.folder.shareAlreadyListed': {
+    'zh-CN': '文件库里已有内容相同的文件夹，请分享那一个。',
+    'zh-TW': '檔案庫裡已有內容相同的資料夾，請分享那一個。',
+    en: 'A folder with the same content is already in the file library. Share that one.',
+  },
+  'files.folder.sharing': {
+    'zh-CN': '正在准备分享…',
+    'zh-TW': '正在準備分享…',
+    en: 'Preparing to share…',
+  },
+  'files.folder.unshareTitle': {
+    'zh-CN': '停止分享文件夹',
+    'zh-TW': '停止分享資料夾',
+    en: 'Stop sharing folder',
+  },
+  'files.folder.unshareBody': {
+    'zh-CN':
+      '将停止分享 {fileName}，里面的文件会保留。如果其他设备仍在分享，链接还能打开。',
+    'zh-TW':
+      '將停止分享 {fileName}，裡面的檔案會保留。如果其他裝置仍在分享，連結還能開啟。',
+    en: 'This stops sharing {fileName}. Its files are kept. The link still opens while another device shares it.',
+  },
+  'files.folder.unshared': {
+    'zh-CN': '已停止分享文件夹',
+    'zh-TW': '已停止分享資料夾',
+    en: 'Folder is no longer shared',
+  },
   'files.collection.meta': {
     'zh-CN': '{count} 个文件 · {size}',
     'zh-TW': '{count} 個檔案 · {size}',

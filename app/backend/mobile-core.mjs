@@ -26,6 +26,7 @@ import {
   freeDriveEntry,
   storedBytesExcept,
 } from '../../server/src/core/driveSpace.js'
+import { buildDirectory } from '../../server/src/core/unixfsDirectory.js'
 import {
   VoiceRoutes,
   checkVoiceFrame,
@@ -37,6 +38,7 @@ import { resolveDistribution, storeReceivedFileName } from './storeFileName.mjs'
 import {
   planFileMoves,
   planFolderRename,
+  planFolderShare,
   sanitizeLibraryName,
 } from './file-library.mjs'
 import {
@@ -1524,6 +1526,76 @@ export class MobileP2PCore {
     }
   }
 
+  /**
+   * Publishes the list of a folder's files under its own CID
+   * (docs/protocol/v2/file-transfer.md §5.2). The files are seeded already.
+   */
+  async shareFolder(input = {}) {
+    this.#ensureReady()
+    const folder = planFolderShare(this.#libraryFiles(), input.path)
+    const sources = []
+    for (const file of folder.files) {
+      const drive = await this.#getOrCreateDrive(
+        this.#getCidInfo(file.cid).driveName
+      )
+      const driveKey = `/${file.cid}`
+      if (!(await this.#hasLocalCidContent(drive, driveKey))) {
+        const error = new Error(`File is not on this device: ${file.path}`)
+        error.code = 'FOLDER_FILES_MISSING'
+        throw error
+      }
+      sources.push({
+        path: file.path,
+        content: (async function* () {
+          yield* drive.createReadStream(driveKey, { wait: false })
+        })(),
+      })
+    }
+    const directory = await buildDirectory(sources, importer)
+    const cid = directory.cid.toString()
+
+    // The same content shared under another name has the same CID and moves to
+    // the new name; a folder another device published as a file of its own
+    // would vanish from the library.
+    const known = this.#libraryFiles().find(file => file.cid === cid)
+    if (known && !known.folderShare) {
+      const error = new Error('This folder is in the file library already')
+      error.code = 'FOLDER_ALREADY_LISTED'
+      throw error
+    }
+
+    const { driveName } = this.#getCidInfo(cid)
+    const drive = await this.#getOrCreateDrive(driveName)
+    // The root last: once it is readable, the whole list is.
+    for (const blockCid of [
+      ...[...directory.blocks.keys()].filter(key => key !== cid),
+      cid,
+    ]) {
+      const driveKey = blockCid === cid ? `/${cid}` : `/.unixfs/${blockCid}`
+      if (await this.#hasLocalCidContent(drive, driveKey)) continue
+      await writeBufferToDrive(drive, driveKey, directory.blocks.get(blockCid))
+    }
+    await this.#joinCidTopic(cid)
+    this.#upsertHolding({
+      cid,
+      fileName: folder.path,
+      kind: 'collection',
+      fileCount: directory.files.length,
+      size: directory.totalSize,
+      driveName,
+      source: 'published',
+    })
+    // One link per folder, as on the desktop: an older list is replaced.
+    for (const file of this.#libraryFiles()) {
+      if (!file.folderShare || file.cid === cid) continue
+      if (file.fileName === folder.path) {
+        await this.deleteHolding({ cid: file.cid })
+      }
+    }
+    this.#log('info', `Shared folder ${folder.path} as ${cid.slice(0, 16)}`)
+    return { cid, fileName: folder.path, link: buildMostLink(cid, folder.path) }
+  }
+
   async downloadLink(input = {}, requestId = createId('download')) {
     this.#ensureReady()
     if (Array.isArray(input.selectedFiles) && input.selectedFiles.length > 0) {
@@ -1562,7 +1634,8 @@ export class MobileP2PCore {
     const requestId = createId('inspect')
     const deadline = Date.now() + timeout
     const triedKeys = new Set()
-    if (this.#holds(cid)) return null
+    const held = this.#visibleHoldings().find(holding => holding.cid === cid)
+    if (held?.kind !== 'collection' && this.#holds(cid)) return null
     await this.#joinCidTopic(cid)
     try {
       for (;;) {
@@ -2089,6 +2162,16 @@ export class MobileP2PCore {
       return { cid, snapshot: this.getSnapshot() }
     }
 
+    // A shared folder is only its list of files, and the library has no use
+    // for one that no longer opens: its record goes too, as on the desktop.
+    if (existing.kind === 'collection' && this.#accountFile(account, cid)) {
+      await this.#accountSync.append(account, {
+        kind: 'file',
+        id: cid,
+        deleted: true,
+      })
+    }
+
     if (releaseItem(existing, account)) {
       // Another account on this phone still has the file: keep its content.
       this.#saveHoldings()
@@ -2197,6 +2280,9 @@ export class MobileP2PCore {
     )
     if (!existing) {
       throw new Error('This CID is not available in local holdings')
+    }
+    if (existing.kind === 'collection') {
+      throw new Error('A shared folder cannot be exported as a file')
     }
 
     const { fileName: ownName } = this.#holdingView(existing)
@@ -3947,16 +4033,23 @@ export class MobileP2PCore {
     try {
       const drive = await this.#getOrCreateDrive(driveName)
       // Hyperdrive metadata is replicated; del() would publish a tombstone to peers.
-      const error = await freeDriveEntry(
-        drive,
-        `/${cid}`,
-        storedBytesExcept(this.#holdings, cid)
-      )
-      if (error) {
-        this.#log(
-          'warn',
-          `Failed to free the space of ${cid.slice(0, 16)}: ${error.message}`
+      const driveKeys = [`/${cid}`]
+      // The subfolders of a shared folder's list.
+      for await (const entry of drive.list('/.unixfs')) {
+        driveKeys.push(entry.key)
+      }
+      for (const driveKey of driveKeys) {
+        const error = await freeDriveEntry(
+          drive,
+          driveKey,
+          storedBytesExcept(this.#holdings, cid)
         )
+        if (error) {
+          this.#log(
+            'warn',
+            `Failed to free the space of ${cid.slice(0, 16)}: ${error.message}`
+          )
+        }
       }
     } catch {
       // Content may not exist locally.
@@ -4123,6 +4216,14 @@ export class MobileP2PCore {
       createdAt: record.createdAt || nowIso(),
       updatedAt: record.updatedAt || nowIso(),
       accounts: normalizeItemAccounts(record.accounts),
+      // The phone holds folder lists only for folders it shares.
+      ...(record.kind === 'collection'
+        ? {
+            kind: 'collection',
+            folderShare: true,
+            fileCount: Number(record.fileCount) || 0,
+          }
+        : {}),
     }
   }
 
@@ -4200,6 +4301,13 @@ export class MobileP2PCore {
       shareLink: buildMostLink(holding.cid, holding.fileName),
       localPath: holding.localPath || '',
       starred: holding.starred === true,
+      ...(holding.kind === 'collection'
+        ? {
+            kind: 'collection',
+            folderShare: true,
+            fileCount: holding.fileCount,
+          }
+        : {}),
     }
   }
 
@@ -4942,7 +5050,10 @@ export class MobileP2PCore {
   /** Account files "keep all" would fetch: missing here, not deleted here. */
   #keepAllCandidates(address) {
     const skipped = this.#getKeepAllSkipped()
-    return this.#syncedFiles(address).filter(file => !skipped.has(file.cid))
+    // A shared folder's files are in the list themselves.
+    return this.#syncedFiles(address).filter(
+      file => file.kind !== 'collection' && !skipped.has(file.cid)
+    )
   }
 
   // "Keep all my files on this device": download, by CID, every file in the
@@ -5041,6 +5152,13 @@ export class MobileP2PCore {
         publishedAt: holding.createdAt,
         ...(typeof holding.starred === 'boolean'
           ? { starred: holding.starred }
+          : {}),
+        ...(holding.kind === 'collection'
+          ? {
+              kind: 'collection',
+              fileCount: holding.fileCount,
+              libraryVisible: false,
+            }
           : {}),
       })
     }

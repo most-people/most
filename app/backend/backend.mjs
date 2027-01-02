@@ -166,6 +166,12 @@ async function handleCommand(command) {
       return
     }
 
+    if (command.type === COMMANDS.FILE_SHARE_FOLDER) {
+      const result = await getCore().shareFolder(payload)
+      send(EVENTS.FILE_FOLDER_SHARED, result, requestId)
+      return
+    }
+
     if (command.type === COMMANDS.CHANNEL_CREATE) {
       const channel = await getCore().createChannel(payload)
       send(

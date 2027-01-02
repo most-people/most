@@ -155,3 +155,25 @@ test('rejects a folder share CID already used by another library record', async 
     engine.listPublishedFiles().some(file => file.cid === visibleCollection.cid)
   )
 })
+
+test('lists a nested folder from the folder itself, not from its parents', async t => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'most-nested-share-'))
+  const engine = new MostBoxEngine({
+    dataPath: path.join(tmpDir, 'data'),
+    disableNetwork: true,
+  })
+  t.after(async () => {
+    await engine.stop().catch(() => {})
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  })
+  await engine.start()
+  await engine.publishFile(Buffer.from('a'), 'Work/2026/a.txt')
+  await engine.publishFile(Buffer.from('b'), 'Work/2026/more/b.txt')
+  const share = await engine.shareFolder('Work/2026')
+  // Saved by receivers as `<fileName>/<path>`.
+  assert.strictEqual(share.fileName, 'Work/2026')
+  assert.deepStrictEqual(
+    share.files.map(file => file.path),
+    ['a.txt', 'more/b.txt']
+  )
+})
