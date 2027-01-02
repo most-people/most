@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as Clipboard from 'expo-clipboard'
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   FlatList,
   Keyboard,
@@ -60,6 +61,10 @@ type QuickSendScreenProps = {
   /** Why quick send cannot be used here, or null when it can. */
   blockedReason: MessageKey | null
   client: MostBoxMobileCore
+  /** A remote node sends no event for new items: read the list at intervals. */
+  remote: boolean
+  /** False while the node is starting or reconnecting. */
+  ready: boolean
   snapshot: MobileCoreSnapshot
   /** Opens the sign-in panel; shown when the user is signed out. */
   onSignIn?: () => void
@@ -94,11 +99,14 @@ const DEVICE_ICONS = {
 }
 
 const EMPTY_DRAFT_HEIGHT = 42
+const REMOTE_POLL_MS = 3000
 
 export function QuickSendScreen({
   active,
-  blockedReason,
+  blockedReason: blockedByApp,
   client,
+  remote,
+  ready,
   snapshot,
   onSignIn,
   revision,
@@ -127,6 +135,12 @@ export function QuickSendScreen({
   const [top, setTop] = useState(0)
   const [items, setItems] = useState<QuickSendItem[]>([])
   const [loaded, setLoaded] = useState(false)
+  // The remote node is from before quick send.
+  const [unsupported, setUnsupported] = useState(false)
+  const blockedReason =
+    blockedByApp || (unsupported ? 'quickSend.unavailable' : null)
+  // Numbers the reads, so a slow older answer never replaces a newer one.
+  const reads = useRef({ started: 0, shown: 0 })
   const [nextBefore, setNextBefore] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState('')
@@ -155,7 +169,10 @@ export function QuickSendScreen({
 
   // Reloads the newest page; earlier pages the user opened stay loaded.
   const refresh = useCallback(async () => {
+    const read = ++reads.current.started
     const page = await load()
+    if (read < reads.current.shown) return
+    reads.current.shown = read
     setLoaded(true)
     setItems(current => {
       // The newest page holds everything: take it as is, so items deleted
@@ -175,9 +192,50 @@ export function QuickSendScreen({
   }, [load])
 
   useEffect(() => {
-    if (blockedReason) return
+    if (blockedReason || remote) return
     refresh().catch(fail)
-  }, [blockedReason, refresh, revision, fail])
+  }, [blockedReason, remote, refresh, revision, fail])
+
+  // `load` changes on every render of the app, which must not restart polling.
+  const pollRef = useRef({ refresh, fail })
+  useEffect(() => {
+    pollRef.current = { refresh, fail }
+  }, [refresh, fail])
+
+  const polling = remote && ready && active && !blockedReason
+  useEffect(() => {
+    if (!polling) return
+    let stopped = false
+    let waiting = false
+    let failed = false
+    const tick = async () => {
+      if (waiting || AppState.currentState !== 'active') return
+      waiting = true
+      try {
+        await pollRef.current.refresh()
+        failed = false
+      } catch (error) {
+        if (stopped) return
+        if ((error as { code?: string }).code === 'HTTP_404') {
+          setUnsupported(true)
+        } else if (!failed) {
+          // Say it once, not every few seconds.
+          failed = true
+          pollRef.current.fail(error)
+        }
+      } finally {
+        waiting = false
+      }
+    }
+    void tick()
+    const timer = setInterval(() => void tick(), REMOTE_POLL_MS)
+    const subscription = AppState.addEventListener('change', () => void tick())
+    return () => {
+      stopped = true
+      clearInterval(timer)
+      subscription.remove()
+    }
+  }, [polling])
 
   // Back closes the open menu first.
   useEffect(() => {

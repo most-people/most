@@ -1993,16 +1993,20 @@ function MostBoxApp() {
               />
             ) : discoverRoute === 'send' ? (
               <QuickSendScreen
+                // Another node or account starts with an empty list.
+                key={`${currentSnapshot.node.endpoint || ''}|${currentSnapshot.node.userAddress || ''}`}
                 active={activeTab === 'explore'}
                 client={core}
                 snapshot={currentSnapshot}
                 blockedReason={
-                  isRemote
-                    ? 'quickSend.unavailable'
+                  isRemote && !currentSnapshot.node.endpoint
+                    ? 'status.offline.noNodeDetailFiles'
                     : !currentSnapshot.node.userAddress || isGuest
                       ? 'quickSend.signedOut'
                       : null
                 }
+                remote={isRemote}
+                ready={isReady}
                 onSignIn={openLogin}
                 revision={currentSnapshot.quickSendRevision || 0}
                 textEnabled={PRODUCT_PROFILE.features.quickSendText}

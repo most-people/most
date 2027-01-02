@@ -21,9 +21,9 @@ export const quickSendMessages = {
     en: 'Sign in to move text and files between your phones, computers and browsers.',
   },
   'quickSend.unavailable': {
-    'zh-CN': '连接远程节点时不能使用快传，请切回本机节点。',
-    'zh-TW': '連線遠端節點時不能使用快傳，請切回本機節點。',
-    en: 'Quick send is not available on a remote node. Switch back to this device’s node.',
+    'zh-CN': '这个节点版本较旧，不支持快传。请升级节点后再试。',
+    'zh-TW': '這個節點版本較舊，不支援快傳。請升級節點後再試。',
+    en: 'This node is too old for quick send. Update the node and try again.',
   },
   'quickSend.empty': {
     'zh-CN':

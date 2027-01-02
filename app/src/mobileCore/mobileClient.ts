@@ -558,7 +558,7 @@ export class MobileNodeClient implements MostBoxMobileClient {
     return this.#active.sendChannelMessage(input)
   }
 
-  // Quick send for the signed-in account; only the built-in node has it.
+  // Quick send for the signed-in account.
   #quickSendTarget() {
     const address = this.#account()?.address
     if (!address) throw new Error('Sign in to use quick send')

@@ -2,13 +2,47 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   applyRemoteDownloadEvent,
+  findUnlistedQuickSendFiles,
   normalizeFolderFiles,
+  normalizeQuickSendPage,
   normalizeRemoteDownloadTask,
   normalizeRemoteHolding,
 } from './remoteState'
-import type { MobileTransfer } from '../mobileCore/types'
+import type {
+  MobileHolding,
+  MobileTransfer,
+  QuickSendItem,
+} from '../mobileCore/types'
 
 const CID = 'bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku'
+
+test('reads a quick send page and rejects any other answer', () => {
+  assert.deepEqual(
+    normalizeQuickSendPage({ success: true, items: [], nextBefore: 'a' }),
+    { items: [], nextBefore: 'a' }
+  )
+  assert.equal(normalizeQuickSendPage({ items: [] })?.nextBefore, null)
+  assert.equal(normalizeQuickSendPage({}), null)
+  assert.equal(normalizeQuickSendPage('<html>'), null)
+})
+
+test('finds quick send files the node holds but has not listed yet', () => {
+  const file = (cid: string, state: Partial<QuickSendItem>) =>
+    ({ id: cid, type: 'file', cid, ...state }) as QuickSendItem
+  assert.deepEqual(
+    findUnlistedQuickSendFiles(
+      [
+        { id: 'text', type: 'text', text: 'hi' } as QuickSendItem,
+        file('new', { localAvailable: true, receiving: false }),
+        file('listed', { localAvailable: true, receiving: false }),
+        file('saving', { localAvailable: true, receiving: true }),
+        file('missing', { localAvailable: false, receiving: false }),
+      ],
+      [{ cid: 'listed' } as MobileHolding]
+    ),
+    ['new']
+  )
+})
 
 test('maps remote single-file state into the mobile holding model', () => {
   assert.deepEqual(

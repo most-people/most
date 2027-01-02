@@ -27,6 +27,9 @@ import type {
   MobileTransfer,
   MostBoxMobileCore,
   PublishFileInput,
+  QuickSendInput,
+  QuickSendItem,
+  QuickSendPage,
   ShareFolderInput,
   ShareFolderResult,
 } from '../mobileCore/types'
@@ -40,7 +43,9 @@ import { cacheMatchesCid } from './remoteCache'
 import {
   asRecord,
   applyRemoteDownloadEvent,
+  findUnlistedQuickSendFiles,
   normalizeFolderFiles,
+  normalizeQuickSendPage,
   normalizeRemoteDownloadTask,
   normalizeRemoteHolding,
   readNumber,
@@ -112,6 +117,8 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
   #downloadWaiters = new Map<string, DownloadWaiter>()
   #pendingDownloadEvents = new Map<string, PendingDownloadEvent>()
   #activeRemoteTaskIds = new Set<string>()
+  // Quick send files the file list was already read again for.
+  #listedQuickSendCids = new Set<string>()
 
   constructor(config: RemoteNodeConfig, identity: MobileIdentity | null) {
     this.#config = config
@@ -614,6 +621,76 @@ export class RemoteMostBoxCore implements MostBoxMobileCore {
 
   async unregisterAccountSync(_address?: string) {
     await this.#requestJson('DELETE', '/api/user/sync')
+  }
+
+  // Quick send (docs/protocol/v2/chat.md §8.4). The node sends no event for
+  // new items, so the screen reads the list at intervals.
+  async listQuickSend(
+    _address: string,
+    options: { before?: string | null } = {}
+  ): Promise<QuickSendPage> {
+    const query = options.before
+      ? `?before=${encodeURIComponent(options.before)}`
+      : ''
+    const page = normalizeQuickSendPage(
+      await this.#requestQuickSend('GET', `/api/send${query}`)
+    )
+    if (!page) {
+      throw createRemoteError(
+        'Remote node returned an invalid quick send list',
+        'REMOTE_INVALID_RESPONSE'
+      )
+    }
+    this.#listReceivedQuickSendFiles(page.items)
+    return page
+  }
+
+  async sendQuickSend(
+    _address: string,
+    input: QuickSendInput
+  ): Promise<QuickSendItem> {
+    const result = asRecord(
+      await this.#requestQuickSend('POST', '/api/send', { ...input })
+    )
+    return result.item as QuickSendItem
+  }
+
+  async deleteQuickSend(_address: string, id: string) {
+    await this.#requestQuickSend(
+      'DELETE',
+      `/api/send/${encodeURIComponent(id)}`
+    )
+  }
+
+  async #requestQuickSend(
+    method: string,
+    path: string,
+    body?: Record<string, unknown>
+  ) {
+    await this.#ensureAuthenticated()
+    try {
+      return await this.#requestJson(method, path, body)
+    } catch (error) {
+      const code = (error as { code?: string }).code
+      if (code !== 'ACCOUNT_SYNC_REQUIRED' || !this.#identity?.syncKey) {
+        throw error
+      }
+      // Right after connecting, the account may not be registered yet.
+      await this.registerAccountSync(this.#identity)
+      return this.#requestJson(method, path, body)
+    }
+  }
+
+  #listReceivedQuickSendFiles(items: QuickSendItem[]) {
+    const cids = findUnlistedQuickSendFiles(
+      items,
+      this.#snapshot.holdings
+    ).filter(cid => !this.#listedQuickSendCids.has(cid))
+    if (cids.length === 0) return
+    for (const cid of cids) this.#listedQuickSendCids.add(cid)
+    this.#refreshFiles().catch(() => {
+      for (const cid of cids) this.#listedQuickSendCids.delete(cid)
+    })
   }
 
   async listChannels(): Promise<MobileChannel[]> {

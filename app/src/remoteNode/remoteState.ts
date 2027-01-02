@@ -3,6 +3,8 @@ import type {
   FolderFile,
   MobileHolding,
   MobileTransfer,
+  QuickSendItem,
+  QuickSendPage,
   TransferStatus,
 } from '../mobileCore/types'
 
@@ -21,6 +23,35 @@ export function readString(value: JsonRecord, key: string) {
 export function readNumber(value: JsonRecord, key: string) {
   const number = Number(value[key])
   return Number.isFinite(number) ? number : 0
+}
+
+/** One page of `GET /api/send`; null when the node answered anything else. */
+export function normalizeQuickSendPage(value: unknown): QuickSendPage | null {
+  const record = asRecord(value)
+  if (!Array.isArray(record.items)) return null
+  return {
+    items: record.items as QuickSendItem[],
+    nextBefore: readString(record, 'nextBefore') || null,
+  }
+}
+
+/**
+ * Files the node received by itself: it holds them, but the file list read
+ * earlier does not have them yet.
+ */
+export function findUnlistedQuickSendFiles(
+  items: QuickSendItem[],
+  holdings: MobileHolding[]
+) {
+  const listed = new Set(holdings.map(holding => holding.cid))
+  return items.flatMap(item =>
+    item.cid &&
+    item.localAvailable === true &&
+    item.receiving !== true &&
+    !listed.has(item.cid)
+      ? [item.cid]
+      : []
+  )
 }
 
 export function normalizeRemoteTransferStatus(status: string): TransferStatus {
